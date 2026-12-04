@@ -67,6 +67,7 @@ input[type=range]{width:100%;accent-color:var(--neu)}
   const f = d.forecast, lg = d.long_goal;
   const tbl = (head, rows, empty = "Inga.") => rows.length ? `<div class="tw"><table><thead><tr>${head.map(h => `<th class="${h.endsWith("#") ? "n" : ""}">${esc(h.replace("#", ""))}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : `<div class="sub" style="margin-top:8px">${empty}</div>`;
   B.innerHTML = `
+    <h2 style="margin-top:4px">Orderingång <span class="sub">(lagda ordrar exkl. moms, orderdatum)</span></h2>
     <div class="kpis">${kc("Idag", k.today, g.today)}${kc("Veckan", k.week, g.week)}${kc("Månaden", k.month, g.month)}${kc("Hittills i år", k.year, g.year)}${kc("Rullande 12 mån", k.r12)}</div>
     <div class="g3">
       <div class="card"><div class="lbl">Prognos helår</div>${f ? `<div class="big neu">${mkr(f.realistic)}</div><div class="sub">Försiktig ${mkr(f.cautious)} · Offensiv ${mkr(f.offensive)} · tillväxt hittills ${nf1.format(f.growth_pct)} %</div><div class="note">${esc(f.assumption)}</div>` : `<div class="sub" style="margin-top:8px">Kräver minst ett års historik.</div>`}</div>
@@ -74,6 +75,13 @@ input[type=range]{width:100%;accent-color:var(--neu)}
       <div class="card"><div class="lbl">Kunder</div><div class="big">${nf.format(d.customers.active)} aktiva</div><div class="sub">${d.customers.new_year} nya i år · ${d.customers.reactivated_year} återaktiverade · ${d.placements.year} nya artikelplaceringar i år</div>
         <div class="sub" style="margin-top:6px"><span class="${d.unassigned_count ? "warn" : "pos"}">${d.unassigned_count} kunder utan ansvarig säljare</span>${d.unassigned_count ? ` (${mkr(d.unassigned_value)}/år)` : ""}</div></div>
     </div>
+    ${(() => { const iv = d.invoiced || {}; if (!iv.available) return `<h2>Fakturerad försäljning</h2><div class="card"><div class="sub">Fakturor är inte hämtade från Fortnox än (Fortnox → Anslutning → koppla om med Faktura och tryck Hämta nu). Orderingången ovan påverkas inte.</div></div>`;
+      const p = iv.periods, ic = (l, x) => `<div class="card"><div class="lbl">${l}</div><div class="big">${mkr(x.value)}</div>${vs(x.value, x.ly, x.ly_ok)}</div>`;
+      const mx = Math.max(1, ...iv.months.map(m => m.v));
+      return `<h2>Fakturerad försäljning <span class="sub">(netto exkl. moms, krediter avdragna, fakturadatum · historik från ${esc(iv.history_from)} · ${nf.format(iv.invoices)} fakturor)</span></h2>
+      <div class="kpis">${ic("Veckan", p.week)}${ic("Månaden", p.month)}${ic("Hittills i år", p.year)}${ic("Rullande 12 mån", p.r12)}
+        <div class="card"><div class="lbl">Senaste 13 månaderna</div><div style="display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:8px">${iv.months.map(m => `<div title="${esc(m.m)}: ${kr(m.v)}" style="flex:1;background:var(--blue,#5E9FE8);height:${Math.max(2, m.v / mx * 100)}%;border-radius:3px 3px 0 0"></div>`).join("")}</div><div class="sub">${esc(iv.months[0] ? iv.months[0].m : "")} – ${esc(iv.months.length ? iv.months[iv.months.length - 1].m : "")}</div></div></div>
+      <div class="note">Orderingång och fakturerat skiljer sig i tid (orderdatum mot fakturadatum) och summeras aldrig ihop. Avstämning per månad mot Fortnox finns i /api/forsaljning.${iv.estimated ? ` ${iv.estimated} fakturor saknar fullständiga rader och är uppskattade.` : ""}</div>`; })()}
     <h2>Kundportföljer per ansvarig säljare</h2>
     <div class="card">${tbl(["Säljare", "Veckan#", "Månaden#", "Mot förra året#", "Månadsmål#", "Hittills i år#", "Mot förra året#"], d.sellers.map(s => {
       const p = (a, b) => b ? `<span class="${a >= b ? "pos" : "neg"}">${a >= b ? "+" : ""}${nf.format((a - b) / b * 100)} %</span>` : "–";

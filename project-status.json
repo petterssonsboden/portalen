@@ -1,13 +1,13 @@
 {
- "updated": "2026-12-04 04:08",
+ "updated": "2026-12-04 07:33",
  "implemented_pct": 45,
  "tested_pct": 39,
  "production_ready_pct": 0,
- "remaining_days": 184,
+ "remaining_days": 183,
  "counts": {
   "not_started": 52,
-  "in_progress": 5,
-  "implemented": 9,
+  "in_progress": 4,
+  "implemented": 10,
   "testing": 3,
   "tested": 72,
   "blocked": 1,
@@ -927,7 +927,7 @@
    "id": "ringlista",
    "name": "Ringlista, defektering och leveransplanering",
    "weight": 33,
-   "implemented_pct": 94,
+   "implemented_pct": 96,
    "tested_pct": 82,
    "tasks": [
     {
@@ -1004,10 +1004,10 @@
     },
     {
      "id": "rl-ai",
-     "title": "Max 3 förslag i samtalet från säljanalysen + AI-sammanfattning inför samtal",
+     "title": "Max 3 förslag i samtalet + AI-förberedelse inför samtal med underlag (inga kontaktuppgifter till AI)",
      "weight": 2,
-     "status": "in_progress",
-     "note": "förslag klara; AI-sammanfattning återstår",
+     "status": "implemented",
+     "note": "testat utan AI-nyckel; AI-svaret verifieras hos er",
      "test": "",
      "version": "V1"
     },
@@ -1608,16 +1608,16 @@
    ]
   }
  ],
- "git_last_commit": "e0ef010 2026-12-04 02:20:17 +0100 Kvalitet: inventering och granskning av HACCP-pärmen 2021 (/admin/kvalitet)",
+ "git_last_commit": "62039fe 2026-12-04 04:09:18 +0100 CLAUDE.md: testa zip-paketet före leverans",
  "versions": [
   {
    "id": "V1",
    "name": "Version 1 – grund, statistik, skärmar, ledning, arbetslistor",
    "tasks": 87,
    "weight": 156,
-   "implemented_pct": 94,
+   "implemented_pct": 95,
    "tested_pct": 83,
-   "remaining_human_days": 9
+   "remaining_human_days": 8
   },
   {
    "id": "V2",
@@ -1647,7 +1647,7 @@
    "remaining_human_days": 61
   }
  ],
- "current": "Nattpass klart: driftförberedelser och samlad testkörning.",
+ "current": "Morgonpass: AI-förberedelse, stopptidsguide och fakturerad försäljning i ledningen klara.",
  "last_done": [
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
@@ -1655,10 +1655,10 @@
   "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
-  "Ringlista: AI-sammanfattning inför samtal + guide för stopptider",
-  "Visa fakturerad försäljning separat från orderingång i ledningsvyn och på skärmarna",
-  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)",
-  "Quality steg 1 (om du väljer det)"
+  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)",
+  "Quality steg 1 (om du väljer det)",
+  "Budget/skärmar: välja mätning mot fakturerat eller orderingång",
+  "Ringlista: kopplingar efter att du importerat och fyllt i stopptider"
  ],
  "issues": [
   "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
@@ -1751,10 +1751,10 @@
   }
  },
  "queue": [
-  "Ringlista: AI-sammanfattning inför samtal + guide för stopptider",
-  "Visa fakturerad försäljning separat från orderingång i ledningsvyn och på skärmarna",
-  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)",
-  "Quality steg 1 (om du väljer det)"
+  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)",
+  "Quality steg 1 (om du väljer det)",
+  "Budget/skärmar: välja mätning mot fakturerat eller orderingång",
+  "Ringlista: kopplingar efter att du importerat och fyllt i stopptider"
  ],
  "future_modules": [
   {

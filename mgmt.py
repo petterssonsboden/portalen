@@ -120,13 +120,21 @@ def build(c, today=None):
             "sellers": len([s for s in sellers if s["seller"] != "(saknar säljare)"]) or 1,
             "r12": o["k"]["r12"]["value"], "long_goal": o["long_goal"]}
 
-    return {"today": o["today"], "history_from": o["history_from"], "k": o["k"], "goals": o["goals"], "forecast": o["forecast"],
+    try:  # fakturerad försäljning redovisas separat från orderingången – summeras aldrig ihop
+        import sales
+        inv = sales.summary(c, today)
+        if inv.get("available"):
+            inv = {k: inv[k] for k in ("available", "history_from", "invoices", "estimated", "periods", "years")} | {"months": inv["months"][-13:]}
+    except Exception as e:
+        inv = {"available": False, "error": str(e)}
+
+    return {"invoiced": inv, "today": o["today"], "history_from": o["history_from"], "k": o["k"], "goals": o["goals"], "forecast": o["forecast"],
             "customers": o["customers"], "placements": o["placements"], "months24": o["months24"], "budget_year": o["budget_year"],
             "long_goal": o["long_goal"], "sellers": sellers, "opportunities": opps[:20], "opportunities_total": round(sum(x["value_year"] for x in opps)),
             "contact": contact_l, "losing": losing, "growth_articles": growth_arts,
             "unassigned": unassigned[:50], "unassigned_count": len(unassigned), "unassigned_value": sum(x["year"] for x in unassigned),
             "calc": calc,
-            "notes": {"basis": "Orderbaserat (orderrader exkl. moms) tills fakturor hämtas från Fortnox.",
+            "notes": {"basis": "Siffrorna i korten och listorna är orderingång (orderrader exkl. moms)" + ("; fakturerad försäljning visas separat" if inv.get("available") else " – fakturor är inte hämtade än"),
                       "estimates": "Möjligheter och potential är uppskattningar: vinn tillbaka = tidigare månadstakt × 12, säsong = förra årets köp, "
                                    "merförsäljning = halva snittet per köpare av artikeln. Summan dubbelräknar inte enskilda förslag men kan överlappa mellan typer."}}
 

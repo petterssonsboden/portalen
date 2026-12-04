@@ -141,6 +141,7 @@ function panel(x) {
         ${(o.cancelled || []).length ? `<div class="ps-sub">${o.cancelled.length} makulerad(e) order för leveransen</div>` : ""}
         ${o.status === "ordered" ? `<div class="ps-sub" style="margin-top:4px">Finns det inget mer att ta upp? Tryck Färdig – inget samtal behövs.</div>` : ""}</div>
       <div class="k">Normalt mönster</div><div>${o.last ? `Senaste order ${esc(o.last.order_date)} (${kr(o.last.total)}) · ${o.days_since} dagar sedan` : "Ingen order senaste 180 dagarna"}${o.interval ? ` · beställer var ${o.interval}:e dag` : ""}${o.median_value ? ` · normalt ${kr(o.median_value)}` : ""}${o.overdue ? ` <span class="ps-warn">· avviker</span>` : ""}</div>
+      <div class="k" style="display:flex;justify-content:space-between;align-items:center">Förbered samtalet <button type="button" class="ps-btn sm" data-prep="${x.id}">🤖 Förbered med AI</button></div><div id="prep"></div>
       <div class="k">Förslag i samtalet (max 3)</div>${((x.offers || {}).offer || []).map(f => `<div class="box"><b>${esc(f.type)} ${esc(f.name)}</b> <span class="ps-sub">(${esc(f.article)})</span><div class="ps-sub" style="font-size:12px">Underlag: ${esc(f.arg)}</div></div>`).join("") || `<div class="ps-sub">Inga förslag just nu.</div>`}
       ${((x.offers || {}).signals || []).length ? `<div class="ps-sub" style="font-size:12px;margin-top:4px">${x.offers.signals.map(esc).join("<br>")}</div>` : ""}
     </div></div>`;
@@ -169,6 +170,21 @@ function taskDialog(direction = "to_seller", cn = null, pid = null) {
   $("#tkk").innerHTML = Object.entries(D ? D.task_kinds : {}).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("") || `<option value="other">Övrigt</option>`;
   $("#tku").classList.toggle("hidden", direction !== "to_defekt"); $("#tkx").value = ""; $("#tkd").dataset.dir = direction; $("#tkd").dataset.cn = cn || (sel && sel.customer_number) || ""; $("#tkd").dataset.pid = pid || (sel && sel.id) || "";
   $("#tkd").showModal();
+}
+
+function prepHtml(r) {
+  const a = r.ai, f = r.facts || {}, li = (arr, fn) => (arr || []).length ? `<ul style="margin:2px 0 0 18px;padding:0">${arr.map(x => `<li>${fn(x)}</li>`).join("")}</ul>` : `<div class="ps-sub">–</div>`;
+  return `${a ? `<div class="box good"><div>${esc(a.sammanfattning || "")}</div>
+      ${(a.tre_bästa || []).map((t, i) => `<div style="margin-top:6px"><b>${i + 1}. ${esc(t.produkt)}</b> – ${esc(t.varför)}<div class="ps-sub" style="font-size:11.5px">Underlag: ${esc(t.underlag)}</div></div>`).join("")}
+      ${(a.samtalspunkter || []).length ? `<div class="k">Samtalspunkter</div>${li(a.samtalspunkter, esc)}` : ""}${a.till_kundansvarig ? `<div class="ps-warn" style="margin-top:6px">→ Till kundansvarig: ${esc(a.till_kundansvarig)}</div>` : ""}
+      <div class="ps-sub" style="font-size:11px;margin-top:4px">AI-förslag ${r.cached ? "(sparat idag) " : ""}– bygger bara på underlaget nedan. Kontrollera innan du lovar något.</div></div>` : `<div class="box warn">${esc(r.error || "Inget AI-svar")} – underlaget visas ändå.</div>`}
+    <details style="margin-top:6px"><summary class="ps-sub">Underlag från Fortnox-ordrarna</summary><div style="font-size:12.5px">
+      <div class="k">Brukar köpa</div>${li(f.brukar_köpa, x => `${esc(x.produkt)} <span class="ps-sub">(${x.gånger_12_mån} ggr, senast ${esc(x.senast)})</span>`)}
+      <div class="k">Brukar beställa men inte på länge</div>${li(f.brukar_beställa_men_ej_på_länge, x => `${esc(x.produkt)} <span class="ps-sub">senast ${esc(x.senast)}</span>`)}
+      <div class="k">Slutat köpa</div>${li(f.slutat_köpa, x => `${esc(x.produkt)} <span class="ps-sub">senast ${esc(x.senast)}</span>`)}
+      <div class="k">Köptes förra året vid den här tiden</div>${li(f.köptes_förra_året_vid_denna_tid, x => esc(x.produkt))}
+      <div class="k">Aldrig köpt – liknande butiker köper</div>${li(f.aldrig_köpt_men_liknande_butiker_köper, x => `${esc(x.produkt)} <span class="ps-sub">(${x.antal_liknande_kunder} liknande)</span>`)}
+      <div class="k">Kampanjer / klipp</div><div class="ps-sub">${esc(f.aktuella_kampanjer)} · ${esc(f.klipperbjudanden)}</div></div></details>`;
 }
 
 // ============ PROFILER (gemensamt)
@@ -281,6 +297,12 @@ async function loadForms() {
       gult när <input class="ps-in" id="s_warn" value="${F.settings.warn_min}" style="width:60px"> min återstår · rött när <input class="ps-in" id="s_urgent" value="${F.settings.urgent_min}" style="width:60px"> min återstår
       <button type="button" class="ps-btn sm" id="s_save">Spara</button><span class="ps-grow"></span><button type="button" class="ps-btn primary" id="fnew">+ Ny leveransform</button></div>
       <div class="ps-sub" style="margin-top:6px">Inga tider är förifyllda – programmet gissar aldrig era stopptider. Saknas en tid visas det i ringlistan.</div></div>
+    ${(() => { const todo = F.forms.filter(f => f.active && f.customers && (!f.out_days.length || f.lead_days == null || f.missing.length)); if (!todo.length) return "";
+      return `<div class="ps-card" style="margin-bottom:12px;border-left:4px solid var(--ps-warn)"><b>Kom igång – ${todo.length} leveransformer behöver uppgifter</b>
+        <ol style="margin:6px 0 0 18px;padding:0"><li>Tryck <b>Ändra uppgifter</b> och kryssa i vilka dagar varorna lämnar fabriken (utleverans) och transportledtiden i arbetsdagar (0 = samma dag).</li>
+        <li>Fyll i <b>Kundens sista beställningstid</b> för varje utleveransdag i matrisen – välj om tiden gäller samma dag eller dagen före. Övriga tider (intern stopptid, plock, avgång) är frivilliga.</li>
+        <li>Tryck <b>Spara stopptider</b>. Ringlistan räknar direkt fram nästa leverans, orderstopp och "ring senast" för formens kunder.</li></ol>
+        <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${todo.sort((a, b) => b.customers - a.customers).map(f => `<button type="button" class="ps-btn sm" data-goto="${f.id}">${esc(f.name)} · ${f.customers} kunder · saknar ${[!f.out_days.length ? "utleveransdagar" : "", f.lead_days == null ? "ledtid" : "", f.missing.length ? "orderstopp" : ""].filter(Boolean).join(", ")}</button>`).join("")}</div></div>`; })()}
     ${F.forms.map(f => `<div class="ps-card" style="margin-bottom:12px;${f.active ? "" : "opacity:.55"}" data-fid="${f.id}">
       <div class="fl" style="margin:0"><h3 style="margin:0">${esc(f.name)}</h3><span class="ps-pill grey">${f.customers} kundprofiler</span>${f.missing.length ? `<span class="ps-pill yellow">Orderstopp saknas: ${f.missing.map(esc).join(", ")}</span>` : f.out_days.length ? `<span class="ps-pill green">Stopptider ifyllda</span>` : `<span class="ps-pill yellow">Utleveransdagar saknas</span>`}${f.active ? "" : `<span class="ps-pill red">Avaktiverad</span>`}
         <span class="ps-grow"></span><button type="button" class="ps-btn sm" data-fedit="${f.id}">Ändra uppgifter</button></div>
@@ -443,6 +465,10 @@ document.addEventListener("click", async e => {
       toast(`${r.profiles} profiler importerade, ${r.tasks} uppföljningar till säljare`); IM = null; return show("kunder"); }
     const sa = t.closest("[data-sapply]"); if (sa) { const s = window._sug[+sa.dataset.sapply]; if (!confirm(`${s.customer}: ${s.title}\n\nGodkänn ändringen?`)) return; await api("/api/ringlista/profiler/" + s.profile_id, { method: "PUT", body: s.change }); toast("Ändringen sparad (syns i historiken)"); return loadSug(); }
     const sd = t.closest("[data-sd]"); if (sd) { window._sd = +sd.dataset.sd; return loadStats(); }
+    const gt = t.closest("[data-goto]"); if (gt) { const c = document.querySelector(`[data-fid="${gt.dataset.goto}"]`); if (c) { c.scrollIntoView({ behavior: "smooth", block: "start" }); c.style.outline = "2px solid var(--ps-warn)"; setTimeout(() => c.style.outline = "", 2500); } return; }
+    const pr = t.closest("[data-prep]"); if (pr) { pr.disabled = true; pr.textContent = "Förbereder…";
+      try { const r = await api(`/api/ringlista/${pr.dataset.prep}/forbered`, { method: "POST", body: { force: pr.dataset.done === "1" } }); $("#prep").innerHTML = prepHtml(r); pr.dataset.done = "1"; pr.textContent = "↻ Ny förberedelse"; }
+      catch (err) { $("#prep").innerHTML = `<div class="box warn">${esc(err.message)}</div>`; pr.textContent = "🤖 Förbered med AI"; } pr.disabled = false; return; }
     const cdc = t.closest(".cdc"); if (cdc) { const f = cdc.dataset.form; const x = D.items.find(i => i.form === f && ["risk", "now", "callback", "later"].includes(i.bucket)); if (x) panel(x); return; }
   } catch (err) { toast(err.message); }
 });

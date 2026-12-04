@@ -1,30 +1,30 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 04:08 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 07:33 (genererad av devtools/build_status.py)
 
 - **Implementerat:** 45 % (viktat efter arbetsinsats)
 - **Färdigtestat:** 39 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 184 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 183 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
 | Ej påbörjad | 52 |
-| Pågående | 5 |
-| Implementerad | 9 |
+| Pågående | 4 |
+| Implementerad | 10 |
 | Under testning | 3 |
 | Färdigtestad | 72 |
 | Blockerad | 1 |
 | Kräver godkännande | 3 |
 
 ## Just nu
-- Nattpass klart: driftförberedelser och samlad testkörning.
+- Morgonpass: AI-förberedelse, stopptidsguide och fakturerad försäljning i ledningen klara.
 
 ## Nästa steg
-- Ringlista: AI-sammanfattning inför samtal + guide för stopptider
-- Visa fakturerad försäljning separat från orderingång i ledningsvyn och på skärmarna
-- Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)
+- Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)
 - Quality steg 1 (om du väljer det)
+- Budget/skärmar: välja mätning mot fakturerat eller orderingång
+- Ringlista: kopplingar efter att du importerat och fyllt i stopptider
 
 ## Problem / hinder
 - Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan
@@ -175,7 +175,7 @@ Senast uppdaterad: 2026-12-04 04:08 (genererad av devtools/build_status.py)
 - [x] Rullande prognos 12 mån mot beslutad budget — *Färdigtestad*
 - [ ] Total tillväxtpotential — *Ej påbörjad*
 
-## Ringlista, defektering och leveransplanering – 94 % implementerat, 82 % testat
+## Ringlista, defektering och leveransplanering – 96 % implementerat, 82 % testat
 
 - [x] Import av Excel-ringlistan (alla kolumner, färger, överstrykningar, original sparas) + kundmatchning med manuellt val — *Färdigtestad*
 - [x] Separata roller: kundansvarig, ordinarie/tillfällig defekteringsansvarig, utförare, registrerare — *Färdigtestad*
@@ -185,7 +185,7 @@ Senast uppdaterad: 2026-12-04 04:08 (genererad av devtools/build_status.py)
 - [x] Orderkontroll mot Fortnox per leverans (flera ordrar, makulerade, osäkert datum markeras) + normalt mönster — *Färdigtestad*
 - [x] Uppföljningar till kundansvarig (notis) och instruktioner till defekteringen — *Färdigtestad*
 - [ ] Ringtidsanalys med underlag och tillförlitlighet (förslag godkänns) — *Implementerad* (behöver verkliga kontakter att analysera)
-- [ ] Max 3 förslag i samtalet från säljanalysen + AI-sammanfattning inför samtal — *Pågående* (förslag klara; AI-sammanfattning återstår)
+- [ ] Max 3 förslag i samtalet + AI-förberedelse inför samtal med underlag (inga kontaktuppgifter till AI) — *Implementerad* (testat utan AI-nyckel; AI-svaret verifieras hos er)
 - [ ] Veckooptimering: arbetsbelastning, beställer-själv, metod, ordermallskandidater — *Implementerad*
 - [x] Register över leveransformer och terminaler (inget hårdkodat) — *Färdigtestad*
 - [x] Veckomatris med stopptider per leveransform, utleveransdag och typ + extra stopp — *Färdigtestad*

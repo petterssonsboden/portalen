@@ -293,12 +293,13 @@ svg{display:block;width:100%;height:100%;overflow:visible}
       el.innerHTML = `<div class="card span4"><div class="lbl">Mest sålda produkter denna månad</div><div class="list">${d.top.map((x, i) => `<div class="it"><div class="row"><span>${i + 1}. ${esc(x.name)}</span><b>${kr(x.value)}</b></div><div class="bar thin ${i ? "blue" : ""}"><i style="width:0" data-w="${x.value / max * 100}"></i></div></div>`).join("") || `<div class="empty">Inga ordrar denna månad än.</div>`}</div></div>`;
     },
     management(el, d) {
-      el.className += " g3"; el.style.gridTemplateRows = "auto 1fr";
+      el.className += d.invoiced ? " g4" : " g3"; el.style.gridTemplateRows = "auto 1fr";
       const f = d.forecast;
-      el.innerHTML = `<div class="card"><div class="lbl">Rullande 12 månader</div><div class="big">${N(d.r12.value)}</div>${vs(d.r12.value, d.r12.ly, d.r12.ly_ok)}</div>
+      el.innerHTML = `<div class="card"><div class="lbl">Orderingång 12 mån</div><div class="big">${N(d.r12.value)}</div>${vs(d.r12.value, d.r12.ly, d.r12.ly_ok)}</div>
         <div class="card"><div class="lbl">Prognos helår</div>${f ? `<div class="big neu">${mkr(f.realistic)}</div><div class="sub">Försiktig ${mkr(f.cautious)} · Offensiv ${mkr(f.offensive)}</div>` : `<div class="empty">Kräver ett års historik</div>`}</div>
+        ${d.invoiced ? `<div class="card"><div class="lbl">Fakturerat 12 mån</div><div class="big">${N(d.invoiced.r12.value)}</div>${vs(d.invoiced.r12.value, d.invoiced.r12.ly, d.invoiced.r12.ly_ok)}<div class="sub">netto exkl. moms · orderingång visas bredvid</div></div>` : ""}
         <div class="card"><div class="lbl">Tappad försäljning</div><div class="big neg">${N(d.stopped_value)}<span class="sub"> /mån</span></div><div class="sub">artiklar som kunder slutat köpa · ${d.lost.length} kunder slutat beställa</div></div>
-        <div class="card"><div class="lbl">Kundportföljer – månaden</div><table class="tbl">${d.sellers.slice(0, 7).map(s => `<tr><td>${esc(s.seller)}</td><td class="n">${kr(s.month)}</td><td class="n ${s.month_ly && s.month >= s.month_ly ? "pos" : "neg"}">${s.month_ly ? Math.round((s.month - s.month_ly) / s.month_ly * 100) + " %" : "–"}</td></tr>`).join("")}</table></div>
+        <div class="card${d.invoiced ? " span2" : ""}"><div class="lbl">Kundportföljer – månaden</div><table class="tbl">${d.sellers.slice(0, 7).map(s => `<tr><td>${esc(s.seller)}</td><td class="n">${kr(s.month)}</td><td class="n ${s.month_ly && s.month >= s.month_ly ? "pos" : "neg"}">${s.month_ly ? Math.round((s.month - s.month_ly) / s.month_ly * 100) + " %" : "–"}</td></tr>`).join("")}</table></div>
         <div class="card"><div class="lbl">Minskar mest (90 d)</div><table class="tbl">${d.declining.map(x => `<tr><td>${esc(x.customer)}</td><td class="n neg">−${kr(Math.abs(x.diff))}</td></tr>`).join("") || "<tr><td class='sub'>Inga</td></tr>"}</table></div>
         <div class="card"><div class="lbl">Har slutat beställa</div><table class="tbl">${d.lost.map(x => `<tr><td>${esc(x.customer)}</td><td class="n">${kr(x.value)}/år</td></tr>`).join("") || "<tr><td class='sub'>Inga</td></tr>"}</table></div>`;
     },

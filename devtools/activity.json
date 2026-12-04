@@ -175,6 +175,27 @@
    "module": "Drift",
    "text": "Säkerhetskopian lämnade extra filer efter sig – rättat innan leverans",
    "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T07:40",
+   "kind": "new",
+   "module": "Ringlista",
+   "text": "AI-förberedelse inför samtal: tre bästa förslagen med underlag ur Fortnox-ordrarna",
+   "tests": "OK utan AI-nyckel"
+  },
+  {
+   "at": "2026-12-04T07:42",
+   "kind": "improved",
+   "module": "Ringlista",
+   "text": "Guide för att fylla i stopptider – visar vilka leveransformer som saknar uppgifter, flest kunder först",
+   "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T07:50",
+   "kind": "new",
+   "module": "Ledning",
+   "text": "Fakturerad försäljning visas separat från orderingången i ledningsvyn och på VD-skärmen",
+   "tests": "15/15"
   }
  ]
 }

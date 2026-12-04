@@ -1,5 +1,11 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 7)
+- **Ringlista:**
+  - "🤖 Förbered med AI" ger de tre bästa förslagen inför samtalet, med underlaget ur Fortnox-ordrarna (brukar köpa, inte köpt på länge, slutat köpa, säsong, köps av liknande butiker). Kontaktuppgifter skickas aldrig till AI:n.
+  - Ny guide för stopptider.
+- **Ledning:** fakturerad försäljning (netto exkl. moms, krediter avdragna) visas i en egen sektion skild från orderingången, och på VD-skärmen.
+
 ## 2026-12-04 (V1, del 6 – nattpass)
 - **Miljöer:** er installation är produktion och fungerar som förut. En utvecklingsmiljö (drift/starta_utveckling.bat) har egen databas och port. Där är skrivning till Fortnox och e-post till kunder spärrade, och en röd list visas nederst.
 - **Säkerhetskopior:**

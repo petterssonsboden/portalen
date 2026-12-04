@@ -27,13 +27,14 @@
    ],
    "ready_to_test": true,
    "test": {
-    "changed": "Helt ny ringlista byggd på er Excel-fil, kopplad till leveransregler och Fortnox.",
+    "changed": "Helt ny ringlista byggd på er Excel-fil, kopplad till leveransregler och Fortnox. Nytt: AI-förberedelse inför samtal och guide för stopptider.",
     "why": "Ersätter ett dagligt arbetssätt – rätt kund vid rätt tid före orderstopp.",
     "steps": [
      "Hämta kunder från Fortnox (Fortnox → Hämta nu) om det inte redan är gjort.",
      "Ringlista → Import: välj Aktuell Ringlista.xlsx, granska matchningen (välj rätt kund där det står osäker – valet gäller alla rader med samma namn) och tryck Genomför.",
      "Leveransformer & orderstopp: fyll i utleveransdagar, ledtid och stopptider för t.ex. Mejeri 1.",
      "Idag: tryck Ta nästa kund, ring, registrera resultat (prova kortkommandona I, R, O).",
+     "Öppna en kund i dagens lista och tryck '🤖 Förbered med AI' (kräver Anthropic-nyckel; utan nyckel visas underlaget).",
      "Veckoplanering: dra en kund till en annan dag.",
      "Kundadministration: markera flera kunder och sätt tillfällig ansvarig (semester)."
     ],
@@ -454,7 +455,7 @@
    "category": "Dashboards",
    "url": "/admin/ledning",
    "description": "Nyckeltal, prognos, portföljer, topp 20-listor och merförsäljningskalkylator.",
-   "status": "tested",
+   "status": "ready",
    "permission": "mgmt_view",
    "tasks": [
     "mg-dash",
@@ -464,7 +465,20 @@
    "affects_production": false,
    "published": "intern",
    "known_issues": "",
-   "ready_to_test": true
+   "ready_to_test": true,
+   "test": {
+    "changed": "Fakturerad försäljning (netto exkl. moms, krediter avdragna) visas nu i en egen sektion skild från orderingången, och på VD-skärmen.",
+    "why": "Orderingång och fakturerat ska aldrig blandas ihop.",
+    "steps": [
+     "Hämta fakturor från Fortnox (koppla om med Faktura först).",
+     "Öppna /admin/ledning och jämför månaden och året med Fortnox försäljningsrapport."
+    ],
+    "expected": "Samma belopp som Fortnox, eller förklarad skillnad (frakt/valuta).",
+    "minutes": 10,
+    "priority": "high",
+    "auto_tests": "test_mgmt + UI med påhittade fakturor",
+    "changed_at": "2026-12-04"
+   }
   },
   {
    "id": "budget",

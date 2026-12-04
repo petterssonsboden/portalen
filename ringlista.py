@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS rl_tasks (
   from_user_id INTEGER, to_seller TEXT, to_user_id INTEGER, status TEXT NOT NULL DEFAULT 'open', until TEXT, created_at TEXT, done_at TEXT, done_by INTEGER, source TEXT);
 CREATE TABLE IF NOT EXISTS rl_import (id INTEGER PRIMARY KEY, created_at TEXT, username TEXT, filename TEXT, rows TEXT NOT NULL, terminals TEXT, status TEXT NOT NULL DEFAULT 'preview', committed_at TEXT);
 CREATE TABLE IF NOT EXISTS rl_namemap (norm TEXT PRIMARY KEY, customer_number TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rl_ai (profile_id INTEGER NOT NULL, day TEXT NOT NULL, data TEXT NOT NULL, at TEXT, PRIMARY KEY(profile_id, day));
 CREATE TABLE IF NOT EXISTS rl_daylog (day TEXT PRIMARY KEY, planned INTEGER, done INTEGER, ordered_before INTEGER, missed INTEGER);
 """
 
@@ -1190,6 +1191,74 @@ def suggestions(h, u):
     h.send_json({"suggestions": out, "contacts_analyzed": len(cons)})
 
 
+PREP_SYSTEM = ("Du hjälper personalen på orderkontoret på ett charkuteri i Norrbotten att förbereda ett kort orderupptagningssamtal med en butik. "
+               "Använd ENDAST uppgifterna i underlaget – hitta aldrig på produkter, priser, kampanjer eller överenskommelser. Saknas något, säg det. "
+               "Svara ENDAST med JSON: {\"sammanfattning\": str (max 2 meningar), \"tre_bästa\": [{\"produkt\": str, \"varför\": str (kort, säljbart), \"underlag\": str (vilken uppgift i underlaget)}] (högst 3), "
+               "\"samtalspunkter\": [str] (högst 4, korta), \"till_kundansvarig\": str|null (större frågor om sortiment/kampanj som bör lämnas över)}. Svenska, kort.")
+
+
+def _prep_facts(c, p):
+    import insikter
+    det = insikter._customer_detail(c, p["customer_number"])
+    today = date.today()
+    items = det.get("items") or []
+    due = []
+    for i in items[:40]:
+        try:
+            last = date.fromisoformat(str(i.get("last"))[:10])
+        except ValueError:
+            continue
+        if i.get("times", 0) >= 4 and det.get("interval") and (today - last).days >= det["interval"] * 1.5:
+            due.append({"produkt": i["name"], "senast": i["last"], "gånger_12_mån": i["times"]})
+    notes = [r["note"] for r in c.execute("SELECT note FROM rl_contacts WHERE customer_number=? AND note<>'' ORDER BY id DESC LIMIT 3", (p["customer_number"],))]
+    instr = [r["text"] for r in c.execute("SELECT text FROM rl_tasks WHERE direction='to_defekt' AND status='open' AND customer_number=?", (p["customer_number"],))]
+    return {"kund": det.get("customer") or p["customer_name"], "avdelning": p.get("label") or "",
+            "brukar_köpa": [{"produkt": i["name"], "gånger_12_mån": i["times"], "senast": i["last"]} for i in sorted(items, key=lambda x: -x.get("times", 0))[:8]],
+            "senaste_order": det.get("last"), "normalt_orderintervall_dagar": det.get("interval"),
+            "försäljning_90d_mot_90d_innan_kr": [det.get("recent"), det.get("prev")], "samma_90d_förra_året_kr": det.get("ly"),
+            "slutat_köpa": [{"produkt": s["name"], "senast": s["last"], "brukade_var_dag": s.get("interval")} for s in (det.get("stopped") or [])[:5]],
+            "brukar_beställa_men_ej_på_länge": due[:5],
+            "köptes_förra_året_vid_denna_tid": [{"produkt": s["name"], "antal": s.get("ly_qty")} for s in (det.get("seasonal") or [])[:5]],
+            "aldrig_köpt_men_liknande_butiker_köper": [{"produkt": s["name"], "antal_liknande_kunder": s.get("buyers")} for s in (det.get("suggest") or [])[:5]],
+            "aktuella_kampanjer": "Inga kampanjer är registrerade i systemet ännu", "klipperbjudanden": "Inga registrerade ännu",
+            "återkommande_beställning": p.get("recurring") or "", "instruktioner_från_kundansvarig": instr, "senaste_anteckningar": notes}
+
+
+def prepare(h, u, pid):
+    """AI-förberedelse inför samtal: verifierat underlag ur Fortnox-ordrarna + högst tre förslag. Inga kontaktuppgifter skickas till AI."""
+    force = bool(h.body().get("force"))
+    day = date.today().isoformat()
+    with srv.db_lock:
+        c = srv.db()
+        r = c.execute("SELECT * FROM rl_profiles WHERE id=?", (pid,)).fetchone()
+        if not r:
+            raise srv.ApiError(404, "Profilen finns inte")
+        p = dict(r)
+        if not p["customer_number"]:
+            raise srv.ApiError(400, "Kunden är inte kopplad till Fortnox – koppla den först")
+        if not force:
+            x = c.execute("SELECT data FROM rl_ai WHERE profile_id=? AND day=?", (pid, day)).fetchone()
+            if x:
+                return h.send_json({**json.loads(x[0]), "cached": True})
+        facts = _prep_facts(c, p)
+    out = {"facts": facts, "ai": None, "error": None, "at": srv.now()}
+    try:
+        import insikter
+        txt = insikter._ai_call("Underlag (JSON):\n" + json.dumps(facts, ensure_ascii=False), 900, PREP_SYSTEM)
+        out["ai"] = json.loads(txt[txt.index("{"): txt.rindex("}") + 1])
+    except srv.ApiError as e:
+        out["error"] = e.msg
+    except Exception as e:
+        out["error"] = f"AI-svaret kunde inte tolkas ({e}). Underlaget visas ändå."
+    if out["ai"]:
+        with srv.db_lock:
+            c = srv.db()
+            c.execute("INSERT INTO rl_ai(profile_id, day, data, at) VALUES(?,?,?,?) ON CONFLICT(profile_id, day) DO UPDATE SET data=excluded.data, at=excluded.at",
+                      (pid, day, json.dumps(out, ensure_ascii=False), srv.now()))
+            c.commit()
+    h.send_json(out)
+
+
 def stats(h, u):
     days = int(h.query.get("days") or 30)
     since = (date.today() - timedelta(days=days)).isoformat()
@@ -1259,6 +1328,7 @@ ROUTES = [
     ("POST", r"/api/ringlista/nasta", take_next, ("calls", "calls_admin", "sale")),
     ("POST", r"/api/ringlista/(\d+)/reservera", claim, ("calls", "calls_admin", "sale")),
     ("POST", r"/api/ringlista/(\d+)/kontakt", register, ("calls", "calls_admin", "sale")),
+    ("POST", r"/api/ringlista/(\d+)/forbered", prepare, ("calls", "calls_admin", "sale")),
     ("GET", r"/api/ringlista/uppfoljning", tasks_list, ("calls", "calls_admin", "sale")),
     ("POST", r"/api/ringlista/uppfoljning", task_add, ("calls", "calls_admin", "sale")),
     ("PUT", r"/api/ringlista/uppfoljning/(\d+)", task_done, ("calls", "calls_admin", "sale")),

@@ -150,7 +150,13 @@ def build(c, p):
     if "management" in types and p["private"]:
         import insikter
         a = insikter.analyse(c)
-        out["management"] = {"r12": k["r12"], "year": k["year"], "forecast": o["forecast"], "customers": o["customers"],
+        try:
+            import sales
+            iv = sales.summary(c)
+            inv = {"r12": iv["periods"]["r12"], "year": iv["periods"]["year"]} if iv.get("available") else None
+        except Exception:
+            inv = None
+        out["management"] = {"invoiced": inv, "r12": k["r12"], "year": k["year"], "forecast": o["forecast"], "customers": o["customers"],
                              "lost": [{"customer": x["customer"], "value": x["year_value"], "last": x["last"]} for x in a["lost"][:8]],
                              "declining": [{"customer": x["customer"], "diff": x["diff"]} for x in a["trends"]["q"]["down"][:8]],
                              "stopped_value": round(sum(x["value_month"] for x in a["stopped"])),

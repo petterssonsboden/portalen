@@ -138,7 +138,7 @@ MODULES = [
    T("rl-fortnox", "Orderkontroll mot Fortnox per leverans (flera ordrar, makulerade, osäkert datum markeras) + normalt mönster", 2, "tested"),
    T("rl-collab", "Uppföljningar till kundansvarig (notis) och instruktioner till defekteringen", 2, "tested"),
    T("rl-time", "Ringtidsanalys med underlag och tillförlitlighet (förslag godkänns)", 2, "implemented", "behöver verkliga kontakter att analysera"),
-   T("rl-ai", "Max 3 förslag i samtalet från säljanalysen + AI-sammanfattning inför samtal", 2, "in_progress", "förslag klara; AI-sammanfattning återstår"),
+   T("rl-ai", "Max 3 förslag i samtalet + AI-förberedelse inför samtal med underlag (inga kontaktuppgifter till AI)", 2, "implemented", "testat utan AI-nyckel; AI-svaret verifieras hos er"),
    T("rl-weekopt", "Veckooptimering: arbetsbelastning, beställer-själv, metod, ordermallskandidater", 2, "implemented"),
    T("dl-forms", "Register över leveransformer och terminaler (inget hårdkodat)", 1, "tested"),
    T("dl-stops", "Veckomatris med stopptider per leveransform, utleveransdag och typ + extra stopp", 2, "tested"),
