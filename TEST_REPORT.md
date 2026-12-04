@@ -25,8 +25,14 @@ Alla tester körs mot en tom testdatabas med syntetiska data (inga riktiga Fortn
 | 2026-12-04 | Moduler: kärnmodul kan ej stängas av, planerad kan ej slås på, avstängd Live → /api/display/data och /display 403, logg skrivs, påslagen igen fungerar | ✅ (fel hittat: 500 vid av/på – rättat) |
 | 2026-12-04 | Notiser: beslut/tester som väntar skapar en notis var, uppdateras utan dubbletter | ✅ |
 | 2026-12-04 | Min arbetsyta (test_workspace.py): nyckeltal, beställningar med bild, flytta upp/ner, AI utan nyckel ger tydligt fel, beslut (okänt id 404), testresultat, inkorgsfil skrivs, Sedan sist markeras, startsida → arbetsytan, mobil 390 px, utloggad 401, inga JS-fel | ✅ (fel hittat: tidsjämförelse T/mellanslag – rättat) |
+| 2026-12-04 | Starttest: ny databas + databas där 34 nyare tabeller saknas → startar (rättning av startfel hos Mattias) | ✅ |
+| 2026-12-04 | Ringlista – import av riktiga Aktuell Ringlista.xlsx: 236 rader, 10 terminaler ur teckenförklaringen, 233 profiler, 3 hoppas över (dubblett/tomma), 7 interna rader, 46 att kontrollera, 10 säljmöjligheter → uppgifter; andra genomförandet nekas | ✅ |
+| 2026-12-04 | Leverans: stopptider sparas, ogiltig tid nekas, nästa leverans/orderstopp/ring-senast beräknas, kalenderavvikelse visar påverkade kunder | ✅ |
+| 2026-12-04 | Ringlista – dagens lista, reservation, återuppringning (varning efter orderstopp), inget svar, order + uppföljning till säljare, ta nästa, statistik, förslag, massändring + historik, utloggad 401, UI alla 9 flikar utan JS-fel, kortkommando I | ✅ |
+| 2026-12-04 | Skärm defektering: 1366×768, 1920×1080, 3840×2160 utan scroll; ingen kunduppgift i data; utloggad 401 | ✅ (fel hittat: ihoptryckt layout – förenklad) |
 
 ## Ej testat än
+- Ringlistan mot era riktiga Fortnox-kunder och verkliga stopptider (görs hos er).
 - Mot riktig Fortnox (kräver dina inloggningsuppgifter/behörigheter) och riktig Anthropic-nyckel (AI-kravförslag i arbetsytan).
 - Långtidsdrift av skärm (> 24 h), nätverksavbrott på riktig kiosk-PC.
 - Diagrammens x-axeletiketter är något hoptryckta i vissa upplösningar (kosmetiskt, känt).

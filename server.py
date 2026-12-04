@@ -31,6 +31,8 @@ import budget
 import modules
 import notify
 import workspace
+import delivery
+import ringlista
 import mgmt
 import sales
 import devcenter
@@ -213,6 +215,8 @@ PERM_DEFS = [
     {"section": "Sälj", "perms": [
         {"key": "sale", "label": "Sälj: erbjudanden till kunder och säljinsikter (inställningar för e-post och AI är bara för admin)"},
         {"key": "crm_assign", "label": "Fördela kunder mellan säljare, hantera säljare och kundklassificering"},
+        {"key": "calls", "label": "Ringlista: arbeta med defektering (dagens lista, kö, registrera kontakter)"},
+        {"key": "calls_admin", "label": "Ringlista: administrera kundprofiler, leveransformer, stopptider, kalender och import"},
     ]},
     {"section": "Ledning", "perms": [
         {"key": "mgmt_view", "label": "Ledningsvyer: individuella säljarresultat, lönsamhet, privata ledningsskärmar"},
@@ -408,6 +412,8 @@ def init_db():
         modules.init(sys.modules[__name__], c)
         notify.init(sys.modules[__name__], c)
         workspace.init(sys.modules[__name__], c)
+        delivery.init(sys.modules[__name__], c)
+        ringlista.init(sys.modules[__name__], c)
         mgmt.init(sys.modules[__name__], c)
         sales.init(sys.modules[__name__], c)
         devcenter.init(sys.modules[__name__], c)
@@ -778,6 +784,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/ledning.html"
         if path == "/admin/development":
             path = "/development.html"
+        if path in ("/ringlista", "/salj/ringlista"):
+            path = "/ringlista.html"
         if path in ("/admin/my-workspace", "/admin/arbetsyta"):
             path = "/workspace.html"
         if path == "/admin/budget":
@@ -1900,7 +1908,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
 
 
 def reset_admin_password():

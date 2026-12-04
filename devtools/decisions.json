@@ -163,34 +163,102 @@
    ]
   },
   {
-   "id": "d-next-module",
-   "priority": "low",
-   "module": "Framtida moduler",
+   "id": "d-rl-colors",
+   "priority": "normal",
+   "module": "Ringlista",
    "created": "2026-12-04",
-   "question": "Vilken framtida modul ska påbörjas först när försäljnings-V1 är klar?",
-   "background": "Se VISION.md och Utvecklingscentret → Moduler. Rekommenderad ordning följer beroendena.",
+   "question": "Vad betyder färgerna i Excel-ringlistan (blå, gul, orange rad och röd text)?",
+   "background": "36 rader är blå, 20 gula, 1 orange. Röd text används för Norrmejerier och Coop OT grå returpall ('när alla är klara'). Färgen sparas på varje profil men används inte till något förrän du sagt vad den betyder.",
    "options": [
     {
-     "id": "docs-academy",
-     "label": "Dokument + Academy-grund (register, krav, matris, intyg)",
-     "consequence": "Revisionsnytta snabbt, liten insats.",
-     "impact": "ca 25–30 dagar"
+     "id": "region",
+     "label": "Region/område (t.ex. Västerbotten)",
+     "consequence": "Blir ett filter i ringlistan.",
+     "impact": "–"
     },
     {
-     "id": "quality",
-     "label": "Quality – HACCP och egenkontroll",
-     "consequence": "Störst nytta för livsmedelssäkerheten, kräver dokumentgrunden.",
-     "impact": "ca 30–40 dagar"
+     "id": "person",
+     "label": "Annan person ringer dem",
+     "consequence": "Blir ordinarie defekteringsansvarig.",
+     "impact": "–"
     },
     {
-     "id": "pim",
-     "label": "Product (PIM) + Validoo",
-     "consequence": "Kräver Validoo-avtal.",
-     "impact": "ca 25–40 dagar"
+     "id": "new",
+     "label": "Nya eller ändrade kunder",
+     "consequence": "Visas som 'kontrollera' tills de granskats.",
+     "impact": "–"
+    },
+    {
+     "id": "none",
+     "label": "Ingen betydelse längre",
+     "consequence": "Färgen ignoreras.",
+     "impact": "–"
     }
    ],
-   "recommended": "docs-academy",
-   "recommendation_why": "Dokumenthanteringen behövs av Quality, Academy och Purchasing – bygg den en gång först.",
+   "recommended": "",
+   "recommendation_why": "Jag kan inte avgöra det ur filen – skriv gärna i kommentaren vad varje färg betyder.",
+   "blocks": []
+  },
+  {
+   "id": "d-efficiency",
+   "priority": "high",
+   "module": "Effektivisering",
+   "created": "2026-12-04",
+   "question": "Vilka effektiviseringsfunktioner ska byggas först efter ringlistan?",
+   "background": "Av dina 15 förslag finns redan delvis: bevakning av uteblivna beställningar, semesterersättare/överlämning, klickbara telefonnummer, central notismotor och leveranskontroll per orderstopp (allt i ringlistan). Resten är planerade i utvecklingscentret.",
+   "options": [
+    {
+     "id": "A",
+     "label": "Kontrollcenter + avvikelsekontroll av inkommande ordrar",
+     "consequence": "Ett ställe för allt som kräver åtgärd idag; fångar fel i ordrar innan plock.",
+     "impact": "ca 7 utvecklardagar · snabb nytta, bygger på notiser och Fortnox-ordrar"
+    },
+    {
+     "id": "B",
+     "label": "Ordermejl → orderutkast",
+     "consequence": "Störst tidsbesparing för kunder som mejlar order (21 profiler i ringlistan). Kräver orderregistrering (V2) och mejlåtkomst.",
+     "impact": "ca 6 dagar + beslut om mejlkonto och orderskrivning"
+    },
+    {
+     "id": "C",
+     "label": "Orderprognoser → produktionsplanering",
+     "consequence": "Grund för Planning & Purchasing och produktionsmötet.",
+     "impact": "ca 5 dagar för prognosen"
+    }
+   ],
+   "recommended": "A",
+   "recommendation_why": "Lägst insats, ingen ny integration behövs, och det ger nytta varje dag för alla roller.",
+   "blocks": []
+  },
+  {
+   "id": "d-next-module",
+   "priority": "normal",
+   "module": "Framtida moduler",
+   "created": "2026-12-04",
+   "question": "Vilken större modul ska påbörjas efter försäljnings-V1 och ringlistan?",
+   "background": "HACCP-pärmen (2021) har kommit in och analyseras i nästa arbetspass. Planning & Purchasing kräver recept med materiallistor och lager först.",
+   "options": [
+    {
+     "id": "quality",
+     "label": "Quality – digital HACCP från er pärm",
+     "consequence": "Dokumentregister + granskningskö först, sedan planer och kontroller.",
+     "impact": "ca 30–40 dagar, de första 5–8 ger dokumentöversikt"
+    },
+    {
+     "id": "planning",
+     "label": "Planning – prognos och produktionsmöte",
+     "consequence": "Börjar med försäljningsprognos (finns delvis i budgetmotorn).",
+     "impact": "ca 10 dagar till första produktionsförslag (utan MRP)"
+    },
+    {
+     "id": "docs-academy",
+     "label": "Dokument + Academy-grund",
+     "consequence": "Revisionsnytta snabbt.",
+     "impact": "ca 25–30 dagar"
+    }
+   ],
+   "recommended": "quality",
+   "recommendation_why": "Pärmen finns redan – att digitalisera den ger störst kvalitets- och revisionsnytta och dokumentregistret behövs av alla andra moduler.",
    "blocks": []
   }
  ]

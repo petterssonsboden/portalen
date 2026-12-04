@@ -122,3 +122,47 @@ Försäljningsutvecklingen (V1–V4) fortsätter enligt `PROJECT_PLAN.md`. Framt
 - modulen får uppgifter i `devtools/build_status.py`;
 - den gemensamma grunden (audit, personalregister och artikelregister där det behövs) byggs först;
 - status ändras till aktiv i `modules.py` när det första testade momentet finns.
+
+## Effektivisering – analys av de 15 förslagen (2026-12-04)
+| # | Funktion | Finns redan | Plan | Insats | Nytta |
+|---|---|---|---|---|---|
+| 2 | Bevakning av uteblivna beställningar före orderstopp | **Ja** – ringlistans fack "Risk", "Redan beställt" och orderkontrollen per leverans | – | – | Hög |
+| 3 | Leveranskontroll per transportavgång | **Delvis** – nedräkning per orderstopp och leveransform | Utöka med avgångstid när utleveranser registreras | 1 d | Hög |
+| 4 | Semesterersättare, sjukfrånvaro, överlämning | **Delvis** – tillfällig defekteringsansvarig, massändring, överlämning i kön | Frånvarokalender per person | 1–2 d | Medel |
+| 8 | Telefonintegration | **Delvis** – klickbara nummer, kontaktregistrering, samtalstid (uppskattad) | Telefonsystemets API när det är känt | 2 d + leverantör | Medel |
+| 15 | Central notifieringsmotor | **Ja** – notify.py (dedup, ansvarig, prioritet, åtgärd, status) | Fler källor ansluts | – | Hög |
+| 13 | Kontrollcenter | Nej (notiser + arbetsyta finns) | V2 – rollanpassad vy över notiser, risker, uppgifter, möjligheter | 4 d | Hög |
+| 1 | Avvikelsekontroll av ordrar | Nej | V2 – regler i kod: saknad standardartikel, kvantitet/värde utanför normalintervall, möjlig dubblett | 3 d | Hög |
+| 5 | Kampanjbevakning | Nej (kampanjmodul V3) | V2/V3 | 3 d | Medel |
+| 7 | Ordermejl → orderutkast | Nej | V2 efter orderregistrering; kräver mejlkonto + godkännande | 6 d | Mycket hög |
+| 11 | Kundkalender | Delvis (paus per profil) | V2 | 2 d | Medel |
+| 14 | Nyttodashboard | Delvis (undvikna samtal, uppskattad tid på skärmen) | V2 – uppmätt vs uppskattat | 3 d | Medel |
+| 6 | Orderprognoser | Delvis (budgetmotorns prognos per månad) | V4/Planning – per artikel/kund/leveransdag | 5 d | Hög (produktion) |
+| 9 | Reklamationsregister | Nej | Med Quality | 3 d | Medel |
+| 10 | Lönsamhet per kund/leverans | Nej (kräver fraktkostnad och kalkyl) | Med Cost | 4 d | Hög |
+| 12 | Röstanteckningar | Nej | V4 | 3 d | Låg–medel |
+
+**Rekommenderad ordning:** Kontrollcenter + avvikelsekontroll (V2) → ordermejl till orderutkast (efter orderregistrering) → kundkalender → nyttodashboard → prognos/Planning. Beslutet ligger i Min arbetsyta.
+
+**Egna förslag (verksamhetsutveckling):**
+- **"Beställer själv"-läge.** Kunder som nästan alltid har beställt innan vi ringer flyttas till bevakning: de ringas bara om ingen order har kommit en viss tid före orderstopp. Mönstret syns redan i ringlistans förslag. Det frigör tid för aktiv försäljning.
+- **Fast ordermall med godkännande.** För stående beställningar (t.ex. "Lägg in 2004 20 kg varje vecka") skapas ett orderutkast automatiskt, som en människa godkänner med ett klick när orderregistreringen finns.
+- **Orderstoppsmeddelande till kund.** Före helgdagar skickas ett SMS eller mejl med ändrade beställningstider. Det kräver beslut eftersom det är kundkontakt.
+- **Defekteringens kvalitetsmått.** Missade orderstopp och kompletteringsordrar följs upp i stället för antal samtal, så att rätt beteende premieras.
+
+## Planning & Purchasing (2026-12-04)
+Mattias planerar normalt nästa veckas produktion på torsdag eller fredag. Planning ska förbereda det mötet automatiskt och upptäcka materialbrister innan det är för sent att beställa.
+- **Byggs i ordning efter beroenden:**
+  1. Försäljningsprognos. Budgetmotorns prognos byggs ut per artikel och vecka, och bekräftade ordrar skiljs från prognos.
+  2. Recept med materiallistor (BOM) och enheter.
+  3. Leverantörsregister.
+  4. Lager och inleveranser.
+  5. Preliminär produktionsplan.
+  6. MRP.
+  7. Inköpsförslag och inköpskalender.
+  8. Utfall.
+  9. Kapacitet.
+  10. AI-förklaringar.
+- **Deterministisk kod** används för materialåtgång, lagersaldon, enhetsomräkning och inköpsbehov. AI förklarar beräkningarna men hittar aldrig på saldon, priser eller ledtider.
+- **Inga verkliga inköp eller lagertransaktioner** görs utan godkännande. Spärrat eller utgånget material räknas aldrig som tillgängligt.
+- **Fortnox.** Leverantörer och leverantörsfakturor hämtas redan; artikelregistret finns. Inköpsordrar i Fortnox kräver behörighet och beslut.

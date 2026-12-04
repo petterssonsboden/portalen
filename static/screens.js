@@ -49,7 +49,10 @@
         <label class="chk" style="margin:0"><input type="checkbox" data-st="pinned_top" ${st.pinned_top !== false ? "checked" : ""}> Dagens orderingång alltid överst</label>
         <label class="chk" style="margin:0"><input type="checkbox" data-st="animations" ${st.animations !== false ? "checked" : ""}> Animationer och firande</label>
         <label class="chk" style="margin:0"><input type="checkbox" data-st="names" ${st.names ? "checked" : ""}> Visa säljarnas namn och resultat</label>
-        <label style="display:flex;gap:6px;align-items:center">Uppdatera var <input type="number" min="20" max="600" data-st="refresh" value="${st.refresh || 45}" style="width:70px"> s</label></div>
+        <label class="chk" style="margin:0"><input type="checkbox" data-st="sound" ${st.sound ? "checked" : ""}> Ljudsignal när ett orderstopp blir rött (defektering)</label>
+        <label style="display:flex;gap:6px;align-items:center">Uppdatera var <input type="number" min="20" max="600" data-st="refresh" value="${st.refresh || 45}" style="width:70px"> s</label>
+        ${on.defekt ? `<label style="display:flex;gap:6px;align-items:center">Leveransformer (tomt = alla) <input type="text" data-stl="calls_forms" value="${esc((st.calls_forms || []).join(", "))}" placeholder="Mejeri 1, Coop" style="width:220px"></label>` : ""}</div>
+      ${p.id ? `<div class="small muted">Egen adress: <code>${esc(location.origin)}/display</code> (kiosk-PC kopplad till profilen)${on.defekt ? ` · direktvy: <code>${esc(location.origin)}/display/defektering</code>` : ""}</div>` : ""}
       <div class="small muted" style="margin-top:4px">Ordningen = ordningen i listan (kryssade vyer). Individuella säljarresultat på gemensamma skärmar bör bara slås på efter beslut om integritet och arbetsmiljö.</div></div>`;
   }
   $("#scScreens").addEventListener("click", async e => {
@@ -67,6 +70,7 @@
       if (pf) {
         const views = [...pf.querySelectorAll("[data-view]")].filter(x => x.checked).map(x => ({ type: x.dataset.view, seconds: +pf.querySelector(`[data-sec="${x.dataset.view}"]`).value || 25 }));
         const st = {}; pf.querySelectorAll("[data-st]").forEach(x => st[x.dataset.st] = x.type === "checkbox" ? x.checked : +x.value);
+        pf.querySelectorAll("[data-stl]").forEach(x => st[x.dataset.stl] = x.value.split(",").map(s => s.trim()).filter(Boolean));
         const priv = pf.querySelector('[data-k="private"]');
         const body = { name: pf.querySelector('[data-k="name"]').value, views, settings: st, private: priv ? priv.checked : false };
         if (pf.dataset.prof === "new") await api("/api/display/profiles", { method: "POST", body }); else await api("/api/display/profiles/" + pf.dataset.prof, { method: "PUT", body });

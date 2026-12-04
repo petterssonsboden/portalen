@@ -1,5 +1,20 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 4)
+- **Rättning:** appen startade inte på en databas utan återkopplingstabellen – nu skapas den först.
+- **Ringlista & defektering (`/ringlista`, Sälj → Ringlista):**
+  - Import av Excel-ringlistan med kundmatchning. Alla kolumner läses, även färger och överstrykningar, och originalet sparas.
+  - Dagens dynamiska lista, gemensam kö med reservation, kontaktregistrering med kortkommandon och återuppringning.
+  - Orderkontroll mot Fortnox per leverans, uppföljningar till kundansvarig och instruktioner till defekteringen.
+  - Veckoplanering med dra-och-släpp, kundadministration med massändring och historik, förbättringsförslag och statistik.
+- **Leveransplanering:**
+  - Leveransformer och terminaler, veckomatris med stopptider (sex typer, dagsförskjutning, extra stopp) och kundundantag.
+  - Beräkning av nästa leverans, orderstopp och ring-senast.
+  - Leveranskalender med helgdagar och avvikelser som godkänns innan de börjar gälla.
+- **Skärm Defektering & orderstopp** (`/display/defektering`, profilen "Orderkontoret – defektering"): nedräkning per orderstopp, progress, orderingång, meddelanden, svar vid första försöket och undvikna samtal. Ljud är avstängt som standard.
+- Nya behörigheter: `calls` och `calls_admin`.
+- Plan: 15 effektiviseringsfunktioner analyserade (VISION.md), Planning & Purchasing och Quality i modulregistret.
+
 ## 2026-12-04 (V1, del 3)
 - **Min arbetsyta `/admin/my-workspace`** – din startsida under utvecklingen (kan väljas bort): nyckeltal, Sedan sist, testlista med instruktioner och resultatknappar (+ kommentar och skärmbild), beslutskort med alternativ/rekommendation/konsekvenser, utvecklingskontor (beställ, fel, förändring, ny testomgång, fråga; prioritetsordning; AI-kravförslag), moduler med progress, tidslinje, verklig utvecklingsstatus.
 - **Inkorg till Claude:** allt du skriver i arbetsytan skrivs till `claude-inbox.md` i appens mapp.

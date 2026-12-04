@@ -1,31 +1,30 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 01:40 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 02:04 (genererad av devtools/build_status.py)
 
 - **Implementerat:** 45 % (viktat efter arbetsinsats)
-- **Färdigtestat:** 40 %
+- **Färdigtestat:** 39 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 131 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 170 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
-| Ej påbörjad | 42 |
-| Pågående | 3 |
-| Implementerad | 4 |
+| Ej påbörjad | 52 |
+| Pågående | 5 |
+| Implementerad | 8 |
 | Under testning | 3 |
-| Färdigtestad | 55 |
+| Färdigtestad | 68 |
 | Blockerad | 1 |
 | Kräver godkännande | 3 |
 
 ## Just nu
-- Min arbetsyta, beslutskö, testlista, utvecklingskontor och moduladministration är klara för test.
+- Ringlista, leveransplanering och defekteringsskärm klara för test.
 
 ## Nästa steg
-- V1 driftförberedelser: miljöinställning dev/prod med Fortnox-skrivspärr, nattlig backup + återställning, autostart, loggfil
-- Visa fakturerad försäljning (separat från orderingång) i ledningsvyn och på skärmarna
-- Samla alla automatiska tester i en körning (devtools/tests) så varje arbetspass kan köra allt
-- Gemensam ändringslogg (audit) – grund för kvalitet, recept och utbildning
-- V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan
+- Analysera HACCP-pärmen 2021 (dokumentinventering + granskningspunkter i beslutskön)
+- Ringlista: AI-sammanfattning inför samtal, stopptider-guide, test mot verkliga data när du importerat
+- V1 driftförberedelser: dev/prod-läge med Fortnox-skrivspärr, nattlig backup, autostart, loggfil
+- Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)
 
 ## Problem / hinder
 - Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan
@@ -175,6 +174,41 @@ Senast uppdaterad: 2026-12-04 01:40 (genererad av devtools/build_status.py)
 - [x] Rullande prognos 12 mån mot beslutad budget — *Färdigtestad*
 - [ ] Total tillväxtpotential — *Ej påbörjad*
 
+## Ringlista, defektering och leveransplanering – 94 % implementerat, 82 % testat
+
+- [x] Import av Excel-ringlistan (alla kolumner, färger, överstrykningar, original sparas) + kundmatchning med manuellt val — *Färdigtestad*
+- [x] Separata roller: kundansvarig, ordinarie/tillfällig defekteringsansvarig, utförare, registrerare — *Färdigtestad*
+- [x] Kundadministration: lägg till från Fortnox, ändra allt, kopiera upplägg, pausa, massändring, ta bort ur listan, historik — *Färdigtestad*
+- [x] Dynamisk daglig lista med fack, prioritet med förklaring, gemensam kö, reservation, ta nästa, överlämning — *Färdigtestad*
+- [x] Kontaktregistrering, återuppringning med snabbval och varning mot orderstopp, kortkommandon — *Färdigtestad*
+- [x] Orderkontroll mot Fortnox per leverans (flera ordrar, makulerade, osäkert datum markeras) + normalt mönster — *Färdigtestad*
+- [x] Uppföljningar till kundansvarig (notis) och instruktioner till defekteringen — *Färdigtestad*
+- [ ] Ringtidsanalys med underlag och tillförlitlighet (förslag godkänns) — *Implementerad* (behöver verkliga kontakter att analysera)
+- [ ] Max 3 förslag i samtalet från säljanalysen + AI-sammanfattning inför samtal — *Pågående* (förslag klara; AI-sammanfattning återstår)
+- [ ] Veckooptimering: arbetsbelastning, beställer-själv, metod, ordermallskandidater — *Implementerad*
+- [x] Register över leveransformer och terminaler (inget hårdkodat) — *Färdigtestad*
+- [x] Veckomatris med stopptider per leveransform, utleveransdag och typ + extra stopp — *Färdigtestad*
+- [x] Kundspecifika leveransprofiler med undantag och källa per tid — *Färdigtestad*
+- [x] Beräkning av nästa leverans, orderstopp, ring-senast och risk (kod, inte AI) — *Färdigtestad*
+- [x] Leveranskalender: helgdagar, stängt, flyttad/extra utleverans – godkänns innan den gäller — *Färdigtestad*
+- [x] Skärm Defektering & orderstopp med nedräkning, meddelanden, ljud (av som standard) — *Färdigtestad*
+
+## Effektivisering (förslag 2026-12-04) – 6 % implementerat, 0 % testat
+
+- [ ] Kontrollcenter – samlade händelser per roll (bygger på notiscentret) — *Ej påbörjad*
+- [ ] Bevakning av uteblivna beställningar före orderstopp — *Implementerad* (finns i ringlistan (risk/redan beställt))
+- [ ] Avvikelsekontroll av inkommande ordrar — *Ej påbörjad*
+- [ ] Semesterersättare och överlämning — *Implementerad* (tillfällig ansvarig + massändring i ringlistan)
+- [ ] Kampanjbevakning → uppgifter till kundansvarig — *Ej påbörjad*
+- [ ] Orderprognoser per artikel/kund/leveransdag — *Ej påbörjad*
+- [ ] Ordermejl → orderutkast med godkännande — *Ej påbörjad*
+- [ ] Telefonintegration (klickbara nummer klara) — *Pågående*
+- [ ] Reklamationsregister — *Ej påbörjad*
+- [ ] Lönsamhet per kund och leverans — *Ej påbörjad*
+- [ ] Kundkalender (semestrar, stängt) — *Ej påbörjad*
+- [ ] Röstanteckningar → strukturerade anteckningar — *Ej påbörjad*
+- [ ] Nyttodashboard (uppmätt vs uppskattat) — *Ej påbörjad*
+
 ## Plattform och utvecklingskontor – 83 % implementerat, 83 % testat
 
 - [x] Moduladministration med serverspärr (modules.py) + framtida moduler i registret — *Färdigtestad*
@@ -246,7 +280,7 @@ Senast uppdaterad: 2026-12-04 01:40 (genererad av devtools/build_status.py)
 | Petterssons Product (PIM) – Artikel- och produktinformation | Framtida | ca 20–30 dagar + Validoo-integration 5–10 |
 | Petterssons Quality – Kvalitet, HACCP och egenkontroll | Framtida | ca 30–40 dagar |
 | Petterssons Compliance – Lagstiftning och myndighetskrav | Framtida | regelmotor ca 25–35 dagar + regelinmatning (kvalitetsansvarig) |
-| Petterssons Production – Produktionsplanering | Framtida | ca 30–45 dagar |
+| Petterssons Planning – Prognos, produktionsplanering och MRP | Framtida | ca 30–45 dagar |
 | Petterssons Purchasing – Inköp och leverantörer | Framtida | ca 15–25 dagar |
 | Petterssons Traceability – Spårbarhet och återkallelse | Framtida | ca 15–20 dagar (när batch finns i lager och produktion) |
 | Petterssons Maintenance – Maskiner och underhåll | Framtida | ca 10–15 dagar |

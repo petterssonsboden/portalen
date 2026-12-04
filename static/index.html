@@ -595,6 +595,7 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
         <button data-view="ingredients" data-mod="rec" data-perm="rec_ingredients">Ingredienser</button>
         <button data-view="ingmissing" data-mod="rec" data-perm="rec_ingredients">Att komplettera<span class="tabbadge hidden" id="imBadge" style="background:#e8a33d"></span></button>
         <button data-view="today" data-mod="sale" data-perm="sale">Idag</button>
+        <button data-view="calls" data-mod="sale" data-perm="calls calls_admin sale">Ringlista</button>
         <button data-view="insights" data-mod="sale" data-perm="sale">Säljinsikter</button>
         <button data-view="customers" data-mod="sale" data-perm="sale">Kunder</button>
         <button data-view="sellers" data-mod="sale" data-perm="sale">Säljare</button>
@@ -730,6 +731,8 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
       <div class="sectionhead"><div class="grow"><h2 class="title">Skärmar & mål</h2><div class="subtitle" style="margin:0">Informationsskärmar på kontoret och budget som skärmarna mäter mot.</div></div></div>
       <div class="ingrid" style="grid-template-columns:repeat(auto-fit,minmax(560px,1fr))"><div id="scScreens"></div><div id="scBudget"></div></div>
     </div>
+    <!-- SÄLJ: ringlista och defektering (egen sida i displaydesignen) -->
+    <div id="view-calls" class="hidden"><iframe id="callsFrame" title="Ringlista" style="width:100%;height:calc(100vh - 120px);border:0;border-radius:12px;background:#101722"></iframe></div>
     <!-- SÄLJ: kunder och kundfördelning -->
     <div id="view-customers" class="hidden">
       <div class="sectionhead">
@@ -1629,7 +1632,7 @@ function showView(v, force) {
   if (prev === "prices" && v !== "prices" && pDirty() && !confirm("Du har osparade prisändringar. Lämna ändå?")) { state.view = prev; return; }
   if (prev === "prices" && v !== "prices") P.edits = {};
   $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
-  ["stock", "prices", "report", "log", "users", "cats", "recipes", "ingredients", "ingmissing", "fortnox", "offers", "insights", "sellers", "discounts", "customers", "screens", "today"].forEach(x => $("#view-" + x).classList.toggle("hidden", x !== v));
+  ["stock", "prices", "report", "log", "users", "cats", "recipes", "ingredients", "ingmissing", "fortnox", "offers", "insights", "sellers", "discounts", "customers", "screens", "today", "calls"].forEach(x => $("#view-" + x).classList.toggle("hidden", x !== v));
   const tab = $(`#tabs button[data-view="${v}"]`);
   if (tab && !tab.dataset.mod.split(" ").includes(state.module)) { state.module = tab.dataset.mod.split(" ")[0]; syncModule(); }
   window.scrollTo(0, 0);
@@ -1645,6 +1648,7 @@ function showView(v, force) {
   if (v === "customers") window.openCustomers();
   if (v === "screens") window.openScreens();
   if (v === "today") window.openToday();
+  if (v === "calls") { const f = $("#callsFrame"); if (!f.src) f.src = "/ringlista"; }
   if (v === "log") loadLog(true);
   if (v === "users") loadUsers();
   if (v === "cats") loadCats().then(renderCatTable);

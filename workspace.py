@@ -41,6 +41,8 @@ def init(server_module, c):
     global srv
     srv = server_module
     c.executescript(SCHEMA)
+    import devcenter
+    c.executescript(devcenter.SCHEMA)  # återkopplingstabellen måste finnas innan kolumner läggs till (ny databas)
     cols = {r[1] for r in c.execute("PRAGMA table_info(dev_feedback)")}
     for col, typ in (("image", "TEXT"), ("stage", "TEXT")):  # tillägg utan att röra befintliga rader
         if col not in cols:

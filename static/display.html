@@ -103,13 +103,13 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 </div>
 <script>
 (() => {
-  const qs = new URLSearchParams(location.search), PREVIEW = qs.get("preview"), FIXED = (location.pathname.split("/")[2] || "").trim();
+  const qs = new URLSearchParams(location.search), PREVIEW = qs.get("preview"), FIXED = ({ defektering: "defekt" }[(location.pathname.split("/")[2] || "").trim()] || (location.pathname.split("/")[2] || "").trim());
   const nf = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 1 });
   const kr = v => nf.format(Math.round(v || 0)) + " kr";
   const mkr = v => (v >= 1e6 ? nf1.format(v / 1e6) + " Mkr" : kr(v));
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const $ = s => document.querySelector(s);
-  const NAMES = { sales: "Försäljning live", team: "Säljteamet", growth: "Tillväxt", records: "Rekord & milstolpar", products: "Produkter", management: "Ledning" };
+  const NAMES = { sales: "Försäljning live", team: "Säljteamet", growth: "Tillväxt", records: "Rekord & milstolpar", products: "Produkter", management: "Ledning", defekt: "Defektering & orderstopp" };
   const S = { d: null, ok: null, fail: 0, idx: 0, views: [], timer: null, seen: new Set(), shown: {} };
   try { JSON.parse(localStorage.getItem("disp_seen") || "[]").forEach(k => S.seen.add(k)); } catch (e) {}
   if (PREVIEW) { document.body.classList.add("preview"); const p = document.createElement("div"); p.className = "prev"; p.textContent = "FÖRHANDSGRANSKNING"; document.body.appendChild(p); }
@@ -212,7 +212,32 @@ svg{display:block;width:100%;height:100%;overflow:visible}
   }
   const dl = s => { const d = new Date(s); return d.getDate() + "/" + (d.getMonth() + 1); };
 
+  let lastRed = 0;
+  const beep = () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 660; g.gain.value = .08; o.connect(g); g.connect(a.destination); o.start(); setTimeout(() => { o.stop(); a.close(); }, 350); } catch (e) {} };
+  const mm = m => m == null ? "–" : m < 0 ? "Passerat" : m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
   const R = {
+    defekt(el, d) {
+      el.className = el.className.replace(/ g\d/g, "") + " g4"; el.style.gridTemplateRows = "1fr 1.3fr 1.2fr";
+      if (d.error) { el.innerHTML = `<div class="card span4"><div class="lbl">Defektering</div><div class="sub">${esc(d.error)}</div></div>`; return; }
+      const col = { green: "#55DC96", yellow: "#F5B85A", red: "#FF7A7A", closed: "#5b6b80", blue: "#5E9FE8" };
+      const reds = d.countdown.filter(g => g.status === "red").length;
+      if (d.sound && reds > lastRed) beep(); lastRed = reds;
+      const card = (l, v, s, f = "st", cls = "") => `<div class="card"><div class="lbl">${l}</div><div class="big ${cls}">${N(v, f)}</div><div class="sub">${s}</div></div>`;
+      const cmp = (a, b, unit = "") => a == null ? "Ingen data än" : b == null ? "&nbsp;" : `<span class="${a >= b ? "pos" : "neg"}">${a >= b ? "▲" : "▼"}</span> förra veckan ${b}${unit}`;
+      el.innerHTML = `<div class="card span3" style="justify-content:center"><div class="row"><div class="lbl">Dagens defektering</div><div class="sub">${d.done} av ${d.planned} kunder klara · ${d.remaining} kvar</div></div>
+          <div class="row" style="align-items:center;gap:calc(var(--u)*1.5)"><span class="big" style="font-size:calc(var(--u)*3.4)">${N(d.progress, "pct")}</span><div class="bar" style="flex:1;height:calc(var(--u)*1.4)"><i style="width:0" data-w="${d.progress}"></i></div></div>
+          <div class="sub">${d.ordered} har redan beställt · ${d.callbacks} väntar på återuppringning · <span class="${d.risk ? "neg" : ""}">${d.risk} riskerar att missa orderstopp</span></div></div>
+        <div class="card" style="justify-content:center"><div class="lbl">Orderingång idag</div><div class="big">${N(d.orders_today.value)}</div><div class="sub">${d.orders_today.orders} ordrar${d.orders_today.kg_coverage >= 50 ? ` · ${nf.format(d.orders_today.kg)} kg${d.orders_today.kg_coverage < 95 ? ` (vikt för ${d.orders_today.kg_coverage} %)` : ""}` : ""}</div></div>
+        <div class="card span4" style="min-height:0;overflow:hidden"><div class="lbl">Orderstopp idag</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--u)*22),1fr));gap:calc(var(--u)*1);margin-top:calc(var(--u)*.8)">
+          ${d.countdown.map(g => `<div style="background:#0f1723;border-radius:calc(var(--u)*.8);padding:calc(var(--u)*1);border-top:calc(var(--u)*.4) solid ${col[g.status]}">
+            <div class="row"><b style="font-size:calc(var(--u)*1.6)">${esc(g.form)}</b><span class="sub">${esc(g.time)}</span></div>
+            <div style="font-size:calc(var(--u)*3);font-weight:800;color:${g.status === "closed" ? "#A6B5C8" : col[g.status]}">${mm(g.remaining_min)}</div>
+            <div class="bar thin" style="margin:calc(var(--u)*.5) 0"><i style="width:0;background:${col[g.status]}" data-w="${g.progress}"></i></div>
+            <div class="sub">${g.done + g.ordered}/${g.customers} klara · ${g.remaining} kvar${g.callbacks ? ` · ${g.callbacks} återuppr.` : ""}</div></div>`).join("") || `<div class="sub">Inga orderstopp med registrerade tider idag.</div>`}</div></div>
+        <div class="card span2"><div class="lbl">Just nu</div>${d.messages.map(m => `<div style="font-size:calc(var(--u)*1.45);margin-top:calc(var(--u)*.5)"><span style="color:${col[m.level]}">●</span> ${esc(m.text)}</div>`).join("") || `<div class="sub" style="margin-top:calc(var(--u)*.6)">Inga meddelanden.</div>`}</div>
+        <div class="card"><div class="lbl">Svar första försöket</div><div class="big">${d.first_pct == null ? "–" : N(d.first_pct, "pct")}</div><div class="sub">${cmp(d.first_pct, d.first_pct_prev, " %")}</div></div>
+        <div class="card"><div class="lbl">Undvikna samtal (7 dgr)</div><div class="big">${N(d.avoided, "st")}</div><div class="sub">ca ${d.saved_min_est} min frigjord tid – uppskattning</div><div class="sub">${d.missed_week} missade orderstopp · ${d.placements_week} nya placeringar</div></div>`;
+    },
     sales(el, d) {
       const t = d.today, g = d.goals || {}, wg = g.week, dg = g.today;
       el.className = el.className.replace(/ g\d/g, "") + " g4"; el.style.gridTemplateRows = "1.6fr 1fr .9fr 1fr";

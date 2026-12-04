@@ -1,5 +1,5 @@
 {
- "current": "Min arbetsyta, beslutskö, testlista, utvecklingskontor och moduladministration är klara för test.",
+ "current": "Ringlista, leveransplanering och defekteringsskärm klara för test.",
  "last_done": [
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
@@ -7,11 +7,10 @@
   "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
-  "V1 driftförberedelser: miljöinställning dev/prod med Fortnox-skrivspärr, nattlig backup + återställning, autostart, loggfil",
-  "Visa fakturerad försäljning (separat från orderingång) i ledningsvyn och på skärmarna",
-  "Samla alla automatiska tester i en körning (devtools/tests) så varje arbetspass kan köra allt",
-  "Gemensam ändringslogg (audit) – grund för kvalitet, recept och utbildning",
-  "V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan"
+  "Analysera HACCP-pärmen 2021 (dokumentinventering + granskningspunkter i beslutskön)",
+  "Ringlista: AI-sammanfattning inför samtal, stopptider-guide, test mot verkliga data när du importerat",
+  "V1 driftförberedelser: dev/prod-läge med Fortnox-skrivspärr, nattlig backup, autostart, loggfil",
+  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)"
  ],
  "issues": [
   "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
@@ -103,10 +102,9 @@
   }
  },
  "queue": [
-  "V1 driftförberedelser: miljöinställning dev/prod med Fortnox-skrivspärr, nattlig backup + återställning, autostart, loggfil",
-  "Visa fakturerad försäljning (separat från orderingång) i ledningsvyn och på skärmarna",
-  "Samla alla automatiska tester i en körning (devtools/tests) så varje arbetspass kan köra allt",
-  "Gemensam ändringslogg (audit) – grund för kvalitet, recept och utbildning",
-  "V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan"
+  "Analysera HACCP-pärmen 2021 (dokumentinventering + granskningspunkter i beslutskön)",
+  "Ringlista: AI-sammanfattning inför samtal, stopptider-guide, test mot verkliga data när du importerat",
+  "V1 driftförberedelser: dev/prod-läge med Fortnox-skrivspärr, nattlig backup, autostart, loggfil",
+  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)"
  ]
 }

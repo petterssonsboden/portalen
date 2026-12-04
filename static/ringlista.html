@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ringlista – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+body.ps{font-size:13.5px}.ps-wrap{max-width:1600px;padding:14px 18px 50px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;position:sticky;top:0;background:var(--ps-bg);z-index:10;padding:6px 0}
+.tabs button{background:var(--ps-card);border:0;color:var(--ps-sec);border-radius:99px;padding:7px 13px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.tabs button.on{background:var(--ps-neu);color:#fff}.tabs button b{margin-left:5px;color:#fff}
+.hidden{display:none!important}
+.cd{display:flex;gap:10px;overflow-x:auto;margin-bottom:12px}
+.cdc{min-width:210px;background:var(--ps-card);border-radius:12px;padding:10px 12px;border-top:4px solid var(--ps-pos);cursor:pointer}
+.cdc.yellow{border-top-color:var(--ps-warn)}.cdc.red{border-top-color:var(--ps-neg)}.cdc.closed{border-top-color:#5b6b80;opacity:.75}
+.cdc .t{font-size:22px;font-weight:800}.cdc .s{font-size:12px;color:var(--ps-sec)}
+.day{display:grid;grid-template-columns:minmax(330px,430px) 1fr;gap:14px}@media(max-width:1000px){.day{grid-template-columns:1fr}}
+.list{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 230px);overflow:auto;padding-right:4px}
+.bk{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ps-sec);font-weight:700;margin:10px 2px 2px}
+.it{background:var(--ps-card);border-radius:10px;padding:8px 10px;cursor:pointer;border-left:4px solid var(--ps-track)}
+.it:hover{background:var(--ps-card2)}.it.sel{outline:2px solid var(--ps-neu)}
+.it.risk{border-left-color:var(--ps-neg)}.it.now{border-left-color:var(--ps-pos)}.it.callback,.it.later{border-left-color:var(--ps-neu)}.it.ordered,.it.done{border-left-color:#5b6b80;opacity:.75}.it.waiting,.it.sms,.it.email{border-left-color:var(--ps-warn)}
+.it .n{font-weight:700}.it .m{font-size:12px;color:var(--ps-sec)}.it .sc{float:right;font-weight:800;font-size:12px;color:var(--ps-sec)}
+.panel{background:var(--ps-card);border-radius:14px;padding:14px 16px;min-height:300px}
+.panel h2{margin:0 0 4px;font-size:20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+.k{font-size:11px;color:var(--ps-sec);text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin-top:8px}
+.qb{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.qb .ps-btn{font-size:13px}.qb kbd{font-size:10px;opacity:.7;margin-left:4px;border:1px solid var(--ps-line);border-radius:4px;padding:0 4px}
+a.tel{font-size:18px;font-weight:700;color:var(--ps-pos);text-decoration:none;margin-right:12px;white-space:nowrap}
+.box{background:#0f1723;border:1px solid var(--ps-line);border-radius:10px;padding:8px 10px;margin-top:6px}
+.box.warn{border-color:rgba(245,184,90,.5)}.box.good{border-color:rgba(85,220,150,.5)}.box.bad{border-color:rgba(255,122,122,.5)}
+table.t{width:100%;border-collapse:collapse}table.t th,table.t td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--ps-line);vertical-align:top}
+table.t th{font-size:11.5px;color:var(--ps-sec);text-transform:uppercase;position:sticky;top:0;background:var(--ps-bg)}
+table.t tr:hover td{background:#16202e}
+.week{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.col{background:var(--ps-card);border-radius:12px;padding:8px;min-height:300px}.col h3{margin:2px 4px 8px;font-size:14px;display:flex;justify-content:space-between}
+.col.drop{outline:2px dashed var(--ps-neu)}
+.wc{background:#0f1723;border:1px solid var(--ps-line);border-radius:8px;padding:5px 7px;margin-bottom:5px;font-size:12px;cursor:grab}
+.wc .o{float:right;color:var(--ps-sec)}
+.mx td,.mx th{text-align:center}.mx input{width:64px;text-align:center}.mx select{width:118px}
+input.ps-in,select.ps-in,textarea.ps-in{padding:6px 8px}
+.fl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.ps-dlg.dlg{width:min(1000px,96vw);max-width:96vw}.dlg textarea,.dlg input.ps-in,.dlg select.ps-in{box-sizing:border-box;max-width:100%}.dlg .b{max-height:72vh;overflow:auto}
+.fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 12px}@media(max-width:800px){.fgrid{grid-template-columns:1fr}}.fgrid .full{grid-column:1/-1}
+.fgrid label{font-size:12px;color:var(--ps-sec);display:block}
+.days{display:flex;gap:4px}.days label{display:flex;align-items:center;gap:3px;background:#0f1723;border:1px solid var(--ps-line);border-radius:6px;padding:3px 6px;color:#fff}
+.pill2{font-size:11px;border-radius:6px;padding:1px 6px;background:#0f1723;border:1px solid var(--ps-line);color:var(--ps-sec);margin-right:4px}
+.bars .r{display:grid;grid-template-columns:80px 1fr 60px;gap:8px;align-items:center;margin:4px 0;font-size:12px}
+.stat{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head" style="margin-bottom:8px"><img src="/brand/petterssons-white-192.png" alt="" style="height:36px"><div><h1 style="font-size:20px">Ringlista & defektering</h1><div class="s" id="sub">Laddar…</div></div>
+    <div class="ps-grow"></div><span class="ps-sub" id="sync"></span><a class="ps-btn sm" href="/?app=1" target="_top" id="back">← Till appen</a></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="v-idag"></div><div id="v-vecka" class="hidden"></div><div id="v-kunder" class="hidden"></div><div id="v-leverans" class="hidden"></div>
+  <div id="v-kalender" class="hidden"></div><div id="v-import" class="hidden"></div><div id="v-uppfoljning" class="hidden"></div><div id="v-forslag" class="hidden"></div><div id="v-statistik" class="hidden"></div>
+</div>
+<dialog class="ps-dlg dlg" id="pd"><form method="dialog" id="pdf"><div class="h"><b id="pdt">Kundprofil</b></div><div class="b" id="pdb"></div>
+  <div class="f"><button class="ps-btn" value="cancel">Stäng</button><button class="ps-btn" id="pdCopy" type="button">Kopiera upplägg</button><button class="ps-btn primary" id="pdSave" type="button">Spara</button></div></form></dialog>
+<dialog class="ps-dlg" id="cbd"><form method="dialog"><div class="h"><b>Ring tillbaka</b></div><div class="b"><div class="qb" id="cbq"></div><input class="ps-in" type="datetime-local" id="cbt"><div class="ps-warn" id="cbw" style="margin-top:8px"></div></div>
+  <div class="f"><button class="ps-btn" value="cancel">Avbryt</button><button class="ps-btn primary" id="cbs" type="button">Spara</button></div></form></dialog>
+<dialog class="ps-dlg" id="tkd"><form method="dialog"><div class="h"><b id="tkt">Uppföljning till kundansvarig säljare</b></div><div class="b"><select class="ps-in" id="tkk"></select><textarea class="ps-in" id="tkx" rows="4" style="width:100%;margin-top:8px" placeholder="Vad gäller det?"></textarea>
+  <input class="ps-in hidden" type="date" id="tku" title="Gäller till"></div><div class="f"><button class="ps-btn" value="cancel">Avbryt</button><button class="ps-btn primary" id="tks" type="button">Skicka</button></div></form></dialog>
+<div class="ps-toast" id="toast"></div>
+<script>
+(() => {
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 3000); };
+const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "X-Requested-With": "lagerapp", "Content-Type": "application/json" }, body: o.body ? JSON.stringify(o.body) : undefined });
+  const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Logga in"); } if (!r.ok) throw new Error(d.error || r.status); return d; };
+const WD = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag"], WDS = ["Mån", "Tis", "Ons", "Tor", "Fre"];
+const BK = { risk: "⚠ Risk att missa orderstopp", now: "Ring nu", callback: "Återuppringning", later: "Ring senare", sms: "Kontakta via SMS", email: "Kontakta via e-post", waiting: "Väntar på beställning (kunden beställer själv)", ordered: "Kunden har redan beställt", internal: "Interna uppgifter", done: "Färdigbehandlade" };
+const fmtMin = m => m == null ? "–" : m < 0 ? `passerat ${Math.abs(m)} min` : m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+const kr = v => v == null ? "–" : Math.round(v).toLocaleString("sv-SE") + " kr";
+const days = a => (a || []).map(d => WDS[d - 1]).join(" ") || "–";
+if (window.top !== window) $("#back").classList.add("hidden");
+let T = "idag", D = null, sel = null, scope = localStorage.getItem("rl_scope") || "mine", P = null, F = null;
+const TABS = [["idag", "Idag"], ["vecka", "Veckoplanering"], ["kunder", "Kundadministration"], ["leverans", "Leveransformer & orderstopp"], ["kalender", "Leveranskalender"], ["import", "Import"], ["uppfoljning", "Uppföljningar"], ["forslag", "Förbättringsförslag"], ["statistik", "Statistik"]];
+function tabs() { $("#tabs").innerHTML = TABS.map(([k, n]) => `<button type="button" class="${T === k ? "on" : ""}" data-tab="${k}">${n}${k === "idag" && D ? `<b>${D.items.filter(x => !["done", "ordered", "internal"].includes(x.bucket)).length}</b>` : ""}</button>`).join(""); }
+async function show(t) { T = t; if (t !== "idag") $("#sub").textContent = (TABS.find(x => x[0] === t) || [])[1] || ""; location.hash = t; $$("[id^=v-]").forEach(e => e.classList.toggle("hidden", e.id !== "v-" + t)); tabs(); try { await ({ idag: loadDay, vecka: loadWeek, kunder: loadCust, leverans: loadForms, kalender: loadCal, import: showImport, uppfoljning: loadTasks, forslag: loadSug, statistik: loadStats })[t](); } catch (e) { toast(e.message); } }
+
+// ============ IDAG
+async function loadDay(keep) {
+  D = await api("/api/ringlista/idag?scope=" + scope);
+  $("#sub").textContent = `${new Date().toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" })} · ${D.items.length} kunder i ${scope === "mine" ? "din lista (inkl. gemensam kö)" : "hela teamets lista"} · säkerhetsmarginal ${D.margin} min`;
+  const age = D.last_sync ? Math.round((Date.now() - new Date(D.last_sync.replace(" ", "T"))) / 60000) : null;
+  $("#sync").innerHTML = D.last_sync ? `Fortnox hämtat ${esc(D.last_sync.slice(11, 16))}${age > 30 ? ` <span class="ps-neg">– ${age} min gammalt</span>` : ""}` : `<span class="ps-warn">Fortnox ej hämtat</span>`;
+  tabs();
+  const by = {}; D.items.forEach(x => (by[x.bucket] = by[x.bucket] || []).push(x));
+  $("#v-idag").innerHTML = `<div class="cd">${D.countdown.map(g => `<div class="cdc ${g.status}" data-form="${esc(g.form)}"><div class="s">${esc(g.form)} · stopp ${esc(g.time)}</div><div class="t">${g.status === "closed" ? "Passerat" : fmtMin(g.remaining_min)}</div>
+      <div class="ps-bar" style="margin:6px 0"><i style="width:${g.progress}%"></i></div><div class="s">${g.done + g.ordered}/${g.customers} klara · ${g.remaining} kvar${g.callbacks ? ` · ${g.callbacks} återuppr.` : ""}${g.ordered ? ` · ${g.ordered} redan beställt` : ""}</div>
+      ${g.status === "red" && g.remaining ? `<div class="s ps-neg">Beräknat ${g.work_min} min arbete kvar</div>` : ""}</div>`).join("") || `<div class="ps-sub">Inga orderstopp idag med registrerade stopptider. Fyll i dem under <a href="#leverans" data-tab="leverans">Leveransformer & orderstopp</a>.</div>`}</div>
+    <div class="fl"><div class="ps-chips"><button type="button" class="ps-chip ${scope === "mine" ? "on" : ""}" data-scope="mine">Min lista + gemensam kö</button><button type="button" class="ps-chip ${scope === "all" ? "on" : ""}" data-scope="all">Hela teamet</button></div>
+      <button type="button" class="ps-btn primary" id="next">▶ Ta nästa kund <kbd>N</kbd></button><span class="ps-sub">Kortkommandon: N nästa · O order · X ingen order · I inget svar · R ring tillbaka · B redan beställt · F färdig · U uppföljning</span></div>
+    <div class="day"><div class="list" id="lst">${Object.keys(BK).filter(k => by[k]).map(k => `<div class="bk">${BK[k]} (${by[k].length})</div>` + by[k].map(it).join("")).join("") || `<div class="ps-empty">Inga kunder idag.</div>`}</div><div class="panel" id="pnl"></div></div>`;
+  if (keep && sel) { const x = D.items.find(i => i.id === sel.id); if (x) return panel(x); }
+  panel(null);
+}
+const it = x => `<div class="it ${x.bucket} ${sel && sel.id === x.id ? "sel" : ""}" data-it="${x.id}"><span class="sc" title="Prioritet">${x.bucket === "done" ? "✓" : x.score}</span><div class="n">${esc(x.customer)}${x.label ? ` <span class="pill2">${esc(x.label)}</span>` : ""}</div>
+  <div class="m">${x.call_time ? "⏰ " + esc(x.call_time) + " · " : ""}${x.plan.deadline ? "stopp " + esc(x.plan.deadline.slice(11, 16)) + " · " : ""}${esc(x.form || "")}${x.claimed_by && x.claimed_by !== D.me ? ` · <span class="ps-warn">🔒 ${esc(x.claimed_name)}</span>` : ""}${x.owner ? ` · ${esc(x.owner)}` : ""}</div>
+  <div class="m">${esc((x.reasons || []).slice(0, 2).join(" · "))}</div></div>`;
+function panel(x) {
+  sel = x; $$(".it").forEach(e => e.classList.toggle("sel", x && +e.dataset.it === x.id));
+  if (!x) { $("#pnl").innerHTML = `<div class="ps-empty" style="padding-top:60px">Välj en kund i listan eller tryck <b>Ta nästa kund</b>.</div>`; return; }
+  const o = x.orders || {}, pl = x.plan || {};
+  $("#pnl").innerHTML = `<div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2>${esc(x.customer)}</h2>${x.label ? `<span class="ps-pill blue">${esc(x.label)}</span>` : ""}<span class="ps-pill grey">${esc(BK[x.bucket])}</span>
+      ${x.claimed_by ? `<span class="ps-pill ${x.claimed_by === D.me ? "green" : "yellow"}">🔒 ${x.claimed_by === D.me ? "Du hanterar" : esc(x.claimed_name)}</span>` : ""}<span class="ps-grow"></span>
+      ${x.claimed_by === D.me ? `<button type="button" class="ps-btn sm" data-cl="release">Lämna tillbaka till kön</button>` : `<button type="button" class="ps-btn sm" data-cl="claim">Reservera</button>`}
+      <select class="ps-in" id="hand" style="width:auto"><option value="">Överlämna / tilldela…</option>${D.users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}<option value="0">Gemensam kö</option></select>
+      <button type="button" class="ps-btn sm" data-edit="${x.id}">Redigera profil</button></div>
+    <div class="ps-sub">Kundansvarig: <b>${esc(x.account_manager || "–")}</b> · Defektering: <b>${esc(x.owner || "gemensam kö")}${x.temp_owner ? " (tillfällig)" : ""}</b> · ${esc(x.method_sv)}${x.method_fallback ? " → annars telefon" : ""}</div>
+    <div class="qb" style="margin-top:8px">${(x.phones || []).map(p => `<a class="tel" href="tel:${esc(p.number)}" data-call="${x.id}" title="${esc(p.raw)}">📞 ${esc(p.number)}${p.label && p.src !== "E" ? ` <span class="ps-sub" style="font-size:12px">${esc(p.label)}</span>` : ""}</a>`).join("")}
+      ${(x.emails || []).map(e => `<a class="tel" style="font-size:14px" href="mailto:${esc(e)}">✉ ${esc(e)}</a>`).join("")}</div>
+    ${(x.contacts || []).length ? `<div class="ps-sub">Kontakter: ${x.contacts.map(c => esc(c.name) + (c.phone ? ` (<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>)` : "")).join(", ")}</div>` : ""}
+    <div class="qb">${[["order", "✅ Order mottagen", "O"], ["no_order", "Ingen order", "X"], ["no_answer", "Inget svar", "I"], ["callback", "↻ Ring tillbaka", "R"], ["already_ordered", "Redan beställt", "B"], ["done", "Färdig", "F"], ["email_sent", "E-post skickad", ""], ["sms_sent", "SMS skickat", ""], ["other_day", "Annan dag", ""]]
+      .map(([k, n, kb]) => `<button type="button" class="ps-btn ${k === "order" ? "primary" : ""}" data-out="${k}">${n}${kb ? `<kbd>${kb}</kbd>` : ""}</button>`).join("")}<button type="button" class="ps-btn" data-task>→ Uppföljning till säljare <kbd>U</kbd></button></div>
+    <div class="fl"><input class="ps-in" id="ov" placeholder="Ordervärde kr (valfritt)" style="width:170px"><input class="ps-in" id="cp" placeholder="Kontaktperson" style="width:170px"><input class="ps-in" id="nt" placeholder="Anteckning" style="flex:1;min-width:200px"><label class="ps-sub"><input type="checkbox" id="pi"> Produktförslag presenterat</label></div>
+    <div class="grid2"><div>
+      ${(x.seller_instructions || []).length ? `<div class="box warn"><b>Från kundansvarig:</b>${x.seller_instructions.map(s => `<div>• ${esc(s.text)} <span class="ps-sub">(${esc(s.from)})</span></div>`).join("")}</div>` : ""}
+      <div class="k">Prioritet ${x.score} – varför</div><div>${(x.reasons || []).map(r => `<div>• ${esc(r)}</div>`).join("") || "–"}</div>
+      <div class="k">Leverans och orderstopp</div><div class="box ${pl.status === "passed" || pl.status === "urgent" ? "bad" : pl.status === "warn" ? "warn" : ""}">
+        Nästa leverans: <b>${esc(pl.delivery_date || "okänd")}</b>${pl.departure ? ` · utleverans ${esc(pl.departure)}` : ""} · ${esc(pl.form || x.form || "ingen leveransform")}${x.terminal ? ` · terminal ${esc(x.terminal)}` : ""}
+        ${pl.deadline ? `<div>Orderstopp <b>${esc(pl.deadline.slice(5, 16))}</b> (${fmtMin(pl.remaining_min)} kvar) · ring senast ${esc((pl.contact_by || "").slice(11, 16))}</div>` : ""}
+        ${(pl.stops || []).map(s => `<div class="ps-sub" style="font-size:12px">${esc(s.label)}: ${esc((s.at || "").slice(5, 16))} <i>(${esc(s.source)})</i></div>`).join("")}
+        ${pl.special ? `<div class="ps-warn">${esc(pl.special)}</div>` : ""}${(pl.missing || []).length ? `<div class="ps-warn">Saknas: ${pl.missing.map(esc).join(", ")}</div>` : ""}${(pl.warnings || []).map(w => `<div class="ps-warn">⚠ ${esc(w)}</div>`).join("")}</div>
+      <div class="k">Ringtid</div><div>${esc(x.call_time || "–")} ${esc(x.alt_times || "")}${x.avoid ? ` · undvik ${esc(x.avoid)}` : ""}</div>
+      ${x.recurring ? `<div class="k">Återkommande beställning</div><div class="box">${esc(x.recurring)}</div>` : ""}
+      <div class="k">Instruktioner (från ringlistan)</div><div class="box" style="white-space:pre-wrap">${esc(x.instructions || "–")}</div>
+      ${(x.review || []).length ? `<div class="k">Att kontrollera</div>${x.review.map(r => `<div class="ps-sub">• ${esc(r)}</div>`).join("")}` : ""}
+    </div><div>
+      <div class="k">Order i Fortnox för leveransen</div><div class="box ${o.status === "ordered" ? "good" : o.status === "uncertain" ? "warn" : ""}"><b>${esc(o.status_sv || "–")}</b>
+        ${(o.for_delivery || []).map(r => `<div>Order ${esc(r.doc)} · ${esc(r.order_date)} · lev ${esc(r.delivery_date)} · ${kr(r.total)}${r.our_ref ? ` · reg. av ${esc(r.our_ref)}` : ""}</div>`).join("")}
+        ${(o.uncertain || []).map(r => `<div class="ps-warn">Order ${esc(r.doc)} ${esc(r.order_date)} saknar leveransdatum – kontrollera</div>`).join("")}
+        ${(o.cancelled || []).length ? `<div class="ps-sub">${o.cancelled.length} makulerad(e) order för leveransen</div>` : ""}
+        ${o.status === "ordered" ? `<div class="ps-sub" style="margin-top:4px">Finns det inget mer att ta upp? Tryck Färdig – inget samtal behövs.</div>` : ""}</div>
+      <div class="k">Normalt mönster</div><div>${o.last ? `Senaste order ${esc(o.last.order_date)} (${kr(o.last.total)}) · ${o.days_since} dagar sedan` : "Ingen order senaste 180 dagarna"}${o.interval ? ` · beställer var ${o.interval}:e dag` : ""}${o.median_value ? ` · normalt ${kr(o.median_value)}` : ""}${o.overdue ? ` <span class="ps-warn">· avviker</span>` : ""}</div>
+      <div class="k">Förslag i samtalet (max 3)</div>${((x.offers || {}).offer || []).map(f => `<div class="box"><b>${esc(f.type)} ${esc(f.name)}</b> <span class="ps-sub">(${esc(f.article)})</span><div class="ps-sub" style="font-size:12px">Underlag: ${esc(f.arg)}</div></div>`).join("") || `<div class="ps-sub">Inga förslag just nu.</div>`}
+      ${((x.offers || {}).signals || []).length ? `<div class="ps-sub" style="font-size:12px;margin-top:4px">${x.offers.signals.map(esc).join("<br>")}</div>` : ""}
+    </div></div>`;
+  $("#hand").onchange = async e => { const v = e.target.value; if (v === "") return; await api(`/api/ringlista/${x.id}/reservera`, { method: "POST", body: { action: "assign", dkey: x.dkey, to_user: +v || null } }); toast("Överlämnad"); loadDay(true); };
+  if (!x.claimed_by) api(`/api/ringlista/${x.id}/reservera`, { method: "POST", body: { action: "claim", dkey: x.dkey } }).then(() => { x.claimed_by = D.me; }).catch(e => toast(e.message));
+}
+let callStart = null;
+async function reg(out, extra = {}) {
+  const x = sel; if (!x) return;
+  const body = { outcome: out, dkey: x.dkey, order_value: $("#ov").value.replace(/\s/g, "").replace(",", "."), contact_person: $("#cp").value, note: $("#nt").value, pitched: $("#pi").checked,
+    duration_s: callStart ? Math.round((Date.now() - callStart) / 1000) : undefined, ...extra };
+  const r = await api(`/api/ringlista/${x.id}/kontakt`, { method: "POST", body }); callStart = null;
+  toast(`${D.outcomes[out]} – sparat`); (r.warnings || []).forEach(w => toast(w));
+  const idx = D.items.findIndex(i => i.id === x.id);
+  await loadDay(false);
+  const nxt = D.items.find(i => ["risk", "now"].includes(i.bucket) && (!i.claimed_by || i.claimed_by === D.me) && i.id !== x.id && !i.internal);
+  if (nxt && ["order", "no_order", "already_ordered", "done", "no_answer", "callback"].includes(out)) panel(nxt);
+}
+function cbDialog(out) {
+  $("#cbq").innerHTML = [["15", "Om 15 min"], ["30", "Om 30 min"], ["60", "Om 1 timme"], ["lunch", "Efter lunch"], ["next", "Nästa ringdag"]].map(([v, n]) => `<button type="button" class="ps-btn" data-cbv="${v}">${n}</button>`).join("");
+  $("#cbw").textContent = sel && sel.plan.contact_by ? `Ring senast ${sel.plan.contact_by.slice(11, 16)} för att hinna före orderstoppet ${sel.plan.deadline.slice(11, 16)}.` : "";
+  $("#cbd").dataset.out = out; $("#cbt").value = ""; $("#cbd").showModal();
+}
+function taskDialog(direction = "to_seller", cn = null, pid = null) {
+  $("#tkt").textContent = direction === "to_seller" ? "Uppföljning till kundansvarig säljare" : "Instruktion till defekteringen";
+  $("#tkk").innerHTML = Object.entries(D ? D.task_kinds : {}).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("") || `<option value="other">Övrigt</option>`;
+  $("#tku").classList.toggle("hidden", direction !== "to_defekt"); $("#tkx").value = ""; $("#tkd").dataset.dir = direction; $("#tkd").dataset.cn = cn || (sel && sel.customer_number) || ""; $("#tkd").dataset.pid = pid || (sel && sel.id) || "";
+  $("#tkd").showModal();
+}
+
+// ============ PROFILER (gemensamt)
+async function loadProfiles() { P = await api("/api/ringlista/profiler"); return P; }
+async function openProfile(id) {
+  const p = id ? await api("/api/ringlista/profiler/" + id) : { id: null, ring_days: [], delivery_days: [], out_days: [], phones: [], emails: [], contacts: [], review: [], method: "phone", contact_mode: "every", frequency: "weekly", stop_overrides: {} };
+  if (!P) await loadProfiles();
+  const dd = (name, v) => `<div class="days">${WDS.map((n, i) => `<label><input type="checkbox" name="${name}" value="${i + 1}" ${(v || []).includes(i + 1) ? "checked" : ""}>${n}</label>`).join("")}</div>`;
+  const opt = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? "selected" : ""}>${esc(n)}</option>`).join("");
+  const uo = v => `<option value="">Gemensam kö</option>` + P.users.map(u => `<option value="${u.id}" ${u.id === v ? "selected" : ""}>${esc(u.name)}</option>`).join("");
+  $("#pdt").textContent = p.id ? `${p.customer_name}${p.label ? " – " + p.label : ""}` : "Lägg till kund i ringlistan";
+  $("#pdb").innerHTML = `<div class="fgrid">
+    <div class="full"><label>Fortnox-kund</label><div class="fl" style="margin:0"><input class="ps-in" id="fx_q" placeholder="Sök kund i Fortnox…" value=""><span id="fx_cur" class="ps-sub">${p.customer_number ? `Kopplad: <b>${esc(p.customer_number)}</b> ${esc(p.customer_name)}` : "<span class='ps-warn'>Inte kopplad</span>"}</span></div><div id="fx_res"></div><input type="hidden" id="f_customer_number" value="${esc(p.customer_number || "")}"><input type="hidden" id="f_customer_name" value="${esc(p.customer_name || "")}"></div>
+    <div><label>Avdelning / kontaktupplägg</label><input class="ps-in" id="f_label" value="${esc(p.label)}" placeholder="t.ex. KP, LV, Deli"></div>
+    <div><label>Kundansvarig säljare (kundfördelningen)</label><div class="ps-sub" style="padding:6px 0">${esc(p.account_manager || "–")}</div></div>
+    <div><label>Leveransform</label><select class="ps-in" id="f_form_id"><option value="">–</option>${P.forms.map(f => `<option value="${f.id}" ${f.id === p.form_id ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select></div>
+    <div><label>Ringdagar</label>${dd("ring_days", p.ring_days)}</div><div><label>Leveransdagar hos kund</label>${dd("delivery_days", p.delivery_days)}</div><div><label>Utleveransdagar (avvikande från leveransformen)</label>${dd("out_days", p.out_days)}</div>
+    <div><label>Önskad ringtid</label><input class="ps-in" id="f_call_time" value="${esc(p.call_time)}" placeholder="09:45"></div><div><label>Alternativa tider</label><input class="ps-in" id="f_alt_times" value="${esc(p.alt_times)}"></div><div><label>Undvik</label><input class="ps-in" id="f_avoid" value="${esc(p.avoid)}" placeholder="11:00–12:00"></div>
+    <div><label>Kontaktmetod</label><select class="ps-in" id="f_method">${opt(P.methods, p.method)}</select></div><div><label>Kontaktbehov</label><select class="ps-in" id="f_contact_mode">${opt(P.modes, p.contact_mode)}</select></div><div><label>Frekvens</label><select class="ps-in" id="f_frequency">${opt(P.freq, p.frequency)}</select></div>
+    <div><label>Ordinarie defekteringsansvarig</label><select class="ps-in" id="f_owner_user_id">${uo(p.owner_user_id)}</select></div><div><label>Tillfällig defekteringsansvarig</label><select class="ps-in" id="f_temp_owner_user_id">${uo(p.temp_owner_user_id)}</select></div><div><label>Tillfällig t.o.m.</label><input class="ps-in" type="date" id="f_temp_until" value="${esc(p.temp_until || "")}"></div>
+    <div><label>Terminal</label><input class="ps-in" id="f_terminal" value="${esc(p.terminal)}"></div><div><label>Pausad t.o.m.</label><input class="ps-in" type="date" id="f_paused_until" value="${esc(p.paused_until || "")}"></div><div><label>Pausorsak</label><input class="ps-in" id="f_pause_note" value="${esc(p.pause_note)}"></div>
+    <div><label>Avvikande orderstopp (kundens sista beställningstid)</label><input class="ps-in" id="so_customer_last" value="${esc((p.stop_overrides || {}).customer_last || "")}" placeholder="t.ex. 11:00"></div><div><label>Avvikande ledtid (arbetsdagar)</label><input class="ps-in" id="f_lead_days" value="${p.lead_days ?? ""}"></div><div><label>Leveransadress</label><input class="ps-in" id="f_address" value="${esc(p.address)}"></div>
+    <div class="full"><label>Telefonnummer (ett per rad: nummer;etikett)</label><textarea class="ps-in" id="f_phones" rows="3" style="width:100%">${esc((p.phones || []).map(x => x.number + (x.label ? ";" + x.label : "")).join("\n"))}</textarea></div>
+    <div class="full"><label>Kontaktpersoner (ett per rad: namn;telefon)</label><textarea class="ps-in" id="f_contacts" rows="2" style="width:100%">${esc((p.contacts || []).map(x => x.name + (x.phone ? ";" + x.phone : "")).join("\n"))}</textarea></div>
+    <div><label>E-post (kommaseparerat)</label><input class="ps-in" id="f_emails" value="${esc((p.emails || []).join(", "))}"></div>
+    <div class="full"><label>Instruktioner</label><textarea class="ps-in" id="f_instructions" rows="3" style="width:100%">${esc(p.instructions)}</textarea></div>
+    <div class="full"><label>Återkommande beställning / ordermall (text – inga ordrar skapas automatiskt)</label><textarea class="ps-in" id="f_recurring" rows="2" style="width:100%">${esc(p.recurring)}</textarea></div>
+    ${p.id ? `<div class="full"><label><input type="checkbox" id="f_active" ${p.active ? "checked" : ""}> Aktiv i ringlistan (avmarkera för att ta bort ur ringlistan – kunden finns kvar i Fortnox)</label></div>` : ""}
+    ${(p.review || []).length ? `<div class="full box warn"><b>Att kontrollera från importen</b>${p.review.map(r => `<div>• ${esc(r)}</div>`).join("")}<label class="ps-sub"><input type="checkbox" id="f_review_ok"> Kontrollerat – ta bort anteckningarna</label></div>` : ""}
+    ${p.plan ? `<div class="full box"><b>Beräknad nästa leverans:</b> ${esc(p.plan.delivery_date || "okänd")} · ${p.plan.deadline ? "orderstopp " + esc(p.plan.deadline) : "orderstopp saknas"} ${(p.plan.missing || []).length ? `<span class="ps-warn">· saknas: ${p.plan.missing.map(esc).join(", ")}</span>` : ""}</div>` : ""}
+    ${p.source && p.source.cells ? `<details class="full"><summary class="ps-sub">Originalrad ${p.source.row} i Excel</summary><div class="ps-sub" style="font-size:12px">${Object.entries(p.source.cells).map(([k, v]) => `<b>${k}</b>: ${esc(v)}`).join(" · ")}</div></details>` : ""}
+    ${(p.audit || []).length ? `<details class="full"><summary class="ps-sub">Ändringshistorik (${p.audit.length})</summary>${p.audit.map(a => `<div class="ps-sub" style="font-size:12px">${esc(a.at.slice(0, 16))} ${esc(a.username)}: ${esc(a.field)} "${esc(a.old.slice(0, 60))}" → "${esc(a.new.slice(0, 60))}"</div>`).join("")}</details>` : ""}
+    ${(p.contacts_log || []).length ? `<details class="full"><summary class="ps-sub">Kontakthistorik (${p.contacts_log.length})</summary>${p.contacts_log.map(a => `<div class="ps-sub" style="font-size:12px">${esc(a.at.slice(0, 16))} ${esc(a.user)}: ${esc(a.outcome_sv)}${a.note ? " – " + esc(a.note) : ""}</div>`).join("")}</details>` : ""}
+  </div>`;
+  $("#pd").dataset.id = p.id || ""; $("#pdCopy").classList.toggle("hidden", !p.id); $("#pd").showModal();
+  let tm; $("#fx_q").oninput = e => { clearTimeout(tm); tm = setTimeout(async () => { const r = await api("/api/ringlista/kundsok?q=" + encodeURIComponent(e.target.value));
+    $("#fx_res").innerHTML = r.customers.map(c => `<button type="button" class="ps-btn sm" data-fx="${esc(c.customer_number)}" data-nm="${esc(c.name)}" style="margin:3px">${esc(c.customer_number)} ${esc(c.name)} ${esc(c.city || "")}${c.active ? "" : " (inaktiv)"}</button>`).join("") || "<span class='ps-sub'>Ingen träff</span>"; }, 250); };
+}
+function readProfile() {
+  const v = id => ($("#" + id) || {}).value, chk = n => $$(`#pdb input[name=${n}]:checked`).map(e => +e.value);
+  const lines = id => (v(id) || "").split("\n").map(s => s.trim()).filter(Boolean);
+  const b = { customer_number: v("f_customer_number"), customer_name: v("f_customer_name"), label: v("f_label"), form_id: v("f_form_id") || null, ring_days: chk("ring_days"), delivery_days: chk("delivery_days"), out_days: chk("out_days"),
+    call_time: v("f_call_time"), alt_times: v("f_alt_times"), avoid: v("f_avoid"), method: v("f_method"), contact_mode: v("f_contact_mode"), frequency: v("f_frequency"),
+    owner_user_id: v("f_owner_user_id") || null, temp_owner_user_id: v("f_temp_owner_user_id") || null, temp_until: v("f_temp_until"), terminal: v("f_terminal"),
+    paused_until: v("f_paused_until"), pause_note: v("f_pause_note"), lead_days: v("f_lead_days"), address: v("f_address"), instructions: v("f_instructions"), recurring: v("f_recurring"),
+    phones: lines("f_phones").map(s => { const [n, l] = s.split(";"); return { number: n.replace(/[^\d+]/g, ""), label: l || "", raw: s }; }),
+    contacts: lines("f_contacts").map(s => { const [n, ph] = s.split(";"); return { name: n, phone: (ph || "").replace(/[^\d+]/g, "") }; }),
+    emails: (v("f_emails") || "").split(",").map(s => s.trim()).filter(Boolean),
+    stop_overrides: v("so_customer_last") ? { customer_last: v("so_customer_last") } : {} };
+  if ($("#f_active")) b.active = $("#f_active").checked;
+  if ($("#f_review_ok") && $("#f_review_ok").checked) b.review = [];
+  return b;
+}
+
+// ============ VECKA
+let wmode = "ring";
+async function loadWeek() {
+  await loadProfiles();
+  const hol = await api("/api/leverans/helgdagar").catch(() => ({ holidays: [] }));
+  const mon = new Date(); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const wkDates = WD.map((_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d.toISOString().slice(0, 10); });
+  const ps = P.profiles.filter(p => !p.internal);
+  const key = { ring: "ring_days", delivery: "delivery_days" }[wmode] || "ring_days";
+  const ownC = {}; const cols = ["#55DC96", "#5E9FE8", "#F5B85A", "#c58af9", "#ff9db0", "#7fe0e0"];
+  $("#v-vecka").innerHTML = `<div class="fl"><div class="ps-chips">${[["ring", "Ringdagar"], ["delivery", "Leveransdagar"], ["owner", "Defekteringsansvariga"], ["deadline", "Orderstopp (nästa)"]].map(([k, n]) => `<button type="button" class="ps-chip ${wmode === k ? "on" : ""}" data-wm="${k}">${n}</button>`).join("")}</div>
+    <span class="ps-sub">${wmode === "ring" ? "Dra en kund till en annan dag för att ändra ringdag (kontrolleras mot leveransreglerna, sparas i historiken)." : "Visning – ändra i kundprofilen."}</span></div>
+    <div class="week">${WD.map((n, i) => { const d = i + 1, hd = hol.holidays.find(h => h.date === wkDates[i]);
+      const list = wmode === "deadline" ? ps.filter(p => p.plan && p.plan.deadline && new Date(p.plan.deadline.slice(0, 10)).getDay() === (d % 7)) : wmode === "owner" ? ps.filter(p => p.ring_days.includes(d)) : ps.filter(p => (p[key] || []).includes(d));
+      return `<div class="col" data-day="${d}"><h3><span>${n} <span class="ps-sub" style="font-weight:400">${wkDates[i].slice(5)}</span></span><span class="ps-sub">${list.length}</span></h3>${hd ? `<div class="ps-warn" style="font-size:12px;margin:0 4px 6px">${esc(hd.name)}</div>` : ""}
+        ${list.sort((a, b) => (a.call_time || "99").localeCompare(b.call_time || "99")).map(p => { const oc = p.owner ? (ownC[p.owner] = ownC[p.owner] || cols[Object.keys(ownC).length % cols.length]) : "#5b6b80";
+          return `<div class="wc" draggable="${wmode === "ring"}" data-pid="${p.id}" data-from="${d}" style="${wmode === "owner" ? `border-left:4px solid ${oc}` : ""}"><span class="o">${esc(wmode === "deadline" ? (p.plan.deadline || "").slice(11, 16) : p.call_time || "")}</span>${esc(p.customer_name)}${p.label ? ` <span class="pill2">${esc(p.label)}</span>` : ""}<div class="ps-sub" style="font-size:11px">${esc(p.form || "")}${wmode === "owner" ? " · " + esc(p.owner || "gemensam") : ""}</div></div>`; }).join("")}</div>`; }).join("")}</div>`;
+}
+async function moveRing(pid, from, to) {
+  const p = P.profiles.find(x => x.id === pid); if (!p || from === to) return;
+  const nd = [...new Set(p.ring_days.filter(d => d !== from).concat([to]))].sort();
+  const pl = p.plan || {}; let warn = "";
+  if (pl.deadline) { const dlw = ((new Date(pl.deadline.replace(" ", "T")).getDay() + 6) % 7) + 1; if (to > dlw && dlw >= from) warn = `Orderstoppet för nästa leverans är ${WD[dlw - 1].toLowerCase()} ${pl.deadline.slice(11, 16)} – ${WD[to - 1].toLowerCase()} är efter orderstoppet.`; }
+  if (warn && !confirm(warn + "\n\nFlytta ändå?")) return;
+  await api("/api/ringlista/profiler/" + pid, { method: "PUT", body: { ring_days: nd } }); toast(`${p.customer_name}: ringdag ${WD[from - 1]} → ${WD[to - 1]}`); loadWeek();
+}
+
+// ============ KUNDER
+let CF = { q: "", day: "", form: "", owner: "", review: false }, selIds = new Set();
+async function loadCust() {
+  await loadProfiles();
+  const f = P.profiles.filter(p => (!CF.q || (p.customer_name + p.label + (p.customer_number || "") + p.instructions).toLowerCase().includes(CF.q.toLowerCase())) && (!CF.day || p.ring_days.includes(+CF.day)) && (!CF.form || String(p.form_id) === CF.form) && (!CF.owner || String(p.owner_user_id || "") === CF.owner) && (!CF.review || (p.review || []).length || !p.customer_number));
+  $("#v-kunder").innerHTML = `<div class="fl"><input class="ps-in" id="cq" placeholder="Sök kund, avdelning, kundnr, instruktion…" value="${esc(CF.q)}" style="min-width:260px">
+    <select class="ps-in" id="cday"><option value="">Alla ringdagar</option>${WD.map((n, i) => `<option value="${i + 1}" ${CF.day == i + 1 ? "selected" : ""}>${n}</option>`).join("")}</select>
+    <select class="ps-in" id="cform"><option value="">Alla leveransformer</option>${P.forms.map(x => `<option value="${x.id}" ${CF.form == x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
+    <select class="ps-in" id="cown"><option value="">Alla defekteringsansvariga</option>${P.users.map(u => `<option value="${u.id}" ${CF.owner == u.id ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</select>
+    <label class="ps-sub"><input type="checkbox" id="crev" ${CF.review ? "checked" : ""}> Behöver kontrolleras (${P.profiles.filter(p => (p.review || []).length || !p.customer_number).length})</label>
+    <span class="ps-grow"></span><button type="button" class="ps-btn primary" id="cadd">+ Lägg till kund</button></div>
+    <div class="fl ${selIds.size ? "" : "hidden"}" id="bulkbar"><b>${selIds.size} markerade:</b>
+      <select class="ps-in" id="bk_day"><option value="">Sätt ringdag…</option>${WD.map((n, i) => `<option value="${i + 1}">${n}</option>`).join("")}</select>
+      <select class="ps-in" id="bk_own"><option value="">Defekteringsansvarig…</option><option value="null">Gemensam kö</option>${P.users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select>
+      <select class="ps-in" id="bk_tmp"><option value="">Tillfällig ansvarig (semester/sjuk)…</option>${P.users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select><input class="ps-in" type="date" id="bk_tmpu" title="t.o.m.">
+      <select class="ps-in" id="bk_form"><option value="">Leveransform…</option>${P.forms.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select>
+      <input class="ps-in" type="date" id="bk_pause" title="Pausa t.o.m."><button type="button" class="ps-btn" id="bk_go">Verkställ</button><button type="button" class="ps-btn" id="bk_off">Ta bort ur ringlistan</button></div>
+    <div style="overflow:auto;max-height:calc(100vh - 220px)"><table class="t"><tr><th><input type="checkbox" id="call"></th><th>Kund</th><th>Ringdag</th><th>Tid</th><th>Leverans</th><th>Form / terminal</th><th>Kontakt</th><th>Ansvarig</th><th>Kundansvarig</th><th>Nästa orderstopp</th><th></th></tr>
+    ${f.map(p => `<tr data-row="${p.id}"><td><input type="checkbox" data-ck="${p.id}" ${selIds.has(p.id) ? "checked" : ""}></td><td><b>${esc(p.customer_name)}</b>${p.label ? ` <span class="pill2">${esc(p.label)}</span>` : ""}${p.customer_number ? ` <span class="ps-sub">${esc(p.customer_number)}</span>` : ` <span class="ps-warn">ej kopplad</span>`}${(p.review || []).length ? ` <span class="ps-warn" title="${esc(p.review.join("\n"))}">⚠ ${p.review.length}</span>` : ""}${p.paused_until ? ` <span class="ps-pill grey">pausad t.o.m. ${esc(p.paused_until)}</span>` : ""}</td>
+      <td>${days(p.ring_days)}${p.frequency !== "weekly" ? ` <span class="pill2">${esc(P.freq[p.frequency])}</span>` : ""}</td><td>${esc(p.call_time)}</td><td>${days(p.delivery_days)}</td><td>${esc(p.form)}${p.terminal ? " / " + esc(p.terminal) : ""}</td><td>${esc(P.methods[p.method])}</td>
+      <td>${esc(p.owner || "kö")}${p.temp_owner ? ` → ${esc(p.temp_owner)}` : ""}</td><td>${esc(p.account_manager || "–")}</td><td>${p.plan && p.plan.deadline ? esc(p.plan.deadline.slice(5, 16)) : `<span class="ps-sub">${p.plan && p.plan.missing.length ? "saknas" : "–"}</span>`}</td><td><button type="button" class="ps-btn sm" data-edit="${p.id}">Ändra</button></td></tr>`).join("")}</table></div>`;
+}
+
+// ============ LEVERANSFORMER
+async function loadForms() {
+  F = await api("/api/leverans");
+  const K = Object.entries(F.kinds);
+  $("#v-leverans").innerHTML = `<div class="ps-card" style="margin-bottom:12px"><div class="fl" style="margin:0"><b>Inställningar</b> Säkerhetsmarginal före orderstopp <input class="ps-in" id="s_margin" value="${F.settings.margin_min}" style="width:60px"> min ·
+      gult när <input class="ps-in" id="s_warn" value="${F.settings.warn_min}" style="width:60px"> min återstår · rött när <input class="ps-in" id="s_urgent" value="${F.settings.urgent_min}" style="width:60px"> min återstår
+      <button type="button" class="ps-btn sm" id="s_save">Spara</button><span class="ps-grow"></span><button type="button" class="ps-btn primary" id="fnew">+ Ny leveransform</button></div>
+      <div class="ps-sub" style="margin-top:6px">Inga tider är förifyllda – programmet gissar aldrig era stopptider. Saknas en tid visas det i ringlistan.</div></div>
+    ${F.forms.map(f => `<div class="ps-card" style="margin-bottom:12px;${f.active ? "" : "opacity:.55"}" data-fid="${f.id}">
+      <div class="fl" style="margin:0"><h3 style="margin:0">${esc(f.name)}</h3><span class="ps-pill grey">${f.customers} kundprofiler</span>${f.missing.length ? `<span class="ps-pill yellow">Orderstopp saknas: ${f.missing.map(esc).join(", ")}</span>` : f.out_days.length ? `<span class="ps-pill green">Stopptider ifyllda</span>` : `<span class="ps-pill yellow">Utleveransdagar saknas</span>`}${f.active ? "" : `<span class="ps-pill red">Avaktiverad</span>`}
+        <span class="ps-grow"></span><button type="button" class="ps-btn sm" data-fedit="${f.id}">Ändra uppgifter</button></div>
+      <div class="ps-sub">${f.distributor ? "Distributör: " + esc(f.distributor) + " · " : ""}${f.terminal ? "Terminal: " + esc(f.terminal) + " · " : ""}Utleverans från fabrik: ${days(f.out_days)} · leveransdagar hos kund: ${days(f.customer_days)} · transportledtid: ${f.lead_days ?? "<span class='ps-warn'>saknas</span>"} arbetsdagar${f.pick_minutes ? ` · plock/pack ${f.pick_minutes} min` : ""}${f.notes ? "<br>" + esc(f.notes) : ""}</div>
+      <div style="overflow-x:auto;margin-top:8px"><table class="t mx"><tr><th style="text-align:left">Tid (per utleveransdag)</th>${WD.map((n, i) => `<th>${n}${f.out_days.includes(i + 1) ? "" : " <span class='ps-sub'>(ingen utlev.)</span>"}</th>`).join("")}</tr>
+      ${K.map(([k, n]) => `<tr><td style="text-align:left">${esc(n)}</td>${WD.map((_, i) => { const s = f.stops.find(x => x.out_weekday === i + 1 && x.kind === k && !x.terminal && !x.destination) || {};
+        return `<td><input class="ps-in" data-st="${k}" data-wd="${i + 1}" value="${esc(s.time || "")}" placeholder="–"> <select class="ps-in" data-off="${k}:${i + 1}">${[[-2, "2 dgr före"], [-1, "dagen före"], [0, "samma dag"], [1, "dagen efter"], [2, "2 dgr efter"]].map(([v, t]) => `<option value="${v}" ${(s.day_offset ?? (k === "eta" ? 1 : 0)) === v ? "selected" : ""}>${t}</option>`).join("")}</select></td>`; }).join("")}</tr>`).join("")}</table></div>
+      <div class="k">Extra stopptider (andra terminaler/destinationer eller flera samma dag)</div>
+      <div data-extra>${f.stops.filter(s => s.terminal || s.destination).map(s => extraRow(s)).join("")}</div>
+      <div class="fl" style="margin-top:6px"><button type="button" class="ps-btn sm" data-addx>+ Extra stopptid</button><span class="ps-grow"></span><button type="button" class="ps-btn primary sm" data-ssave="${f.id}">Spara stopptider</button></div></div>`).join("")}
+    <div class="ps-card"><b>Terminaler</b><div class="ps-sub">${F.terminals.map(t => `${esc(t.code)} = ${esc(t.name)}`).join(" · ") || "–"}</div>
+      <div class="fl" style="margin-top:6px"><input class="ps-in" id="t_code" placeholder="Kod" style="width:80px"><input class="ps-in" id="t_name" placeholder="Namn"><button type="button" class="ps-btn sm" id="t_save">Spara terminal</button></div></div>`;
+}
+const extraRow = (s = {}) => `<div class="fl xr" style="margin:4px 0"><select class="ps-in" data-xk>${Object.entries(F.kinds).map(([k, n]) => `<option value="${k}" ${s.kind === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
+  <select class="ps-in" data-xw>${WD.map((n, i) => `<option value="${i + 1}" ${s.out_weekday === i + 1 ? "selected" : ""}>${n}</option>`).join("")}</select><input class="ps-in" data-xt value="${esc(s.time || "")}" placeholder="10:00" style="width:80px">
+  <select class="ps-in" data-xo>${[[-1, "dagen före"], [0, "samma dag"], [1, "dagen efter"]].map(([v, t]) => `<option value="${v}" ${(s.day_offset || 0) === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+  <input class="ps-in" data-xter value="${esc(s.terminal || "")}" placeholder="Terminal" style="width:90px"><input class="ps-in" data-xdst value="${esc(s.destination || "")}" placeholder="Destination"><button type="button" class="ps-btn sm" data-xdel>✕</button></div>`;
+async function formDialog(id) {
+  const f = id ? F.forms.find(x => x.id === id) : { name: "", out_days: [], customer_days: [], transport_days: [], active: 1 };
+  const dd = (name, v) => `<div class="days">${WDS.map((n, i) => `<label><input type="checkbox" name="${name}" value="${i + 1}" ${(v || []).includes(i + 1) ? "checked" : ""}>${n}</label>`).join("")}</div>`;
+  $("#pdt").textContent = id ? "Leveransform: " + f.name : "Ny leveransform";
+  $("#pdb").innerHTML = `<div class="fgrid"><div><label>Namn</label><input class="ps-in" id="lf_name" value="${esc(f.name)}"></div><div><label>Distributör</label><input class="ps-in" id="lf_distributor" value="${esc(f.distributor || "")}"></div><div><label>Terminal</label><input class="ps-in" id="lf_terminal" value="${esc(f.terminal || "")}"></div>
+    <div class="full"><label>Distributionsområde</label><input class="ps-in" id="lf_area" value="${esc(f.area || "")}" style="width:100%"></div>
+    <div><label>Utleveransdagar från fabriken</label>${dd("out_days", f.out_days)}</div><div><label>Möjliga leveransdagar hos kund</label>${dd("customer_days", f.customer_days)}</div><div><label>Transportdagar</label>${dd("transport_days", f.transport_days)}</div>
+    <div><label>Transportledtid (arbetsdagar från utleverans till kund)</label><input class="ps-in" id="lf_lead_days" value="${f.lead_days ?? ""}"></div><div><label>Tid för plock/pack (min)</label><input class="ps-in" id="lf_pick_minutes" value="${f.pick_minutes ?? ""}"></div><div><label><input type="checkbox" id="lf_active" ${f.active ? "checked" : ""}> Aktiv</label></div>
+    <div class="full"><label>Särskilda instruktioner</label><textarea class="ps-in" id="lf_notes" rows="2" style="width:100%">${esc(f.notes || "")}</textarea></div><div class="full"><label>Kontaktuppgifter</label><input class="ps-in" id="lf_contacts" value="${esc(f.contacts || "")}" style="width:100%"></div></div>`;
+  $("#pd").dataset.form = id || "new"; $("#pd").dataset.id = ""; $("#pdCopy").classList.add("hidden"); $("#pd").showModal();
+}
+
+// ============ KALENDER
+async function loadCal() {
+  F = F || await api("/api/leverans"); F = await api("/api/leverans");
+  const hol = await api("/api/leverans/helgdagar");
+  $("#v-kalender").innerHTML = `<div class="grid2"><div class="ps-card"><b>Ny avvikelse</b><div class="fgrid" style="margin-top:8px;grid-template-columns:1fr 1fr">
+      <div><label class="ps-sub">Typ</label><select class="ps-in" id="ck">${Object.entries(F.cal_kinds).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select></div>
+      <div><label class="ps-sub">Gäller</label><select class="ps-in" id="cf"><option value="">Alla leveransformer</option>${F.forms.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("")}</select></div>
+      <div><label class="ps-sub">Från</label><input class="ps-in" type="date" id="ca"></div><div><label class="ps-sub">Till</label><input class="ps-in" type="date" id="cb"></div>
+      <div><label class="ps-sub">Flytta till (för flyttad utleverans)</label><input class="ps-in" type="date" id="cto"></div><div><label class="ps-sub">Som veckodag (för extra utleverans)</label><select class="ps-in" id="clw">${WD.map((n, i) => `<option value="${i + 1}">${n}</option>`).join("")}</select></div>
+      <div class="full"><label class="ps-sub">Namn</label><input class="ps-in" id="cn" placeholder="t.ex. Jul 2026" style="width:100%"></div></div>
+      <div class="fl" style="margin-top:8px"><button type="button" class="ps-btn primary" id="csave">Spara som utkast och visa påverkan</button></div><div id="caff"></div></div>
+    <div class="ps-card"><b>Kommande helgdagar</b> <span class="ps-sub">(ingen utleverans dessa dagar om inget annat godkänts)</span>${hol.holidays.slice(0, 14).map(h => `<div class="ps-sub">${esc(h.date)} ${esc(h.weekday)} – <b>${esc(h.name)}</b></div>`).join("")}</div></div>
+    <div class="ps-card" style="margin-top:12px"><b>Avvikelser</b><table class="t" style="margin-top:6px"><tr><th>Namn</th><th>Typ</th><th>Period</th><th>Gäller</th><th>Status</th><th></th></tr>
+    ${F.calendar.filter(e => e.status !== "deleted").map(e => `<tr><td>${esc(e.name)}</td><td>${esc(F.cal_kinds[e.kind])}${e.data.to ? " → " + esc(e.data.to) : ""}</td><td>${esc(e.date_from)}${e.date_to !== e.date_from ? " – " + esc(e.date_to) : ""}</td><td>${esc((F.forms.find(f => f.id === e.form_id) || {}).name || "Alla")}</td>
+      <td>${e.status === "approved" ? `<span class="ps-pill green">Godkänd ${esc(e.approved_by || "")}</span>` : `<span class="ps-pill yellow">Utkast – gäller inte</span>`}</td>
+      <td><button type="button" class="ps-btn sm" data-ca="preview" data-cid="${e.id}">Påverkan</button>${e.status !== "approved" ? `<button type="button" class="ps-btn sm primary" data-ca="approve" data-cid="${e.id}">Godkänn</button>` : `<button type="button" class="ps-btn sm" data-ca="draft" data-cid="${e.id}">Gör till utkast</button>`}<button type="button" class="ps-btn sm" data-ca="delete" data-cid="${e.id}">Ta bort</button></td></tr>`).join("") || `<tr><td colspan="6" class="ps-sub">Inga avvikelser.</td></tr>`}</table></div>`;
+}
+const affHtml = a => `<div class="box warn" style="margin-top:8px"><b>${a.length} kundprofiler påverkas</b>${a.slice(0, 40).map(x => `<div class="ps-sub">${esc(x.customer)}${x.label ? " (" + esc(x.label) + ")" : ""} – ${esc(x.form)}</div>`).join("")}${a.length > 40 ? `<div class="ps-sub">+${a.length - 40} till</div>` : ""}</div>`;
+
+// ============ IMPORT
+let IM = null;
+function showImport() {
+  $("#v-import").innerHTML = `<div class="ps-card"><b>Importera Excel-ringlistan</b><div class="ps-sub">Alla kolumner läses, även kolumner utan rubrik, färgmarkeringar och överstrykningar. Originalraden sparas på varje profil. Samma kund kan förekomma flera gånger (avdelningar, dagar) – raderna slås inte ihop.</div>
+    <div class="fl" style="margin-top:8px"><input type="file" accept=".xlsx" id="imf" class="ps-in"><button type="button" class="ps-btn primary" id="imgo">Läs in och förhandsgranska</button></div></div><div id="imres"></div>`;
+  if (IM) renderImport();
+}
+function renderImport() {
+  const s = IM.summary;
+  $("#imres").innerHTML = `<div class="stat" style="margin:12px 0">${[["Rader", s.rows], ["Importeras", s.import], ["Hoppas över", s.skip], ["Säker matchning", s.auto], ["Osäker – välj", s.uncertain], ["Ingen träff", s.none], ["Interna rader", s.internal], ["Att kontrollera", s.review], ["Säljmöjligheter → uppgifter", s.leads]].map(([n, v]) => `<div class="ps-card"><div class="ps-lbl">${n}</div><div class="ps-big" style="font-size:24px">${v}</div></div>`).join("")}</div>
+    ${IM.fortnox_customers ? "" : `<div class="box warn">Inga Fortnox-kunder finns i databasen än – hämta kunder från Fortnox först, annars kan raderna inte matchas.</div>`}
+    <div class="ps-sub">Terminaler i teckenförklaringen: ${Object.entries(IM.terminals).map(([k, v]) => `${esc(k)} = ${esc(v)}`).join(" · ")}. Leveransformer som skapas (utan tider): ${IM.distributions.map(esc).join(", ")}.</div>
+    <div class="fl" style="margin-top:8px"><label class="ps-sub"><input type="checkbox" id="imonly"> Visa bara rader som behöver åtgärd</label><span class="ps-grow"></span>${IM.previous_profiles ? `<label class="ps-sub"><input type="checkbox" id="imrep"> Ersätt ${IM.previous_profiles} tidigare importerade profiler (avaktiveras, raderas inte)</label>` : ""}<button type="button" class="ps-btn primary" id="imcommit">Genomför importen</button></div>
+    <div style="overflow:auto;max-height:65vh"><table class="t"><tr><th>Rad</th><th>Importera</th><th>Kund i Excel</th><th>Fortnox-kund</th><th>Ringdag / tid</th><th>Leverans</th><th>Kontakt</th><th>Att kontrollera</th></tr>
+    ${IM.rows.map((r, i) => { const m = r.match || {}, d = IM.dec[i] || {}; const cn = "customer_number" in d ? d.customer_number : m.customer_number; const need = !r.skip && !r.internal && !cn || (r.review || []).length;
+      return `<tr data-im="${i}" class="${need ? "need" : ""}"><td>${r.row}${r.color ? `<div class="pill2">${esc(r.color)}</div>` : ""}</td><td><input type="checkbox" data-imk ${(d.skip ?? r.skip) ? "" : "checked"}></td>
+        <td><b>${esc(r.name)}</b>${r.label ? ` <span class="pill2">${esc(r.label)}</span>` : ""}${r.internal ? ` <span class="ps-pill blue">intern uppgift</span>` : ""}</td>
+        <td>${r.internal ? "–" : `<select class="ps-in" data-imc style="max-width:260px"><option value="">– ingen –</option>${(m.candidates || []).map(c => `<option value="${esc(c.customer_number)}" ${c.customer_number === cn ? "selected" : ""}>${esc(c.customer_number)} ${esc(c.name)} ${esc(c.city || "")} (${Math.round(c.score * 100)} %)</option>`).join("")}${cn && !(m.candidates || []).some(c => c.customer_number === cn) ? `<option value="${esc(cn)}" selected>${esc(cn)} ${esc(d.name || "")}</option>` : ""}</select>
+          <div class="ps-sub" style="font-size:11px">${{ auto: "✓ säker", mapped: "✓ tidigare vald", uncertain: "⚠ osäker", none: "✕ ingen träff" }[m.status] || ""} <a href="#" data-imsearch>sök…</a></div>`}</td>
+        <td>${days(r.ring_days)} ${esc(r.call_time || "")}<div class="ps-sub" style="font-size:11px">${esc(r.alt_times || "")}${r.avoid ? " undvik " + esc(r.avoid) : ""}</div></td><td>${days(r.delivery_days)}<div class="ps-sub" style="font-size:11px">${esc(r.distribution || "")} ${esc(r.terminal || "")}</div></td>
+        <td style="font-size:12px">${(r.phones || []).map(p => esc(p.number)).join("<br>")}<div class="ps-sub">${esc((r.method || "") !== "phone" ? r.method : "")}</div></td>
+        <td style="font-size:12px;max-width:380px">${(r.review || []).map(x => `<div class="ps-warn">• ${esc(x)}</div>`).join("")}${(r.leads || []).map(x => `<div class="ps-pos">→ säljare: ${esc(x)}</div>`).join("")}${r.recurring ? `<div>🔁 ${esc(r.recurring)}</div>` : ""}<details><summary class="ps-sub">original</summary>${Object.entries(r.raw || {}).map(([k, v]) => `<b>${k}</b>: ${esc(v)}`).join(" · ")}</details></td></tr>`; }).join("")}</table></div>`;
+}
+
+// ============ UPPFÖLJNING, FÖRSLAG, STATISTIK
+async function loadTasks() {
+  const r = await api("/api/ringlista/uppfoljning");
+  const row = t => `<tr style="${t.status !== "open" ? "opacity:.5" : ""}"><td>${esc(t.created_at.slice(0, 16))}</td><td><b>${esc(t.customer || "–")}</b></td><td>${esc(t.kind_sv)}</td><td>${esc(t.text)}</td><td>${esc(t.from)}</td><td>${esc(t.to_seller || "")}</td><td>${t.status === "open" ? `<button type="button" class="ps-btn sm" data-tdone="${t.id}">Klar</button>` : `<button type="button" class="ps-btn sm" data-topen="${t.id}">Öppna</button>`}</td></tr>`;
+  $("#v-uppfoljning").innerHTML = `<div class="fl"><button type="button" class="ps-btn primary" id="tnew">+ Instruktion till defekteringen</button><span class="ps-sub">Uppföljningar från defekteringen hamnar som notis hos kundansvarig säljare. Instruktioner visas när kunden öppnas i ringlistan.</span></div>
+    <h3>Till kundansvariga säljare</h3><table class="t"><tr><th>Skapad</th><th>Kund</th><th>Typ</th><th>Vad</th><th>Från</th><th>Till</th><th></th></tr>${r.tasks.filter(t => t.direction === "to_seller").map(row).join("") || `<tr><td colspan="7" class="ps-sub">Inga.</td></tr>`}</table>
+    <h3>Instruktioner till defekteringen</h3><table class="t"><tr><th>Skapad</th><th>Kund</th><th>Typ</th><th>Vad</th><th>Från</th><th></th><th></th></tr>${r.tasks.filter(t => t.direction === "to_defekt").map(row).join("") || `<tr><td colspan="7" class="ps-sub">Inga.</td></tr>`}</table>`;
+}
+async function loadSug() {
+  const r = await api("/api/ringlista/forslag");
+  $("#v-forslag").innerHTML = `<div class="ps-sub" style="margin-bottom:8px">Förslagen bygger på ${r.contacts_analyzed} registrerade kontakter (120 dagar) och Fortnox-ordrar. Inget ändras utan att du godkänner. Leveranssäkerhet och kundens överenskomna villkor går före.</div>
+    <div class="grid2">${r.suggestions.map((s, i) => `<div class="ps-card"><div class="ps-sub">${esc(s.customer || "Hela ringlistan")}</div><b>${esc(s.title)}</b><div class="box" style="font-size:12.5px">Underlag: ${esc(s.basis)}</div>${s.note ? `<div class="ps-sub" style="font-size:12px;margin-top:4px">${esc(s.note)}</div>` : ""}
+      <div class="fl" style="margin-top:8px">${s.change && s.profile_id ? `<button type="button" class="ps-btn primary sm" data-sapply="${i}">Godkänn ändringen</button>` : ""}${s.profile_id ? `<button type="button" class="ps-btn sm" data-edit="${s.profile_id}">Öppna profil</button>` : ""}</div></div>`).join("") || `<div class="ps-card ps-empty">Inga förslag än – förslagen kommer när det finns registrerade kontakter att analysera.</div>`}</div>`;
+  window._sug = r.suggestions;
+}
+async function loadStats() {
+  const d = await api("/api/ringlista/statistik?days=" + (window._sd || 30)); const c = d.current, p = d.previous;
+  const cmp = (a, b, inv) => a == null || b == null || !b ? "" : `<div class="ps-sub" style="font-size:12px">${(a - b) >= 0 !== !!inv ? "▲" : "▼"} föregående period ${b}</div>`;
+  const card = (n, v, b, inv, unit = "") => `<div class="ps-card"><div class="ps-lbl">${n}</div><div class="ps-big" style="font-size:26px">${v ?? "–"}${v != null ? unit : ""}</div>${cmp(v, b, inv)}</div>`;
+  $("#v-statistik").innerHTML = `<div class="fl"><div class="ps-chips">${[7, 30, 90].map(n => `<button type="button" class="ps-chip ${(window._sd || 30) === n ? "on" : ""}" data-sd="${n}">${n} dagar</button>`).join("")}</div><span class="ps-sub">${esc(d.note)}</span></div>
+    <div class="stat">${card("Planerade kontakter", c.planned, p.planned)}${card("Genomförda kontakter", c.contacts, p.contacts)}${card("Samtal", c.calls, p.calls)}${card("Svar vid första försöket", c.first_answer_pct, p.first_answer_pct, false, " %")}
+      ${card("Återuppringningar", c.callbacks, p.callbacks, true)}${card("Kunden hade redan beställt", c.already_ordered, p.already_ordered)}${card("Undvikna onödiga samtal", c.avoided, p.avoided)}${card("Order mottagna i samtal", c.orders, p.orders)}
+      ${card("Ordervärde (registrerat i samtal)", c.order_value ? Math.round(c.order_value).toLocaleString("sv-SE") : 0, null, false, " kr")}${card("Ordervärde per kontakt", c.value_per_contact, p.value_per_contact, false, " kr")}${card("Försök per kund och leverans", c.attempts_per_customer, p.attempts_per_customer, true)}
+      ${card("Missade orderstopp", c.missed, null, true)}${card("Uppföljningar till säljare", c.tasks_to_sellers)}${card("Produktförslag presenterade", c.pitched, p.pitched)}</div>
+    <div class="grid2" style="margin-top:12px"><div class="ps-card bars"><b>Bästa ringtider (andel som svarar)</b>${d.hours.map(h => `<div class="r"><span>kl ${h.hour}</span><div class="ps-bar"><i style="width:${h.answer_pct}%"></i></div><span>${h.answer_pct} % (${h.calls})</span></div>`).join("") || "<div class='ps-sub'>Ingen data än.</div>"}</div>
+      <div class="ps-card bars"><b>Arbetsbelastning per veckodag</b>${(() => { const m = Math.max(1, ...d.weekdays.map(x => x.contacts)); return d.weekdays.map(w => `<div class="r"><span>${w.day}</span><div class="ps-bar"><i class="blue" style="width:${w.contacts / m * 100}%"></i></div><span>${w.contacts}</span></div>`).join(""); })()}</div></div>`;
+}
+
+// ============ HÄNDELSER
+document.addEventListener("click", async e => {
+  const t = e.target;
+  try {
+    const tb = t.closest("[data-tab]"); if (tb) { e.preventDefault(); return show(tb.dataset.tab); }
+    const sc = t.closest("[data-scope]"); if (sc) { scope = sc.dataset.scope; localStorage.setItem("rl_scope", scope); return loadDay(); }
+    const iv = t.closest("[data-it]"); if (iv) { const x = D.items.find(i => i.id === +iv.dataset.it); if (sel && sel.id !== x.id && sel.claimed_by === D.me) api(`/api/ringlista/${sel.id}/reservera`, { method: "POST", body: { action: "release", dkey: sel.dkey } }).catch(() => {}); return panel(x); }
+    if (t.id === "next") { const r = await api("/api/ringlista/nasta", { method: "POST" }); if (!r.item) return toast(r.message); await loadDay(); return panel(D.items.find(i => i.id === r.item.id) || r.item); }
+    const cl = t.closest("[data-cl]"); if (cl && sel) { await api(`/api/ringlista/${sel.id}/reservera`, { method: "POST", body: { action: cl.dataset.cl, dkey: sel.dkey } }); return loadDay(true); }
+    if (t.closest("[data-call]")) callStart = Date.now();
+    const ou = t.closest("[data-out]"); if (ou) { const o = ou.dataset.out; if (o === "callback" || o === "other_day") return cbDialog(o); return reg(o); }
+    const cbv = t.closest("[data-cbv]"); if (cbv) { $("#cbd").close(); return reg($("#cbd").dataset.out, { callback: cbv.dataset.cbv }); }
+    if (t.id === "cbs") { if (!$("#cbt").value) return toast("Välj tid"); $("#cbd").close(); return reg($("#cbd").dataset.out, { callback: $("#cbt").value.replace("T", " ") }); }
+    if (t.closest("[data-task]")) return taskDialog();
+    if (t.id === "tks") { const dd = $("#tkd").dataset; await api("/api/ringlista/uppfoljning", { method: "POST", body: { direction: dd.dir, kind: $("#tkk").value, text: $("#tkx").value, customer_number: dd.cn, profile_id: dd.pid, until: $("#tku").value } }); $("#tkd").close(); toast("Skickat"); return T === "uppfoljning" ? loadTasks() : null; }
+    if (t.id === "tnew") { const q = prompt("Kundnummer i Fortnox (eller lämna tomt)") || ""; D = D || { task_kinds: {} }; return taskDialog("to_defekt", q.trim()); }
+    const td = t.closest("[data-tdone],[data-topen]"); if (td) { await api("/api/ringlista/uppfoljning/" + (td.dataset.tdone || td.dataset.topen), { method: "PUT", body: { status: td.dataset.tdone ? "done" : "open" } }); return loadTasks(); }
+    const ed = t.closest("[data-edit]"); if (ed) { $("#pd").dataset.form = ""; return openProfile(+ed.dataset.edit); }
+    if (t.id === "cadd") { $("#pd").dataset.form = ""; return openProfile(null); }
+    const fx = t.closest("[data-fx]"); if (fx) { $("#f_customer_number").value = fx.dataset.fx; $("#f_customer_name").value = fx.dataset.nm; $("#fx_cur").innerHTML = `Kopplad: <b>${esc(fx.dataset.fx)}</b> ${esc(fx.dataset.nm)}`; $("#fx_res").innerHTML = ""; return; }
+    if (t.id === "pdSave") {
+      if ($("#pd").dataset.form) { const g = id => $("#lf_" + id).value, ck = n => $$(`#pdb input[name=${n}]:checked`).map(x => +x.value), id = $("#pd").dataset.form;
+        await api("/api/leverans/former" + (id !== "new" ? "/" + id : ""), { method: id !== "new" ? "PUT" : "POST", body: { name: g("name"), distributor: g("distributor"), terminal: g("terminal"), area: g("area"), lead_days: g("lead_days"), pick_minutes: g("pick_minutes"), notes: g("notes"), contacts: g("contacts"), active: $("#lf_active").checked, out_days: ck("out_days"), customer_days: ck("customer_days"), transport_days: ck("transport_days") } });
+        $("#pd").close(); toast("Sparat"); return loadForms(); }
+      const id = $("#pd").dataset.id, b = readProfile();
+      if (id) await api("/api/ringlista/profiler/" + id, { method: "PUT", body: b }); else { if (!b.customer_number && !b.customer_name) return toast("Välj kund i Fortnox"); await api("/api/ringlista/profiler", { method: "POST", body: b }); }
+      $("#pd").close(); toast("Sparat i ringlistan"); P = null; return show(T); }
+    if (t.id === "pdCopy") { const r = await api(`/api/ringlista/profiler/${$("#pd").dataset.id}/kopiera`, { method: "POST" }); $("#pd").close(); toast("Kopierad – ändra t.ex. ringdag på kopian"); return openProfile(r.id); }
+    const wm = t.closest("[data-wm]"); if (wm) { wmode = wm.dataset.wm; return loadWeek(); }
+    if (t.id === "call") { $$("[data-ck]").forEach(c => { c.checked = t.checked; t.checked ? selIds.add(+c.dataset.ck) : selIds.delete(+c.dataset.ck); }); $("#bulkbar").classList.toggle("hidden", !selIds.size); return; }
+    const ck = t.closest("[data-ck]"); if (ck) { ck.checked ? selIds.add(+ck.dataset.ck) : selIds.delete(+ck.dataset.ck); return loadCust(); }
+    if (t.id === "bk_go" || t.id === "bk_off") { const s = {};
+      if (t.id === "bk_off") { if (!confirm(`Ta bort ${selIds.size} kundprofiler ur ringlistan? (Kunderna finns kvar i Fortnox och kan läggas till igen.)`)) return; s.active = 0; }
+      else { if ($("#bk_day").value) s.ring_days = [+$("#bk_day").value]; if ($("#bk_own").value) s.owner_user_id = $("#bk_own").value === "null" ? null : +$("#bk_own").value;
+        if ($("#bk_tmp").value) { s.temp_owner_user_id = +$("#bk_tmp").value; s.temp_until = $("#bk_tmpu").value; } if ($("#bk_form").value) s.form_id = +$("#bk_form").value; if ($("#bk_pause").value) s.paused_until = $("#bk_pause").value; }
+      if (!Object.keys(s).length) return toast("Välj vad som ska ändras");
+      const r = await api("/api/ringlista/profiler/massandring", { method: "POST", body: { ids: [...selIds], set: s } }); selIds.clear(); toast(`${r.changed} ändringar sparade`); return loadCust(); }
+    if (t.id === "s_save") { await api("/api/leverans/installningar", { method: "PUT", body: { margin_min: $("#s_margin").value, warn_min: $("#s_warn").value, urgent_min: $("#s_urgent").value } }); return toast("Sparat"); }
+    if (t.id === "fnew") return formDialog(null);
+    const fe = t.closest("[data-fedit]"); if (fe) return formDialog(+fe.dataset.fedit);
+    if (t.closest("[data-addx]")) { t.closest("[data-fid]").querySelector("[data-extra]").insertAdjacentHTML("beforeend", extraRow()); return; }
+    if (t.closest("[data-xdel]")) { t.closest(".xr").remove(); return; }
+    const ss = t.closest("[data-ssave]"); if (ss) { const card = ss.closest("[data-fid]"), stops = [];
+      card.querySelectorAll("input[data-st]").forEach(i => { if (i.value.trim()) stops.push({ kind: i.dataset.st, out_weekday: +i.dataset.wd, time: i.value.trim(), day_offset: +card.querySelector(`[data-off="${i.dataset.st}:${i.dataset.wd}"]`).value }); });
+      card.querySelectorAll(".xr").forEach(r => { const tv = r.querySelector("[data-xt]").value.trim(); if (tv) stops.push({ kind: r.querySelector("[data-xk]").value, out_weekday: +r.querySelector("[data-xw]").value, time: tv, day_offset: +r.querySelector("[data-xo]").value, terminal: r.querySelector("[data-xter]").value, destination: r.querySelector("[data-xdst]").value }); });
+      const r = await api(`/api/leverans/former/${ss.dataset.ssave}/stopp`, { method: "PUT", body: { stops } }); toast(`${r.n} stopptider sparade`); return loadForms(); }
+    if (t.id === "t_save") { await api("/api/leverans/terminaler", { method: "POST", body: { code: $("#t_code").value, name: $("#t_name").value } }); return loadForms(); }
+    if (t.id === "csave") { const r = await api("/api/leverans/kalender", { method: "POST", body: { kind: $("#ck").value, form_id: $("#cf").value, date_from: $("#ca").value, date_to: $("#cb").value || $("#ca").value, to: $("#cto").value, like_weekday: $("#clw").value, name: $("#cn").value } });
+      await loadCal(); $("#caff").innerHTML = affHtml(r.affected) + `<div class="ps-sub">Sparad som utkast. Godkänn i listan nedan för att den ska börja gälla.</div>`; return; }
+    const ca = t.closest("[data-ca]"); if (ca) { const a = ca.dataset.ca; if (a === "delete" && !confirm("Ta bort avvikelsen?")) return;
+      const r = await api(`/api/leverans/kalender/${ca.dataset.cid}/atgard`, { method: "POST", body: { action: a } }); if (a === "preview") { $("#caff").innerHTML = affHtml(r.affected); return; } toast("Sparat"); return loadCal(); }
+    if (t.id === "imgo") { const f = $("#imf").files[0]; if (!f) return toast("Välj filen"); t.disabled = true; t.textContent = "Läser…";
+      const b64 = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result.split(",")[1]); fr.readAsDataURL(f); });
+      try { IM = await api("/api/ringlista/import", { method: "POST", body: { xlsx_b64: b64, filename: f.name } }); IM.dec = {}; renderImport(); } finally { t.disabled = false; t.textContent = "Läs in och förhandsgranska"; } return; }
+    if (t.closest("[data-imsearch]")) { e.preventDefault(); const i = +t.closest("[data-im]").dataset.im, q = prompt("Sök Fortnox-kund", IM.rows[i].name); if (!q) return;
+      const r = await api("/api/ringlista/kundsok?q=" + encodeURIComponent(q)); if (!r.customers.length) return toast("Ingen träff");
+      IM.rows[i].match.candidates = r.customers.map(c => ({ ...c, score: 1 })).concat(IM.rows[i].match.candidates || []).slice(0, 10); return renderImport(); }
+    if (t.id === "imcommit") { const n = IM.rows.filter((r, i) => !(IM.dec[i] || {}).skip && !r.skip).length; if (!confirm(`Importera ${n} kundprofiler till ringlistan?`)) return;
+      const r = await api(`/api/ringlista/import/${IM.batch}/genomfor`, { method: "POST", body: { rows: IM.dec, replace_previous: $("#imrep") && $("#imrep").checked } });
+      toast(`${r.profiles} profiler importerade, ${r.tasks} uppföljningar till säljare`); IM = null; return show("kunder"); }
+    const sa = t.closest("[data-sapply]"); if (sa) { const s = window._sug[+sa.dataset.sapply]; if (!confirm(`${s.customer}: ${s.title}\n\nGodkänn ändringen?`)) return; await api("/api/ringlista/profiler/" + s.profile_id, { method: "PUT", body: s.change }); toast("Ändringen sparad (syns i historiken)"); return loadSug(); }
+    const sd = t.closest("[data-sd]"); if (sd) { window._sd = +sd.dataset.sd; return loadStats(); }
+    const cdc = t.closest(".cdc"); if (cdc) { const f = cdc.dataset.form; const x = D.items.find(i => i.form === f && ["risk", "now", "callback", "later"].includes(i.bucket)); if (x) panel(x); return; }
+  } catch (err) { toast(err.message); }
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "cq" || t.id === "cday" || t.id === "cform" || t.id === "cown" || t.id === "crev") { CF = { q: $("#cq").value, day: $("#cday").value, form: $("#cform").value, owner: $("#cown").value, review: $("#crev").checked }; loadCust(); }
+  if (t.closest && t.closest("[data-im]")) { const i = +t.closest("[data-im]").dataset.im; IM.dec[i] = IM.dec[i] || {};
+    if (t.matches("[data-imk]")) IM.dec[i].skip = !t.checked;
+    if (t.matches("[data-imc]")) { const v = t.value, nm = IM.rows[i].name.trim().toUpperCase(), opt = t.selectedOptions[0];
+      IM.rows.forEach((r, j) => { if (r.name && r.name.trim().toUpperCase().replace(/ RING ÄVEN LV/, "") === nm.replace(/ RING ÄVEN LV/, "")) { IM.dec[j] = { ...(IM.dec[j] || {}), customer_number: v || null, remember: true, name: opt ? opt.textContent : "" }; } });
+      renderImport(); toast("Valet gäller alla rader med samma kundnamn"); } }
+  if (t.id === "imonly") $$("#imres tr[data-im]").forEach(r => r.classList.toggle("hidden", t.checked && !r.classList.contains("need")));
+});
+document.addEventListener("dragstart", e => { const w = e.target.closest && e.target.closest(".wc"); if (w) e.dataTransfer.setData("text/plain", w.dataset.pid + ":" + w.dataset.from); });
+document.addEventListener("dragover", e => { const c = e.target.closest && e.target.closest(".col"); if (c && wmode === "ring") { e.preventDefault(); c.classList.add("drop"); } });
+document.addEventListener("dragleave", e => { const c = e.target.closest && e.target.closest(".col"); if (c) c.classList.remove("drop"); });
+document.addEventListener("drop", e => { const c = e.target.closest && e.target.closest(".col"); if (!c) return; e.preventDefault(); c.classList.remove("drop"); const [pid, from] = e.dataTransfer.getData("text/plain").split(":"); moveRing(+pid, +from, +c.dataset.day).catch(err => toast(err.message)); });
+document.addEventListener("keydown", e => {
+  if (T !== "idag" || e.target.matches("input,textarea,select") || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+  const k = e.key.toLowerCase(), m = { o: "order", x: "no_order", i: "no_answer", b: "already_ordered", f: "done" };
+  if (k === "n") { e.preventDefault(); $("#next") && $("#next").click(); } else if (m[k] && sel) { e.preventDefault(); reg(m[k]).catch(err => toast(err.message)); } else if (k === "r" && sel) { e.preventDefault(); cbDialog("callback"); } else if (k === "u" && sel) { e.preventDefault(); taskDialog(); }
+});
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h && h !== T && TABS.some(([k]) => k === h)) show(h); });
+setInterval(() => { if (T === "idag" && !document.querySelector("dialog[open]") && !document.activeElement.matches("input,textarea,select")) loadDay(true).catch(() => {}); }, 60000);
+show((location.hash || "#idag").slice(1) in { idag: 1, vecka: 1, kunder: 1, leverans: 1, kalender: 1, import: 1, uppfoljning: 1, forslag: 1, statistik: 1 } ? location.hash.slice(1) || "idag" : "idag");
+})();
+</script>
+</body>
+</html>

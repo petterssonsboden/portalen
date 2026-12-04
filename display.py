@@ -57,11 +57,13 @@ VIEWS = {
     "records": "Rekord & milstolpar",
     "products": "Produkter",
     "management": "Ledning (privat)",
+    "defekt": "Defektering & orderstopp",
 }
-PUBLIC_VIEWS = {"sales", "team", "growth", "records", "products"}
+PUBLIC_VIEWS = {"sales", "team", "growth", "records", "products", "defekt"}
 TEMPLATES = [
     ("Säljkontoret", [("sales", 30), ("team", 25), ("growth", 25), ("records", 20), ("products", 20)], {"names": False}, 0),
     ("VD-kontoret", [("sales", 25), ("management", 35), ("growth", 25), ("records", 20)], {"names": True}, 1),
+    ("Orderkontoret – defektering", [("defekt", 600)], {"names": False, "rotate": False, "pinned_top": False}, 0),
 ]
 COOKIE = "lagerapp_display"
 
@@ -75,6 +77,12 @@ def init(server_module, conn):
             conn.execute("INSERT INTO disp_profiles(name,views,settings,private,updated_at) VALUES(?,?,?,?,?)",
                          (name, json.dumps([{"type": t, "seconds": s} for t, s in views]),
                           json.dumps({"animations": True, "refresh": 45, "pinned_top": True, **st}), priv, srv.now()))
+    if not conn.execute("SELECT 1 FROM settings WHERE key='disp_tpl_defekt_v1'").fetchone():  # ny mall för befintliga installationer (en gång)
+        name, views, st, priv = TEMPLATES[2]
+        if not conn.execute("SELECT 1 FROM disp_profiles WHERE name=?", (name,)).fetchone():
+            conn.execute("INSERT INTO disp_profiles(name,views,settings,private,updated_at) VALUES(?,?,?,?,?)",
+                         (name, json.dumps([{"type": t, "seconds": s} for t, s in views]), json.dumps({"animations": True, "refresh": 30, **st}), priv, srv.now()))
+        conn.execute("INSERT INTO settings(key, value) VALUES('disp_tpl_defekt_v1', '1')")
     conn.commit()
 
 
@@ -120,7 +128,7 @@ def build(c, p):
     types = {v["type"] for v in p["views"]}
     st = p["settings"]
     k = o["k"]
-    out = {"profile": {"name": p["name"], "views": p["views"], "settings": {x: st.get(x) for x in ("animations", "refresh", "pinned_top", "names")}},
+    out = {"profile": {"name": p["name"], "views": p["views"], "settings": {x: st.get(x) for x in ("animations", "refresh", "pinned_top", "names", "rotate", "sound")}},
            "generated": srv.now(), "today": o["today"], "history_from": o["history_from"], "sync": o["sync"],
            "top": {"today": k["today"]["value"], "today_goal": o["goals"].get("today"), "week_goal": o["goals"].get("week")}}
     if "sales" in types:
@@ -147,8 +155,66 @@ def build(c, p):
                              "declining": [{"customer": x["customer"], "diff": x["diff"]} for x in a["trends"]["q"]["down"][:8]],
                              "stopped_value": round(sum(x["value_month"] for x in a["stopped"])),
                              "sellers": [{x: s.get(x) for x in ("seller", "month", "month_ly", "year", "year_ly", "month_goal", "month_pct")} for s in kpi.seller_overview(c)]}
+    if "defekt" in types:
+        out["defekt"] = defekt(c, o, st)
     _milestones(c, o)
     return out
+
+
+def defekt(c, o, st):
+    """Orderkontorets skärm: ringlista, orderstopp och dagens orderingång. Inga kundnamn, kontaktuppgifter,
+    anteckningar eller individuella resultat – bara teamets gemensamma läge. Alla meddelanden räknas fram ur data."""
+    import ringlista
+    from datetime import date, timedelta
+    try:
+        s = ringlista.summary(c)
+    except Exception as e:
+        return {"error": f"Ringlistan kunde inte läsas: {e}"}
+    forms = set(st.get("calls_forms") or [])
+    cd = [g for g in s["countdown"] if not forms or g["form"] in forms]
+    k = o["k"]["today"]
+    since = (date.today() - timedelta(days=7)).isoformat()
+    prev = (date.today() - timedelta(days=14)).isoformat()
+    def per(a, b):
+        rows = [dict(r) for r in c.execute("SELECT profile_id, dkey, outcome, answered, at FROM rl_contacts WHERE at >= ? AND at < ?", (a, b))]
+        g = {}
+        for r in sorted(rows, key=lambda r: r["at"]):
+            g.setdefault((r["profile_id"], r["dkey"]), r)
+        first = [r for r in g.values() if r["answered"] is not None]
+        return {"first_pct": round(sum(1 for r in first if r["answered"]) / len(first) * 100) if first else None,
+                "avoided": sum(1 for r in rows if r["outcome"] == "done"), "contacts": len(g)}
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    cur, old = per(since, tomorrow), per(prev, since)
+    missed = c.execute("SELECT COUNT(*) FROM rl_state WHERE missed=1 AND dkey >= ?", (since,)).fetchone()[0]
+    msgs = []
+    for g in cd:
+        if g["status"] == "red" and g["remaining"]:
+            msgs.append({"level": "red", "text": f"Prioritera {g['form']} – {g['remaining']} kunder återstår före orderstopp {g['time']}"})
+        elif g["status"] == "yellow" and g["remaining"]:
+            msgs.append({"level": "yellow", "text": f"{g['form']}: orderstopp {g['time']} närmar sig – {g['remaining']} kvar"})
+    if s["callbacks"]:
+        msgs.append({"level": "blue", "text": f"{s['callbacks']} kunder väntar på återuppringning"})
+    if s["ordered"]:
+        msgs.append({"level": "green", "text": f"{s['ordered']} kunder har redan beställt"})
+    if s["planned"] and not s["remaining"]:
+        msgs.append({"level": "green", "text": "Dagens defektering är färdig – bra jobbat!"})
+    work = s["remaining"] * 4
+    open_min = sum(max(0, g["remaining_min"]) for g in cd[-1:]) if cd else None
+    if open_min is not None and s["remaining"] and work > open_min:
+        msgs.append({"level": "red", "text": f"Beräknat arbete ({work} min) överstiger tiden till sista orderstoppet ({open_min} min)"})
+    try:
+        import delivery
+        hs = [d for d in sorted(__import__("kpi").holidays(date.today().year) | __import__("kpi").holidays(date.today().year + 1)) if date.today() < d <= date.today() + timedelta(days=10) and d.weekday() < 5]
+        if hs:
+            msgs.append({"level": "blue", "text": f"Helgdag {delivery.holiday_name(hs[0]).lower()} {hs[0].strftime('%d/%m')} – kontrollera leveranskalendern"})
+    except Exception:
+        pass
+    return {"planned": s["planned"], "done": s["done"], "remaining": s["remaining"], "ordered": s["ordered"], "callbacks": s["callbacks"], "risk": s["risk"],
+            "progress": round(s["done"] / s["planned"] * 100) if s["planned"] else 0, "countdown": cd, "messages": msgs[:6],
+            "orders_today": {"value": k["value"], "orders": k["orders"], "kg": k["kg"], "kg_coverage": k["kg_coverage"]},
+            "placements_week": o["placements"]["week"], "first_pct": cur["first_pct"], "first_pct_prev": old["first_pct"],
+            "avoided": cur["avoided"], "avoided_prev": old["avoided"], "missed_week": missed,
+            "saved_min_est": cur["avoided"] * 4, "sound": bool(st.get("sound")), "now": s["now"]}
 
 
 def _milestones(c, o):
@@ -255,7 +321,8 @@ def _clean_profile(d, u):
         raise srv.ApiError(400, "Välj minst en vy")
     s = d.get("settings") or {}
     st = {"names": bool(s.get("names")), "animations": s.get("animations") is not False, "pinned_top": s.get("pinned_top") is not False,
-          "refresh": max(20, min(600, int(s.get("refresh") or 45))), "rotate": s.get("rotate") is not False}
+          "refresh": max(20, min(600, int(s.get("refresh") or 45))), "rotate": s.get("rotate") is not False,
+          "sound": bool(s.get("sound")), "calls_forms": [str(x)[:80] for x in (s.get("calls_forms") or [])][:30]}
     return name, json.dumps(views), json.dumps(st), priv
 
 

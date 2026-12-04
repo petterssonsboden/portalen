@@ -105,6 +105,34 @@
    "module": "Plattform",
    "text": "Avstängd modul spärras på servern; utloggad användare når inte arbetsytan",
    "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T01:58",
+   "kind": "fixed",
+   "module": "Plattform",
+   "text": "Appen startade inte hos Mattias (tabell saknades) – rättat och testat mot ny och gammal databas",
+   "tests": "starttest OK"
+  },
+  {
+   "at": "2026-12-04T02:15",
+   "kind": "new",
+   "module": "Ringlista",
+   "text": "Digital ringlista: import av Excel-filen, dagens lista, gemensam kö, kontaktregistrering, uppföljningar, veckoplanering, statistik",
+   "tests": "API + UI-test med er riktiga fil"
+  },
+  {
+   "at": "2026-12-04T02:15",
+   "kind": "new",
+   "module": "Leverans",
+   "text": "Leveransformer, stopptider per veckodag, leveranskalender med godkännande, beräkning av nästa leverans och orderstopp",
+   "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T02:15",
+   "kind": "new",
+   "module": "Skärmar",
+   "text": "Skärmen Defektering & orderstopp för orderkontoret",
+   "tests": "3 upplösningar OK"
   }
  ]
 }
