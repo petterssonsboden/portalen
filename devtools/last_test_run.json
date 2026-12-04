@@ -1,6 +1,6 @@
 {
- "at": "2026-12-04T10:13",
- "seconds": 87,
+ "at": "2026-12-04T10:47",
+ "seconds": 89,
  "passed": 17,
  "failed": 0,
  "results": [
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1012.db\nVERIFY True OK – 86 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-1qkvswdl/bk/backup/pre_restore_2026-12-04_1012.db\nÅterställd från /tmp/ps-test-1qkvswdl/bk/backup/lager_2026-12-04_1012.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1046.db\nVERIFY True OK – 86 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-9w6ofb5b/bk/backup/pre_restore_2026-12-04_1046.db\nÅterställd från /tmp/ps-test-9w6ofb5b/bk/backup/lager_2026-12-04_1046.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-1qkvswdl/bk/backup/pre_restore_2026-12-04_1012.db\nÅterställd från /tmp/ps-test-1qkvswdl/bk/backup/lager_2026-12-04_1012.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-9w6ofb5b/bk/backup/pre_restore_2026-12-04_1046.db\nÅterställd från /tmp/ps-test-9w6ofb5b/bk/backup/lager_2026-12-04_1046.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1012.db\nVERIFY True OK – 86 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-1qkvswdl/bk/backup/pre_restore_2026-12-04_1012.db\nÅterställd från /tmp/ps-test-1qkvswdl/bk/backup/lager_2026-12-04_1012.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1046.db\nVERIFY True OK – 86 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-9w6ofb5b/bk/backup/pre_restore_2026-12-04_1046.db\nÅterställd från /tmp/ps-test-9w6ofb5b/bk/backup/lager_2026-12-04_1046.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -82,12 +82,12 @@
   {
    "test": "Min arbetsyta (test_workspace.py)",
    "ok": true,
-   "detail": "terkoppling på funktioner\n- [5] Budgetverktyg och prognos: Behöver förbättras (normal, Mottagen) – Vill se kg också\n- [3] Budgetverktyg och prognos:\nefter seen kpi {'tests': 14, 'decisions': 13, 'new': 0, 'fixed': 1, 'critical': 1, 'minutes': 178, 'implemented_pct': 47, 'tested_pct': 40, 'approved_pct': 3, 'production_pct': 0, 'remaining_days': 195, 'pct_change': 0}\nstartsida → http://127.0.0.1:8099/admin/my-workspace\nanon: Logga in som administratör först. Till inloggninge\nanon api 401\nerrs []\n"
+   "detail": "v-connection: Hur ska Min arbetsyta kopplas till Claude så att du slipper kopiera mellan hemsidan och chatten? → **Alternativ valt** (val: A) – Kör\n\nefter seen kpi {'tests': 14, 'decisions': 13, 'new': 0, 'fixed': 0, 'critical': 1, 'minutes': 163, 'implemented_pct': 47, 'tested_pct': 40, 'approved_pct': 3, 'production_pct': 0, 'remaining_days': 195, 'pct_change': 0}\nstartsida → http://127.0.0.1:8099/admin/my-workspace\nanon: Logga in som administratör först. Till inloggninge\nanon api 401\nerrs []\n"
   },
   {
    "test": "Ringlista (test_ringlista.py)",
    "ok": true,
-   "detail": " 2450, 'avg_order': 2450, 'value_per_contact': 2450, 'attempts_per_customer': 3, 'pitched': 0, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 7 ['Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet']\nkal [{'id': 1, 'customer': 'NIEMISELS LIVS', 'label': '', 'form': 'Mejeri 2'}, {'id': 2, 'customer': 'ICA KVANTUM KIRUNA ring även LV', 'label': 'LV/KP', 'form': 'Mejeri 1'}]\nprof 233\nbulk {'ok': True, 'changed': 2}\naudit 2\nerrs []\n"
+   "detail": "ue_per_contact': 2450, 'attempts_per_customer': 3, 'pitched': 0, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 5 ['Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet']\nkal [{'id': 1, 'customer': 'NIEMISELS LIVS', 'label': '', 'form': 'Mejeri 2'}, {'id': 2, 'customer': 'ICA KVANTUM KIRUNA ring även LV', 'label': 'LV/KP', 'form': 'Mejeri 1'}]\nprof 233\nblå profiler 35\nbulk {'ok': True, 'changed': 2}\naudit 2\nfilter blå 35\nerrs []\n"
   }
  ]
 }

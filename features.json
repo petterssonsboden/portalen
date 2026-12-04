@@ -23,25 +23,22 @@
     "rl-collab",
     "rl-time",
     "rl-ai",
-    "rl-weekopt"
+    "rl-weekopt",
+    "rl-colors"
    ],
    "ready_to_test": true,
    "test": {
-    "changed": "Helt ny ringlista byggd på er Excel-fil, kopplad till leveransregler och Fortnox. Nytt: AI-förberedelse inför samtal och guide för stopptider.",
-    "why": "Ersätter ett dagligt arbetssätt – rätt kund vid rätt tid före orderstopp.",
+    "changed": "Färgerna från Excel-ringlistan betyder nu det du skrev: blå = annan person ringer, gul = har inte svarat, orange = ring imorgon, röd text = pallista (intern order). Blå och röd text visas som märken på kunden och går att filtrera på under Kundadministration. Gul och orange visas bara vid importen (de var dagsmarkeringar i Excel). Röd text med telefonnummer markeras för kontroll.",
+    "why": "Ditt svar på beslutet om färgerna (d-rl-colors).",
     "steps": [
-     "Hämta kunder från Fortnox (Fortnox → Hämta nu) om det inte redan är gjort.",
-     "Ringlista → Import: välj Aktuell Ringlista.xlsx, granska matchningen (välj rätt kund där det står osäker – valet gäller alla rader med samma namn) och tryck Genomför.",
-     "Leveransformer & orderstopp: fyll i utleveransdagar, ledtid och stopptider för t.ex. Mejeri 1.",
-     "Idag: tryck Ta nästa kund, ring, registrera resultat (prova kortkommandona I, R, O).",
-     "Öppna en kund i dagens lista och tryck '🤖 Förbered med AI' (kräver Anthropic-nyckel; utan nyckel visas underlaget).",
-     "Veckoplanering: dra en kund till en annan dag.",
-     "Kundadministration: markera flera kunder och sätt tillfällig ansvarig (semester)."
+     "Ringlista → Import: läs in Aktuell Ringlista.xlsx. Ovanför tabellen står hur många rader som har varje färg, och varje rad visar färgens betydelse.",
+     "Kundadministration: välj 'Annan person ringer' i färgfiltret, markera kunderna och sätt rätt defekteringsansvarig med massändringen.",
+     "Kontrollera COOP NORRA RINGEN – den har röd text men telefonnummer och är därför inte gjord till intern uppgift."
     ],
-    "expected": "Dagens lista visar kunder sorterade efter orderstopp och önskad ringtid, med förklaring. Kunder som redan beställt syns separat. Alla ändringar finns i historiken.",
-    "minutes": 20,
-    "priority": "critical",
-    "auto_tests": "API + UI-test med er riktiga Excel-fil (236 rader, 233 profiler, 10 uppföljningar, ingen dubbelimport)",
+    "expected": "35 kunder 'Annan person ringer', 8 pallistor (7 interna), gul/orange syns inte i dagens lista.",
+    "minutes": 5,
+    "priority": "normal",
+    "auto_tests": "test_ringlista.py med er Excel-fil: färgsammanställning, pallistor, filter (35 blå), dagsmarkeringar syns inte i dagens lista",
     "changed_at": "2026-12-04"
    }
   },

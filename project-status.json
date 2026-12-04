@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04 09:33",
+ "updated": "2026-12-04 10:26",
  "implemented_pct": 47,
  "tested_pct": 40,
  "production_ready_pct": 0,
@@ -9,7 +9,7 @@
   "in_progress": 5,
   "implemented": 11,
   "testing": 3,
-  "tested": 80,
+  "tested": 81,
   "blocked": 1,
   "needs_approval": 3
  },
@@ -926,7 +926,7 @@
   {
    "id": "ringlista",
    "name": "Ringlista, defektering och leveransplanering",
-   "weight": 33,
+   "weight": 33.5,
    "implemented_pct": 96,
    "tested_pct": 82,
    "tasks": [
@@ -1018,6 +1018,15 @@
      "status": "implemented",
      "note": "",
      "test": "",
+     "version": "V1"
+    },
+    {
+     "id": "rl-colors",
+     "title": "Excel-färgernas betydelse vid import (blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallista) + filter",
+     "weight": 0.5,
+     "status": "tested",
+     "note": "beslut d-rl-colors",
+     "test": "run_tests 17/17 med er Excel-fil",
      "version": "V1"
     },
     {
@@ -1725,13 +1734,13 @@
    ]
   }
  ],
- "git_last_commit": "02d029f 2026-12-04 09:22:49 +0100 Självständiga tester (apitest i repot, RINGX), nattpassrutin i CLAUDE.md, PENDING_DEPLOY.md",
+ "git_last_commit": "518eaaf 2026-12-04 10:20:11 +0100 Baslinje nattpass 2026-12-04",
  "versions": [
   {
    "id": "V1",
    "name": "Version 1 – grund, statistik, skärmar, ledning, arbetslistor",
-   "tasks": 87,
-   "weight": 156,
+   "tasks": 88,
+   "weight": 156.5,
    "implemented_pct": 95,
    "tested_pct": 83,
    "remaining_human_days": 8
@@ -1764,15 +1773,14 @@
    "remaining_human_days": 80
   }
  ],
- "current": "Kontrollcenter klart och installerat.",
+ "current": "Nattpass 2026-12-04: Ringlistans Excel-färger klara och testade i utvecklingsmappen – väntar på installation (PENDING_DEPLOY.md).",
  "last_done": [
+  "Ringlista: Excel-färgernas betydelse vid import + färgfilter (d-rl-colors)",
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
-  "Fritt val av säljare per kund + Excel import/export",
-  "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
+  "Fritt val av säljare per kund + Excel import/export"
  ],
  "next": [
-  "Ringlista: färgerna från Excel vid import (d-rl-colors: blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallistor/intern order)",
   "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
@@ -1869,7 +1877,6 @@
   }
  },
  "queue": [
-  "Ringlista: färgerna från Excel vid import (d-rl-colors: blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallistor/intern order)",
   "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",

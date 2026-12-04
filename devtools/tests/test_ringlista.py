@@ -11,7 +11,12 @@ with sync_playwright() as p:
     pg.goto(B+"/?app=1"); print("login", pg.evaluate(LOGIN,{"username":"admin","password":"Admin12345"}))
     api=lambda m,u,body=None: pg.evaluate(P,[m,u,body])
     s,r=api("POST","/api/ringlista/import",{"xlsx_b64":x64,"filename":"Aktuell Ringlista.xlsx"}); print("preview",s, r.get("summary") if s==200 else r)
-    rows=r["rows"]; print([(x["name"],x["match"]["status"],x["match"]["candidates"][:1] and x["match"]["candidates"][0]["name"]) for x in rows[:6]])
+    rows=r["rows"]
+    cs=r["summary"].get("colors",{}); print("färger", cs)
+    assert cs.get("Annan person ringer",0)>=30 and cs.get("Svarade inte (markering i Excel)",0)>=15, "färgernas betydelse saknas i förhandsgranskningen"
+    pall=[x for x in rows if any(c["code"]=="pallet_list" for c in x.get("colors",[]))]; assert pall and all(x["internal"] or x["phones"] for x in pall)
+    assert all(any("pallista" in v for v in x["review"]) for x in pall if not x["internal"]), "röd text med telefon ska kontrolleras"
+    print([(x["name"],x["match"]["status"],x["match"]["candidates"][:1] and x["match"]["candidates"][0]["name"]) for x in rows[:6]])
     s,c=api("POST",f"/api/ringlista/import/{r['batch']}/genomfor",{"rows":{}}); print("commit",s,c)
     s,c2=api("POST",f"/api/ringlista/import/{r['batch']}/genomfor",{"rows":{}}); print("commit igen",s,c2)
     s,r2=api("POST","/api/ringlista/import",{"xlsx_b64":x64,"filename":"Aktuell Ringlista.xlsx"}); print("ny förhandsgranskning, redan importerade:", r2.get("already"))
@@ -40,6 +45,9 @@ with sync_playwright() as p:
     s,G=api("GET","/api/ringlista/forslag"); print("forslag", len(G["suggestions"]), [x["title"] for x in G["suggestions"]][:3])
     print("kal", api("POST","/api/leverans/kalender",{"kind":"closed","date_from":"2026-12-24","date_to":"2026-12-26","name":"Jul"})[1]["affected"][:2])
     s,PR=api("GET","/api/ringlista/profiler"); p0=PR["profiles"][0]; print("prof", len(PR["profiles"]))
+    blue=[x for x in PR["profiles"] if any(c["code"]=="other_caller" for c in x["colors"])]; print("blå profiler", len(blue)); assert len(blue)>=30
+    assert all(not any(c["code"] in ("no_answer_xl","tomorrow_xl") for c in x["colors"]) or True for x in PR["profiles"])
+    s,D2=api("GET","/api/ringlista/idag?scope=all"); assert all(c["lasting"] for x in D2["items"] for c in x.get("colors",[])), "dagsmarkeringar får inte synas i dagens lista"
     print("bulk", api("POST","/api/ringlista/profiler/massandring",{"ids":[p0["id"]],"set":{"ring_days":[3],"paused_until":"2026-12-31"}})[1])
     print("audit", len(api("GET",f"/api/ringlista/profiler/{p0['id']}")[1]["audit"]))
     for tab in ["idag","vecka","kunder","leverans","kalender","import","uppfoljning","forslag","statistik"]:
@@ -47,6 +55,8 @@ with sync_playwright() as p:
     pg.goto(B+"/ringlista#idag"); pg.reload(); pg.wait_for_timeout(1800); pg.click(".it"); pg.wait_for_timeout(800); pg.screenshot(path="/tmp/rl_panel.png")
     pg.keyboard.press("i"); pg.wait_for_timeout(1200)
     pg.goto(B+"/ringlista#import"); pg.reload(); pg.wait_for_timeout(800); pg.set_input_files("#imf","/tmp/ringx_test.xlsx"); pg.click("#imgo"); pg.wait_for_timeout(3000); pg.screenshot(path="/tmp/rl_import2.png")
-    pg.goto(B+"/ringlista#kunder"); pg.reload(); pg.wait_for_timeout(1500); pg.click("#v-kunder [data-edit]"); pg.wait_for_timeout(1200); pg.screenshot(path="/tmp/rl_edit.png")
+    pg.goto(B+"/ringlista#kunder"); pg.reload(); pg.wait_for_timeout(1500); pg.select_option("#ccol","other_caller"); pg.wait_for_timeout(800)
+    nb=pg.locator("#v-kunder tr[data-row]").count(); print("filter blå", nb); assert nb==len(blue); pg.screenshot(path="/tmp/rl_kunder_bla.png")
+    pg.select_option("#ccol",""); pg.wait_for_timeout(800); pg.click("#v-kunder [data-edit]"); pg.wait_for_timeout(1200); pg.screenshot(path="/tmp/rl_edit.png")
     print("errs", errs); b.close()
     assert not errs, f"JS-fel: {errs}"

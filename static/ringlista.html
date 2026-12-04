@@ -76,6 +76,8 @@ const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("
 const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "X-Requested-With": "lagerapp", "Content-Type": "application/json" }, body: o.body ? JSON.stringify(o.body) : undefined });
   const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Logga in"); } if (!r.ok) throw new Error(d.error || r.status); return d; };
 const WD = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag"], WDS = ["Mån", "Tis", "Ons", "Tor", "Fre"];
+const CPC = { other_caller: "blue", no_answer_xl: "yellow", tomorrow_xl: "yellow", pallet_list: "grey", unknown: "grey" };
+const cpills = (cs, onlyLasting) => (cs || []).filter(c => !onlyLasting || c.lasting).map(c => ` <span class="ps-pill ${CPC[c.code] || "grey"}" title="Excel-färg: ${esc(c.color)}${c.code === "pallet_list" ? " – pallistan görs när dagens ringningar är klara" : ""}${c.lasting ? "" : " (dagsmarkering vid importen – blir ingen ringstatus)"}">${esc(c.text)}</span>`).join("");
 const BK = { risk: "⚠ Risk att missa orderstopp", now: "Ring nu", callback: "Återuppringning", later: "Ring senare", sms: "Kontakta via SMS", email: "Kontakta via e-post", waiting: "Väntar på beställning (kunden beställer själv)", ordered: "Kunden har redan beställt", internal: "Interna uppgifter", done: "Färdigbehandlade" };
 const fmtMin = m => m == null ? "–" : m < 0 ? `passerat ${Math.abs(m)} min` : m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
 const kr = v => v == null ? "–" : Math.round(v).toLocaleString("sv-SE") + " kr";
@@ -109,14 +111,14 @@ const emptyDay = () => {
   if (scope === "mine" && D.all_count) return `<div class="ps-empty" style="text-align:left;padding:18px"><b>Inga av dina kunder ska ringas idag.</b><br>Hela teamet har ${D.all_count} kunder i dagens lista. <button type="button" class="ps-btn sm" data-scope="all">Visa hela teamet</button></div>`;
   return `<div class="ps-empty" style="text-align:left;padding:18px"><b>Inga kunder ska ringas idag (${WD[D.weekday] || ""}).</b><br>${D.profiles} kunder finns i ringlistan, men ingen har ringdag idag och ingen återuppringning är bokad. Planen för veckan finns under <a href="#vecka">Vecka</a>.</div>`;
 };
-const it = x => `<div class="it ${x.bucket} ${sel && sel.id === x.id ? "sel" : ""}" data-it="${x.id}"><span class="sc" title="Prioritet">${x.bucket === "done" ? "✓" : x.score}</span><div class="n">${esc(x.customer)}${x.label ? ` <span class="pill2">${esc(x.label)}</span>` : x.hint ? ` <span class="pill2" title="Samma kund flera gånger idag – olika ärenden. Sätt en etikett på profilen (t.ex. Delidisk, Packad chark, Lägg in order).">${esc(x.hint)}</span>` : ""}</div>
+const it = x => `<div class="it ${x.bucket} ${sel && sel.id === x.id ? "sel" : ""}" data-it="${x.id}"><span class="sc" title="Prioritet">${x.bucket === "done" ? "✓" : x.score}</span><div class="n">${esc(x.customer)}${cpills(x.colors, true)}${x.label ? ` <span class="pill2">${esc(x.label)}</span>` : x.hint ? ` <span class="pill2" title="Samma kund flera gånger idag – olika ärenden. Sätt en etikett på profilen (t.ex. Delidisk, Packad chark, Lägg in order).">${esc(x.hint)}</span>` : ""}</div>
   <div class="m">${x.call_time ? "⏰ " + esc(x.call_time) + " · " : ""}${x.plan.deadline ? "stopp " + esc(x.plan.deadline.slice(11, 16)) + " · " : ""}${esc(x.form || "")}${x.claimed_by && x.claimed_by !== D.me ? ` · <span class="ps-warn">🔒 ${esc(x.claimed_name)}</span>` : ""}${x.owner ? ` · ${esc(x.owner)}` : ""}</div>
   <div class="m">${esc((x.reasons || []).slice(0, 2).join(" · "))}</div></div>`;
 function panel(x) {
   sel = x; $$(".it").forEach(e => e.classList.toggle("sel", x && +e.dataset.it === x.id));
   if (!x) { $("#pnl").innerHTML = `<div class="ps-empty" style="padding-top:60px">Välj en kund i listan eller tryck <b>Ta nästa kund</b>.</div>`; return; }
   const o = x.orders || {}, pl = x.plan || {};
-  $("#pnl").innerHTML = `<div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2>${esc(x.customer)}</h2>${x.label ? `<span class="ps-pill blue">${esc(x.label)}</span>` : ""}<span class="ps-pill grey">${esc(BK[x.bucket])}</span>
+  $("#pnl").innerHTML = `<div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2>${esc(x.customer)}</h2>${x.label ? `<span class="ps-pill blue">${esc(x.label)}</span>` : ""}${cpills(x.colors, true)}<span class="ps-pill grey">${esc(BK[x.bucket])}</span>
       ${x.claimed_by ? `<span class="ps-pill ${x.claimed_by === D.me ? "green" : "yellow"}">🔒 ${x.claimed_by === D.me ? "Du hanterar" : esc(x.claimed_name)}</span>` : ""}<span class="ps-grow"></span>
       ${x.claimed_by === D.me ? `<button type="button" class="ps-btn sm" data-cl="release">Lämna tillbaka till kön</button>` : `<button type="button" class="ps-btn sm" data-cl="claim">Reservera</button>`}
       <select class="ps-in" id="hand" style="width:auto"><option value="">Överlämna / tilldela…</option>${D.users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}<option value="0">Gemensam kö</option></select>
@@ -219,6 +221,7 @@ async function openProfile(id) {
     <div class="full"><label>Instruktioner</label><textarea class="ps-in" id="f_instructions" rows="3" style="width:100%">${esc(p.instructions)}</textarea></div>
     <div class="full"><label>Återkommande beställning / ordermall (text – inga ordrar skapas automatiskt)</label><textarea class="ps-in" id="f_recurring" rows="2" style="width:100%">${esc(p.recurring)}</textarea></div>
     ${p.id ? `<div class="full"><label><input type="checkbox" id="f_active" ${p.active ? "checked" : ""}> Aktiv i ringlistan (avmarkera för att ta bort ur ringlistan – kunden finns kvar i Fortnox)</label></div>` : ""}
+    ${(p.colors || []).length ? `<div class="full ps-sub">Markering i Excel-ringlistan: ${cpills(p.colors)}</div>` : ""}
     ${(p.review || []).length ? `<div class="full box warn"><b>Att kontrollera från importen</b>${p.review.map(r => `<div>• ${esc(r)}</div>`).join("")}<label class="ps-sub"><input type="checkbox" id="f_review_ok"> Kontrollerat – ta bort anteckningarna</label></div>` : ""}
     ${p.plan ? `<div class="full box"><b>Beräknad nästa leverans:</b> ${esc(p.plan.delivery_date || "okänd")} · ${p.plan.deadline ? "orderstopp " + esc(p.plan.deadline) : "orderstopp saknas"} ${(p.plan.missing || []).length ? `<span class="ps-warn">· saknas: ${p.plan.missing.map(esc).join(", ")}</span>` : ""}</div>` : ""}
     ${p.source && p.source.cells ? `<details class="full"><summary class="ps-sub">Originalrad ${p.source.row} i Excel</summary><div class="ps-sub" style="font-size:12px">${Object.entries(p.source.cells).map(([k, v]) => `<b>${k}</b>: ${esc(v)}`).join(" · ")}</div></details>` : ""}
@@ -273,14 +276,16 @@ async function moveRing(pid, from, to) {
 }
 
 // ============ KUNDER
-let CF = { q: "", day: "", form: "", owner: "", review: false }, selIds = new Set();
+let CF = { q: "", day: "", form: "", owner: "", review: false, color: "" }, selIds = new Set();
 async function loadCust() {
   await loadProfiles();
-  const f = P.profiles.filter(p => (!CF.q || (p.customer_name + p.label + (p.customer_number || "") + p.instructions).toLowerCase().includes(CF.q.toLowerCase())) && (!CF.day || p.ring_days.includes(+CF.day)) && (!CF.form || String(p.form_id) === CF.form) && (!CF.owner || String(p.owner_user_id || "") === CF.owner) && (!CF.review || (p.review || []).length || !p.customer_number));
+  const f = P.profiles.filter(p => (!CF.q || (p.customer_name + p.label + (p.customer_number || "") + p.instructions).toLowerCase().includes(CF.q.toLowerCase())) && (!CF.day || p.ring_days.includes(+CF.day)) && (!CF.form || String(p.form_id) === CF.form) && (!CF.owner || String(p.owner_user_id || "") === CF.owner) && (!CF.review || (p.review || []).length || !p.customer_number) && (!CF.color || (p.colors || []).some(c => c.code === CF.color)));
+  const ccount = {}; P.profiles.forEach(p => (p.colors || []).forEach(c => { ccount[c.code] = ccount[c.code] || [c.text, 0]; ccount[c.code][1]++; }));
   $("#v-kunder").innerHTML = `<div class="fl"><input class="ps-in" id="cq" placeholder="Sök kund, avdelning, kundnr, instruktion…" value="${esc(CF.q)}" style="min-width:260px">
     <select class="ps-in" id="cday"><option value="">Alla ringdagar</option>${WD.map((n, i) => `<option value="${i + 1}" ${CF.day == i + 1 ? "selected" : ""}>${n}</option>`).join("")}</select>
     <select class="ps-in" id="cform"><option value="">Alla leveransformer</option>${P.forms.map(x => `<option value="${x.id}" ${CF.form == x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
     <select class="ps-in" id="cown"><option value="">Alla defekteringsansvariga</option>${P.users.map(u => `<option value="${u.id}" ${CF.owner == u.id ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</select>
+    <select class="ps-in" id="ccol" title="Färgmarkering från Excel-ringlistan"><option value="">Alla Excel-färger</option>${Object.entries(ccount).map(([k, [n, v]]) => `<option value="${k}" ${CF.color === k ? "selected" : ""}>${esc(n)} (${v})</option>`).join("")}</select>
     <label class="ps-sub"><input type="checkbox" id="crev" ${CF.review ? "checked" : ""}> Behöver kontrolleras (${P.profiles.filter(p => (p.review || []).length || !p.customer_number).length})</label>
     <span class="ps-grow"></span><button type="button" class="ps-btn primary" id="cadd">+ Lägg till kund</button></div>
     <div class="fl ${selIds.size ? "" : "hidden"}" id="bulkbar"><b>${selIds.size} markerade:</b>
@@ -290,7 +295,7 @@ async function loadCust() {
       <select class="ps-in" id="bk_form"><option value="">Leveransform…</option>${P.forms.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select>
       <input class="ps-in" type="date" id="bk_pause" title="Pausa t.o.m."><button type="button" class="ps-btn" id="bk_go">Verkställ</button><button type="button" class="ps-btn" id="bk_off">Ta bort ur ringlistan</button></div>
     <div style="overflow:auto;max-height:calc(100vh - 220px)"><table class="t"><tr><th><input type="checkbox" id="call"></th><th>Kund</th><th>Ringdag</th><th>Tid</th><th>Leverans</th><th>Form / terminal</th><th>Kontakt</th><th>Ansvarig</th><th>Kundansvarig</th><th>Nästa orderstopp</th><th></th></tr>
-    ${f.map(p => `<tr data-row="${p.id}"><td><input type="checkbox" data-ck="${p.id}" ${selIds.has(p.id) ? "checked" : ""}></td><td><b>${esc(p.customer_name)}</b>${p.label ? ` <span class="pill2">${esc(p.label)}</span>` : ""}${p.customer_number ? ` <span class="ps-sub">${esc(p.customer_number)}</span>` : ` <span class="ps-warn">ej kopplad</span>`}${(p.review || []).length ? ` <span class="ps-warn" title="${esc(p.review.join("\n"))}">⚠ ${p.review.length}</span>` : ""}${p.paused_until ? ` <span class="ps-pill grey">pausad t.o.m. ${esc(p.paused_until)}</span>` : ""}</td>
+    ${f.map(p => `<tr data-row="${p.id}"><td><input type="checkbox" data-ck="${p.id}" ${selIds.has(p.id) ? "checked" : ""}></td><td><b>${esc(p.customer_name)}</b>${p.label ? ` <span class="pill2">${esc(p.label)}</span>` : ""}${cpills(p.colors, true)}${p.customer_number ? ` <span class="ps-sub">${esc(p.customer_number)}</span>` : ` <span class="ps-warn">ej kopplad</span>`}${(p.review || []).length ? ` <span class="ps-warn" title="${esc(p.review.join("\n"))}">⚠ ${p.review.length}</span>` : ""}${p.paused_until ? ` <span class="ps-pill grey">pausad t.o.m. ${esc(p.paused_until)}</span>` : ""}</td>
       <td>${days(p.ring_days)}${p.frequency !== "weekly" ? ` <span class="pill2">${esc(P.freq[p.frequency])}</span>` : ""}</td><td>${esc(p.call_time)}</td><td>${days(p.delivery_days)}</td><td>${esc(p.form)}${p.terminal ? " / " + esc(p.terminal) : ""}</td><td>${esc(P.methods[p.method])}</td>
       <td>${esc(p.owner || "kö")}${p.temp_owner ? ` → ${esc(p.temp_owner)}` : ""}</td><td>${esc(p.account_manager || "–")}</td><td>${p.plan && p.plan.deadline ? esc(p.plan.deadline.slice(5, 16)) : `<span class="ps-sub">${p.plan && p.plan.missing.length ? "saknas" : "–"}</span>`}</td><td><button type="button" class="ps-btn sm" data-edit="${p.id}">Ändra</button></td></tr>`).join("")}</table></div>`;
 }
@@ -378,13 +383,14 @@ async function loadImports() {
 function renderImport() {
   const s = IM.summary;
   $("#imres").innerHTML = `<div class="stat" style="margin:12px 0">${[["Rader", s.rows], ["Importeras", s.import], ["Hoppas över", s.skip], ["Säker matchning", s.auto], ["Osäker – välj", s.uncertain], ["Ingen träff", s.none], ["Interna rader", s.internal], ["Att kontrollera", s.review], ["Säljmöjligheter → uppgifter", s.leads]].map(([n, v]) => `<div class="ps-card"><div class="ps-lbl">${n}</div><div class="ps-big" style="font-size:24px">${v}</div></div>`).join("")}</div>
+    ${Object.keys(s.colors || {}).length ? `<div class="ps-sub" style="margin-bottom:8px"><b>Färger i Excel:</b> ${Object.entries(s.colors).map(([n, v]) => `${esc(n)}: ${v}`).join(" · ")}. Blå och röd text sparas på kunden (filter under Kunder). Gul och orange är dagsmarkeringar – de visas som upplysning men blir ingen ringstatus.</div>` : ""}
     ${IM.already ? `<div class="box warn"><b>${IM.already} av raderna finns redan i ringlistan</b> från en tidigare import. Låt "Ersätt tidigare importerade profiler" vara ikryssat – annars blir varje kund dubbel.</div>` : ""}
     ${IM.fortnox_customers ? "" : `<div class="box warn">Inga Fortnox-kunder finns i databasen än – hämta kunder från Fortnox först, annars kan raderna inte matchas.</div>`}
     <div class="ps-sub">Terminaler i teckenförklaringen: ${Object.entries(IM.terminals).map(([k, v]) => `${esc(k)} = ${esc(v)}`).join(" · ")}. Leveransformer som skapas (utan tider): ${IM.distributions.map(esc).join(", ")}.</div>
     <div class="fl" style="margin-top:8px"><label class="ps-sub"><input type="checkbox" id="imonly"> Visa bara rader som behöver åtgärd</label><span class="ps-grow"></span>${IM.previous_profiles ? `<label class="ps-sub"><input type="checkbox" id="imrep" checked> Ersätt ${IM.previous_profiles} tidigare importerade profiler (avaktiveras, raderas inte)</label>` : ""}<button type="button" class="ps-btn primary" id="imcommit">Genomför importen</button></div>
     <div style="overflow:auto;max-height:65vh"><table class="t"><tr><th>Rad</th><th>Importera</th><th>Kund i Excel</th><th>Fortnox-kund</th><th>Ringdag / tid</th><th>Leverans</th><th>Kontakt</th><th>Att kontrollera</th></tr>
     ${IM.rows.map((r, i) => { const m = r.match || {}, d = IM.dec[i] || {}; const cn = "customer_number" in d ? d.customer_number : m.customer_number; const need = !r.skip && !r.internal && !cn || (r.review || []).length;
-      return `<tr data-im="${i}" class="${need ? "need" : ""}"><td>${r.row}${r.color ? `<div class="pill2">${esc(r.color)}</div>` : ""}</td><td><input type="checkbox" data-imk ${(d.skip ?? r.skip) ? "" : "checked"}></td>
+      return `<tr data-im="${i}" class="${need ? "need" : ""}"><td>${r.row}${(r.colors || []).map(c => `<div class="ps-pill ${CPC[c.code] || "grey"}" style="font-size:10.5px;white-space:nowrap" title="Excel-färg: ${esc(c.color)}">${esc(c.text.replace(" (markering i Excel)", ""))}</div>`).join("")}</td><td><input type="checkbox" data-imk ${(d.skip ?? r.skip) ? "" : "checked"}></td>
         <td><b>${esc(r.name)}</b>${r.label ? ` <span class="pill2">${esc(r.label)}</span>` : ""}${r.internal ? ` <span class="ps-pill blue">intern uppgift</span>` : ""}</td>
         <td>${r.internal ? "–" : `<select class="ps-in" data-imc style="max-width:260px"><option value="">– ingen –</option>${(m.candidates || []).map(c => `<option value="${esc(c.customer_number)}" ${c.customer_number === cn ? "selected" : ""}>${esc(c.customer_number)} ${esc(c.name)} ${esc(c.city || "")} (${Math.round(c.score * 100)} %)</option>`).join("")}${cn && !(m.candidates || []).some(c => c.customer_number === cn) ? `<option value="${esc(cn)}" selected>${esc(cn)} ${esc(d.name || "")}</option>` : ""}</select>
           <div class="ps-sub" style="font-size:11px">${{ auto: "✓ säker", mapped: "✓ tidigare vald", uncertain: "⚠ osäker", none: "✕ ingen träff" }[m.status] || ""} <a href="#" data-imsearch>sök…</a></div>`}</td>
@@ -494,7 +500,7 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("change", e => {
   const t = e.target;
-  if (t.id === "cq" || t.id === "cday" || t.id === "cform" || t.id === "cown" || t.id === "crev") { CF = { q: $("#cq").value, day: $("#cday").value, form: $("#cform").value, owner: $("#cown").value, review: $("#crev").checked }; loadCust(); }
+  if (t.id === "cq" || t.id === "cday" || t.id === "cform" || t.id === "cown" || t.id === "crev" || t.id === "ccol") { CF = { q: $("#cq").value, day: $("#cday").value, form: $("#cform").value, owner: $("#cown").value, review: $("#crev").checked, color: $("#ccol").value }; loadCust(); }
   if (t.closest && t.closest("[data-im]")) { const i = +t.closest("[data-im]").dataset.im; IM.dec[i] = IM.dec[i] || {};
     if (t.matches("[data-imk]")) IM.dec[i].skip = !t.checked;
     if (t.matches("[data-imc]")) { const v = t.value, nm = IM.rows[i].name.trim().toUpperCase(), opt = t.selectedOptions[0];

@@ -1,6 +1,6 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 09:33 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 10:26 (genererad av devtools/build_status.py)
 
 - **Implementerat:** 47 % (viktat efter arbetsinsats)
 - **Färdigtestat:** 40 %
@@ -13,15 +13,14 @@ Senast uppdaterad: 2026-12-04 09:33 (genererad av devtools/build_status.py)
 | Pågående | 5 |
 | Implementerad | 11 |
 | Under testning | 3 |
-| Färdigtestad | 80 |
+| Färdigtestad | 81 |
 | Blockerad | 1 |
 | Kräver godkännande | 3 |
 
 ## Just nu
-- Kontrollcenter klart och installerat.
+- Nattpass 2026-12-04: Ringlistans Excel-färger klara och testade i utvecklingsmappen – väntar på installation (PENDING_DEPLOY.md).
 
 ## Nästa steg
-- Ringlista: färgerna från Excel vid import (d-rl-colors: blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallistor/intern order)
 - Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)
 - Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)
 - Säljskärm med namn bara på säljkontorets skärm (d-screen-names)
@@ -188,6 +187,7 @@ Senast uppdaterad: 2026-12-04 09:33 (genererad av devtools/build_status.py)
 - [ ] Ringtidsanalys med underlag och tillförlitlighet (förslag godkänns) — *Implementerad* (behöver verkliga kontakter att analysera)
 - [ ] Max 3 förslag i samtalet + AI-förberedelse inför samtal med underlag (inga kontaktuppgifter till AI) — *Implementerad* (testat utan AI-nyckel; AI-svaret verifieras hos er)
 - [ ] Veckooptimering: arbetsbelastning, beställer-själv, metod, ordermallskandidater — *Implementerad*
+- [x] Excel-färgernas betydelse vid import (blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallista) + filter — *Färdigtestad* (beslut d-rl-colors)
 - [x] Register över leveransformer och terminaler (inget hårdkodat) — *Färdigtestad*
 - [x] Veckomatris med stopptider per leveransform, utleveransdag och typ + extra stopp — *Färdigtestad*
 - [x] Kundspecifika leveransprofiler med undantag och källa per tid — *Färdigtestad*

@@ -2,6 +2,8 @@
 Kör mot en testkopia med admin-lösenord Admin12345 på port 8099 (se CLAUDE.md, Arbetssätt steg 2).
 Skapar bara testdata i testkopians databas – aldrig något i Fortnox."""
 from playwright.sync_api import sync_playwright
+import os
+TD=os.environ.get("PS_TEST_DIR","/tmp/r")
 B="http://127.0.0.1:8099"
 LOGIN="""async(c)=>{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'lagerapp'},body:JSON.stringify(c)});return r.status}"""
 P="""async([m,u,b])=>{const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json','X-Requested-With':'lagerapp'},body:b?JSON.stringify(b):undefined});let j=null;try{j=await r.json()}catch(e){};return [r.status, j]}"""
@@ -22,7 +24,7 @@ with sync_playwright() as p:
     print("beslut", api("PUT","/api/dev/beslut/d-dev-connection",{"status":"chosen","choice":"A","comment":"Kör"})[1], api("PUT","/api/dev/beslut/nope",{"status":"chosen"})[0])
     print("test", api("POST","/api/dev/test/customers",{"result":"approved","comment":"Bra"})[1])
     print("notiser", [(n["title"],n["priority"]) for n in api("GET","/api/notiser")[1]["notes"]])
-    print(open("/tmp/r/claude-inbox.md").read()[:900])
+    print(open(os.path.join(TD,"claude-inbox.md")).read()[:900])
     pg.goto(B+"/admin/my-workspace"); pg.wait_for_timeout(2000); pg.screenshot(path="/tmp/ws1.png")
     pg.click("#t-budget [data-res='improve']"); pg.fill("#dText","Vill se kg också"); pg.click("#dSave"); pg.wait_for_timeout(1200)
     pg.click("#d-d-unattended [data-choice='2']"); pg.wait_for_timeout(1000)

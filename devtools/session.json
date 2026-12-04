@@ -1,13 +1,12 @@
 {
- "current": "Kontrollcenter klart och installerat.",
+ "current": "Nattpass 2026-12-04: Ringlistans Excel-färger klara och testade i utvecklingsmappen – väntar på installation (PENDING_DEPLOY.md).",
  "last_done": [
+  "Ringlista: Excel-färgernas betydelse vid import + färgfilter (d-rl-colors)",
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
-  "Fritt val av säljare per kund + Excel import/export",
-  "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
+  "Fritt val av säljare per kund + Excel import/export"
  ],
  "next": [
-  "Ringlista: färgerna från Excel vid import (d-rl-colors: blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallistor/intern order)",
   "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
@@ -104,7 +103,6 @@
   }
  },
  "queue": [
-  "Ringlista: färgerna från Excel vid import (d-rl-colors: blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallistor/intern order)",
   "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",

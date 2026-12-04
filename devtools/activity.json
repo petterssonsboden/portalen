@@ -266,6 +266,30 @@
    "module": "Kontrollcenter",
    "text": "Fakturerade ordrar visas inte längre i kontrollen – de kan inte ändras i Fortnox",
    "tests": "12/12"
+  },
+  {
+   "at": "2026-12-04T10:30",
+   "kind": "improved",
+   "module": "Ringlista",
+   "text": "Excel-färgerna betyder nu det du beslutat: blå = annan person ringer, gul = inget svar, orange = ring imorgon, röd text = pallista",
+   "tests": "17/17",
+   "commit": "nattpass"
+  },
+  {
+   "at": "2026-12-04T10:30",
+   "kind": "new",
+   "module": "Ringlista",
+   "text": "Filter på Excel-färg under Kundadministration – t.ex. alla kunder som en annan person ringer",
+   "tests": "17/17",
+   "commit": "nattpass"
+  },
+  {
+   "at": "2026-12-04T10:30",
+   "kind": "fixed",
+   "module": "Tester",
+   "text": "Testkörningen fungerar nu även i utvecklingsmappen (två tester föll bara för att mappen är märkt utveckling)",
+   "tests": "17/17",
+   "commit": "nattpass"
   }
  ]
 }

@@ -1,5 +1,13 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 12 – nattpass, ej installerad)
+- **Ringlista – Excel-färgerna** (beslut d-rl-colors): blå = annan person ringer, gul = har inte svarat, orange = ring imorgon, röd text = pallista (intern order).
+  - Importen visar betydelsen per rad och en sammanställning per färg.
+  - Blå och röd text visas som märken på kunden (dagens lista, kundadministration, profilen) och går att filtrera på under Kundadministration.
+  - Gul och orange var dagsmarkeringar i Excel – de visas bara vid importen och blir ingen ringstatus.
+  - Röd text på en rad med telefonnummer blir inte intern uppgift automatiskt utan markeras för kontroll.
+- **Tester:** testkörningen fungerar i utvecklingsmappen (standardmiljön testas i en kopia utan miljo.txt, arbetsytetestet läser testkopians inkorg).
+
 ## 2026-12-04 (V1, del 11)
 - **Kontrollcenter** på /admin/kontrollcenter samlar allt som kräver åtgärd idag:
   - ordrar att kontrollera

@@ -113,7 +113,12 @@ print("MAIL", salj.send_mail([("Kund", "kund@example.com")], "Test", "x"))
     rec("Fortnox-skrivning spärrad i utveckling", "POST_BLOCKED" in out and "POST_OK" not in out, out[-300:])
     rec("Fortnox-läsning avstängd utan PS_FORTNOX_READ", "GET_BLOCKED" in out, out[-300:])
     rec("E-post till kund skickas inte i utveckling", "Utvecklingsmiljö: e-post skickas inte" in out, out[-300:])
-    r = subprocess.run([PY, "-c", "import env;print(env.NAME, env.fortnox_write_allowed())"], cwd=SRC, capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "PS_ENV"})
+    # I en kopia utan miljo.txt – utvecklingsmappen har miljo.txt = utveckling, en vanlig installation har ingen.
+    d0 = os.path.join(tmp, "envdef")
+    copy_app(d0)
+    if os.path.exists(os.path.join(d0, "miljo.txt")):
+        os.remove(os.path.join(d0, "miljo.txt"))
+    r = subprocess.run([PY, "-c", "import env;print(env.NAME, env.fortnox_write_allowed())"], cwd=d0, capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "PS_ENV"})
     rec("Standard är produktion (befintliga installationer oförändrade)", r.stdout.strip() == "produktion True", r.stdout + r.stderr)
 
 
@@ -196,6 +201,7 @@ def t_live(tmp):
     c.commit()
     c.close()
     p = start(d, 8099)
+    os.environ["PS_TEST_DIR"] = d  # testerna läser testkopians filer (t.ex. claude-inbox.md) härifrån
     try:
         t_suite("Min arbetsyta (test_workspace.py)", "test_workspace.py")
         if not os.path.exists("/tmp/ringx_test.xlsx") and os.environ.get("RINGX"):

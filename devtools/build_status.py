@@ -140,6 +140,7 @@ MODULES = [
    T("rl-time", "Ringtidsanalys med underlag och tillförlitlighet (förslag godkänns)", 2, "implemented", "behöver verkliga kontakter att analysera"),
    T("rl-ai", "Max 3 förslag i samtalet + AI-förberedelse inför samtal med underlag (inga kontaktuppgifter till AI)", 2, "implemented", "testat utan AI-nyckel; AI-svaret verifieras hos er"),
    T("rl-weekopt", "Veckooptimering: arbetsbelastning, beställer-själv, metod, ordermallskandidater", 2, "implemented"),
+   T("rl-colors", "Excel-färgernas betydelse vid import (blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallista) + filter", 0.5, "tested", "beslut d-rl-colors", "run_tests 17/17 med er Excel-fil"),
    T("dl-forms", "Register över leveransformer och terminaler (inget hårdkodat)", 1, "tested"),
    T("dl-stops", "Veckomatris med stopptider per leveransform, utleveransdag och typ + extra stopp", 2, "tested"),
    T("dl-profiles", "Kundspecifika leveransprofiler med undantag och källa per tid", 2, "tested"),
@@ -234,7 +235,7 @@ MODULES = [
 ]
 # Version per uppgift (V1 grund + ledning, V2 CRM/order, V3 kampanj/klipp/portal, V4 avancerat)
 VERSION = {
- "V1": ["q-inventory", "rl-import", "rl-roles", "rl-admin", "rl-day", "rl-contact", "rl-fortnox", "rl-collab", "rl-time", "rl-ai", "rl-weekopt", "dl-forms", "dl-stops", "dl-profiles", "dl-next", "dl-calendar", "ds-defekt", "ef-missing", "ef-absence", "ef-phone", "pl-modules", "pl-notify", "ws-core", "ws-requests", "ws-decisions", "as-free", "do-devcenter", "ds-designsystem", "fx-invoices", "b2b-scan", "fx-auth", "fx-articles", "fx-orders", "fx-custdetail", "fx-prices", "fx-autocontinue", "db-sqlite", "db-docs",
+ "V1": ["q-inventory", "rl-import", "rl-roles", "rl-admin", "rl-day", "rl-contact", "rl-fortnox", "rl-collab", "rl-time", "rl-ai", "rl-weekopt", "rl-colors", "dl-forms", "dl-stops", "dl-profiles", "dl-next", "dl-calendar", "ds-defekt", "ef-missing", "ef-absence", "ef-phone", "pl-modules", "pl-notify", "ws-core", "ws-requests", "ws-decisions", "as-free", "do-devcenter", "ds-designsystem", "fx-invoices", "b2b-scan", "fx-auth", "fx-articles", "fx-orders", "fx-custdetail", "fx-prices", "fx-autocontinue", "db-sqlite", "db-docs",
         "cu-list", "cu-class", "as-sellers", "as-assign", "as-bulk", "as-import", "as-analysis", "st-insights", "st-trends", "st-discounts",
         "st-comp", "st-kpi", "st-kg", "mg-screen", "mg-dash", "mg-calc", "sd-analysis", "sd-today", "ai-calls", "ai-coach-seller", "up-cf",
         "ow-due", "rk-lists", "cl-offers", "ds-platform", "ds-pair", "ds-views", "ds-milestones", "ds-admin", "ds-kiosk-doc", "bu-model", "bu-auto", "bu-versions", "bu-split",

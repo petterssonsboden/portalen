@@ -114,6 +114,27 @@ def _hhmm(h, m=0):
 # ================================================================== Excel-tolkning
 DAYS = {"MÅNDAG": 1, "TISDAG": 2, "ONSDAG": 3, "TORSDAG": 4, "FREDAG": 5}
 COLORS = {"FF00B0F0": "blå", "FFFFFF00": "gul", "FFFFC000": "orange", "FFFF0000": "röd", "FF92D050": "grön"}
+# Färgernas betydelse enligt Mattias (beslut d-rl-colors 2026-12-04). lasting=True gäller kunden varaktigt,
+# False = dagsmarkering i Excel vid importtillfället (sparas bara som upplysning, blir ingen ringstatus).
+COLOR_MEANING = {
+    "blå": ("other_caller", "Annan person ringer", True),
+    "gul": ("no_answer_xl", "Svarade inte (markering i Excel)", False),
+    "orange": ("tomorrow_xl", "Ring imorgon (markering i Excel)", False),
+    "röd text": ("pallet_list", "Pallista – intern order", True),
+}
+
+
+def color_info(color):
+    """Färgkoden på profilen ('blå', 'gul röd text' …) → lista med betydelser. Okända färger visas som okända."""
+    out, rest = [], f" {color or ''} "
+    for k in sorted(COLOR_MEANING, key=len, reverse=True):
+        if f" {k} " in rest:
+            code, text, lasting = COLOR_MEANING[k]
+            out.append({"color": k, "code": code, "text": text, "lasting": lasting})
+            rest = rest.replace(f" {k} ", " ", 1)
+    out += [{"color": x, "code": "unknown", "text": f"Färg {x} – betydelse okänd", "lasting": False} for x in rest.split()
+            if x not in ("text",)]
+    return out
 PHONE = re.compile(r"(?<!\d)(0\d{1,3}\s*-?\s*\d[\d ]{3,9}\d|07\d[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}|07\d{8})")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 
@@ -289,6 +310,8 @@ def parse_row(i, row, legend):
     color = COLORS.get(fill or "", "")
     if cell(0).get("font") == "FFFF0000":
         color = (color + " " if color else "") + "röd text"
+        if not internal:
+            review.append("Röd text i Excel betyder pallista/intern order, men raden har telefonnummer – kontrollera om den ska vara intern uppgift")
     ring = DAYS.get(val(3).upper())
     if val(3) and not ring:
         review.append(f"Ringdag kunde inte tolkas: \"{val(3)}\"")
@@ -298,7 +321,7 @@ def parse_row(i, row, legend):
             "contact_mode": mode, "frequency": freq, "delivery_days": ddays, "call_time": times["call_time"],
             "alt_times": (f"efter {times['after']}" if times["after"] else "") + (f" före {times['before']}" if times["before"] else ""),
             "avoid": ", ".join(times["avoid"]), "time_notes": times["notes"], "recurring": " | ".join(standing), "instructions": instr,
-            "leads": leads, "color": color, "review": review, "raw": raw, "empty": not (val(4) or free or ddays or val(3))}
+            "leads": leads, "color": color, "colors": color_info(color), "review": review, "raw": raw, "empty": not (val(4) or free or ddays or val(3))}
 
 
 def parse_workbook(data):
@@ -407,7 +430,8 @@ def import_preview(h, u):
     h.send_json({"batch": bid, "rows": rows, "terminals": legend, "distributions": sorted({p.get("distribution") for p in rows if p.get("distribution")}),
                  "summary": {"rows": len(rows), "import": sum(1 for p in rows if not p.get("skip")), "skip": sum(1 for p in rows if p.get("skip")),
                              "auto": st["auto"] + st["mapped"], "uncertain": st["uncertain"], "none": st["none"], "internal": st["internal"],
-                             "review": sum(1 for p in rows if p.get("review")), "leads": sum(len(p.get("leads", [])) for p in rows)},
+                             "review": sum(1 for p in rows if p.get("review")), "leads": sum(len(p.get("leads", [])) for p in rows),
+                             "colors": dict(Counter(ci["text"] for p in rows if not p.get("skip") for ci in p.get("colors", [])))},
                  "previous_profiles": prev, "already": already, "fortnox_customers": len(custs)})
 
 
@@ -601,6 +625,7 @@ def _profile_out(r, users, owners, fnames):
     p["temp_owner"] = users.get(p["temp_owner_user_id"]) if p["temp_owner_user_id"] else ""
     p["account_manager"] = owners.get(p["customer_number"], "") if p["customer_number"] else ""
     p["form"] = fnames.get(p["form_id"], "")
+    p["colors"] = color_info(p.get("color"))
     return p
 
 
@@ -888,7 +913,7 @@ def build_day(c, u=None, day=None, now=None):
                       "plan": pl, "orders": oi, "state": {**st, "status": status}, "bucket": bucket, "score": max(0, min(100, round(score))),
                       "reasons": reasons, "claimed_by": claimed, "claimed_name": users.get(claimed, "") if claimed else "",
                       "seller_instructions": instr.get(key, []), "offers": offs.get(p["customer_number"], {}) if p["customer_number"] else {},
-                      "review": p["review"], "color": p["color"]})
+                      "review": p["review"], "color": p["color"], "colors": [ci for ci in color_info(p["color"]) if ci["lasting"]]})
     order = {"risk": 0, "now": 1, "callback": 2, "later": 3, "sms": 4, "email": 5, "waiting": 6, "ordered": 7, "internal": 8, "done": 9}
     items.sort(key=lambda x: (order[x["bucket"]], -x["score"], x["call_time"] or "99"))
     # interna uppgifter (t.ex. Norrmejerier "när alla mejeriet är klar") – visa hur många av distributionens kunder som återstår
