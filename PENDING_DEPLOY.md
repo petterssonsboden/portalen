@@ -5,6 +5,10 @@ Produktionen uppdateras bara när Mattias säger till.
 
 ## Väntar på installation
 
+Inget just nu.
+
+## Installerat 2026-12-04 13:15 (på Mattias begäran)
+
 ### Ringlista – lönsamhetssignal utan belopp (nattpass 2026-12-04 12:10)
 - **Vad:** Förslagen i samtalet (ringlistans panel) får grön/gul/röd markering: grön = når målmarginalen, gul = under målet, röd = säljs under kalkylerad kostnad. Bara nivån skickas till webbläsaren – aldrig kostnad, marginal eller belopp. Lönsamma förslag sorteras först. Lönsamhet → Inställningar förklarar att målet styr färgen.
 - **Varför:** Mattias beslut d-profit-access = "Säljare får en signal utan belopp i ringlistan".
