@@ -176,7 +176,7 @@ def seller_of_ref(c, ref, _m=None):
     return m.get(_norm(ref), (ref or "").strip())
 
 
-SYSTEM_REFS_DEFAULT = "B2B, Mattias, Mattias Vestberg"  # ordersystem + personer som aldrig ska räknas som ansvarig säljare
+SYSTEM_REFS_DEFAULT = "B2B, Mattias, Mattias Vestberg, John Mattias Vestberg, Matte, Mattias Westberg"  # ordersystem + personer som aldrig ska räknas som ansvarig säljare
 
 
 def system_refs():

@@ -74,4 +74,4 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 - Kundens ort/adress/postnummer = **leveransadressen** på kundkortet i Fortnox (DeliveryCity m.fl.). Fakturaadressen sparas i `invoice_*` och används bara när leveransadress saknas.
 - **Ansvarig säljare (förslag) = den som har flest korder hos kunden** (Vår referens på ordrar med artikeln Korder; senaste året väger 3×). Utan korder: flest ordrar. Den digitala kundfördelningen gäller alltid före förslaget.
 - **Mattias räknas aldrig som ansvarig säljare.**
-- **"B2B" i Vår referens är ordersystemet, inte en säljare.** Systemreferenser (inställningen `crm_system_refs`, standard "B2B, Mattias, Mattias Vestberg") används aldrig som säljare: ordern räknas till kundens ansvariga säljare, och de föreslås aldrig som kundansvarig.
+- **"B2B" i Vår referens är ordersystemet, inte en säljare.** Systemreferenser (inställningen `crm_system_refs`, standard "B2B, Mattias, Mattias Vestberg, John Mattias Vestberg, Matte, Mattias Westberg") används aldrig som säljare: ordern räknas till kundens ansvariga säljare, och de föreslås aldrig som kundansvarig.
