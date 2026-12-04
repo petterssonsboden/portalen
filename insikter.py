@@ -943,11 +943,11 @@ SYSTEM = ("Du är en erfaren säljcoach för Petterssons Charkuteri, en charkute
           "Skriv försiktigt när underlaget är litet. Följ sortimentsreglerna i datan: föreslå aldrig en artikel som kunden inte får köpa.")
 
 
-def _ai_call(prompt, max_tokens=1400):
+def _ai_call(prompt, max_tokens=1400, system=None):
     key = _get("key")
     if not key:
         raise srv.ApiError(400, "Ingen AI-nyckel inlagd – lägg in en Anthropic API-nyckel under Inställningar")
-    body = json.dumps({"model": _get("model") or "claude-sonnet-5-5", "max_tokens": max_tokens, "system": SYSTEM,
+    body = json.dumps({"model": _get("model") or "claude-sonnet-5-5", "max_tokens": max_tokens, "system": system or SYSTEM,
                        "messages": [{"role": "user", "content": prompt}]}).encode()
     base = srv.get_setting("ai_base", "") or "https://api.anthropic.com"
     req = urllib.request.Request(base.rstrip("/") + "/v1/messages", data=body, method="POST",

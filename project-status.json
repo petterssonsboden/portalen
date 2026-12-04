@@ -1,16 +1,16 @@
 {
- "updated": "2026-12-04 01:27",
- "implemented_pct": 42,
- "tested_pct": 37,
+ "updated": "2026-12-04 01:40",
+ "implemented_pct": 45,
+ "tested_pct": 40,
  "production_ready_pct": 0,
  "remaining_days": 131,
  "counts": {
-  "not_started": 40,
+  "not_started": 42,
   "in_progress": 3,
   "implemented": 4,
   "testing": 3,
-  "tested": 49,
-  "blocked": 3,
+  "tested": 55,
+  "blocked": 1,
   "needs_approval": 3
  },
  "status_names": {
@@ -26,9 +26,9 @@
   {
    "id": "b2b",
    "name": "Befintligt B2B-system",
-   "weight": 7,
-   "implemented_pct": 14,
-   "tested_pct": 14,
+   "weight": 6,
+   "implemented_pct": 33,
+   "tested_pct": 33,
    "tasks": [
     {
      "id": "b2b-scan",
@@ -41,10 +41,10 @@
     },
     {
      "id": "b2b-code",
-     "title": "Granska B2B-källkod, databas, Fortnox-koppling",
-     "weight": 2,
-     "status": "blocked",
-     "note": "Källkod/åtkomst saknas – fråga till ledningen",
+     "title": "Kartlägg B2B-funktioner från tidigare genomgång (källkod finns inte – används som referens)",
+     "weight": 1,
+     "status": "tested",
+     "note": "Beslut 2026-12-04: bygg motsvarande funktioner i nya systemet",
      "test": "",
      "version": "V3"
     },
@@ -52,8 +52,8 @@
      "id": "b2b-channel",
      "title": "Identifiera orderkanal/registrerare för B2B-ordrar",
      "weight": 2,
-     "status": "blocked",
-     "note": "Kräver B2B-kod eller märkning i Fortnox",
+     "status": "not_started",
+     "note": "Läses ur Fortnox-ordrarnas fält (t.ex. Vår referens/kommentar) när V3 startar",
      "test": "",
      "version": "V3"
     },
@@ -143,7 +143,7 @@
      "title": "Skrivning av ordrar till Fortnox (idempotent, avstämning)",
      "weight": 4,
      "status": "needs_approval",
-     "note": "Kräver testkonto/godkännande – inga riktiga ordrar utan OK",
+     "note": "Väntar på ditt beslut om testmetod (beslutskön)",
      "test": "",
      "version": "V2"
     }
@@ -665,7 +665,7 @@
      "title": "Validering + idempotent överföring + avstämning",
      "weight": 3,
      "status": "needs_approval",
-     "note": "",
+     "note": "Väntar på ditt beslut om testmetod (beslutskön)",
      "test": "",
      "version": "V2"
     }
@@ -827,7 +827,7 @@
      "title": "Kampanjvy",
      "weight": 1,
      "status": "blocked",
-     "note": "Kräver kampanjdata",
+     "note": "Kräver kampanjmodulen (V3)",
      "test": "",
      "version": "V3"
     },
@@ -916,6 +916,69 @@
      "id": "bu-growth",
      "title": "Total tillväxtpotential",
      "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": "",
+     "version": "V4"
+    }
+   ]
+  },
+  {
+   "id": "platform",
+   "name": "Plattform och utvecklingskontor",
+   "weight": 12,
+   "implemented_pct": 83,
+   "tested_pct": 83,
+   "tasks": [
+    {
+     "id": "pl-modules",
+     "title": "Moduladministration med serverspärr (modules.py) + framtida moduler i registret",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "test_workspace.py 2026-12-04",
+     "version": "V1"
+    },
+    {
+     "id": "pl-notify",
+     "title": "Gemensamt notifieringscenter (klocka, dedup, autostängning)",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "test_workspace.py 2026-12-04",
+     "version": "V1"
+    },
+    {
+     "id": "ws-core",
+     "title": "Min arbetsyta: nyckeltal, Sedan sist, testlista, moduler, tidslinje, startsida",
+     "weight": 3,
+     "status": "tested",
+     "note": "",
+     "test": "test_workspace.py 2026-12-04",
+     "version": "V1"
+    },
+    {
+     "id": "ws-requests",
+     "title": "Beställningar till Claude: text, skärmbild, prioritetsordning, AI-kravförslag, inkorgsfil",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "test_workspace.py 2026-12-04",
+     "version": "V1"
+    },
+    {
+     "id": "ws-decisions",
+     "title": "Beslutskö med alternativ, rekommendation och konsekvenser",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "test_workspace.py 2026-12-04",
+     "version": "V1"
+    },
+    {
+     "id": "pl-audit",
+     "title": "Gemensam ändringslogg (audit) för alla moduler",
+     "weight": 2,
      "status": "not_started",
      "note": "",
      "test": "",
@@ -1187,7 +1250,7 @@
      "title": "HTTPS (reverse proxy), fjärråtkomst via VPN",
      "weight": 2,
      "status": "needs_approval",
-     "note": "",
+     "note": "Driftbeslut – görs inte utan ditt OK",
      "test": "",
      "version": "V3"
     },
@@ -1212,15 +1275,15 @@
    ]
   }
  ],
- "git_last_commit": "c3fa041 2026-12-04 01:12:10 +0100 Projektstatus",
+ "git_last_commit": "97a66dc 2026-12-04 01:27:50 +0100 Budgetmotor (förslag, versioner, prognos), fritt säljarval, Excel import/export, kundfakturor, utvecklingscenter",
  "versions": [
   {
    "id": "V1",
    "name": "Version 1 – grund, statistik, skärmar, ledning, arbetslistor",
-   "tasks": 61,
-   "weight": 104,
-   "implemented_pct": 90,
-   "tested_pct": 81,
+   "tasks": 66,
+   "weight": 114,
+   "implemented_pct": 91,
+   "tested_pct": 82,
    "remaining_human_days": 10
   },
   {
@@ -1236,22 +1299,22 @@
    "id": "V3",
    "name": "Version 3 – kampanjer, klipp, kundportal, extern publicering",
    "tasks": 16,
-   "weight": 43,
-   "implemented_pct": 0,
-   "tested_pct": 0,
-   "remaining_human_days": 43
+   "weight": 42,
+   "implemented_pct": 2,
+   "tested_pct": 2,
+   "remaining_human_days": 41
   },
   {
    "id": "V4",
    "name": "Version 4 – avancerat",
-   "tasks": 9,
-   "weight": 26,
+   "tasks": 10,
+   "weight": 28,
    "implemented_pct": 0,
    "tested_pct": 0,
-   "remaining_human_days": 26
+   "remaining_human_days": 28
   }
  ],
- "current": "Budgetmotor + löpande prognos byggs av parallell agent; huvudagent: integration och test.",
+ "current": "Min arbetsyta, beslutskö, testlista, utvecklingskontor och moduladministration är klara för test.",
  "last_done": [
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
@@ -1259,16 +1322,15 @@
   "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
-  "V1: driftförberedelser – config per miljö (dev får aldrig skriva till Fortnox), nattlig backup + återställning, autostart (Windows-tjänst), loggfil",
-  "V1: samla alla tester i devtools/tests + en körning",
-  "V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan",
-  "V2: orderbevakning med förväntat orderdatum + riskvärde 0–100",
-  "V2: faktura-synk (kräver behörigheten Faktura)"
+  "V1 driftförberedelser: miljöinställning dev/prod med Fortnox-skrivspärr, nattlig backup + återställning, autostart, loggfil",
+  "Visa fakturerad försäljning (separat från orderingång) i ledningsvyn och på skärmarna",
+  "Samla alla automatiska tester i en körning (devtools/tests) så varje arbetspass kan köra allt",
+  "Gemensam ändringslogg (audit) – grund för kvalitet, recept och utbildning",
+  "V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan"
  ],
  "issues": [
-  "B2B-källkod finns inte – B2B används som referens; funktioner byggs i nya systemet (beslut 2026-12-04)",
-  "Fakturor och prislistor är inte verifierade mot er Fortnox än – kör Testa behörigheterna + Hämta nu",
-  "Avstämning mot Fortnox: jämför /api/forsaljning (månadsvis) med Fortnox försäljningsrapport"
+  "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
+  "AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)"
  ],
  "approvals": [
   "Aktivera budget (budgeten aktiveras aldrig automatiskt)",
@@ -1354,5 +1416,250 @@
    "calendar": "efter behov",
    "blockers": "Prioritering"
   }
- }
+ },
+ "queue": [
+  "V1 driftförberedelser: miljöinställning dev/prod med Fortnox-skrivspärr, nattlig backup + återställning, autostart, loggfil",
+  "Visa fakturerad försäljning (separat från orderingång) i ledningsvyn och på skärmarna",
+  "Samla alla automatiska tester i en körning (devtools/tests) så varje arbetspass kan köra allt",
+  "Gemensam ändringslogg (audit) – grund för kvalitet, recept och utbildning",
+  "V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan"
+ ],
+ "future_modules": [
+  {
+   "id": "sales",
+   "name": "Petterssons Sales",
+   "short": "Försäljning och CRM",
+   "purpose": "Säljinsikter, kundfördelning, arbetslistor, korder, rabatter, erbjudanden och budget.",
+   "estimate": "pågår (V1–V2)",
+   "value": "Mer försäljning per kund, färre tappade kunder, styrning mot 50 Mkr 2028.",
+   "deps": [
+    "Fortnox (order, kund, faktura, pris)"
+   ],
+   "status": "active"
+  },
+  {
+   "id": "intelligence",
+   "name": "Petterssons Intelligence",
+   "short": "AI och affärsanalys",
+   "purpose": "AI-analys av kunder och säljare, ledningsdashboard och statistiska prognoser.",
+   "estimate": "pågår (V1–V4)",
+   "value": "Snabbare beslut, säljcoachning, prognoser.",
+   "deps": [
+    "Sales",
+    "Anthropic-nyckel (läggs in i appen)"
+   ],
+   "status": "active"
+  },
+  {
+   "id": "live",
+   "name": "Petterssons Live",
+   "short": "Informationsskärmar",
+   "purpose": "Skärmar på kontoret och i fabriken via kiosk-PC: försäljning, mål, rekord, ledning.",
+   "estimate": "V1 klar, fler skärmtyper med varje modul",
+   "value": "Gemensam bild av läget, motivation.",
+   "deps": [
+    "Sales",
+    "Budget"
+   ],
+   "status": "active"
+  },
+  {
+   "id": "warehouse",
+   "name": "Petterssons Warehouse",
+   "short": "Lager och inleveranser",
+   "purpose": "Lagersaldo och inventering finns i dag. Byggs ut med inleveranser, batch, lagerplatser, FEFO och spärrade partier.",
+   "estimate": "utbyggnad ca 15–25 dagar",
+   "value": "Mindre svinn, rätt lager, underlag för klippförsäljning.",
+   "deps": [
+    "Product (artikelregister)",
+    "Traceability (batch)"
+   ],
+   "status": "active"
+  },
+  {
+   "id": "recipe",
+   "name": "Petterssons Recipe",
+   "short": "Recept och produktutveckling",
+   "purpose": "Receptregister finns i dag (ersätter Excel-receptassistenten). Byggs ut med versioner, godkännande, näringsvärden, kötthalt och utbyte.",
+   "estimate": "utbyggnad ca 20–30 dagar",
+   "value": "Rätt recept, rätt märkning, kostnadskontroll.",
+   "deps": [
+    "Product (råvaror och specifikationer)"
+   ],
+   "status": "active"
+  },
+  {
+   "id": "notify",
+   "name": "Notifieringscenter",
+   "short": "Gemensamma notiser",
+   "purpose": "En gemensam kö för notiser från alla moduler, med prioritet, ansvarig, sista datum, status och historik.",
+   "estimate": "grund klar, kanaler senare",
+   "value": "Inget faller mellan stolarna.",
+   "deps": [],
+   "status": "active"
+  },
+  {
+   "id": "b2b",
+   "name": "Petterssons B2B",
+   "short": "Kundportal",
+   "purpose": "Extern kundportal för beställning, kampanjer och klipp. Ersätter dagens B2B när den är godkänd – körs parallellt fram till dess.",
+   "estimate": "ca 25–35 dagar",
+   "value": "Fler och större ordrar, mindre telefonarbete.",
+   "deps": [
+    "Sales",
+    "Orderregistrering i Fortnox (V2)",
+    "Extern publicering godkänd (V3)"
+   ],
+   "status": "planned"
+  },
+  {
+   "id": "product",
+   "name": "Petterssons Product (PIM)",
+   "short": "Artikel- och produktinformation",
+   "purpose": "Ett ställe för all produktinformation: GTIN, ingredienser, allergener, näringsvärden, förpackning, pall, märkning – med versioner och kontroll mot Validoo.",
+   "estimate": "ca 20–30 dagar + Validoo-integration 5–10",
+   "value": "Färre märkningsfel, snabbare nylansering hos kedjorna.",
+   "deps": [
+    "Recipe (ingredienser, näringsvärde)",
+    "Validoo Supplier-avtal + API-användare hos GS1 Sweden"
+   ],
+   "status": "planned"
+  },
+  {
+   "id": "quality",
+   "name": "Petterssons Quality",
+   "short": "Kvalitet, HACCP och egenkontroll",
+   "purpose": "Digital egenkontroll: HACCP-plan, CCP, checklistor på mobil/surfplatta, avvikelser, åtgärder, verifiering och revisioner.",
+   "estimate": "ca 30–40 dagar",
+   "value": "Säkrare livsmedel, enklare myndighetskontroll, mindre papper.",
+   "deps": [
+    "Notifieringscenter",
+    "Traceability (spärr)",
+    "Celsiview-temperaturer (finns delvis)"
+   ],
+   "status": "planned"
+  },
+  {
+   "id": "compliance",
+   "name": "Petterssons Compliance",
+   "short": "Lagstiftning och myndighetskrav",
+   "purpose": "Kontroll av recept och märkning mot dokumenterade regler, och bevakning av Livsmedelsverket och EU. Reglerna godkänns av kvalitetsansvarig innan de används.",
+   "estimate": "regelmotor ca 25–35 dagar + regelinmatning (kvalitetsansvarig)",
+   "value": "Lägre risk för felaktiga recept och märkning.",
+   "deps": [
+    "Recipe",
+    "Product",
+    "Notifieringscenter"
+   ],
+   "status": "planned"
+  },
+  {
+   "id": "production",
+   "name": "Petterssons Production",
+   "short": "Produktionsplanering",
+   "purpose": "Förslag på vad, när och hur mycket som ska produceras utifrån order, prognos, lager, recept, hållbarhet och maskinkapacitet. Planen godkänns innan den används.",
+   "estimate": "ca 30–45 dagar",
+   "value": "Mindre överproduktion och svinn, bättre leveransförmåga.",
+   "deps": [
+    "Recipe",
+    "Warehouse",
+    "Sales (prognos)",
+    "Maintenance (maskinstatus)"
+   ],
+   "status": "planned"
+  },
+  {
+   "id": "purchasing",
+   "name": "Petterssons Purchasing",
+   "short": "Inköp och leverantörer",
+   "purpose": "Leverantörsregister, godkännanden, certifikat, inköpspriser, leveransprecision och inköpsförslag från produktionsplanen.",
+   "estimate": "ca 15–25 dagar",
+   "value": "Lägre råvarukostnad, färre brister.",
+   "deps": [
+    "Warehouse",
+    "Production"
+   ],
+   "status": "planned"
+  },
+  {
+   "id": "traceability",
+   "name": "Petterssons Traceability",
+   "short": "Spårbarhet och återkallelse",
+   "purpose": "Leverantör → inleverans → råvarubatch → receptversion → produktionssats → färdigvarubatch → order → kund. Simulerade och verkliga återkallelser.",
+   "estimate": "ca 15–20 dagar (när batch finns i lager och produktion)",
+   "value": "Återkallelse på minuter i stället för timmar; krav vid revision.",
+   "deps": [
+    "Warehouse",
+    "Production",
+    "Recipe"
+   ],
+   "status": "planned"
+  },
+  {
+   "id": "maintenance",
+   "name": "Petterssons Maintenance",
+   "short": "Maskiner och underhåll",
+   "purpose": "Maskinregister, serviceintervall, felanmälan, reservdelar, kalibrering och driftstopp – kopplat till produktionsplaneringen.",
+   "estimate": "ca 10–15 dagar",
+   "value": "Färre oplanerade stopp.",
+   "deps": [
+    "Notifieringscenter"
+   ],
+   "status": "planned"
+  },
+  {
+   "id": "cost",
+   "name": "Petterssons Cost",
+   "short": "Produktkalkyler och lönsamhet",
+   "purpose": "Kalkyl per sats, kg och förpackning; täckningsbidrag; varning när en produkt understiger beslutad lönsamhet.",
+   "estimate": "ca 15–20 dagar (grund finns: självkostnad i recept)",
+   "value": "Rätt priser och sortiment.",
+   "deps": [
+    "Recipe",
+    "Purchasing"
+   ],
+   "status": "planned"
+  },
+  {
+   "id": "label",
+   "name": "Petterssons Label",
+   "short": "Etiketter och märkningskontroll",
+   "purpose": "Etiketter skrivs ut direkt från godkänd produkt- och receptdata (ingredienser, allergener i fetstil, näringsvärde, bäst före, batch) – med kontroll av att rätt etikett sitter på rätt produkt.",
+   "estimate": "ca 10–15 dagar",
+   "value": "Felmärkning (allergener) är den vanligaste orsaken till återkallelser.",
+   "deps": [
+    "Product",
+    "Recipe",
+    "Production"
+   ],
+   "status": "planned"
+  },
+  {
+   "id": "academy",
+   "name": "Petterssons Academy",
+   "short": "Personalutbildning och kompetens",
+   "purpose": "Kompetensprofiler, utbildningskrav per befattning, digitala utbildningar och kunskapsprov på mobil, interna intyg, kompetensmatris, maskinbehörigheter och revisionsunderlag. AI-genererat material granskas och godkänns innan publicering.",
+   "estimate": "grund (register, krav, matris, intyg) ca 15–20 dagar; kursmotor + prov ca 15–20; AI-generering och assistent ca 10–15",
+   "value": "Revisionsklar personaldokumentation, snabbare introduktion, färre avvikelser – och underlag för planering av behörig personal.",
+   "deps": [
+    "Personalregister (gemensamt)",
+    "Documents (godkända rutiner)",
+    "Notifieringscenter",
+    "Maintenance (maskinregister)",
+    "Compliance (regeländringar)",
+    "Anthropic (utan personuppgifter)"
+   ],
+   "status": "planned"
+  },
+  {
+   "id": "documents",
+   "name": "Petterssons Documents",
+   "short": "Dokument och versioner",
+   "purpose": "Gemensam dokumenthantering: rutiner, instruktioner, certifikat, analysrapporter, manualer – versioner, godkännande och vilken version som gällde vid ett visst datum.",
+   "estimate": "ca 8–12 dagar (gemensam grund för Quality, Purchasing, Maintenance)",
+   "value": "Ett ställe för allt revisorn frågar efter.",
+   "deps": [],
+   "status": "planned"
+  }
+ ]
 }

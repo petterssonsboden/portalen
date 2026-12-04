@@ -28,6 +28,9 @@ import salj
 import insikter
 import crm
 import budget
+import modules
+import notify
+import workspace
 import mgmt
 import sales
 import devcenter
@@ -402,6 +405,9 @@ def init_db():
         insikter.init(sys.modules[__name__], c)
         crm.init(sys.modules[__name__], c)
         budget.init(sys.modules[__name__], c)
+        modules.init(sys.modules[__name__], c)
+        notify.init(sys.modules[__name__], c)
+        workspace.init(sys.modules[__name__], c)
         mgmt.init(sys.modules[__name__], c)
         sales.init(sys.modules[__name__], c)
         devcenter.init(sys.modules[__name__], c)
@@ -718,6 +724,7 @@ class Handler(BaseHTTPRequestHandler):
         path = url.path
         try:
             salj.public_guard(self, path)  # via den publika adressen nås bara beställningssidan
+            modules.guard(path)  # avstängda moduler spärras på servern
             if not path.startswith("/api/"):
                 if method != "GET":
                     raise ApiError(405, "Metod ej tillåten")
@@ -771,6 +778,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/ledning.html"
         if path == "/admin/development":
             path = "/development.html"
+        if path in ("/admin/my-workspace", "/admin/arbetsyta"):
+            path = "/workspace.html"
         if path == "/admin/budget":
             path = "/budget.html"
         if path == "/admin/project-status":  # projektdashboard (data skyddas av /api/project-status)
@@ -1891,7 +1900,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
 
 
 def reset_admin_password():

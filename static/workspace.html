@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Min arbetsyta – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.nav{position:sticky;top:0;z-index:20;background:var(--ps-bg);padding:8px 0 10px;margin-bottom:6px;display:flex;gap:6px;overflow-x:auto}
+.nav a{white-space:nowrap;text-decoration:none;color:var(--ps-sec);background:var(--ps-card);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600}
+.nav a b{color:#fff;margin-left:4px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;margin-right:8px;vertical-align:middle;background:#5b6b80}
+.dot.working,.dot.testing{background:var(--ps-pos);box-shadow:0 0 0 0 rgba(85,220,150,.7);animation:pulse 1.6s infinite}.dot.waiting{background:var(--ps-warn)}.dot.limit{background:var(--ps-neg)}.dot.paused{background:var(--ps-neu)}
+@keyframes pulse{70%{box-shadow:0 0 0 10px rgba(85,220,150,0)}100%{box-shadow:0 0 0 0 rgba(85,220,150,0)}}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}@media(max-width:900px){.kpis{grid-template-columns:1fr 1fr}}
+.kpi{cursor:pointer;border-top:4px solid var(--ps-track)}.kpi.blue{border-top-color:var(--ps-neu)}.kpi.yellow{border-top-color:var(--ps-warn)}.kpi.red{border-top-color:var(--ps-neg)}.kpi.green{border-top-color:var(--ps-pos)}
+.kpi .ic{font-size:22px;float:right;opacity:.85}
+h2{font-size:18px;margin:30px 0 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;scroll-margin-top:60px}
+h2 .ps-sub{font-weight:400}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}@media(max-width:420px){.cards{grid-template-columns:1fr}}
+.card{display:flex;flex-direction:column;gap:8px;border-left:4px solid var(--ps-track)}
+.card.blue{border-left-color:var(--ps-neu)}.card.yellow{border-left-color:var(--ps-warn)}.card.green{border-left-color:var(--ps-pos)}.card.red{border-left-color:var(--ps-neg)}.card.grey{border-left-color:#5b6b80}
+.card h3{margin:0;font-size:16px}.card ol,.card ul{margin:2px 0 0 18px;padding:0;font-size:13.5px}.card li{margin:2px 0}
+.k{font-size:11.5px;color:var(--ps-sec);text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin-top:4px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.opt{display:block;width:100%;text-align:left;background:#0f1723;border:1px solid var(--ps-line);border-radius:10px;padding:10px 12px;color:#fff;cursor:pointer;font:inherit;margin-top:6px}
+.opt:hover{border-color:var(--ps-neu)}.opt.rec{border-color:var(--ps-warn)}.opt.sel{border-color:var(--ps-pos);background:#123024}
+.opt .c{font-size:12.5px;color:var(--ps-sec);margin-top:3px}
+.since{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}@media(max-width:900px){.since{grid-template-columns:1fr}}
+.since ul{margin:6px 0 0 18px;padding:0;font-size:13.5px}.since li{margin:3px 0}
+.req{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;border-top:1px solid var(--ps-line);padding:12px 0}
+.req:first-child{border-top:0}.req .mv{display:flex;flex-direction:column;gap:3px}.req .mv button{background:#0f1723;border:1px solid var(--ps-line);color:var(--ps-sec);border-radius:6px;cursor:pointer;width:30px;height:24px}
+.req .n{font-size:20px;font-weight:800;color:var(--ps-sec);width:28px;text-align:center}
+.spec{background:#0f1723;border:1px solid var(--ps-line);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:6px}
+.spec ul{margin:2px 0 6px 18px;padding:0}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.mod{cursor:pointer}.bars{display:grid;grid-template-columns:110px 1fr 40px;gap:6px 8px;align-items:center;font-size:12px;color:var(--ps-sec);margin-top:8px}
+.tl{border-left:2px solid var(--ps-line);margin-left:8px;padding-left:16px}.tl .e{position:relative;padding:8px 0}.tl .e:before{content:"";position:absolute;left:-23px;top:13px;width:12px;height:12px;border-radius:50%;background:var(--ps-neu)}
+.tl .e.fixed:before{background:var(--ps-pos)}.tl .e.failed:before{background:var(--ps-neg)}.tl .e.test:before{background:var(--ps-warn)}
+.tl .t{font-size:12px;color:var(--ps-sec)}
+textarea.ps-in,input.ps-in,select.ps-in{width:100%}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:700px){.form{grid-template-columns:1fr}}.form .full{grid-column:1/-1}
+.thumb{max-width:100%;max-height:200px;border-radius:8px;border:1px solid var(--ps-line);margin-top:6px}
+.hidden{display:none!important}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Min arbetsyta</h1><div class="s" id="sub">Laddar…</div></div>
+    <div class="ps-grow"></div><div class="ps-card" style="padding:10px 14px" id="devst"><span class="dot"></span>…</div>
+    <a class="ps-btn" href="/admin/development">Utvecklingscenter</a><a class="ps-btn" href="/admin/project-status">Projektstatus</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="nav" id="nav"></div>
+  <div id="body"></div>
+</div>
+<dialog class="ps-dlg" id="dlg"><form method="dialog">
+  <div class="h"><b id="dTitle">Testresultat</b></div>
+  <div class="b"><div class="ps-sub" id="dSub" style="margin-bottom:8px"></div>
+    <textarea class="ps-in" id="dText" rows="5" placeholder="Kommentar – vad hände, vad vill du ändra?"></textarea>
+    <label class="ps-lbl" style="display:block;margin-top:10px">Skärmbild (valfritt)</label><input type="file" accept="image/*" id="dImg" class="ps-in"><img id="dPrev" class="thumb hidden" alt=""></div>
+  <div class="f"><button class="ps-btn" value="cancel">Avbryt</button><button class="ps-btn primary" id="dSave" value="ok">Spara</button></div></form></dialog>
+<dialog class="ps-dlg" id="imgDlg"><form method="dialog"><div class="b"><img id="bigImg" style="max-width:80vw;max-height:75vh" alt=""></div><div class="f"><button class="ps-btn">Stäng</button></div></form></dialog>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2600); };
+  const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "X-Requested-With": "lagerapp", "Content-Type": "application/json" }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) throw Object.assign(new Error("login"), { login: true }); if (!r.ok) throw new Error(d.error || r.status); return d; };
+  const PR = { critical: ["red", "Kritisk"], high: ["yellow", "Hög"], normal: ["grey", "Normal"], low: ["grey", "Låg"] };
+  const prio = p => `<span class="ps-pill ${(PR[p] || PR.normal)[0]}">${(PR[p] || PR.normal)[1]}</span>`;
+  const SC = { received: "grey", planned: "blue", in_progress: "blue", fixed: "green", retest: "blue", approved: "green", rejected: "grey" };
+  const day = s => s ? esc(String(s).replace("T", " ").slice(0, 16)) : "–";
+  // skärmbild → komprimerad data-URL (max 1600 px)
+  const shrink = file => new Promise((ok, no) => { if (!file) return ok(null); const fr = new FileReader(); fr.onerror = no; fr.onload = () => { const im = new Image(); im.onload = () => {
+    const k = Math.min(1, 1600 / Math.max(im.width, im.height)), cv = document.createElement("canvas"); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+    cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); ok(cv.toDataURL("image/jpeg", .82)); }; im.onerror = no; im.src = fr.result; }; fr.readAsDataURL(file); });
+  let D;
+  async function load() {
+    try { D = await api("/api/dev/workspace"); } catch (e) { $("#body").innerHTML = e.login ? `<div class="ps-err">Logga in som administratör först. <a href="/?app=1">Till inloggningen</a></div>` : `<div class="ps-err">${esc(e.message)}</div>`; return false; }
+    render(); return true;
+  }
+  function render() {
+    const K = D.kpi, S = D.status;
+    $("#sub").textContent = `Hej ${D.me}! ${D.since ? "Senast genomgånget " + day(D.since) : "Första besöket"} · beräknad genomgång ca ${K.minutes} min`;
+    $("#devst").innerHTML = `<span class="dot ${S.state}"></span><b>${esc(S.label)}</b>${S.task ? ` – ${esc(S.task)}` : ""}<div class="ps-sub" style="font-size:12px">${esc(S.note)} · senast aktiv ${esc(S.last_active || "–")}</div>`;
+    const dw = D.decisions.filter(d => d.waiting), tw = D.tests.filter(t => t.waiting), openReq = D.requests.filter(r => !["approved", "rejected"].includes(r.stage));
+    $("#nav").innerHTML = [["#oversikt", "Översikt"], ["#sedan", "Sedan sist"], ["#test", "Att testa", tw.length], ["#beslut", "Beslut", dw.length], ["#kontor", "Utvecklingskontor", openReq.length], ["#moduler", "Moduler"], ["#tidslinje", "Tidslinje"]]
+      .map(([h, n, c]) => `<a href="${h}">${n}${c ? `<b>${c}</b>` : ""}</a>`).join("");
+    const kc = (ic, col, lbl, val, sub, href) => `<a class="ps-card hover kpi ${col}" href="${href}" style="text-decoration:none;color:inherit"><span class="ic">${ic}</span><div class="ps-lbl">${lbl}</div><div class="ps-big">${val}</div><div class="ps-sub">${sub}</div></a>`;
+    const by = k => D.since_items.filter(e => e.kind === k);
+    $("#body").innerHTML = `<div id="oversikt" class="kpis">
+      ${kc("🧪", "blue", "Att testa", K.tests, "funktioner redo för dig", "#test")}${kc("❓", "yellow", "Beslut", K.decisions, "väntar på dig", "#beslut")}
+      ${kc("✨", "blue", "Nytt sedan sist", K.new, "nya och förbättrade", "#sedan")}${kc("🔧", "green", "Åtgärdade fel", K.fixed, "sedan sist", "#sedan")}
+      ${kc("🚨", K.critical ? "red" : "green", "Kritiska problem", K.critical, K.critical ? "se nedan" : "inga just nu", "#kontor")}${kc("⏱", "", "Din genomgång", K.minutes + " min", "uppskattad tid", "#test")}
+      ${kc("📈", "green", "Färdigställt", K.implemented_pct + " %", `${K.tested_pct} % testat · ${K.approved_pct} % godkänt av dig · ${K.production_pct} % i drift${K.pct_change ? ` · ${K.pct_change > 0 ? "+" : ""}${K.pct_change} sedan sist` : ""}`, "#moduler")}
+      ${kc("🤖", S.state === "working" || S.state === "testing" ? "green" : S.state === "limit" ? "red" : "", "Utveckling", esc(S.label), `ca ${K.remaining_days} utvecklingsdagar kvar`, "#kontor")}</div>
+
+    <h2 id="sedan">☀️ Sedan sist <span class="ps-sub">${D.since ? "sedan " + day(D.since) : "allt hittills"}</span><span class="ps-grow"></span><button class="ps-btn sm" id="seen" type="button">Markera som genomgånget</button></h2>
+    <div class="since">
+      <div class="ps-card"><div class="k">1. Färdigt</div><ul>${[...by("new"), ...by("improved")].map(e => `<li>${esc(e.text)} <span class="ps-sub">(${esc(e.module || "")})</span></li>`).join("") || "<li class='ps-sub'>Inget nytt</li>"}</ul>
+        ${by("fixed").length ? `<div class="k">Åtgärdat</div><ul>${by("fixed").map(e => `<li>${esc(e.text)}</li>`).join("")}</ul>` : ""}
+        ${by("test").length || by("failed").length ? `<div class="k">Tester</div><ul>${[...by("test"), ...by("failed")].map(e => `<li class="${e.kind === "failed" ? "ps-neg" : ""}">${esc(e.text)} – ${esc(e.tests || "")}</li>`).join("")}</ul>` : ""}</div>
+      <div class="ps-card"><div class="k">2. Att testa</div><ul>${tw.map(t => `<li><a href="#t-${esc(t.id)}">${esc(t.name)}</a> · ${t.minutes || 5} min</li>`).join("") || "<li class='ps-sub'>Inget just nu</li>"}</ul>
+        <div class="k">3. Beslut</div><ul>${dw.map(d => `<li><a href="#d-${esc(d.id)}">${esc(d.question)}</a></li>`).join("") || "<li class='ps-sub'>Inga</li>"}</ul></div>
+      <div class="ps-card"><div class="k">4. Problem och hinder</div><ul>${[...D.critical.map(c => `<li class="ps-neg">${esc(c.title)}</li>`), ...D.blocked.map(b => `<li>${esc(b.title)} – <span class="ps-sub">${esc(b.why)}</span></li>`)].join("") || "<li class='ps-sub'>Inga</li>"}</ul>
+        <div class="k">5. Härnäst</div><ul>${(D.next || []).map(n => `<li>${esc(n)}</li>`).join("") || "<li class='ps-sub'>–</li>"}</ul></div></div>
+
+    <h2 id="test">🧪 Min testlista <span class="ps-sub">klicka Öppna, testa, och välj resultat</span></h2>
+    <div class="cards">${D.tests.map(t => `<div class="ps-card card ${t.waiting ? "blue" : t.result && t.result.kind === "approved" ? "green" : t.result && t.result.kind === "bug" ? "red" : "yellow"}" id="t-${esc(t.id)}" data-f="${esc(t.id)}">
+      <div class="row"><h3>${esc(t.name)}</h3><span class="ps-grow"></span>${prio(t.priority)}<span class="ps-pill grey">⏱ ${t.minutes || 5} min</span></div>
+      ${t.result ? `<div class="row"><span class="ps-pill ${t.result.kind === "approved" ? "green" : t.result.kind === "bug" ? "red" : "yellow"}">Ditt resultat: ${esc(t.result.label)}</span><span class="ps-sub">${day(t.result.at)}</span></div>` : ""}
+      <div><div class="k">Vad har utvecklats</div>${esc(t.changed)}</div><div><div class="k">Varför det är viktigt</div>${esc(t.why)}</div>
+      <div><div class="k">Så här testar du</div><ol>${(t.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>
+      <div><div class="k">Förväntat resultat</div>${esc(t.expected)}</div>
+      ${t.known_issues ? `<div class="ps-warn" style="font-size:13px">⚠ ${esc(t.known_issues)}</div>` : ""}
+      <div class="ps-sub" style="font-size:12px">Automatiska tester: ${esc(t.auto_tests || "–")} · ${t.data === "real" ? "verkliga data" : "testdata"}</div>
+      <div class="row" style="margin-top:auto">${t.url ? `<a class="ps-btn sm primary" href="${esc(t.url)}" target="_blank" rel="noopener">Öppna ↗</a>` : ""}
+        ${Object.entries(D.results).map(([k, n]) => `<button type="button" class="ps-btn sm" data-res="${k}">${{ approved: "✅", bug: "❌", improve: "🛠", design: "🎨", later: "⏳" }[k]} ${esc(n)}</button>`).join("")}</div></div>`).join("") || `<div class="ps-card ps-empty">Inget att testa just nu.</div>`}</div>
+
+    <h2 id="beslut">❓ Beslut som väntar på dig</h2>
+    <div class="cards">${D.decisions.map(d => { const a = d.answer; return `<div class="ps-card card ${d.waiting ? "yellow" : "green"}" id="d-${esc(d.id)}" data-d="${esc(d.id)}">
+      <div class="row"><span class="ps-pill grey">${esc(d.module)}</span>${prio(d.priority)}<span class="ps-grow"></span><span class="ps-sub" style="font-size:12px">${esc(d.created)}</span></div>
+      <h3>${esc(d.question)}</h3><div class="ps-sub">${esc(d.background)}</div>
+      ${(d.options || []).map(o => `<button type="button" class="opt ${o.id === d.recommended ? "rec" : ""} ${a && a.choice === o.id ? "sel" : ""}" data-choice="${esc(o.id)}"><b>${esc(o.label)}</b>${o.id === d.recommended ? ` <span class="ps-pill yellow">Claude rekommenderar</span>` : ""}<div class="c">${esc(o.consequence)}${o.impact && o.impact !== "–" ? ` · <i>${esc(o.impact)}</i>` : ""}</div></button>`).join("")}
+      ${d.recommendation_why ? `<div class="ps-sub" style="font-size:12.5px">💡 ${esc(d.recommendation_why)}</div>` : ""}
+      ${(d.blocks || []).length ? `<div class="ps-sub" style="font-size:12.5px">Blockerar: ${d.blocks.map(esc).join(", ")}</div>` : ""}
+      <textarea class="ps-in" rows="2" placeholder="Egen kommentar (valfritt)" data-cm>${esc(a && a.comment || "")}</textarea>
+      <div class="row">${a ? `<span class="ps-pill green">${esc(D.dstatus[a.status])}${a.choice ? ": " + esc(((d.options || []).find(o => o.id === a.choice) || {}).label || a.choice) : ""}</span><span class="ps-sub" style="font-size:12px">${day(a.at)}</span>` : ""}<span class="ps-grow"></span>
+        <button type="button" class="ps-btn sm" data-ds="later">⏳ Senare</button><button type="button" class="ps-btn sm" data-ds="rejected">Avslå</button><button type="button" class="ps-btn sm" data-ds="comment">Spara kommentar</button></div></div>`; }).join("") || `<div class="ps-card ps-empty">Inga beslut.</div>`}</div>
+
+    <h2 id="kontor">🏢 Utvecklingskontor <span class="ps-sub">beställ, rapportera fel, prioritera – Claude läser kön vid varje arbetspass</span></h2>
+    <div class="ps-grid ps-g3">
+      <div class="ps-card"><div class="k">Claude arbetar med</div><div style="margin-top:4px"><span class="dot ${S.state}"></span>${S.task ? esc(S.task) : esc(S.label)}</div><div class="ps-sub" style="font-size:12.5px;margin-top:4px">${esc(D.current || "")}</div></div>
+      <div class="ps-card"><div class="k">Härnäst</div><ol>${(D.next || []).slice(0, 5).map(n => `<li>${esc(n)}</li>`).join("")}</ol></div>
+      <div class="ps-card"><div class="k">Blockerat och varför</div><ul style="margin:4px 0 0 18px;padding:0">${D.blocked.map(b => `<li>${esc(b.title)} – <span class="ps-sub">${esc(b.why)}</span></li>`).join("") || "<li class='ps-sub'>Inget</li>"}</ul>
+        <div class="k">Återstående utveckling</div><div class="ps-sub">${D.versions.map(v => `${esc(v.id)}: ca ${v.remaining_human_days} d`).join(" · ")} (utvecklardagar, en människa)</div></div></div>
+    <div class="ps-card" style="margin-top:12px"><div class="k">Ny beställning</div>
+      <div class="form" style="margin-top:8px">
+        <div class="full ps-chips" id="rk">${Object.entries(D.rkinds).map(([k, n], i) => `<button type="button" class="ps-chip ${i ? "" : "on"}" data-k="${k}">${esc(n)}</button>`).join("")}</div>
+        <input class="ps-in full" id="rTitle" placeholder="Kort rubrik, t.ex. 'Visa kg per säljare på skärmen'">
+        <textarea class="ps-in full" id="rText" rows="4" placeholder="Beskriv med vanlig text vad du vill ha eller vad som är fel. Ju mer konkret, desto bättre."></textarea>
+        <select class="ps-in" id="rFeat"><option value="">Gäller funktion (valfritt)</option>${(D.modules.flatMap(m => m.features)).filter((f, i, a) => a.findIndex(x => x.id === f.id) === i).map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>
+        <select class="ps-in" id="rPrio"><option value="normal">Prioritet: normal</option><option value="high">Hög</option><option value="critical">Kritisk</option><option value="low">Låg</option></select>
+        <div class="full"><input type="file" accept="image/*" id="rImg" class="ps-in"><img id="rPrev" class="thumb hidden" alt=""></div>
+        <div class="full row"><button type="button" class="ps-btn primary" id="rSave">Skicka till utvecklingskön</button><span class="ps-sub">Sparas direkt och skrivs till claude-inbox.md i appens mapp.</span></div></div></div>
+    <div class="ps-card" style="margin-top:12px"><div class="k">Utvecklingskö (din prioritetsordning)</div>
+      ${D.requests.map((r, i) => `<div class="req" data-r="${r.id}"><div class="mv"><button type="button" data-mv="up" title="Upp">▲</button><button type="button" data-mv="down" title="Ner">▼</button></div>
+        <div><div class="row"><span class="n">${i + 1}</span><b>${esc(r.title)}</b><span class="ps-pill grey">${esc(r.kind_sv)}</span>${prio(r.priority)}<span class="ps-pill ${SC[r.stage] || "grey"}">${esc(r.stage_sv)}</span>${r.has_image ? `<button type="button" class="ps-btn sm" data-img="r${r.id}">🖼 Bild</button>` : ""}</div>
+          ${r.text ? `<div style="margin-top:4px;white-space:pre-wrap">${esc(r.text)}</div>` : ""}${r.stage_note ? `<div class="ps-sub" style="font-size:12.5px">Claude: ${esc(r.stage_note)}</div>` : ""}
+          <div class="ps-sub" style="font-size:12px">${day(r.at)} · ${esc(r.username || "")}</div>
+          ${r.ai_spec ? spec(r.ai_spec) : ""}</div>
+        <div class="row" style="flex-direction:column;align-items:stretch"><button type="button" class="ps-btn sm" data-ai>🤖 ${r.ai_spec ? "Nytt AI-förslag" : "AI-förslag"}</button>
+          ${["fixed", "retest"].includes(r.stage) ? `<button type="button" class="ps-btn sm primary" data-st="approved">Godkänn</button><button type="button" class="ps-btn sm" data-st="received">Inte klart</button>` : r.stage !== "approved" && r.stage !== "rejected" ? `<button type="button" class="ps-btn sm" data-st="rejected">Ta bort</button>` : `<button type="button" class="ps-btn sm" data-st="received">Öppna igen</button>`}</div></div>`).join("") || `<div class="ps-empty">Kön är tom – skriv din första beställning ovan.</div>`}
+      <div class="row" style="margin-top:8px"><a class="ps-btn sm" href="/api/dev/inkorg">Ladda ner inkorgen till Claude (.md)</a><span class="ps-sub" style="font-size:12px">Behövs bara om appens mapp inte är ansluten till Claude.</span></div></div>
+
+    <h2 id="moduler">📦 Moduler <span class="ps-sub">grönt = implementerat · blått = automatiskt testat · gult = godkänt av dig · produktionsklart ${K.production_pct} %</span></h2>
+    <div class="mods">${D.modules.map(m => `<div class="ps-card hover mod" data-m="${esc(m.id)}"><b>${esc(m.name)}</b>
+      <div class="bars"><span>Implementerat</span><div class="ps-bar"><i style="width:${m.implemented_pct}%"></i></div><span>${m.implemented_pct}%</span>
+        <span>Testat</span><div class="ps-bar"><i class="blue" style="width:${m.tested_pct}%"></i></div><span>${m.tested_pct}%</span>
+        <span>Godkänt av dig</span><div class="ps-bar"><i style="width:${m.features_n ? Math.round(m.approved / m.features_n * 100) : 0}%;background:var(--ps-warn)"></i></div><span>${m.approved}/${m.features_n}</span></div>
+      <div class="hidden" data-detail>${["tested", "testing", "implemented", "in_progress", "needs_approval", "blocked", "not_started"].map(s => { const ts = m.tasks.filter(t => t.status === s); return ts.length ? `<div class="k">${{ tested: "Färdiga", testing: "Testas", implemented: "Implementerade", in_progress: "Pågår", needs_approval: "Väntar på godkännande", blocked: "Blockerade", not_started: "Återstår" }[s]}</div><ul style="margin:2px 0 0 18px;padding:0;font-size:13px">${ts.map(t => `<li>${esc(t.title)}${t.note ? ` <span class="ps-sub">– ${esc(t.note)}</span>` : ""}</li>`).join("")}</ul>` : ""; }).join("")}
+        ${m.features.length ? `<div class="k">Länkar</div><div class="row">${m.features.filter(f => f.url).map(f => `<a class="ps-btn sm" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)} ↗</a>`).join("")}</div>` : ""}
+        ${m.comments.length ? `<div class="k">Dina kommentarer</div><ul style="margin:2px 0 0 18px;padding:0;font-size:13px">${m.comments.map(c => `<li>${esc(c.comment || "")} <span class="ps-sub">(${esc(c.stage_sv)})</span></li>`).join("")}</ul>` : ""}</div></div>`).join("")}</div>
+
+    <h2 id="tidslinje">🕒 Utvecklingsaktivitet <span class="ps-sub">senaste commit: ${esc(D.git || "–")}</span></h2>
+    <div class="ps-card"><div class="tl">${(S.task ? `<div class="e"><b>Nu:</b> ${esc(S.task)}</div>` : `<div class="e"><b>${esc(S.label)}</b> <span class="t">senast aktiv ${esc(S.last_active || "–")}</span></div>`) +
+      D.timeline.map(e => `<div class="e ${esc(e.kind)}"><div class="t">${day(e.at)} · ${esc(e.module || "")}${e.commit ? " · commit " + esc(e.commit) : ""}</div>${esc(e.text)}${e.tests ? ` <span class="ps-sub">– test: ${esc(e.tests)}</span>` : ""}</div>`).join("")}</div>
+      <div class="ps-sub" style="margin-top:10px;font-size:12px">${esc(D.cost_note)}</div></div>
+
+    <div class="ps-card" style="margin-top:24px"><label><input type="checkbox" id="startWs" ${D.start_page === "workspace" ? "checked" : ""}> Starta i Min arbetsyta när jag loggar in (annars öppnas appen som vanligt)</label></div>`;
+  }
+  function spec(s) {
+    const li = a => (a || []).length ? `<ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+    return `<div class="spec"><b>🤖 AI-förslag</b> – ${esc(s.sammanfattning || "")}
+      ${s.krav ? `<div class="k">Krav</div>${li(s.krav)}` : ""}${s.acceptanskriterier ? `<div class="k">Klart när</div>${li(s.acceptanskriterier)}` : ""}
+      <div class="row" style="margin:4px 0">${s.prioritet ? prio(s.prioritet) : ""}${s.insats_dagar != null ? `<span class="ps-pill grey">ca ${esc(s.insats_dagar)} utvecklardagar</span>` : ""}</div>
+      ${s.prioritet_motivering ? `<div class="ps-sub">${esc(s.prioritet_motivering)}</div>` : ""}
+      ${(s.beroenden || []).length ? `<div class="k">Beroenden</div>${li(s.beroenden)}` : ""}${(s.risker || []).length ? `<div class="k">Risker</div>${li(s.risker)}` : ""}
+      ${(s.fragor || []).length ? `<div class="k">Frågor till dig</div>${li(s.fragor)}` : ""}${(s.kraver_godkannande || []).length ? `<div class="k">Kräver ditt godkännande</div>${li(s.kraver_godkannande)}` : ""}</div>`;
+  }
+  // händelser
+  let pend = null, rkind = "feature", rImg = null;
+  document.addEventListener("change", async e => {
+    if (e.target.id === "dImg" || e.target.id === "rImg") { const pv = e.target.id === "dImg" ? "#dPrev" : "#rPrev";
+      try { const d = await shrink(e.target.files[0]); if (e.target.id === "rImg") rImg = d; else pend.image = d; $(pv).src = d || ""; $(pv).classList.toggle("hidden", !d); } catch (err) { toast("Kunde inte läsa bilden"); } }
+    if (e.target.id === "startWs") { await api("/api/dev/startsida", { method: "PUT", body: { page: e.target.checked ? "workspace" : "app" } }); toast("Sparat"); }
+  });
+  document.addEventListener("click", async e => {
+    const t = e.target;
+    try {
+      if (t.id === "seen") { await api("/api/dev/workspace/seen", { method: "POST" }); toast("Markerat – nästa gång visas bara det som är nytt"); return load(); }
+      const res = t.closest("[data-res]"); if (res) { const f = res.closest("[data-f]").dataset.f, tt = D.tests.find(x => x.id === f);
+        pend = { url: "/api/dev/test/" + f, body: { result: res.dataset.res }, image: null }; $("#dTitle").textContent = `${tt.name}: ${D.results[res.dataset.res]}`;
+        $("#dSub").textContent = res.dataset.res === "approved" ? "Vill du lägga till något? (valfritt)" : "Beskriv vad som inte fungerar eller vad du vill ändra."; $("#dText").value = ""; $("#dImg").value = ""; $("#dPrev").classList.add("hidden"); $("#dlg").showModal(); return; }
+      if (t.id === "dSave") { e.preventDefault(); await api(pend.url, { method: "POST", body: { ...pend.body, comment: $("#dText").value, image: pend.image } }); $("#dlg").close(); toast("Tack – sparat i utvecklingskön"); return load(); }
+      const ch = t.closest("[data-choice]"); if (ch) { const c = ch.closest("[data-d]"); await api("/api/dev/beslut/" + c.dataset.d, { method: "PUT", body: { status: "chosen", choice: ch.dataset.choice, comment: c.querySelector("[data-cm]").value } }); toast("Beslut sparat – Claude läser det vid nästa arbetspass"); return load(); }
+      const ds = t.closest("[data-ds]"); if (ds) { const c = ds.closest("[data-d]"); await api("/api/dev/beslut/" + c.dataset.d, { method: "PUT", body: { status: ds.dataset.ds, comment: c.querySelector("[data-cm]").value } }); toast("Sparat"); return load(); }
+      const k = t.closest("#rk [data-k]"); if (k) { rkind = k.dataset.k; document.querySelectorAll("#rk [data-k]").forEach(b => b.classList.toggle("on", b === k)); return; }
+      if (t.id === "rSave") { if (!$("#rTitle").value.trim()) return toast("Skriv en kort rubrik");
+        await api("/api/dev/bestallningar", { method: "POST", body: { kind: rkind, title: $("#rTitle").value, text: $("#rText").value, feature_id: $("#rFeat").value, priority: $("#rPrio").value, image: rImg } });
+        rImg = null; toast("Skickat till utvecklingskön"); await load(); location.hash = "#kontor"; return; }
+      const rr = t.closest("[data-r]");
+      if (rr && t.closest("[data-mv]")) { await api("/api/dev/bestallningar/" + rr.dataset.r, { method: "PUT", body: { move: t.closest("[data-mv]").dataset.mv } }); return load(); }
+      if (rr && t.closest("[data-st]")) { const st = t.closest("[data-st]").dataset.st; if (st === "rejected" && !confirm("Ta bort beställningen ur kön?")) return;
+        await api("/api/dev/bestallningar/" + rr.dataset.r, { method: "PUT", body: { stage: st } }); return load(); }
+      if (rr && t.closest("[data-ai]")) { const b = t.closest("[data-ai]"); b.disabled = true; b.textContent = "Analyserar…";
+        try { await api("/api/dev/bestallningar/" + rr.dataset.r + "/ai", { method: "POST" }); } catch (err) { toast(err.message); } return load(); }
+      const im = t.closest("[data-img]"); if (im) { const id = im.dataset.img; const d = await api(id[0] === "r" ? `/api/dev/bestallningar/${id.slice(1)}/bild` : `/api/dev/feedback/${id.slice(1)}/bild`);
+        $("#bigImg").src = d.image || ""; $("#imgDlg").showModal(); return; }
+      const m = t.closest(".mod"); if (m && !t.closest("a")) { m.querySelector("[data-detail]").classList.toggle("hidden"); return; }
+    } catch (err) { toast(err.message); }
+  });
+  if (await load() && location.hash) { const el = document.querySelector(location.hash); if (el) el.scrollIntoView(); }
+  setInterval(async () => { try { const s = await api("/api/dev/workspace"); if (JSON.stringify(s.status) !== JSON.stringify(D.status)) { D.status = s.status; const S = s.status; $("#devst").innerHTML = `<span class="dot ${S.state}"></span><b>${esc(S.label)}</b>${S.task ? ` – ${esc(S.task)}` : ""}<div class="ps-sub" style="font-size:12px">${esc(S.note)} · senast aktiv ${esc(S.last_active || "–")}</div>`; } } catch (e) {} }, 60000);
+})();
+</script>
+</body>
+</html>

@@ -246,6 +246,8 @@ dialog::backdrop{background:rgba(20,28,24,.45)}
 .cpfilt{display:grid;grid-template-columns:1.2fr 1fr 1fr 1.4fr 1.4fr;gap:10px}@media(max-width:700px){.cpfilt{grid-template-columns:1fr 1fr}}
 .kpis{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 12px}.kpis>div{background:var(--line2);border-radius:10px;padding:8px 14px;min-width:120px}.kpis b{display:block;font-size:20px}.kpis span{font-size:12px;color:var(--muted)}
 .sbars{display:flex;align-items:flex-end;gap:2px;height:140px;overflow-x:auto}.sbars>div{flex:1;min-width:14px;display:flex;flex-direction:column;align-items:center;height:100%}.sbars .stack{flex:1;width:100%;display:flex;flex-direction:column-reverse;justify-content:flex-start}.sbars i{display:block;width:100%}.sbars small{font-size:10px;color:var(--muted);white-space:nowrap}
+.nbell{position:relative}.npanel{position:fixed;right:16px;top:64px;z-index:60;width:min(440px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:#fff;border:1px solid #dde3ea;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:10px}
+.npanel h4{margin:4px 6px 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}.nitem{border-top:1px solid #eef1f5;padding:9px 6px}.nitem b{font-size:14px}.nitem .nb{font-size:13px;color:#555;margin:3px 0}.nitem .na{font-size:12px;color:#2f5f8f}.nitem .np{font-size:11px;border-radius:8px;padding:1px 7px;margin-right:6px;background:#eef1f5}.nitem .np.critical,.nitem .np.high{background:#fde2e2;color:#a32}.nitem.done{opacity:.5}.nitem .nbtn{margin-top:6px;display:flex;gap:6px}
 .fxpill{position:fixed;left:16px;bottom:16px;z-index:50;display:flex;align-items:center;gap:8px;font-size:13px;background:#fff;color:#2f5f8f;border:1px solid #cfe0f1;box-shadow:0 4px 14px rgba(0,0,0,.12);border-radius:20px;padding:8px 14px;max-width:min(480px,calc(100vw - 32px));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.fxpill .spinner{width:14px;height:14px;margin:0;border-width:2px;flex:none}.fxpill .t{overflow:hidden;text-overflow:ellipsis}
 .crports{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:4px 0 12px}
 .crport{text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px;font:inherit}
@@ -603,6 +605,8 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
         <button data-view="users" data-mod="stock rec sale" data-perm="manage_users">Användare<span class="tabbadge hidden" id="resetBadge"></span></button>
       </nav>
       <div class="who">
+        <a class="btn ghost sm hidden" id="wsLink" href="/admin/my-workspace" title="Min arbetsyta">🧭 Min arbetsyta</a>
+        <button class="btn ghost sm nbell" id="nBell" title="Notiser" type="button">🔔<span class="tabbadge hidden" id="nBadge"></span></button>
         <span class="name" id="whoName"></span><span class="badge" id="whoRole"></span>
         <button class="btn ghost sm" id="pwBtn" title="Byt lösenord">Lösenord</button>
         <button class="btn ghost sm" id="logoutBtn">Logga ut</button>
@@ -1512,7 +1516,7 @@ $("#loginForm").addEventListener("submit", async e => {
   try { state.me = await api("/api/login", { method: "POST", body: { username: f.username.value.trim(), password: f.password.value } }); f.password.value = ""; start(); }
   catch (err) { $("#loginErr").textContent = err.message; }
 });
-$("#logoutBtn").onclick = async () => { try { await api("/api/logout", { method: "POST" }); } catch {} state.me = null; showLogin(); };
+$("#logoutBtn").onclick = async () => { try { await api("/api/logout", { method: "POST" }); } catch {} state.me = null; sessionStorage.removeItem("wsStart"); showLogin(); };
 async function boot() { try { state.me = await api("/api/me"); start(); } catch { showLogin(); } }
 
 // ---------- glömt lösenord
@@ -1578,9 +1582,15 @@ function start() {
   $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
   $("#whoName").textContent = state.me.display_name || state.me.username;
   $("#whoRole").textContent = state.me.group_name || "";
+  { const w = document.getElementById("wsLink"); if (w) w.classList.toggle("hidden", !(state.me.perms || []).includes("manage_users")); }
   applyRoles();
   if (state.me.must_change) { openPw(true); return; }
   const qp = new URLSearchParams(location.search);
+  // Min arbetsyta som personlig startsida under utvecklingen (admin kan välja bort det i arbetsytan)
+  if (!location.hash && !qp.has("app") && !sessionStorage.getItem("wsStart") && (state.me.perms || []).includes("manage_users")) {
+    sessionStorage.setItem("wsStart", "1");
+    fetch("/api/dev/startsida", { headers: { "X-Requested-With": "lagerapp" }, credentials: "same-origin" }).then(r => r.ok ? r.json() : {}).then(d => { if (d.page === "workspace") location.href = "/admin/my-workspace"; }).catch(() => {});
+  }
   if (qp.get("fortnox")) {
     history.replaceState(null, "", "/");
     showView("fortnox");
@@ -2822,6 +2832,38 @@ document.head.appendChild(st);
   }
   document.addEventListener("click", e => { if (e.target.closest("#fxPill") && typeof showView === "function" && document.querySelector('#tabs [data-view="fortnox"]')) showView("fortnox"); });
   setTimeout(tick, 1500);
+})();
+</script>
+<div id="nPanel" class="npanel hidden"></div>
+<script>
+// notifieringscenter: klocka i sidhuvudet (alla moduler skriver till samma kö)
+(function () {
+  const H = { "X-Requested-With": "lagerapp", "Content-Type": "application/json" };
+  let data = { notes: [], open: 0 }, all = false;
+  async function load() {
+    try { const r = await fetch("/api/notiser" + (all ? "?status=all" : ""), { headers: H, credentials: "same-origin" }); if (!r.ok) return; data = await r.json(); } catch (e) { return; }
+    const b = document.getElementById("nBadge"); if (b) { b.textContent = data.open; b.classList.toggle("hidden", !data.open); }
+    if (!document.getElementById("nPanel").classList.contains("hidden")) render();
+  }
+  function render() {
+    const P = document.getElementById("nPanel");
+    P.innerHTML = `<h4>Notiser <span><label style="font-size:12px;font-weight:400"><input type="checkbox" id="nAll" ${all ? "checked" : ""}> visa klara</label></span></h4>` +
+      (data.notes.length ? data.notes.map(n => `<div class="nitem ${n.status}" data-id="${n.id}"><span class="np ${n.priority}">${esc(n.priority_sv)}</span><b>${esc(n.title)}</b>
+        ${n.body ? `<div class="nb">${esc(n.body)}</div>` : ""}${n.action ? `<div class="na">→ ${esc(n.action)}</div>` : ""}
+        <div class="nb" style="font-size:11px">${esc(n.status_sv)} · ${esc((n.created_at || "").slice(0, 16))}${n.due ? " · senast " + esc(n.due) : ""}</div>
+        <div class="nbtn">${n.link ? `<a class="btn sm" href="${esc(n.link)}">Öppna</a>` : ""}${n.status !== "done" ? `<button class="btn ghost sm" data-st="done" type="button">Klar</button>` : `<button class="btn ghost sm" data-st="open" type="button">Öppna igen</button>`}${n.status === "open" ? `<button class="btn ghost sm" data-st="ack" type="button">Påbörjad</button>` : ""}</div></div>`).join("")
+      : `<div class="nb" style="padding:14px 6px">Inga notiser just nu.</div>`);
+  }
+  document.addEventListener("click", async e => {
+    const P = document.getElementById("nPanel");
+    if (e.target.closest("#nBell")) { P.classList.toggle("hidden"); if (!P.classList.contains("hidden")) { render(); load(); } return; }
+    if (e.target.id === "nAll") { all = e.target.checked; return load(); }
+    const st = e.target.closest("[data-st]");
+    if (st && e.target.closest("#nPanel")) { const id = st.closest("[data-id]").dataset.id;
+      await fetch("/api/notiser/" + id, { method: "PUT", headers: H, credentials: "same-origin", body: JSON.stringify({ status: st.dataset.st }) }); return load(); }
+    if (!e.target.closest("#nPanel")) P.classList.add("hidden");
+  });
+  setTimeout(load, 2500); setInterval(load, 60000);
 })();
 </script>
 <script>boot();</script>

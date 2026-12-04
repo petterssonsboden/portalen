@@ -8,3 +8,5 @@ backup*/
 *.log
 .env
 secrets*
+claude-inbox.md
+claude-inbox.json

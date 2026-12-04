@@ -70,6 +70,7 @@ h2{font-size:17px;margin:28px 0 12px}
     <div class="tools"><input class="ps-in" id="q" type="search" placeholder="Sök funktion, sida eller adress…"><select class="ps-in" id="cat"><option value="">Alla kategorier</option>${cats.map(c => `<option>${esc(c)}</option>`).join("")}</select>
       <div class="ps-chips" id="flt"></div></div>
     <div class="feats" id="feats"></div>
+    <h2>🧩 Moduler <span class="ps-sub" style="font-size:13px;font-weight:400">– aktiva kan slås av/på här (spärras på servern). Planerade är beskrivningar, inga sidor än.</span></h2><div class="feats" id="mods"></div>
     <h2>📺 Informationsskärmar</h2><div id="screens"></div>
     <h2>👥 Roller – vad respektive roll kommer åt</h2><div class="ps-card" id="roles"></div>
     <h2>💬 Återkoppling <a class="ps-btn sm" href="/api/dev/feedback/export" style="margin-left:8px">Exportera till Claude (.md)</a></h2><div class="ps-card" id="fb"></div>`;
@@ -94,6 +95,23 @@ h2{font-size:17px;margin:28px 0 12px}
         ${f.task_status.length ? `<details class="tk"><summary>${f.task_status.length} uppgifter i projektplanen</summary>${f.task_status.map(t => `<div>• ${esc(t.title)} – <i>${esc(t.status)}</i></div>`).join("")}</details>` : ""}
         <div class="acts">${f.url && f.link_ok !== false ? `<a class="ps-btn sm primary" href="${esc(f.url)}" target="_blank" rel="noopener">Öppna ↗</a><button type="button" class="ps-btn sm" data-copy="${esc(location.origin + f.url)}">Kopiera adress</button>` : ""}<button type="button" class="ps-btn sm" data-fb>Ge återkoppling</button></div></div>`; }).join("") || `<div class="ps-empty">Inga funktioner matchar.</div>`;
   }
+  // moduler
+  async function mods() {
+    let M; try { M = await api("/api/moduler"); } catch (e) { $("#mods").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; return; }
+    const li = a => (a || []).length ? `<ul style="margin:4px 0 0 18px;padding:0">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "–";
+    $("#mods").innerHTML = M.modules.map(m => `<div class="ps-card feat ${m.status === "active" ? (m.enabled ? "tested" : "blocked") : "planned"}" data-mod="${esc(m.id)}">
+      <h3>${esc(m.name)}</h3>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="ps-pill ${m.status === "active" ? (m.enabled ? "green" : "red") : "grey"}">${m.status === "active" ? (m.enabled ? "Aktiv" : "Avstängd") : "Framtida / planerad"}</span><span class="ps-pill grey">${esc(m.short)}</span>${m.core ? `<span class="ps-pill blue">Kärnmodul</span>` : ""}${m.sensitive ? `<span class="ps-pill yellow">Känsliga uppgifter – aldrig i kundportalen</span>` : ""}</div>
+      <div class="ps-sub">${esc(m.purpose)}</div>
+      <details class="tk"><summary>Funktioner, beroenden, insats och nytta</summary>
+        <div><b>Planerade funktioner</b>${li(m.features)}</div><div style="margin-top:6px"><b>Beroenden</b>${li(m.deps)}</div>
+        <div style="margin-top:6px"><b>Integrationer</b>${li(m.integrations)}</div><div style="margin-top:6px"><b>Huvudkälla för data:</b> ${esc(m.master)}</div>
+        <div style="margin-top:6px"><b>Uppskattad insats:</b> ${esc(m.estimate)}</div><div style="margin-top:6px"><b>Affärsnytta:</b> ${esc(m.value)}</div></details>
+      <div class="acts">${m.toggle ? `<button type="button" class="ps-btn sm ${m.enabled ? "" : "primary"}" data-tog="${m.enabled ? 0 : 1}">${m.enabled ? "Stäng av modulen" : "Slå på modulen"}</button>` : ""}</div></div>`).join("");
+  }
+  document.addEventListener("click", async e => { const b = e.target.closest("[data-tog]"); if (!b) return; const id = b.closest("[data-mod]").dataset.mod;
+    if (b.dataset.tog === "0" && !confirm("Stänga av modulen? Dess sidor och API spärras för alla tills du slår på den igen.")) return;
+    try { await api("/api/moduler/" + id, { method: "PUT", body: { enabled: b.dataset.tog === "1" } }); toast("Sparat"); mods(); } catch (err) { toast(err.message); } });
   // skärmar
   const RES = [["1920×1080", 1920, 1080], ["1366×768", 1366, 768], ["3840×2160 (4K)", 3840, 2160], ["Surfplatta 1024×768", 1024, 768]];
   function screens() {
@@ -130,7 +148,7 @@ h2{font-size:17px;margin:28px 0 12px}
       <td><b>${esc(name(x.feature_id))}</b> <span class="ps-pill ${KC[x.kind]}">${esc(D.kinds[x.kind])}</span> <span class="ps-pill grey">${esc(x.priority)}</span><div>${esc(x.comment || "")}</div></td>
       <td class="n">${x.status === "open" ? `<button type="button" class="ps-btn sm" data-done="${x.id}">Markera åtgärdad</button>` : esc(x.status === "done" ? "åtgärdad" : x.status)}</td></tr>`).join("")}</table>` : `<div class="ps-empty">Ingen återkoppling än. Tryck "Ge återkoppling" på en funktion.</div>`;
   }
-  stats(); chips(); list(); screens(); roles(); fbList();
+  stats(); chips(); list(); mods(); screens(); roles(); fbList();
   // markera som sedda efter 3 s (så att "Ny/Ändrad" syns vid besöket)
   setTimeout(() => { D.features.forEach(f => seen[f.id] = sig(f)); LS.set("dev_seen", seen); }, 3000);
   $("#q").oninput = e => { S.q = e.target.value; list(); };

@@ -12,8 +12,8 @@ T = lambda id, title, w, st, note="", test="": {"id": id, "title": title, "weigh
 MODULES = [
  ("b2b", "Befintligt B2B-system", [
    T("b2b-scan", "Genomgång av b2b.petterssonscharkuteri.se (utifrån, inloggad)", 1, "tested", "2026-12-03, bara UI – ingen kod", "manuell genomgång dokumenterad i ARCHITECTURE.md"),
-   T("b2b-code", "Granska B2B-källkod, databas, Fortnox-koppling", 2, "blocked", "Källkod/åtkomst saknas – fråga till ledningen"),
-   T("b2b-channel", "Identifiera orderkanal/registrerare för B2B-ordrar", 2, "blocked", "Kräver B2B-kod eller märkning i Fortnox"),
+   T("b2b-code", "Kartlägg B2B-funktioner från tidigare genomgång (källkod finns inte – används som referens)", 1, "tested", "Beslut 2026-12-04: bygg motsvarande funktioner i nya systemet"),
+   T("b2b-channel", "Identifiera orderkanal/registrerare för B2B-ordrar", 2, "not_started", "Läses ur Fortnox-ordrarnas fält (t.ex. Vår referens/kommentar) när V3 startar"),
    T("b2b-migrate", "Plan för successiv migrering (kampanjer, kundportal)", 2, "not_started"),
  ]),
  ("fortnox", "Fortnoxintegration", [
@@ -24,7 +24,7 @@ MODULES = [
    T("fx-prices", "Prislistor och priser", 1, "testing", "Kräver behörigheten Pris i Fortnox", "unit-test fake API; ej mot riktig Fortnox"),
    T("fx-autocontinue", "Automatisk fortsättning av orderhämtning + hämtning vid start", 1, "tested", "", "unit-test continue_orders"),
    T("fx-invoices", "Kundfakturor + krediteringar (fakturerad nettoförsäljning)", 3, "testing", "Synk + analys byggd; behörigheten Faktura tillagd av Mattias – verifieras vid hans nästa hämtning", "unit-test fake API"),
-   T("fx-write", "Skrivning av ordrar till Fortnox (idempotent, avstämning)", 4, "needs_approval", "Kräver testkonto/godkännande – inga riktiga ordrar utan OK"),
+   T("fx-write", "Skrivning av ordrar till Fortnox (idempotent, avstämning)", 4, "needs_approval", "Väntar på ditt beslut om testmetod (beslutskön)"),
  ]),
  ("db", "Databas och arkitektur", [
    T("db-sqlite", "SQLite med WAL, migreringar vid start (additiva)", 1, "tested", "", "apitest"),
@@ -94,7 +94,7 @@ MODULES = [
  ("order", "Orderregistrering till Fortnox", [
    T("or-ui", "Ordergränssnitt, snabborder, kopiera order, utkast", 5, "not_started"),
    T("or-upsell", "AI föreslår merförsäljning i ordern", 2, "not_started"),
-   T("or-transfer", "Validering + idempotent överföring + avstämning", 3, "needs_approval"),
+   T("or-transfer", "Validering + idempotent överföring + avstämning", 3, "needs_approval", "Väntar på ditt beslut om testmetod (beslutskön)"),
  ]),
  ("campaign", "Kampanjhantering", [
    T("ca-model", "Kampanjer (period, artiklar, priser, berättigade kunder, mål)", 4, "not_started", "Vänta på B2B-granskning"),
@@ -116,7 +116,7 @@ MODULES = [
    T("ds-views", "Vyer: försäljning live, team, tillväxt, rekord, produkter, ledning", 3, "tested", "", "skärmbilder 1366/1920/3840"),
    T("ds-milestones", "Milstolpar/rekord, firande en gång", 1, "tested"),
    T("ds-admin", "Admin: skärmar & profiler i appen", 2, "tested", "", "UI: ny skärm + kod, profiler, återkalla (2026-12-04)"),
-   T("ds-campaign", "Kampanjvy", 1, "blocked", "Kräver kampanjdata"),
+   T("ds-campaign", "Kampanjvy", 1, "blocked", "Kräver kampanjmodulen (V3)"),
    T("ds-builder", "Dashboardbyggare (block, storlek, tema)", 4, "not_started"),
    T("ds-kiosk-doc", "Dokumentation kiosk-PC (Windows)", 1, "implemented"),
  ]),
@@ -128,6 +128,14 @@ MODULES = [
    T("bu-ui", "Budgetredigering med säsongsförslag + CSV-import", 2, "tested", "", "UI: fördela årsbelopp, spara, 12 månader i DB"),
    T("bu-forecast", "Rullande prognos 12 mån mot beslutad budget", 1, "tested", "", "test_budget"),
    T("bu-growth", "Total tillväxtpotential", 3, "not_started"),
+ ]),
+ ("platform", "Plattform och utvecklingskontor", [
+   T("pl-modules", "Moduladministration med serverspärr (modules.py) + framtida moduler i registret", 2, "tested", "", "test_workspace.py 2026-12-04"),
+   T("pl-notify", "Gemensamt notifieringscenter (klocka, dedup, autostängning)", 2, "tested", "", "test_workspace.py 2026-12-04"),
+   T("ws-core", "Min arbetsyta: nyckeltal, Sedan sist, testlista, moduler, tidslinje, startsida", 3, "tested", "", "test_workspace.py 2026-12-04"),
+   T("ws-requests", "Beställningar till Claude: text, skärmbild, prioritetsordning, AI-kravförslag, inkorgsfil", 2, "tested", "", "test_workspace.py 2026-12-04"),
+   T("ws-decisions", "Beslutskö med alternativ, rekommendation och konsekvenser", 1, "tested", "", "test_workspace.py 2026-12-04"),
+   T("pl-audit", "Gemensam ändringslogg (audit) för alla moduler", 2, "not_started"),
  ]),
  ("geo", "Geografisk försäljningsanalys", [
    T("ge-county", "Län från postnummer (ungefärligt)", 1, "tested"),
@@ -165,14 +173,14 @@ MODULES = [
    T("op-config", "Konfig per miljö (dev/test/prod), portar, adresser, dev får aldrig skriva till Fortnox", 2, "not_started"),
    T("op-backup", "Automatiska säkerhetskopior + återställningsrutin", 1, "not_started"),
    T("op-service", "Autostart (Windows-tjänst/systemd), loggning, övervakning", 2, "not_started"),
-   T("op-https", "HTTPS (reverse proxy), fjärråtkomst via VPN", 2, "needs_approval"),
+   T("op-https", "HTTPS (reverse proxy), fjärråtkomst via VPN", 2, "needs_approval", "Driftbeslut – görs inte utan ditt OK"),
    T("op-git", "Git, releaser, återgång till föregående version", 1, "in_progress", "Git-repo skapat lokalt; releaserutin saknas"),
    T("op-docker", "Utvärdera Docker", 1, "not_started"),
  ]),
 ]
 # Version per uppgift (V1 grund + ledning, V2 CRM/order, V3 kampanj/klipp/portal, V4 avancerat)
 VERSION = {
- "V1": ["as-free", "do-devcenter", "ds-designsystem", "fx-invoices", "b2b-scan", "fx-auth", "fx-articles", "fx-orders", "fx-custdetail", "fx-prices", "fx-autocontinue", "db-sqlite", "db-docs",
+ "V1": ["pl-modules", "pl-notify", "ws-core", "ws-requests", "ws-decisions", "as-free", "do-devcenter", "ds-designsystem", "fx-invoices", "b2b-scan", "fx-auth", "fx-articles", "fx-orders", "fx-custdetail", "fx-prices", "fx-autocontinue", "db-sqlite", "db-docs",
         "cu-list", "cu-class", "as-sellers", "as-assign", "as-bulk", "as-import", "as-analysis", "st-insights", "st-trends", "st-discounts",
         "st-comp", "st-kpi", "st-kg", "mg-screen", "mg-dash", "mg-calc", "sd-analysis", "sd-today", "ai-calls", "ai-coach-seller", "up-cf",
         "ow-due", "rk-lists", "cl-offers", "ds-platform", "ds-pair", "ds-views", "ds-milestones", "ds-admin", "ds-kiosk-doc", "bu-model", "bu-auto", "bu-versions", "bu-split",
@@ -224,6 +232,14 @@ def main():
     st = {"updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "implemented_pct": round(iw / tw * 100), "tested_pct": round(vw / tw * 100),
           "production_ready_pct": 0, "remaining_days": round(remaining), "counts": counts, "status_names": SV, "modules": mods,
           "git_last_commit": git or "Git är inte initierat än", "versions": vers, **cur}
+    try:  # framtida moduler (beskrivningar i modules.py) – räknas inte in i procenten
+        import sys
+        sys.path.insert(0, base)
+        import modules as _m
+        st["future_modules"] = [{k: m[k] for k in ("id", "name", "short", "purpose", "estimate", "value", "deps", "status")} for m in _m.MODULES]
+    except Exception as e:
+        st["future_modules"] = []
+        print("Kunde inte läsa modules.py:", e)
     json.dump(st, open(os.path.join(base, "project-status.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     L = [f"# PROGRESS – Petterssons 4.0\n", f"Senast uppdaterad: {st['updated']} (genererad av devtools/build_status.py)\n",
          f"- **Implementerat:** {st['implemented_pct']} % (viktat efter arbetsinsats)", f"- **Färdigtestat:** {st['tested_pct']} %",
@@ -236,6 +252,9 @@ def main():
     for m in mods:
         L += [f"## {m['name']} – {m['implemented_pct']} % implementerat, {m['tested_pct']} % testat", ""]
         L += [f"- [{'x' if t['status'] == 'tested' else ' '}] {t['title']} — *{SV[t['status']]}*" + (f" ({t['note']})" if t["note"] else "") for t in m["tasks"]] + [""]
+    if st["future_modules"]:
+        L += ["## Moduler i Petterssons 4.0 (se VISION.md)", "", "| Modul | Status | Uppskattad insats |", "|---|---|---|"] + \
+             [f"| {m['name']} – {m['short']} | {'Aktiv' if m['status'] == 'active' else 'Framtida'} | {m['estimate']} |" for m in st["future_modules"]] + [""]
     open(os.path.join(base, "PROGRESS.md"), "w", encoding="utf-8").write("\n".join(L))
     print(st["implemented_pct"], st["tested_pct"], st["remaining_days"], counts)
 

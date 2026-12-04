@@ -1,0 +1,197 @@
+{
+ "decisions": [
+  {
+   "id": "d-dev-connection",
+   "priority": "high",
+   "module": "Utveckling",
+   "created": "2026-12-04",
+   "question": "Hur ska Min arbetsyta kopplas till Claude så att du slipper kopiera mellan hemsidan och chatten?",
+   "background": "Det du skriver i arbetsytan sparas i appens databas på er dator och i filen claude-inbox.md i appens mapp. Claude kan bara läsa den om mappen är ansluten till en Claude-session. Inga portar öppnas och inga nycklar eller terminaler exponeras via webben.",
+   "options": [
+    {
+     "id": "A",
+     "label": "Anslut en separat utvecklingsmapp i Claude-appen",
+     "consequence": "Kopiera appen till t.ex. C:\\Petterssons-dev och välj Lägg till mapp i Claude desktop. Claude läser inkorgen, skriver kod och testar där. Produktionsmappen uppdateras bara när du godkänner.",
+     "impact": "Ingen kostnad. Ca 10 min att sätta upp. Mest automatiskt."
+    },
+    {
+     "id": "B",
+     "label": "Kör Claude Code lokalt på servern-PC:n",
+     "consequence": "Claude Code körs i en terminal på datorn i utvecklingsmappen och läser inkorgen direkt. Kräver installation och inloggning på den datorn.",
+     "impact": "Ingen extra kostnad med nuvarande abonnemang. Mer teknisk installation."
+    },
+    {
+     "id": "C",
+     "label": "Fortsätt som nu (zip + inkorg som fil)",
+     "consequence": "Du laddar ner zip-filer och bifogar claude-inbox.md i chatten när du vill att Claude ska läsa dina önskemål.",
+     "impact": "Fungerar direkt, men kräver manuella steg."
+    }
+   ],
+   "recommended": "A",
+   "recommendation_why": "Det ger en riktig koppling utan att öppna något mot internet, och en separat utvecklingsmapp gör att den app ni använder aldrig ändras utan ditt godkännande.",
+   "blocks": [
+    "Obevakad utveckling i appens mapp",
+    "Läsa din återkoppling automatiskt"
+   ]
+  },
+  {
+   "id": "d-unattended",
+   "priority": "high",
+   "module": "Utveckling",
+   "created": "2026-12-04",
+   "question": "Hur mycket obevakad utveckling vill du ha på kvällar och nätter?",
+   "background": "Den här Claude-sessionen arbetar bara medan ett arbetspass pågår. Den kan schemalägga nya arbetspass i samma chatt, och varje pass förbrukar användning i ditt Claude-abonnemang. Säkerhetsgränserna gäller alltid (inga Fortnox-ordrar, ingen publicering, ingen budgetaktivering).",
+   "options": [
+    {
+     "id": "1",
+     "label": "Upp till 3 arbetspass per natt",
+     "consequence": "Claude fortsätter med arbetskön, testar, committar och uppdaterar Sedan sist. Stannar vid användningsgränsen.",
+     "impact": "Mest framdrift. Förbrukar mest av abonnemanget."
+    },
+    {
+     "id": "2",
+     "label": "1 arbetspass per natt",
+     "consequence": "Ett längre pass, sedan paus till morgonen.",
+     "impact": "Balanserat."
+    },
+    {
+     "id": "3",
+     "label": "Bara när jag skriver",
+     "consequence": "Ingen schemalagd utveckling.",
+     "impact": "Ingen extra förbrukning."
+    }
+   ],
+   "recommended": "2",
+   "recommendation_why": "Ger stadig framdrift varje natt utan att du riskerar att nå användningsgränsen när du själv behöver Claude under dagen.",
+   "blocks": []
+  },
+  {
+   "id": "d-budget-base",
+   "priority": "normal",
+   "module": "Budget",
+   "created": "2026-12-04",
+   "question": "Vilket scenario ska vara utgångspunkt för budget 2027?",
+   "background": "Budgetverktyget (/admin/budget) räknar fram Försiktig, Realistisk, Offensiv och ett målscenario mot 50 Mkr 2028. Ingen budget aktiveras utan ditt godkännande; tills dess jämför skärmarna mot fjolåret.",
+   "options": [
+    {
+     "id": "realistic",
+     "label": "Realistisk som budget, 50 Mkr-målet som utmaningsmål",
+     "consequence": "Skärmarna mäter mot en nåbar budget; målbanan visas separat.",
+     "impact": "–"
+    },
+    {
+     "id": "target",
+     "label": "Målscenariot 50 Mkr 2028 som budget",
+     "consequence": "Hög ribba – riskerar att skärmarna visar rött hela året.",
+     "impact": "–"
+    },
+    {
+     "id": "later",
+     "label": "Jag tittar först i budgetverktyget",
+     "consequence": "Inget ändras.",
+     "impact": "–"
+    }
+   ],
+   "recommended": "realistic",
+   "recommendation_why": "En budget man ligger nära motiverar; 50 Mkr-banan syns ändå i ledningsvyn.",
+   "blocks": [
+    "Aktivera budget 2027"
+   ]
+  },
+  {
+   "id": "d-screen-names",
+   "priority": "normal",
+   "module": "Skärmar",
+   "created": "2026-12-04",
+   "question": "Får individuella säljarresultat visas på den gemensamma säljskärmen?",
+   "background": "I dag är namn dolda som standard (inställning per skärmprofil).",
+   "options": [
+    {
+     "id": "no",
+     "label": "Nej, bara totalen och teamet",
+     "consequence": "Ingen jämförelse mellan personer.",
+     "impact": "–"
+    },
+    {
+     "id": "sales-office",
+     "label": "Ja, men bara på säljkontorets skärm",
+     "consequence": "Topplista med namn i säljrummet, inte i fabriken.",
+     "impact": "–"
+    },
+    {
+     "id": "yes",
+     "label": "Ja, på alla skärmar",
+     "consequence": "Alla ser allas resultat.",
+     "impact": "–"
+    }
+   ],
+   "recommended": "sales-office",
+   "recommendation_why": "Tävlingsmoment där det motiverar, utan att exponera säljarna för hela personalen.",
+   "blocks": []
+  },
+  {
+   "id": "d-fortnox-write",
+   "priority": "normal",
+   "module": "Orderregistrering (V2)",
+   "created": "2026-12-04",
+   "question": "Hur ska orderregistrering till Fortnox testas innan den används på riktigt?",
+   "background": "Utvecklingsmiljön får aldrig skapa verkliga ordrar. För att testa skrivning behövs en säker plats.",
+   "options": [
+    {
+     "id": "test-company",
+     "label": "Skapa ett separat testföretag i Fortnox",
+     "consequence": "Riktiga API-anrop utan risk för bokföringen.",
+     "impact": "Kan kosta en extra Fortnox-licens – kontrollera med Fortnox."
+    },
+    {
+     "id": "dry-run",
+     "label": "Bara torrkörning (ordern byggs och visas men skickas inte)",
+     "consequence": "Säkert men testar inte Fortnox svar.",
+     "impact": "Ingen kostnad."
+    },
+    {
+     "id": "wait",
+     "label": "Vänta med orderregistrering",
+     "consequence": "V2-orderdelen skjuts upp.",
+     "impact": "–"
+    }
+   ],
+   "recommended": "dry-run",
+   "recommendation_why": "Börja med torrkörning (kan byggas nu), ta beslut om testföretag när flödet är godkänt.",
+   "blocks": [
+    "Orderregistrering till Fortnox"
+   ]
+  },
+  {
+   "id": "d-next-module",
+   "priority": "low",
+   "module": "Framtida moduler",
+   "created": "2026-12-04",
+   "question": "Vilken framtida modul ska påbörjas först när försäljnings-V1 är klar?",
+   "background": "Se VISION.md och Utvecklingscentret → Moduler. Rekommenderad ordning följer beroendena.",
+   "options": [
+    {
+     "id": "docs-academy",
+     "label": "Dokument + Academy-grund (register, krav, matris, intyg)",
+     "consequence": "Revisionsnytta snabbt, liten insats.",
+     "impact": "ca 25–30 dagar"
+    },
+    {
+     "id": "quality",
+     "label": "Quality – HACCP och egenkontroll",
+     "consequence": "Störst nytta för livsmedelssäkerheten, kräver dokumentgrunden.",
+     "impact": "ca 30–40 dagar"
+    },
+    {
+     "id": "pim",
+     "label": "Product (PIM) + Validoo",
+     "consequence": "Kräver Validoo-avtal.",
+     "impact": "ca 25–40 dagar"
+    }
+   ],
+   "recommended": "docs-academy",
+   "recommendation_why": "Dokumenthanteringen behövs av Quality, Academy och Purchasing – bygg den en gång först.",
+   "blocks": []
+  }
+ ]
+}

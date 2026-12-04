@@ -57,7 +57,7 @@ def _link_ok(url):
     if path.startswith("/api/"):
         return any(m == "GET" and re.fullmatch(p, path) for m, p, *_ in srv.ROUTES)
     page = {"/admin/ledning": "ledning.html", "/admin/budget": "budget.html", "/admin/project-status": "project-status.html",
-            "/admin/development": "development.html", "/display": "display.html"}.get(path) or ("display.html" if path.startswith("/display/") else path.lstrip("/"))
+            "/admin/development": "development.html", "/admin/my-workspace": "workspace.html", "/display": "display.html"}.get(path) or ("display.html" if path.startswith("/display/") else path.lstrip("/"))
     return os.path.isfile(os.path.join(srv.STATIC, page))
 
 

@@ -1,5 +1,14 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 3)
+- **Min arbetsyta `/admin/my-workspace`** – din startsida under utvecklingen (kan väljas bort): nyckeltal, Sedan sist, testlista med instruktioner och resultatknappar (+ kommentar och skärmbild), beslutskort med alternativ/rekommendation/konsekvenser, utvecklingskontor (beställ, fel, förändring, ny testomgång, fråga; prioritetsordning; AI-kravförslag), moduler med progress, tidslinje, verklig utvecklingsstatus.
+- **Inkorg till Claude:** allt du skriver i arbetsytan skrivs till `claude-inbox.md` i appens mapp.
+- **Budgetverktyg `/admin/budget`:** automatiska förslag (Försiktig/Realistisk/Offensiv/Mål 50 Mkr 2028), versioner, godkänn/aktivera (bara med ditt godkännande), Excel, rullande prognos.
+- **Moduladministration** (Utvecklingscentret → Moduler) och **notiser** (🔔 i sidhuvudet).
+- **Vision:** 18 moduler inkl. Academy (personalutbildning), Label och Documents – VISION.md.
+- Fritt val av säljare per kund, Excel import/export, kund- och kreditfakturor från Fortnox, "Testa behörigheterna".
+- CLAUDE.md: självständigt utvecklingsläge, beslutskö, arbetsordning, sann status.
+
 ## 2026-12-04 (V1, del 2)
 - **Sälj → Idag – "Det här bör du göra idag":** prioriterad arbetslista per säljare (egen lista via användarkoppling), förklarbart prioriteringsvärde 0–100 (värde/brådska/säkerhet), varför, vad som ska erbjudas, argument, uppskattat värde/mån, följ upp-datum, markera kontaktad (med anteckning) / skjut upp.
 - **Sälj → Skärmar & mål:** skapa skärm + engångskod, byt profil, återkalla, ändringslogg; redigera skärmprofiler (vyer, ordning, sekunder, rotation, namn, animationer); budget per månad/säljare med fördelning efter säsong eller arbetsdagar och "förra året + %".

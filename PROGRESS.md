@@ -1,36 +1,35 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 01:27 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 01:40 (genererad av devtools/build_status.py)
 
-- **Implementerat:** 42 % (viktat efter arbetsinsats)
-- **Färdigtestat:** 37 %
+- **Implementerat:** 45 % (viktat efter arbetsinsats)
+- **Färdigtestat:** 40 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
 - **Uppskattad återstående insats:** ca 131 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
-| Ej påbörjad | 40 |
+| Ej påbörjad | 42 |
 | Pågående | 3 |
 | Implementerad | 4 |
 | Under testning | 3 |
-| Färdigtestad | 49 |
-| Blockerad | 3 |
+| Färdigtestad | 55 |
+| Blockerad | 1 |
 | Kräver godkännande | 3 |
 
 ## Just nu
-- Budgetmotor + löpande prognos byggs av parallell agent; huvudagent: integration och test.
+- Min arbetsyta, beslutskö, testlista, utvecklingskontor och moduladministration är klara för test.
 
 ## Nästa steg
-- V1: driftförberedelser – config per miljö (dev får aldrig skriva till Fortnox), nattlig backup + återställning, autostart (Windows-tjänst), loggfil
-- V1: samla alla tester i devtools/tests + en körning
+- V1 driftförberedelser: miljöinställning dev/prod med Fortnox-skrivspärr, nattlig backup + återställning, autostart, loggfil
+- Visa fakturerad försäljning (separat från orderingång) i ledningsvyn och på skärmarna
+- Samla alla automatiska tester i en körning (devtools/tests) så varje arbetspass kan köra allt
+- Gemensam ändringslogg (audit) – grund för kvalitet, recept och utbildning
 - V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan
-- V2: orderbevakning med förväntat orderdatum + riskvärde 0–100
-- V2: faktura-synk (kräver behörigheten Faktura)
 
 ## Problem / hinder
-- B2B-källkod finns inte – B2B används som referens; funktioner byggs i nya systemet (beslut 2026-12-04)
-- Fakturor och prislistor är inte verifierade mot er Fortnox än – kör Testa behörigheterna + Hämta nu
-- Avstämning mot Fortnox: jämför /api/forsaljning (månadsvis) med Fortnox försäljningsrapport
+- Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan
+- AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)
 
 ## Beslut som kräver godkännande
 - Aktivera budget (budgeten aktiveras aldrig automatiskt)
@@ -38,11 +37,11 @@ Senast uppdaterad: 2026-12-04 01:27 (genererad av devtools/build_status.py)
 - Orderskrivning till Fortnox + testkonto (V2)
 - Serverflytt/HTTPS/extern publicering – görs inte utan ditt OK
 
-## Befintligt B2B-system – 14 % implementerat, 14 % testat
+## Befintligt B2B-system – 33 % implementerat, 33 % testat
 
 - [x] Genomgång av b2b.petterssonscharkuteri.se (utifrån, inloggad) — *Färdigtestad* (2026-12-03, bara UI – ingen kod)
-- [ ] Granska B2B-källkod, databas, Fortnox-koppling — *Blockerad* (Källkod/åtkomst saknas – fråga till ledningen)
-- [ ] Identifiera orderkanal/registrerare för B2B-ordrar — *Blockerad* (Kräver B2B-kod eller märkning i Fortnox)
+- [x] Kartlägg B2B-funktioner från tidigare genomgång (källkod finns inte – används som referens) — *Färdigtestad* (Beslut 2026-12-04: bygg motsvarande funktioner i nya systemet)
+- [ ] Identifiera orderkanal/registrerare för B2B-ordrar — *Ej påbörjad* (Läses ur Fortnox-ordrarnas fält (t.ex. Vår referens/kommentar) när V3 startar)
 - [ ] Plan för successiv migrering (kampanjer, kundportal) — *Ej påbörjad*
 
 ## Fortnoxintegration – 73 % implementerat, 50 % testat
@@ -54,7 +53,7 @@ Senast uppdaterad: 2026-12-04 01:27 (genererad av devtools/build_status.py)
 - [ ] Prislistor och priser — *Under testning* (Kräver behörigheten Pris i Fortnox)
 - [x] Automatisk fortsättning av orderhämtning + hämtning vid start — *Färdigtestad*
 - [ ] Kundfakturor + krediteringar (fakturerad nettoförsäljning) — *Under testning* (Synk + analys byggd; behörigheten Faktura tillagd av Mattias – verifieras vid hans nästa hämtning)
-- [ ] Skrivning av ordrar till Fortnox (idempotent, avstämning) — *Kräver godkännande* (Kräver testkonto/godkännande – inga riktiga ordrar utan OK)
+- [ ] Skrivning av ordrar till Fortnox (idempotent, avstämning) — *Kräver godkännande* (Väntar på ditt beslut om testmetod (beslutskön))
 
 ## Databas och arkitektur – 50 % implementerat, 50 % testat
 
@@ -136,7 +135,7 @@ Senast uppdaterad: 2026-12-04 01:27 (genererad av devtools/build_status.py)
 
 - [ ] Ordergränssnitt, snabborder, kopiera order, utkast — *Ej påbörjad*
 - [ ] AI föreslår merförsäljning i ordern — *Ej påbörjad*
-- [ ] Validering + idempotent överföring + avstämning — *Kräver godkännande*
+- [ ] Validering + idempotent överföring + avstämning — *Kräver godkännande* (Väntar på ditt beslut om testmetod (beslutskön))
 
 ## Kampanjhantering – 0 % implementerat, 0 % testat
 
@@ -162,7 +161,7 @@ Senast uppdaterad: 2026-12-04 01:27 (genererad av devtools/build_status.py)
 - [x] Vyer: försäljning live, team, tillväxt, rekord, produkter, ledning — *Färdigtestad*
 - [x] Milstolpar/rekord, firande en gång — *Färdigtestad*
 - [x] Admin: skärmar & profiler i appen — *Färdigtestad*
-- [ ] Kampanjvy — *Blockerad* (Kräver kampanjdata)
+- [ ] Kampanjvy — *Blockerad* (Kräver kampanjmodulen (V3))
 - [ ] Dashboardbyggare (block, storlek, tema) — *Ej påbörjad*
 - [ ] Dokumentation kiosk-PC (Windows) — *Implementerad*
 
@@ -175,6 +174,15 @@ Senast uppdaterad: 2026-12-04 01:27 (genererad av devtools/build_status.py)
 - [x] Budgetredigering med säsongsförslag + CSV-import — *Färdigtestad*
 - [x] Rullande prognos 12 mån mot beslutad budget — *Färdigtestad*
 - [ ] Total tillväxtpotential — *Ej påbörjad*
+
+## Plattform och utvecklingskontor – 83 % implementerat, 83 % testat
+
+- [x] Moduladministration med serverspärr (modules.py) + framtida moduler i registret — *Färdigtestad*
+- [x] Gemensamt notifieringscenter (klocka, dedup, autostängning) — *Färdigtestad*
+- [x] Min arbetsyta: nyckeltal, Sedan sist, testlista, moduler, tidslinje, startsida — *Färdigtestad*
+- [x] Beställningar till Claude: text, skärmbild, prioritetsordning, AI-kravförslag, inkorgsfil — *Färdigtestad*
+- [x] Beslutskö med alternativ, rekommendation och konsekvenser — *Färdigtestad*
+- [ ] Gemensam ändringslogg (audit) för alla moduler — *Ej påbörjad*
 
 ## Geografisk försäljningsanalys – 25 % implementerat, 25 % testat
 
@@ -220,6 +228,29 @@ Senast uppdaterad: 2026-12-04 01:27 (genererad av devtools/build_status.py)
 - [ ] Konfig per miljö (dev/test/prod), portar, adresser, dev får aldrig skriva till Fortnox — *Ej påbörjad*
 - [ ] Automatiska säkerhetskopior + återställningsrutin — *Ej påbörjad*
 - [ ] Autostart (Windows-tjänst/systemd), loggning, övervakning — *Ej påbörjad*
-- [ ] HTTPS (reverse proxy), fjärråtkomst via VPN — *Kräver godkännande*
+- [ ] HTTPS (reverse proxy), fjärråtkomst via VPN — *Kräver godkännande* (Driftbeslut – görs inte utan ditt OK)
 - [ ] Git, releaser, återgång till föregående version — *Pågående* (Git-repo skapat lokalt; releaserutin saknas)
 - [ ] Utvärdera Docker — *Ej påbörjad*
+
+## Moduler i Petterssons 4.0 (se VISION.md)
+
+| Modul | Status | Uppskattad insats |
+|---|---|---|
+| Petterssons Sales – Försäljning och CRM | Aktiv | pågår (V1–V2) |
+| Petterssons Intelligence – AI och affärsanalys | Aktiv | pågår (V1–V4) |
+| Petterssons Live – Informationsskärmar | Aktiv | V1 klar, fler skärmtyper med varje modul |
+| Petterssons Warehouse – Lager och inleveranser | Aktiv | utbyggnad ca 15–25 dagar |
+| Petterssons Recipe – Recept och produktutveckling | Aktiv | utbyggnad ca 20–30 dagar |
+| Notifieringscenter – Gemensamma notiser | Aktiv | grund klar, kanaler senare |
+| Petterssons B2B – Kundportal | Framtida | ca 25–35 dagar |
+| Petterssons Product (PIM) – Artikel- och produktinformation | Framtida | ca 20–30 dagar + Validoo-integration 5–10 |
+| Petterssons Quality – Kvalitet, HACCP och egenkontroll | Framtida | ca 30–40 dagar |
+| Petterssons Compliance – Lagstiftning och myndighetskrav | Framtida | regelmotor ca 25–35 dagar + regelinmatning (kvalitetsansvarig) |
+| Petterssons Production – Produktionsplanering | Framtida | ca 30–45 dagar |
+| Petterssons Purchasing – Inköp och leverantörer | Framtida | ca 15–25 dagar |
+| Petterssons Traceability – Spårbarhet och återkallelse | Framtida | ca 15–20 dagar (när batch finns i lager och produktion) |
+| Petterssons Maintenance – Maskiner och underhåll | Framtida | ca 10–15 dagar |
+| Petterssons Cost – Produktkalkyler och lönsamhet | Framtida | ca 15–20 dagar (grund finns: självkostnad i recept) |
+| Petterssons Label – Etiketter och märkningskontroll | Framtida | ca 10–15 dagar |
+| Petterssons Academy – Personalutbildning och kompetens | Framtida | grund (register, krav, matris, intyg) ca 15–20 dagar; kursmotor + prov ca 15–20; AI-generering och assistent ca 10–15 |
+| Petterssons Documents – Dokument och versioner | Framtida | ca 8–12 dagar (gemensam grund för Quality, Purchasing, Maintenance) |

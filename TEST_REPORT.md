@@ -18,8 +18,15 @@ Alla tester körs mot en tom testdatabas med syntetiska data (inga riktiga Fortn
 | 2026-12-04 | Skärmar & mål UI: ny skärm visar kod, profiler sparas, budget fördelas och sparas (12 månader) | ✅ (fel hittat: säsongsfördelning gav 0 kr för månader utan historik – rättat, fördelar då på arbetsdagar) |
 | 2026-12-04 | Ledning: /api/ledning 401 utan inloggning, 0,11 s, alla sektioner, kalkylator med verklig data (devtools/tests/test_mgmt.py) | ✅ |
 | 2026-12-04 | apitest regression efter V1-tillägg | ✅ ALLT OK |
+| 2026-12-04 | Kundansvar: fritt val av säljare per kund, "+ Ny säljare", Excel export → import (rundtur) | ✅ |
+| 2026-12-04 | Utvecklingscenter: länkkontroll 18/18, förhandsgranskning skärm, återkoppling + export, utloggad nekas | ✅ |
+| 2026-12-04 | Budget (devtools/tests/test_budget.py): engångsfaktura flaggas, 3 scenarier skiljer sig, mål 50 Mkr 2028 exakt, månader summerar, fördelningar summerar, utkast kan ej aktiveras, bekräftelse krävs, kpi.budget = None utan aktiv version | ✅ 43/43 |
+| 2026-12-04 | Ledning (test_mgmt.py) efter budgetintegration | ✅ |
+| 2026-12-04 | Moduler: kärnmodul kan ej stängas av, planerad kan ej slås på, avstängd Live → /api/display/data och /display 403, logg skrivs, påslagen igen fungerar | ✅ (fel hittat: 500 vid av/på – rättat) |
+| 2026-12-04 | Notiser: beslut/tester som väntar skapar en notis var, uppdateras utan dubbletter | ✅ |
+| 2026-12-04 | Min arbetsyta (test_workspace.py): nyckeltal, beställningar med bild, flytta upp/ner, AI utan nyckel ger tydligt fel, beslut (okänt id 404), testresultat, inkorgsfil skrivs, Sedan sist markeras, startsida → arbetsytan, mobil 390 px, utloggad 401, inga JS-fel | ✅ (fel hittat: tidsjämförelse T/mellanslag – rättat) |
 
 ## Ej testat än
-- Mot riktig Fortnox (kräver dina inloggningsuppgifter/behörigheter) och riktig Anthropic-nyckel.
+- Mot riktig Fortnox (kräver dina inloggningsuppgifter/behörigheter) och riktig Anthropic-nyckel (AI-kravförslag i arbetsytan).
 - Långtidsdrift av skärm (> 24 h), nätverksavbrott på riktig kiosk-PC.
 - Diagrammens x-axeletiketter är något hoptryckta i vissa upplösningar (kosmetiskt, känt).

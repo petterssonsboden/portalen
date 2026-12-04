@@ -2,6 +2,88 @@
  "updated": "2026-12-04",
  "features": [
   {
+   "id": "workspace",
+   "name": "Min arbetsyta",
+   "category": "Utveckling",
+   "url": "/admin/my-workspace",
+   "description": "Din startsida under utvecklingen: att testa, beslut, beställningar till Claude, Sedan sist, moduler, tidslinje.",
+   "status": "ready",
+   "permission": "manage_users",
+   "tasks": [
+    "ws-core",
+    "ws-requests",
+    "ws-decisions"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern (endast admin)",
+   "known_issues": "Utvecklingsstatusen visar 'Inte aktiv' tills en Claude-session arbetar i appens mapp (se beslutet om koppling).",
+   "ready_to_test": true,
+   "test": {
+    "changed": "Ny startsida för dig som admin.",
+    "why": "Allt som kräver din uppmärksamhet på ett ställe, även i mobilen.",
+    "steps": [
+     "Logga in – du hamnar på Min arbetsyta.",
+     "Svara på ett beslutskort.",
+     "Testa en funktion och markera resultatet.",
+     "Skriv en beställning, bifoga en skärmbild och tryck 'AI-förslag'.",
+     "Ändra ordningen på beställningarna."
+    ],
+    "expected": "Allt sparas direkt och syns i claude-inbox.md i appens mapp. Statusen på dina beställningar ändras först när Claude faktiskt har gjort något.",
+    "minutes": 10,
+    "priority": "high",
+    "auto_tests": "API- och UI-test 2026-12-04",
+    "changed_at": "2026-12-04"
+   }
+  },
+  {
+   "id": "notifications",
+   "name": "Notiser (klockan)",
+   "category": "Plattform",
+   "url": "/#today",
+   "description": "Gemensamt notifieringscenter: Fortnox-fel, budget att aktivera, beslut och tester som väntar.",
+   "status": "ready",
+   "permission": "alla inloggade (ser bara sina)",
+   "tasks": [
+    "pl-notify"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "E-post/SMS kommer senare.",
+   "ready_to_test": true,
+   "test": {
+    "changed": "Klockan i sidhuvudet.",
+    "why": "Inget ska falla mellan stolarna.",
+    "steps": [
+     "Klicka på 🔔 uppe till höger.",
+     "Öppna en notis och markera den som Klar."
+    ],
+    "expected": "Kritiska notiser överst, länken går till rätt ställe.",
+    "minutes": 2,
+    "priority": "normal",
+    "auto_tests": "API-test",
+    "changed_at": "2026-12-04"
+   }
+  },
+  {
+   "id": "modules-admin",
+   "name": "Moduladministration",
+   "category": "Plattform",
+   "url": "/admin/development",
+   "description": "Alla moduler (aktiva och framtida) med syfte, beroenden, insats och nytta. Slå av/på Live och Intelligence.",
+   "status": "tested",
+   "permission": "manage_users",
+   "tasks": [
+    "pl-modules"
+   ],
+   "data": "real",
+   "affects_production": true,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": false
+  },
+  {
    "id": "today",
    "name": "Idag – dagens arbetslista",
    "category": "Säljarverktyg",
@@ -55,7 +137,22 @@
    "affects_production": false,
    "published": "intern",
    "known_issues": "Nytt: fritt val av säljare per kund och Excel-import/export – testa gärna",
-   "ready_to_test": true
+   "ready_to_test": true,
+   "test": {
+    "changed": "Du kan nu välja vilken säljare som helst per kund, skapa ny säljare direkt i listan, och importera/exportera fördelningen som Excel.",
+    "why": "Kundansvaret styr arbetslistor, statistik och budget per säljare.",
+    "steps": [
+     "Öppna Sälj → Kunder.",
+     "Välj en annan säljare i listan på en kund – sparas direkt.",
+     "Välj '+ Ny säljare…' och skapa en testsäljare.",
+     "Tryck Exportera Excel, öppna filen, ändra en rad och importera den igen."
+    ],
+    "expected": "Valet sparas utan att du behöver använda förslaget. Excel-filen öppnas i Excel och importen visar matchningen innan något ändras.",
+    "minutes": 5,
+    "priority": "high",
+    "auto_tests": "UI-test: val per kund, ny säljare, Excel export→import (2026-12-04)",
+    "changed_at": "2026-12-04"
+   }
   },
   {
    "id": "sellers",
@@ -90,7 +187,21 @@
    "affects_production": false,
    "published": "intern",
    "known_issues": "Kräver att prislistorna hämtats (behörigheten Pris)",
-   "ready_to_test": true
+   "ready_to_test": true,
+   "test": {
+    "changed": "Rabatt räknas mot kundens egen prislista. Artiklar som saknas i kundens lista ger ingen falsk rabatt.",
+    "why": "Visar vad rabatterna kostar per säljare, kund och artikel.",
+    "steps": [
+     "Öppna Sälj → Rabatter.",
+     "Kontrollera att 205 KÖTTFÄRS och TORKAD HJORTSTEK inte har rabatt.",
+     "Klicka på en artikel och kontrollera orderraderna mot Fortnox."
+    ],
+    "expected": "Rabatter syns bara där orderpriset är lägre än kundens ordinarie pris.",
+    "minutes": 5,
+    "priority": "normal",
+    "auto_tests": "Enhetstest av prislistor med kvantitetssteg",
+    "changed_at": "2026-12-04"
+   }
   },
   {
    "id": "screens-admin",
@@ -144,7 +255,22 @@
    "affects_production": false,
    "published": "intern",
    "known_issues": "Nytt: Testa behörigheterna och kundfakturor – testa mot er Fortnox",
-   "ready_to_test": true
+   "ready_to_test": true,
+   "test": {
+    "changed": "Ny knapp 'Testa behörigheterna'. Fakturor och kreditfakturor hämtas nu.",
+    "why": "Behörigheten Faktura behövs för fakturerad försäljning och budget.",
+    "steps": [
+     "Öppna Fortnox → Anslutning.",
+     "Koppla om Fortnox med Faktura och Pris ikryssade (krävs för att den nya behörigheten ska gälla).",
+     "Tryck 'Testa behörigheterna'.",
+     "Tryck Hämta nu och låt den gå klart."
+    ],
+    "expected": "Alla behörigheter visas gröna. Under hämtningen visas pillret nere till vänster.",
+    "minutes": 8,
+    "priority": "critical",
+    "auto_tests": "Enhetstest: Faktura 403 rapporteras som saknad",
+    "changed_at": "2026-12-04"
+   }
   },
   {
    "id": "ledning",
@@ -184,7 +310,22 @@
    "affects_production": false,
    "published": "intern",
    "known_issues": "Skärmarna jämför orderingång mot budget som kan bygga på fakturerad försäljning (olika datum). Fördelning per produktgrupp/län kräver kategorier/län på artiklar och kunder.",
-   "ready_to_test": true
+   "ready_to_test": true,
+   "test": {
+    "changed": "Helt nytt budgetverktyg med automatiska förslag, versioner och prognos.",
+    "why": "Grunden för målstyrning mot 50 Mkr 2028. Budgeten aktiveras bara när du godkänner.",
+    "steps": [
+     "Öppna /admin/budget → Analys och titta på historiken.",
+     "Fliken Förslag: jämför Försiktig, Realistisk, Offensiv och Mål 2028.",
+     "Spara ett förslag som utkast och exportera till Excel.",
+     "Fliken Prognos: jämför rullande prognos med budget."
+    ],
+    "expected": "Förslagen bygger på fakturerad försäljning (eller orderingång om fakturor saknas) och månaderna summerar till årsbeloppet.",
+    "minutes": 10,
+    "priority": "high",
+    "auto_tests": "test_budget.py 43/43",
+    "changed_at": "2026-12-04"
+   }
   },
   {
    "id": "project-status",
@@ -209,7 +350,7 @@
    "category": "Utvecklingsverktyg",
    "url": "/admin/development",
    "description": "Alla funktioner, testlänkar, status, återkoppling.",
-   "status": "ready",
+   "status": "tested",
    "permission": "manage_users",
    "tasks": [
     "do-devcenter"
@@ -286,7 +427,20 @@
    "affects_production": false,
    "published": "intern",
    "known_issues": "Kräver behörigheten Faktura och en hämtning",
-   "ready_to_test": true
+   "ready_to_test": true,
+   "test": {
+    "changed": "Fakturerad nettoförsäljning exkl. moms per månad, med kreditfakturor och avstämning.",
+    "why": "Vi måste veta att siffrorna stämmer med Fortnox innan de används i budget och skärmar.",
+    "steps": [
+     "Öppna /api/forsaljning efter att fakturorna hämtats.",
+     "Jämför två månader med Fortnox rapport Försäljning per månad (exkl. moms)."
+    ],
+    "expected": "Samma belopp som Fortnox, eller en förklarad skillnad (t.ex. frakt eller valuta).",
+    "minutes": 10,
+    "priority": "high",
+    "auto_tests": "Enhetstest: kredit −200, EUR ×11,5, makulerade exkluderas",
+    "changed_at": "2026-12-04"
+   }
   },
   {
    "id": "stock",

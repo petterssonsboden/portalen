@@ -1,0 +1,110 @@
+{
+ "entries": [
+  {
+   "at": "2026-12-04T00:40",
+   "kind": "new",
+   "module": "Fortnox",
+   "text": "Kundfakturor och kreditfakturor hämtas från Fortnox så långt tillbaka som möjligt",
+   "tests": "enhetstest OK"
+  },
+  {
+   "at": "2026-12-04T00:45",
+   "kind": "new",
+   "module": "Fortnox",
+   "text": "Knappen Testa behörigheterna under Fortnox → Anslutning",
+   "tests": "enhetstest OK"
+  },
+  {
+   "at": "2026-12-04T00:55",
+   "kind": "improved",
+   "module": "Kunder",
+   "text": "Fritt val av ansvarig säljare per kund + skapa ny säljare direkt i listan",
+   "tests": "UI-test OK"
+  },
+  {
+   "at": "2026-12-04T01:00",
+   "kind": "new",
+   "module": "Kunder",
+   "text": "Excel-import och Excel-export av kundfördelningen",
+   "tests": "export→import rundtur OK"
+  },
+  {
+   "at": "2026-12-04T01:05",
+   "kind": "new",
+   "module": "Ledning",
+   "text": "Fakturerad nettoförsäljning med avstämning mot Fortnox (/api/forsaljning)",
+   "tests": "enhetstest OK"
+  },
+  {
+   "at": "2026-12-04T01:15",
+   "kind": "new",
+   "module": "Utveckling",
+   "text": "Utvecklingscenter med alla funktioner, testlänkar, skärmar, roller och återkoppling",
+   "tests": "UI-test OK"
+  },
+  {
+   "at": "2026-12-04T01:15",
+   "kind": "fixed",
+   "module": "Ledning",
+   "text": "Fel i avstämningen per månad i försäljningsrapporten rättat",
+   "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T01:24",
+   "kind": "test",
+   "module": "Utveckling",
+   "text": "Länkkontroll: alla 18 testlänkar fungerar; utloggad användare nekas",
+   "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T01:35",
+   "kind": "new",
+   "module": "Budget",
+   "text": "Budgetverktyg: automatiska förslag (försiktig/realistisk/offensiv/50 Mkr 2028), versioner, prognos",
+   "tests": "43/43 OK",
+   "commit": "97a66dc"
+  },
+  {
+   "at": "2026-12-04T01:50",
+   "kind": "new",
+   "module": "Plattform",
+   "text": "Moduladministration och gemensamt notifieringscenter (klockan i sidhuvudet)",
+   "tests": "se nedan"
+  },
+  {
+   "at": "2026-12-04T01:55",
+   "kind": "new",
+   "module": "Plattform",
+   "text": "Långsiktig vision: 18 moduler inkl. Academy, Label och Documents (VISION.md)",
+   "tests": "–"
+  },
+  {
+   "at": "2026-12-04T02:05",
+   "kind": "new",
+   "module": "Utveckling",
+   "text": "Min arbetsyta: din startsida med att testa, beslut, Sedan sist, moduler och tidslinje",
+   "tests": "API- och UI-test OK (dator + mobil)"
+  },
+  {
+   "at": "2026-12-04T02:05",
+   "kind": "new",
+   "module": "Utveckling",
+   "text": "Utvecklingskontor: beställ funktioner, rapportera fel med skärmbild, ändra ordning, AI-kravförslag",
+   "tests": "OK (AI kräver nyckel)"
+  },
+  {
+   "at": "2026-12-04T02:05",
+   "kind": "fixed",
+   "module": "Plattform",
+   "text": "Fel när en modul slogs av rättat innan leverans",
+   "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T02:06",
+   "kind": "test",
+   "module": "Plattform",
+   "text": "Avstängd modul spärras på servern; utloggad användare når inte arbetsytan",
+   "tests": "OK"
+  }
+ ]
+}

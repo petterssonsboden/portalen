@@ -1,5 +1,5 @@
 {
- "current": "Budgetmotor + löpande prognos byggs av parallell agent; huvudagent: integration och test.",
+ "current": "Min arbetsyta, beslutskö, testlista, utvecklingskontor och moduladministration är klara för test.",
  "last_done": [
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
@@ -7,16 +7,15 @@
   "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
-  "V1: driftförberedelser – config per miljö (dev får aldrig skriva till Fortnox), nattlig backup + återställning, autostart (Windows-tjänst), loggfil",
-  "V1: samla alla tester i devtools/tests + en körning",
-  "V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan",
-  "V2: orderbevakning med förväntat orderdatum + riskvärde 0–100",
-  "V2: faktura-synk (kräver behörigheten Faktura)"
+  "V1 driftförberedelser: miljöinställning dev/prod med Fortnox-skrivspärr, nattlig backup + återställning, autostart, loggfil",
+  "Visa fakturerad försäljning (separat från orderingång) i ledningsvyn och på skärmarna",
+  "Samla alla automatiska tester i en körning (devtools/tests) så varje arbetspass kan köra allt",
+  "Gemensam ändringslogg (audit) – grund för kvalitet, recept och utbildning",
+  "V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan"
  ],
  "issues": [
-  "B2B-källkod finns inte – B2B används som referens; funktioner byggs i nya systemet (beslut 2026-12-04)",
-  "Fakturor och prislistor är inte verifierade mot er Fortnox än – kör Testa behörigheterna + Hämta nu",
-  "Avstämning mot Fortnox: jämför /api/forsaljning (månadsvis) med Fortnox försäljningsrapport"
+  "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
+  "AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)"
  ],
  "approvals": [
   "Aktivera budget (budgeten aktiveras aldrig automatiskt)",
@@ -102,5 +101,12 @@
    "calendar": "efter behov",
    "blockers": "Prioritering"
   }
- }
+ },
+ "queue": [
+  "V1 driftförberedelser: miljöinställning dev/prod med Fortnox-skrivspärr, nattlig backup + återställning, autostart, loggfil",
+  "Visa fakturerad försäljning (separat från orderingång) i ledningsvyn och på skärmarna",
+  "Samla alla automatiska tester i en körning (devtools/tests) så varje arbetspass kan köra allt",
+  "Gemensam ändringslogg (audit) – grund för kvalitet, recept och utbildning",
+  "V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan"
+ ]
 }
