@@ -374,6 +374,13 @@
    "module": "Lönsamhet",
    "text": "Bokföring: 'Räknas inte' för backar/momsfri försäljning, och jämförelse mot er siffra 45,26 % vid inventeringen 2026-10-31",
    "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T13:25",
+   "kind": "new",
+   "module": "Lager",
+   "text": "Ändringsförslag på artiklar: personalen föreslår nytt namn, art.nr, leverantör eller plats – den som administrerar lagret godkänner",
+   "tests": "OK"
   }
  ]
 }

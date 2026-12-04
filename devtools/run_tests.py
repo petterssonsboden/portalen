@@ -205,6 +205,7 @@ def t_live(tmp):
     try:
         t_suite("Min arbetsyta (test_workspace.py)", "test_workspace.py")
         t_suite("Behörigheter (test_permissions.py)", "test_permissions.py")
+        t_suite("Ändringsförslag på artiklar (test_itemprop.py)", "test_itemprop.py")
         if not os.path.exists("/tmp/ringx_test.xlsx") and os.environ.get("RINGX"):
             shutil.copy(os.environ["RINGX"], "/tmp/ringx_test.xlsx")
         if os.path.exists("/tmp/ringx_test.xlsx"):

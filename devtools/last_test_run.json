@@ -1,7 +1,7 @@
 {
- "at": "2026-12-04T13:06",
- "seconds": 105,
- "passed": 18,
+ "at": "2026-12-04T13:16",
+ "seconds": 113,
+ "passed": 19,
  "failed": 0,
  "results": [
   {
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1304.db\nVERIFY True OK – 86 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-zbfxhay9/bk/backup/pre_restore_2026-12-04_1304.db\nÅterställd från /tmp/ps-test-zbfxhay9/bk/backup/lager_2026-12-04_1304.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1314.db\nVERIFY True OK – 87 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 87 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-9nlga4zl/bk/backup/pre_restore_2026-12-04_1314.db\nÅterställd från /tmp/ps-test-9nlga4zl/bk/backup/lager_2026-12-04_1314.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-zbfxhay9/bk/backup/pre_restore_2026-12-04_1304.db\nÅterställd från /tmp/ps-test-zbfxhay9/bk/backup/lager_2026-12-04_1304.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 87 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-9nlga4zl/bk/backup/pre_restore_2026-12-04_1314.db\nÅterställd från /tmp/ps-test-9nlga4zl/bk/backup/lager_2026-12-04_1314.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1304.db\nVERIFY True OK – 86 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-zbfxhay9/bk/backup/pre_restore_2026-12-04_1304.db\nÅterställd från /tmp/ps-test-zbfxhay9/bk/backup/lager_2026-12-04_1304.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1314.db\nVERIFY True OK – 87 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 87 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-9nlga4zl/bk/backup/pre_restore_2026-12-04_1314.db\nÅterställd från /tmp/ps-test-9nlga4zl/bk/backup/lager_2026-12-04_1314.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -90,9 +90,14 @@
    "detail": "fel\n  ✓ bara admin: tydligt fel\n  ✓ kan fortfarande se profilen\n  ✓ kundadministration visar låst läge\n  ✓ profilen öppnas men Spara är avstängt\n  ✓ import låst\n  ✓ översikten visar alla grupper och behörigheter\n  ✓ ikryssat i översikten gäller direkt\n  ✓ men inte leveransplanering\n  ✓ låst läge försvinner\n  ✓ administratör ger import, profiler och leverans\n  ✓ /api/me visar de underförstådda behörigheterna\n  ✓ översikten markerar 'ingår'\n  ✓ Kvalitet går att ge en grupp\nJS-fel: []\nRESULTAT: OK\n"
   },
   {
+   "test": "Ändringsförslag på artiklar (test_itemprop.py)",
+   "ok": true,
+   "detail": "\nOK   admin: filtret Ändringsförslag visas\nOK   filtret visar bara artiklar med förslag\nOK   admin ser gammalt → nytt\nOK   godkänt: namn och plats ändrade, leverantören lämnad\nOK   ändringen loggas med vem som föreslog\nOK   redan avgjort förslag kan inte godkännas igen\nOK   nytt förslag från samma person ersätter det väntande\nOK   avslag ändrar inget\nOK   den som föreslog ser besluten och anledningen\nOK   ångra eget förslag\nOK   borttagsförslag finns kvar som förut\nOK   inga JS-fel\nRESULTAT: OK\n"
+  },
+  {
    "test": "Ringlista (test_ringlista.py)",
    "ok": true,
-   "detail": "ordered': 0, 'avoided': 0, 'orders': 1, 'order_value': 2450, 'avg_order': 2450, 'value_per_contact': 2450, 'attempts_per_customer': 3, 'pitched': 0, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 1 ['Ringtiden ligger för nära orderstoppet']\nkal [{'id': 2, 'customer': 'NIEMISELS LIVS', 'label': '', 'form': 'Mejeri 2'}, {'id': 3, 'customer': 'ICA KVANTUM KIRUNA ring även LV', 'label': 'LV/KP', 'form': 'Mejeri 1'}]\nprof 233\nblå profiler 35\nbulk {'ok': True, 'changed': 2}\naudit 2\nfilter blå 35\nerrs []\n"
+   "detail": "callbacks': 1, 'no_answer': 1, 'already_ordered': 0, 'avoided': 0, 'orders': 1, 'order_value': 2450, 'avg_order': 2450, 'value_per_contact': 2450, 'attempts_per_customer': 3, 'pitched': 0, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 0 []\nkal [{'id': 2, 'customer': 'NIEMISELS LIVS', 'label': '', 'form': 'Mejeri 2'}, {'id': 3, 'customer': 'ICA KVANTUM KIRUNA ring även LV', 'label': 'LV/KP', 'form': 'Mejeri 1'}]\nprof 233\nblå profiler 35\nbulk {'ok': True, 'changed': 2}\naudit 2\nfilter blå 35\nerrs []\n"
   }
  ]
 }

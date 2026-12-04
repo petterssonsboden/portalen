@@ -38,6 +38,7 @@ import profit
 import systatus
 import books
 import control
+import itemprop
 import env
 import backup
 import mgmt
@@ -211,7 +212,7 @@ PERM_DEFS = [
         {"key": "item_create", "label": "Lägga upp nya artiklar (utan pris)", "modes": True},
         {"key": "see_prices", "label": "Se priser och lagervärde"},
         {"key": "view_log", "label": "Se ändringsloggen"},
-        {"key": "manage_stock", "label": "Administrera lagret: priser, redigera/ta bort artiklar, kategorier, export"},
+        {"key": "manage_stock", "label": "Administrera lagret: priser, redigera/ta bort artiklar, godkänna personalens ändringsförslag, kategorier, export"},
         {"key": "inventory_admin", "label": "Inventering och revisorsrapport: välja inventeringsdag, avvikelser, rapport"},
     ]},
     {"section": "Recept", "perms": [
@@ -454,6 +455,7 @@ def init_db():
         systatus.init(sys.modules[__name__], c)
         books.init(sys.modules[__name__], c)
         control.init(sys.modules[__name__], c)
+        itemprop.init(sys.modules[__name__], c)
         backup.init(sys.modules[__name__], c)
         mgmt.init(sys.modules[__name__], c)
         sales.init(sys.modules[__name__], c)
@@ -650,6 +652,9 @@ def item_dict(r, admin, pm=None):
     if r["remove_by"]:
         d["remove"] = {"by": r["remove_by_name"] if "remove_by_name" in r.keys() else None,
                        "at": r["remove_at"], "reason": r["remove_reason"] or ""}
+    pr = itemprop.pending_map().get(r["id"])  # väntande ändringsförslag (namn, art.nr, leverantör, plats)
+    if pr:
+        d["props"] = pr
     if admin:
         d["price"] = r["price"]
         d["needs_price"] = bool(r["needs_price"])
@@ -1069,6 +1074,9 @@ class Handler(BaseHTTPRequestHandler):
             sql += " AND i.needs_review=1"
         if q.get("remove") and can(u, "manage_stock"):
             sql += " AND i.remove_by IS NOT NULL"
+        if q.get("proposals") and can(u, "manage_stock"):
+            ids = sorted(itemprop.pending_map()) or [0]
+            sql += f" AND i.id IN ({','.join(str(int(x)) for x in ids)})"
         sql += " ORDER BY i.name COLLATE NOCASE"
         with db_lock:
             rows = db().execute(sql, args).fetchall()
@@ -1822,6 +1830,7 @@ class Handler(BaseHTTPRequestHandler):
                     "SELECT COUNT(*) FROM items WHERE active=1 AND needs_review=1").fetchone()[0]
                 out["remove_requests"] = db().execute(
                     "SELECT COUNT(*) FROM items WHERE active=1 AND remove_by IS NOT NULL").fetchone()[0]
+                out["item_proposals"] = itemprop.pending_count()
         if can(u, "manage_users"):
             with db_lock:
                 expire_resets(db())
@@ -1956,7 +1965,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
 
 
 def reset_admin_password():

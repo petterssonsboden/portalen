@@ -1,5 +1,8 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 18)
+- **Lager → ändringsförslag på artiklar:** den som inventerar eller tar ut/lägger in kan föreslå nytt namn, art.nr, leverantör eller plats på en artikel. Inget ändras förrän någon med "Administrera lagret" godkänner (hela eller delar av förslaget) eller avslår med anledning. Filtret "Ändringsförslag" och en notis visar vad som väntar. Godkänd ändring loggas på artikeln med vem som föreslog. Ny tabell `item_proposals` (skapas automatiskt, inget befintligt ändras). Förslag om borttag fanns redan.
+
 ## 2026-12-04 (V1, del 18 – ej installerad)
 - **Behörighetsöversikt** under Användare: alla behörigheter och alla grupper i en tabell. Kryssa direkt – det sparas och gäller på en gång. Det som bara Admin får göra listas längst ner.
 - **Ringlistans administration uppdelad:** *ändra kundprofiler*, *leveransformer/orderstopp/kalender* och *import* kan ges var för sig. *Ringlista: administratör* ger alla tre, så befintliga grupper fungerar som förut.

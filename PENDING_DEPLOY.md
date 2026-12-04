@@ -5,7 +5,11 @@ Produktionen uppdateras bara när Mattias säger till.
 
 ## Väntar på installation
 
-Inget just nu.
+### Lager – ändringsförslag på artiklar (2026-12-04 13:25, Mattias i chatten)
+- **Vad:** Personalen föreslår nytt namn, art.nr, leverantör eller plats i artikelns saldoruta. Den som har "Administrera lagret" godkänner (hela eller delar) eller avslår. Filter "Ändringsförslag", notis, logg på artikeln.
+- **Filer:** `itemprop.py` (ny), `server.py`, `static/index.html`, `devtools/run_tests.py`, `devtools/tests/test_itemprop.py` (+ `CHANGELOG.md`).
+- **Databas:** ny tabell `item_proposals` skapas vid start. Inget befintligt ändras.
+- **Test:** `run_tests.py` 19/19 grönt. test_itemprop.py 20 kontroller + skärmbilder.
 
 ## Installerat 2026-12-04 13:15 (på Mattias begäran)
 
