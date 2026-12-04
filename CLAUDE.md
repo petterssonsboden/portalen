@@ -69,3 +69,7 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 
 ## Fortnox-ordrar (fast regel, Mattias 2026-12-04)
 - En order som är fakturerad i Fortnox kan inte ändras. Kontroller och förslag som innebär att rätta en order gäller bara ofakturerade ordrar (`fx_orders.invoice_ref` tom). Fel i fakturerade ordrar rättas med kreditfaktura – föreslå aldrig att ändra själva ordern.
+
+## Kunddata och säljare (fasta regler, Mattias 2026-12-04)
+- Kundens ort/adress/postnummer = **leveransadressen** på kundkortet i Fortnox (DeliveryCity m.fl.). Fakturaadressen sparas i `invoice_*` och används bara när leveransadress saknas.
+- **"B2B" i Vår referens är ordersystemet, inte en säljare.** Systemreferenser (inställningen `crm_system_refs`, standard "B2B") används aldrig som säljare: ordern räknas till kundens ansvariga säljare, och de föreslås aldrig som kundansvarig.

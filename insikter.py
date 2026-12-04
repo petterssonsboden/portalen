@@ -695,7 +695,7 @@ def seller_trends(h, u):
                          "FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc WHERE o.cancelled=0 AND r.article_number<>'' "
                          "AND COALESCE(NULLIF(o.order_date,''), o.delivery_date) >= ?", (lo,)).fetchall()
         pending = c.execute("SELECT COUNT(*) FROM fx_orders WHERE our_ref IS NULL AND cancelled=0 AND COALESCE(NULLIF(order_date,''), delivery_date) >= ?", (lo,)).fetchone()[0]
-        own, rmap = crm.owners(c), crm.ref_map(c)
+        own, rmap, sysr = crm.owners(c), crm.ref_map(c), crm.system_refs()
     acc = defaultdict(lambda: {k: 0.0 for k in W} | {k + "_n": set() for k in W})
     for r in rows:
         if r["doc"] in comp or (kdocs is not None and r["doc"] not in kdocs) or str(r["customer_number"]) in hidden:
@@ -714,7 +714,7 @@ def seller_trends(h, u):
         if attr == "owner" and r["customer_number"] in own:
             seller = own[r["customer_number"]]
         else:
-            seller = rmap.get(crm._norm(ref), ref) if ref else ("(hämtas…)" if r["our_ref"] is None else "(ingen referens)")
+            seller = crm.seller_for_order(ref, r["customer_number"], rmap, own, sysr) if ref else ("(hämtas…)" if r["our_ref"] is None else "(ingen referens)")
         a = acc[seller]
         for k, (f, t) in W.items():
             if f <= age < t:
@@ -762,6 +762,7 @@ def discounts(h, u):
         kmarks = _mark_articles(c, "korder", "korder")
         import crm
         rmap = crm.ref_map(c)
+        own_d, sysr = crm.owners(c), crm.system_refs()
         vatinc = {r[0] for r in c.execute("SELECT doc FROM fx_orders WHERE raw LIKE '%\"VATIncluded\": true%'")}
         rows = c.execute("SELECT o.doc, o.customer_number, o.customer_name, o.our_ref, COALESCE(NULLIF(o.delivery_date,''), o.order_date) d, "
                          "r.article_number, r.description, COALESCE(NULLIF(r.delivered,0), r.ordered, 0) q, r.price, r.total "
@@ -796,7 +797,7 @@ def discounts(h, u):
         if src != "list":
             fallback.add((pl, art))
         ref = (r["our_ref"] or "").strip()
-        seller = rmap.get(crm._norm(ref), ref) if ref else ("(hämtas…)" if r["our_ref"] is None else "(ingen referens)")
+        seller = crm.seller_for_order(ref, r["customer_number"], rmap, own_d, sysr) if ref else ("(hämtas…)" if r["our_ref"] is None else "(ingen referens)")
         if (kund and r["customer_number"] != kund) or (who and seller != who):
             continue
         ordv = sp * r["q"]
@@ -827,7 +828,8 @@ def discounts(h, u):
     with srv.db_lock:
         custs = [{"customer_number": r[0], "customer": r[1]} for r in srv.db().execute(
             "SELECT customer_number, MAX(customer_name) FROM fx_orders GROUP BY customer_number ORDER BY lower(MAX(customer_name))")]
-        sellers_all = sorted({(r[0] or "").strip() or "(ingen referens)" for r in srv.db().execute("SELECT DISTINCT our_ref FROM fx_orders WHERE our_ref IS NOT NULL")})
+        sellers_all = sorted({(r[0] or "").strip() or "(ingen referens)" for r in srv.db().execute("SELECT DISTINCT our_ref FROM fx_orders WHERE our_ref IS NOT NULL")
+                              if not crm.is_system_ref((r[0] or "").strip())})
         no_ref = srv.db().execute("SELECT COUNT(*) FROM fx_orders WHERE our_ref IS NULL AND cancelled=0").fetchone()[0]
     h.send_json({"from": f.isoformat(), "to": t.isoformat(), "ord": round(tot["ord"]), "paid": round(tot["paid"]), "disc": round(disc),
                  "pct": round(disc / tot["ord"] * 100, 1) if tot["ord"] else 0,
@@ -974,12 +976,15 @@ def _owners(c, today):
         import crm
         own = crm.owners(c)
         m = crm.ref_map(c)
+        sysr = crm.system_refs()
     except Exception:
-        own, m = {}, {}
+        crm, own, m, sysr = None, {}, {}, set()
     cnt = defaultdict(lambda: defaultdict(int))
     lo = (today - timedelta(days=365)).isoformat()
     for cn, ref, d in c.execute("SELECT customer_number, TRIM(our_ref), COALESCE(NULLIF(order_date,''), delivery_date) FROM fx_orders "
                                 "WHERE cancelled=0 AND our_ref IS NOT NULL AND TRIM(our_ref)<>''"):
+        if crm and ref and crm._norm(ref) in sysr:
+            continue  # B2B är ordersystemet, inte en säljare
         cnt[cn][ref] += 3 if (d or "") >= lo else 1
     guess = {cn: max(refs.items(), key=lambda kv: kv[1])[0] for cn, refs in cnt.items()}
     out = {cn: m.get(crm._norm(r), r) if m else r for cn, r in guess.items()} if m else guess

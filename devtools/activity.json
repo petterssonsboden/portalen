@@ -297,6 +297,20 @@
    "module": "Ringlista",
    "text": "Excel-färgerna och färgfiltret installerade i din app – gäller efter omstart",
    "tests": "17/17"
+  },
+  {
+   "at": "2026-12-04T11:45",
+   "kind": "fixed",
+   "module": "Kunder",
+   "text": "Ort, adress och postnummer tas från leveransadressen på kundkortet i Fortnox – fakturaadressen bara om leveransadress saknas",
+   "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T11:45",
+   "kind": "fixed",
+   "module": "Sälj",
+   "text": "B2B räknas inte längre som säljare – B2B-ordrar räknas till kundens ansvariga säljare och B2B föreslås aldrig som kundansvarig",
+   "tests": "OK"
   }
  ]
 }

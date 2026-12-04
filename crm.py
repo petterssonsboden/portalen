@@ -176,6 +176,30 @@ def seller_of_ref(c, ref, _m=None):
     return m.get(_norm(ref), (ref or "").strip())
 
 
+SYSTEM_REFS_DEFAULT = "B2B"
+
+
+def system_refs():
+    """Vår referens som är ordersystem och inte säljare (t.ex. B2B-portalen). Ändras i inställningen crm_system_refs."""
+    try:
+        raw = srv.get_setting("crm_system_refs", SYSTEM_REFS_DEFAULT)
+    except Exception:
+        raw = SYSTEM_REFS_DEFAULT
+    return {_norm(x) for x in (raw or "").split(",") if x.strip()}
+
+
+def is_system_ref(ref, sys_refs=None):
+    return bool(ref) and _norm(ref) in (sys_refs if sys_refs is not None else system_refs())
+
+
+def seller_for_order(ref, cn, rmap, own, sys_refs=None):
+    """Säljare för en order: systemreferens (B2B) räknas till kundens ansvariga säljare."""
+    ref = (ref or "").strip()
+    if is_system_ref(ref, sys_refs):
+        return own.get(cn) or "(B2B – ingen ansvarig säljare)"
+    return rmap.get(_norm(ref), ref) if ref else ""
+
+
 def owners(c):
     """Kundnummer -> ansvarig säljares namn (bara kunder med digitalt kundansvar). Ersättare gäller inte här –
     försäljningen tillhör ansvarig säljares portfölj."""
@@ -188,8 +212,11 @@ def _ref_owner_guess(c):
     from datetime import timedelta
     lo = (date.today() - timedelta(days=365)).isoformat()
     cnt = defaultdict(lambda: defaultdict(int))
+    sysr = system_refs()
     for cn, ref, d in c.execute("SELECT customer_number, TRIM(our_ref), COALESCE(NULLIF(order_date,''), delivery_date) FROM fx_orders "
                                 "WHERE cancelled=0 AND our_ref IS NOT NULL AND TRIM(our_ref)<>''"):
+        if is_system_ref(ref, sysr):
+            continue  # B2B m.fl. är ordersystem, inte säljare
         cnt[cn][ref] += 3 if (d or "") >= lo else 1
     m = ref_map(c)
     return {cn: seller_of_ref(c, max(refs.items(), key=lambda kv: kv[1])[0], m) for cn, refs in cnt.items()}
@@ -298,8 +325,9 @@ def sellers_from_refs(h, u):
         refs = [r[0] for r in c.execute("SELECT TRIM(our_ref), COUNT(*) n FROM fx_orders WHERE our_ref IS NOT NULL AND TRIM(our_ref)<>'' "
                                          "GROUP BY TRIM(our_ref) ORDER BY n DESC")]
         made = []
+        sysr = system_refs()
         for ref in refs:
-            if _norm(ref) in m:
+            if _norm(ref) in m or is_system_ref(ref, sysr):
                 continue
             c.execute("INSERT INTO crm_sellers(name,refs,created_at) VALUES(?,?,?)", (ref[:80], ref[:60], srv.now()))
             m[_norm(ref)] = ref

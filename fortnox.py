@@ -217,6 +217,13 @@ def init(server_module, conn):
         conn.execute("ALTER TABLE fx_customers ADD COLUMN detail TEXT")      # hela kundkortet från Fortnox (JSON)
         conn.execute("ALTER TABLE fx_customers ADD COLUMN detail_at TEXT")
         conn.execute("ALTER TABLE fx_customers ADD COLUMN price_list TEXT NOT NULL DEFAULT ''")
+    cc = {r[1] for r in conn.execute("PRAGMA table_info(fx_customers)")}
+    if "delivery_city" not in cc:  # leveransadress från kundkortet styr ort/adress (Mattias 2026-12-04); fakturaadressen sparas separat
+        for col in ("invoice_address", "invoice_zip", "invoice_city", "delivery_address", "delivery_zip", "delivery_city"):
+            conn.execute(f"ALTER TABLE fx_customers ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
+        conn.execute("UPDATE fx_customers SET invoice_address=address, invoice_zip=zip, invoice_city=city")
+        for nr, det in conn.execute("SELECT customer_number, detail FROM fx_customers WHERE detail IS NOT NULL").fetchall():
+            _apply_delivery(conn, nr, det)
     if "our_ref" not in {r[1] for r in conn.execute("PRAGMA table_info(fx_orders)")}:
         conn.execute("ALTER TABLE fx_orders ADD COLUMN our_ref TEXT")  # Vår referens = säljaren (NULL = inte hämtad än)
     if "files_fetched" not in {r[1] for r in conn.execute("PRAGMA table_info(fx_sinvoices)")}:
@@ -600,6 +607,27 @@ def _sync_articles():
     return len(seen)
 
 
+def _apply_delivery(c, nr, detail_json):
+    """Leveransadressen på kundkortet styr kundens ort, adress och postnummer i hela appen.
+    Saknas leveransadress används fakturaadressen (som alltid finns kvar i invoice_*)."""
+    try:
+        d = json.loads(detail_json or "{}")
+    except ValueError:
+        return
+    city = (d.get("DeliveryCity") or "").strip()
+    addr = (d.get("DeliveryAddress1") or "").strip()
+    zp = (d.get("DeliveryZipCode") or "").strip()
+    if d.get("City") is not None:
+        c.execute("UPDATE fx_customers SET invoice_address=?, invoice_zip=?, invoice_city=? WHERE customer_number=?",
+                  ((d.get("Address1") or "").strip(), (d.get("ZipCode") or "").strip(), (d.get("City") or "").strip(), nr))
+    if city:
+        c.execute("UPDATE fx_customers SET delivery_address=?, delivery_zip=?, delivery_city=?, address=?, zip=?, city=? WHERE customer_number=?",
+                  (addr, zp, city, addr, zp, city, nr))
+    else:
+        c.execute("UPDATE fx_customers SET delivery_address='', delivery_zip='', delivery_city='', address=invoice_address, zip=invoice_zip, "
+                  "city=invoice_city WHERE customer_number=?", (nr,))
+
+
 def _sync_customers():
     rows = _pages("/customers", "Customers", {})
     ts = srv.now()
@@ -611,11 +639,17 @@ def _sync_customers():
                 continue
             c.execute("INSERT INTO fx_customers(customer_number,name,org_number,address,zip,city,phone,email,active,raw,fetched_at) "
                       "VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(customer_number) DO UPDATE SET name=excluded.name, "
-                      "org_number=excluded.org_number, address=excluded.address, zip=excluded.zip, city=excluded.city, "
+                      "org_number=excluded.org_number, "
+                      "address=CASE WHEN fx_customers.delivery_city<>'' THEN fx_customers.delivery_address ELSE excluded.address END, "
+                      "zip=CASE WHEN fx_customers.delivery_city<>'' THEN fx_customers.delivery_zip ELSE excluded.zip END, "
+                      "city=CASE WHEN fx_customers.delivery_city<>'' THEN fx_customers.delivery_city ELSE excluded.city END, "
+                      "invoice_address=excluded.address, invoice_zip=excluded.zip, invoice_city=excluded.city, "
                       "phone=excluded.phone, email=excluded.email, active=excluded.active, raw=excluded.raw, fetched_at=excluded.fetched_at",
                       (nr, a.get("Name") or "", a.get("OrganisationNumber") or "", a.get("Address1") or "", a.get("ZipCode") or "",
                        a.get("City") or "", a.get("Phone") or a.get("Phone1") or "", a.get("Email") or "",
                        0 if a.get("Active") in (False, "false") else 1, json.dumps(a, ensure_ascii=False), ts))
+            c.execute("UPDATE fx_customers SET invoice_address=?, invoice_zip=?, invoice_city=? WHERE customer_number=?",
+                      (a.get("Address1") or "", a.get("ZipCode") or "", a.get("City") or "", nr))
         c.commit()
         # hela kundkortet (prislista, referenser, leveransadress, villkor …) – nya kunder och de som inte hämtats på en vecka
         old = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() - 7 * 86400))
@@ -628,8 +662,10 @@ def _sync_customers():
         except Exception:
             continue
         with srv.db_lock:
+            dj = json.dumps(d, ensure_ascii=False)
             srv.db().execute("UPDATE fx_customers SET detail=?, detail_at=?, price_list=? WHERE customer_number=?",
-                             (json.dumps(d, ensure_ascii=False), srv.now(), d.get("PriceList") or "", nr))
+                             (dj, srv.now(), d.get("PriceList") or "", nr))
+            _apply_delivery(srv.db(), nr, dj)
             srv.db().commit()
     return len(rows)
 
