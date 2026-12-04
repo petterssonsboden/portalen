@@ -1,7 +1,7 @@
 {
- "at": "2026-12-04T08:14",
- "seconds": 51,
- "passed": 13,
+ "at": "2026-12-04T08:32",
+ "seconds": 80,
+ "passed": 16,
  "failed": 0,
  "results": [
   {
@@ -47,27 +47,42 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_0813.db\nVERIFY True OK – 81 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 81 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-8kt7jmyb/bk/backup/pre_restore_2026-12-04_0813.db\nÅterställd från /tmp/ps-test-8kt7jmyb/bk/backup/lager_2026-12-04_0813.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_0831.db\nVERIFY True OK – 85 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 85 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-s8njsa5f/bk/backup/pre_restore_2026-12-04_0831.db\nÅterställd från /tmp/ps-test-s8njsa5f/bk/backup/lager_2026-12-04_0831.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 81 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-8kt7jmyb/bk/backup/pre_restore_2026-12-04_0813.db\nÅterställd från /tmp/ps-test-8kt7jmyb/bk/backup/lager_2026-12-04_0813.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 85 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-s8njsa5f/bk/backup/pre_restore_2026-12-04_0831.db\nÅterställd från /tmp/ps-test-s8njsa5f/bk/backup/lager_2026-12-04_0831.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_0813.db\nVERIFY True OK – 81 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 81 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-8kt7jmyb/bk/backup/pre_restore_2026-12-04_0813.db\nÅterställd från /tmp/ps-test-8kt7jmyb/bk/backup/lager_2026-12-04_0813.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_0831.db\nVERIFY True OK – 85 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 85 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-s8njsa5f/bk/backup/pre_restore_2026-12-04_0831.db\nÅterställd från /tmp/ps-test-s8njsa5f/bk/backup/lager_2026-12-04_0831.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+  },
+  {
+   "test": "Budget (test_budget.py)",
+   "ok": true,
+   "detail": ",2 Mkr utan avvikande engångsbeställningar TILLVÄXT R12 +9,]\nOK  sidan /admin/budget#forslag renderar  [ÅR EGEN ÅRSOMSÄTTNING ELLER EGEN TILLVÄXT % Räkna om FÖRESLAGEN BUDGET Inget spa]\nOK  sidan /admin/budget#versioner renderar  [BUDGETVERSIONER NAMN\tÅR\tSCENARIO\tSTATUS\tÅRSBUDGET\tGODKÄND\t Test försiktig 2027 f]\nOK  sidan /admin/budget#prognos renderar  [ÅR 2025 2026 2027 Underlag: fakturerad nettoförsäljning · STATISTISK PROGNOS – i]\nOK  versionsdetalj visas\nOK  inga JS-fel\nRESULTAT: OK (43/43)\n"
+  },
+  {
+   "test": "Ledning (test_mgmt.py)",
+   "ok": true,
+   "detail": "c.median>0': True, 'sorterat': True}\nexempel möjlighet: {'type': 'Vinn tillbaka', 'customer_number': '36', 'customer': 'ICA Butik 36', 'article': '10021', 'name': 'Parisare 400g', 'value_year': 16716, 'why': 'köpte var 7:e dag, senast 2026-08-21', 'seller': ''}\nkalkyl-indata: {'customers': 40, 'median_articles_per_customer': 4, 'median_month_per_article': 755, 'sellers': 3, 'r12': 1447770, 'long_goal': {'year': 2028, 'amount': 50000000}}\nkalkylator realistisk: 181 200 kr\nJS-fel: []\nRESULTAT: OK\n"
+  },
+  {
+   "test": "Lönsamhet + statusrad (test_profit.py)",
+   "ok": true,
+   "detail": " perm finns\n  ✓ statusrad 1–5, Fortnox röd när ej kopplad\n  ✓ SIE inläst + kontroll OK\n  ✓ teckenkodning (å/ö)\n  ✓ juni: bruttovinst 35 000, marginal 35 %\n  ✓ före lagerförändring 40 %\n  ✓ lagervärde 200 000 → 195 000\n  ✓ rörelseresultat juni 15 000\n  ✓ helår 2026\n  ✓ lagersignal varnar (bara en månad)\n  ✓ ackumulerad fil räknas om + ersätter året\n  ✓ ändrad kontoindelning slår igenom\n  ✓ fel fil stoppas\n  ✓ hämta utan Fortnox ger tydligt fel\nstatusrader på startsidan: 1\nJS-fel: []\nRESULTAT: OK\n"
   },
   {
    "test": "Min arbetsyta (test_workspace.py)",
    "ok": true,
-   "detail": "terkoppling på funktioner\n- [5] Budgetverktyg och prognos: Behöver förbättras (normal, Mottagen) – Vill se kg också\n- [3] Budgetverktyg och prognos:\nefter seen kpi {'tests': 13, 'decisions': 14, 'new': 2, 'fixed': 1, 'critical': 1, 'minutes': 171, 'implemented_pct': 43, 'tested_pct': 37, 'approved_pct': 4, 'production_pct': 0, 'remaining_days': 206, 'pct_change': 0}\nstartsida → http://127.0.0.1:8099/admin/my-workspace\nanon: Logga in som administratör först. Till inloggninge\nanon api 401\nerrs []\n"
+   "detail": "terkoppling på funktioner\n- [5] Budgetverktyg och prognos: Behöver förbättras (normal, Mottagen) – Vill se kg också\n- [3] Budgetverktyg och prognos:\nefter seen kpi {'tests': 13, 'decisions': 13, 'new': 2, 'fixed': 0, 'critical': 1, 'minutes': 168, 'implemented_pct': 45, 'tested_pct': 38, 'approved_pct': 4, 'production_pct': 0, 'remaining_days': 202, 'pct_change': 0}\nstartsida → http://127.0.0.1:8099/admin/my-workspace\nanon: Logga in som administratör först. Till inloggninge\nanon api 401\nerrs []\n"
   },
   {
    "test": "Ringlista (test_ringlista.py)",
    "ok": true,
-   "detail": "2450, 'avg_order': 2450, 'value_per_contact': 2450, 'attempts_per_customer': 3, 'pitched': 0, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 17 ['Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet']\nkal [{'id': 1, 'customer': 'NIEMISELS LIVS', 'label': '', 'form': 'Mejeri 2'}, {'id': 2, 'customer': 'ICA KVANTUM KIRUNA ring även LV', 'label': 'LV/KP', 'form': 'Mejeri 1'}]\nprof 233\nbulk {'ok': True, 'changed': 2}\naudit 2\nerrs []\n"
+   "detail": "2450, 'avg_order': 2450, 'value_per_contact': 2450, 'attempts_per_customer': 3, 'pitched': 0, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 15 ['Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet']\nkal [{'id': 1, 'customer': 'NIEMISELS LIVS', 'label': '', 'form': 'Mejeri 2'}, {'id': 2, 'customer': 'ICA KVANTUM KIRUNA ring även LV', 'label': 'LV/KP', 'form': 'Mejeri 1'}]\nprof 233\nbulk {'ok': True, 'changed': 2}\naudit 2\nerrs []\n"
   }
  ]
 }

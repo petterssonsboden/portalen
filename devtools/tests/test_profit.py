@@ -1,6 +1,6 @@
 """Test av Lönsamhet (profit.py + static/profit.html) mot en isolerad kopia med påhittade fakturor och kostnader.
 Kör: python devtools/tests/test_profit.py  (kräver playwright och tools/apitest.py). Rör aldrig Fortnox."""
-import os, re, shutil, sqlite3, subprocess, sys, time
+import json, os, re, shutil, sqlite3, subprocess, sys, time
 from datetime import date, timedelta
 
 SRC = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -32,6 +32,24 @@ def seed(db):
                 c.execute("INSERT INTO fx_cinvoice_rows(doc,article_number,description,qty,price,total) VALUES(?,?,?,?,?,?)", (str(doc), a, arts[a][0], q, p, q * p))
             doc += 1
     c.commit(); c.close()
+
+
+def sie_file(accumulated=False):
+    """Påhittad SIE typ 2 för 2026: 100 000 kr försäljning/mån, 60 000 inköp/mån, lagerförändring 5 000 bara i juni."""
+    L = ['#FLAGGA 0', '#FORMAT PC8', '#SIETYP 2', '#PROGRAM "Test" 1', '#RAR 0 20260101 20261231',
+         '#KONTO 3010 "Försäljning livsmedel"', '#KONTO 4010 "Inköp råvaror"', '#KONTO 4990 "Lagerförändring"', '#KONTO 1460 "Lager av handelsvaror"', '#KONTO 7010 "Löner"',
+         '#IB 0 1460 200000.00']
+    acc = {"3010": 0.0, "4010": 0.0, "4990": 0.0, "1460": 0.0, "7010": 0.0}
+    for m in range(1, 12):
+        mv = {"3010": -100000.0, "4010": 60000.0, "4990": 5000.0 if m == 6 else 0.0, "1460": -5000.0 if m == 6 else 0.0, "7010": 20000.0}
+        for a, v in mv.items():
+            acc[a] += v
+            if v or accumulated:
+                L.append(f"#PSALDO 0 2026{m:02d} {a} {{}} {(acc[a] if accumulated else v):.2f}")
+    for a in ("3010", "4010", "4990", "7010"):
+        L.append(f"#RES 0 {a} {acc[a]:.2f}")
+    L.append(f"#UB 0 1460 {200000 + acc['1460']:.2f}")
+    return ("\r\n".join(L) + "\r\n").encode("cp437")
 
 
 def main():
@@ -105,13 +123,44 @@ def main():
             st5 = pg.evaluate(J, ["/api/systemstatus"])[1]
             chk["statusrad 1–5, Fortnox röd när ej kopplad"] = [l["n"] for l in st5["lights"]] == [1, 2, 3, 4, 5] and st5["lights"][0]["color"] == "red"
             print("statusrad:", [(l["n"], l["color"], l["text"]) for l in st5["lights"]])
+            import base64
+            up = pg.evaluate(J, ["/api/lonsamhet/bokforing/sie", "POST", {"b64": base64.b64encode(sie_file()).decode()}])
+            print("SIE:", up)
+            bk = pg.evaluate(J, ["/api/lonsamhet/bokforing"])[1]
+            jun = next(m for m in bk["months"] if m["period"] == "2026-06")
+            may = next(m for m in bk["months"] if m["period"] == "2026-05")
+            chk["SIE inläst + kontroll OK"] = up[0] == 200 and up[1]["check_ok"] is True and up[1]["mode"] == "movement"
+            chk["teckenkodning (å/ö)"] = "Försäljning livsmedel" in json.dumps(pg.evaluate(J, ["/api/lonsamhet/bokforing/detalj?grupp=revenue&period=2026-06"])[1], ensure_ascii=False)
+            chk["juni: bruttovinst 35 000, marginal 35 %"] = abs(jun["revenue"] - 100000) < .01 and abs(jun["cogs"] - 65000) < .01 and abs(jun["gp"] - 35000) < .01 and abs(jun["margin"] - .35) < 1e-9
+            chk["före lagerförändring 40 %"] = abs(jun["margin_before_stock"] - .40) < 1e-9
+            chk["lagervärde 200 000 → 195 000"] = abs(may["inventory_value"] - 200000) < .01 and abs(jun["inventory_value"] - 195000) < .01
+            chk["rörelseresultat juni 15 000"] = abs(jun["operating"] - 15000) < .01
+            chk["helår 2026"] = abs(bk["years"]["2026"]["gp"] - (1100000 - 665000)) < .01
+            chk["lagersignal varnar (bara en månad)"] = bk["signal"] and bk["signal"][0] == "warn"
+            up2 = pg.evaluate(J, ["/api/lonsamhet/bokforing/sie", "POST", {"b64": base64.b64encode(sie_file(True)).decode()}])
+            bk2 = pg.evaluate(J, ["/api/lonsamhet/bokforing"])[1]
+            jun2 = next(m for m in bk2["months"] if m["period"] == "2026-06")
+            chk["ackumulerad fil räknas om + ersätter året"] = up2[1]["mode"] == "accumulated" and up2[1]["check_ok"] is True and abs(jun2["gp"] - 35000) < .01 and len(bk2["fys"]) == 1
+            M = [dict(g) for g in bk2["map"]]
+            for g in M:
+                if g["key"] == "material": g["ranges"] = [[4000, 4999]]
+                if g["key"] == "stock_change": g["ranges"] = []
+            pg.evaluate(J, ["/api/lonsamhet/bokforing/konton", "PUT", {"map": M}])
+            jun3 = next(m for m in pg.evaluate(J, ["/api/lonsamhet/bokforing"])[1]["months"] if m["period"] == "2026-06")
+            chk["ändrad kontoindelning slår igenom"] = abs(jun3["material"] - 65000) < .01 and abs(jun3["stock_change"]) < .01 and abs(jun3["gp"] - 35000) < .01
+            pg.evaluate(J, ["/api/lonsamhet/bokforing/konton", "PUT", {"map": "default"}])
+            chk["fel fil stoppas"] = pg.evaluate(J, ["/api/lonsamhet/bokforing/sie", "POST", {"text": "hej"}])[0] == 400
+            chk["hämta utan Fortnox ger tydligt fel"] = pg.evaluate(J, ["/api/lonsamhet/bokforing/hamta", "POST"])[0] == 400
             print("kontroller:"); [print(("  ✓ " if v else "  ✗ ") + k) for k, v in chk.items()]
             ok &= all(chk.values())
             pg.goto(B + "/admin/lonsamhet"); pg.wait_for_timeout(1200)
-            for tab in ["mojligheter", "lista", "artiklar", "kunder", "simulering", "fraga", "underlag", "oversikt"]:
+            for tab in ["mojligheter", "lista", "artiklar", "kunder", "simulering", "bokforing", "fraga", "underlag", "oversikt"]:
                 pg.evaluate(f"location.hash='{tab}'"); pg.wait_for_timeout(250)
                 if tab == "simulering":
                     pg.click("#sRun"); pg.wait_for_timeout(400); pg.screenshot(path="/tmp/profit_sim.png", full_page=True)
+                if tab == "bokforing":
+                    pg.wait_for_timeout(500); pg.click("[data-bk='stock_change|2026-06']"); pg.wait_for_timeout(500)
+                    ok &= "4990" in pg.inner_text("#bkDet"); pg.screenshot(path="/tmp/profit_books.png", full_page=True)
                 if tab == "mojligheter":
                     pg.screenshot(path="/tmp/profit_opps.png", full_page=True)
             pg.screenshot(path="/tmp/profit_overview.png", full_page=True)

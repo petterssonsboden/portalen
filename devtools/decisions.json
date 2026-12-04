@@ -449,7 +449,9 @@
    "recommendation_why": "Då kan kalkylerna stämmas av mot verkligheten och bruttovinstbudgeten mätas mot redovisningen.",
    "blocks": [
     "Bruttovinstbudget, avstämning"
-   ]
+   ],
+   "closed": true,
+   "closed_note": "Mattias 2026-12-04: bygg nu – lagret blir inte helt rätt förrän det förs löpande; vill se och testa modellen. Byggt: fliken Bokföring."
   },
   {
    "id": "d-profit-costdata",

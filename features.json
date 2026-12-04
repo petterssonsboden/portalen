@@ -961,7 +961,7 @@
    "data": "real",
    "affects_production": false,
    "published": "intern",
-   "known_issues": "Bruttovinsten är kalkylerad (inte bokföringens). Bara artiklar med känd kostnad räknas – täckningen visas. Kräver fakturor från Fortnox (behörigheten Faktura).",
+   "known_issues": "Bruttovinsten är kalkylerad (inte bokföringens). Bara artiklar med känd kostnad räknas – täckningen visas. Kräver fakturor från Fortnox (behörigheten Faktura). Bokföringens bruttovinst per månad blir missvisande så länge lagret bara justeras vid bokslut – appen varnar för det.",
    "tasks": [
     "pf-core",
     "pf-opps",
@@ -970,14 +970,15 @@
     "pf-ai"
    ],
    "test": {
-    "changed": "Ny sida /admin/lonsamhet.",
+    "changed": "Ny sida /admin/lonsamhet. Nytt: redovisad bruttovinst ur bokföringen (SIE typ 2) med modellen steg för steg, avstämning mot fakturor och kalkyl, och lagersignal.",
     "why": "Hitta och följa upp förbättringar av bruttovinsten.",
     "steps": [
      "Koppla Fortnox med Faktura och hämta fakturor.",
      "Öppna Lönsamhet → Underlag och se täckningen.",
      "Kontrollera 3 artiklar du kan: stämmer kostnad och snittpris?",
      "Sätt målmarginal och titta på Möjligheter.",
-     "Lägg en möjlighet i förbättringslistan och sätt ansvarig."
+     "Lägg en möjlighet i förbättringslistan och sätt ansvarig.",
+     "Bokföring-fliken: tryck 'Hämta från Fortnox' (eller ladda upp en SIE-fil typ 2 exporterad från Fortnox). Kontrollera att kontrollen är grön, öppna 'Så räknas modellen' och jämför ett helår med årsredovisningen."
     ],
     "expected": "Siffrorna går att följa tillbaka till fakturor och kostnadskälla.",
     "minutes": 15,

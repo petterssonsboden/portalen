@@ -1,5 +1,15 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 9)
+- **Lönsamhet → Bokföring:** redovisad bruttovinst per månad och år ur Fortnox bokföring. Appen läser periodsaldon (SIE typ 2) och skriver aldrig något. Fliken innehåller:
+  - en kontroll mot årets saldo;
+  - modellen steg för steg, med en kontoindelning enligt BAS som går att ändra;
+  - klick från ett belopp ner till kontona bakom;
+  - avstämning mot fakturerat och mot den kalkylerade marginalen, och lagrets bokförda värde per månad;
+  - en varning när lagret bara bokförs vid bokslut.
+
+  SIE-filen kan också laddas upp manuellt.
+
 ## 2026-12-04 (V1, del 8)
 - **Lönsamhet (Profit Intelligence) steg 1** på /admin/lonsamhet med ny behörighet *Lönsamhet*. Sidan räknar fram:
   - kalkylerad bruttovinst och marginal per artikel och kund, med kostnad i ordningen receptkalkyl → lagerpris → Fortnox inköpspris (täckningen visas);

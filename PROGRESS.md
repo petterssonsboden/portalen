@@ -1,19 +1,19 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 08:10 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 08:31 (genererad av devtools/build_status.py)
 
-- **Implementerat:** 43 % (viktat efter arbetsinsats)
-- **Färdigtestat:** 37 %
+- **Implementerat:** 45 % (viktat efter arbetsinsats)
+- **Färdigtestat:** 38 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 206 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 202 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
-| Ej påbörjad | 57 |
+| Ej påbörjad | 56 |
 | Pågående | 5 |
 | Implementerad | 11 |
 | Under testning | 3 |
-| Färdigtestad | 77 |
+| Färdigtestad | 78 |
 | Blockerad | 1 |
 | Kräver godkännande | 3 |
 
@@ -210,14 +210,14 @@ Senast uppdaterad: 2026-12-04 08:10 (genererad av devtools/build_status.py)
 - [ ] Röstanteckningar → strukturerade anteckningar — *Ej påbörjad*
 - [ ] Nyttodashboard (uppmätt vs uppskattat) — *Ej påbörjad*
 
-## Lönsamhet (Profit Intelligence) – 18 % implementerat, 17 % testat
+## Lönsamhet (Profit Intelligence) – 32 % implementerat, 31 % testat
 
 - [x] Kalkylerad bruttovinst per artikel och kund ur fakturor + receptkalkyl/lagerpris/Fortnox inköpspris, täckning, underlagsinventering — *Färdigtestad*
 - [x] Möjligheter: prisspridning mellan kunder, under målmarginal, kostnad stigit mer än pris – utan dubbelräkning — *Färdigtestad*
 - [x] Förbättringslista med ansvarig, status, uppföljning (notis) och verkligt utfall — *Färdigtestad*
 - [x] Simulator: pris, volym, råvara, förpackning, utbyte, svinn, övervikt, mix, omsättningsmål – tre scenarier — *Färdigtestad*
 - [ ] AI-frågor på verifierade beräkningar (underlaget visas) — *Implementerad* (AI-svaret verifieras hos er)
-- [ ] Redovisad bruttovinst ur bokföringen + avstämning mot kalkyl — *Ej påbörjad* (väntar på d-profit-bookkeeping)
+- [x] Redovisad bruttovinst ur bokföringen (SIE 2) + avstämning mot fakturor och kalkyl + lagersignal — *Färdigtestad*
 - [ ] Bruttovinstbudget och avvikelseanalys (volym/pris/mix/råvara/rabatt) — *Ej påbörjad*
 - [ ] Kampanjanalys och break-even-volym — *Ej påbörjad*
 - [ ] Kundlönsamhet med frakt, orderhantering och reklamationer — *Ej påbörjad* (väntar på d-profit-costdata)

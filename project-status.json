@@ -1,15 +1,15 @@
 {
- "updated": "2026-12-04 08:10",
- "implemented_pct": 43,
- "tested_pct": 37,
+ "updated": "2026-12-04 08:31",
+ "implemented_pct": 45,
+ "tested_pct": 38,
  "production_ready_pct": 0,
- "remaining_days": 206,
+ "remaining_days": 202,
  "counts": {
-  "not_started": 57,
+  "not_started": 56,
   "in_progress": 5,
   "implemented": 11,
   "testing": 3,
-  "tested": 77,
+  "tested": 78,
   "blocked": 1,
   "needs_approval": 3
  },
@@ -1206,8 +1206,8 @@
    "id": "profit",
    "name": "Lönsamhet (Profit Intelligence)",
    "weight": 29.5,
-   "implemented_pct": 18,
-   "tested_pct": 17,
+   "implemented_pct": 32,
+   "tested_pct": 31,
    "tasks": [
     {
      "id": "pf-core",
@@ -1256,11 +1256,11 @@
     },
     {
      "id": "pf-books",
-     "title": "Redovisad bruttovinst ur bokföringen + avstämning mot kalkyl",
+     "title": "Redovisad bruttovinst ur bokföringen (SIE 2) + avstämning mot fakturor och kalkyl + lagersignal",
      "weight": 4,
-     "status": "not_started",
-     "note": "väntar på d-profit-bookkeeping",
-     "test": "",
+     "status": "tested",
+     "note": "",
+     "test": "test_profit.py med påhittad SIE; Fortnox-anropet verifieras hos er",
      "version": "V4"
     },
     {
@@ -1725,7 +1725,7 @@
    ]
   }
  ],
- "git_last_commit": "5d30544 2026-12-04 07:33:49 +0100 Ringlista: AI-förberedelse och stopptidsguide; Ledning: fakturerad försäljning separat",
+ "git_last_commit": "24a7756 2026-12-04 08:15:01 +0100 Heartbeat: pausad efter driftsättning",
  "versions": [
   {
    "id": "V1",
@@ -1759,9 +1759,9 @@
    "name": "Version 4 – avancerat",
    "tasks": 29,
    "weight": 91.0,
-   "implemented_pct": 8,
-   "tested_pct": 6,
-   "remaining_human_days": 84
+   "implemented_pct": 12,
+   "tested_pct": 10,
+   "remaining_human_days": 80
   }
  ],
  "current": "Lönsamhet steg 1, statusrad 1–5 och Fortnox-felmeddelande klara.",

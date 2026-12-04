@@ -19,6 +19,7 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
 .op h3{margin:0 0 4px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
 .sim label{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:6px 0;font-size:14px}.sim input{width:90px}
+table.nost th{position:static}
 .neg{color:var(--ps-neg)}.pos{color:var(--ps-pos)}.muted{color:var(--ps-sec);font-size:12px}
 .bar{height:8px;border-radius:9px;background:var(--ps-track);overflow:hidden}.bar i{display:block;height:100%;background:var(--ps-neu)}
 .st-finns{color:var(--ps-pos)}.st-delvis{color:var(--ps-warn)}.st-saknas{color:var(--ps-neg)}
@@ -43,17 +44,17 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
   const kr = v => v == null ? "–" : Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString("sv-SE", { maximumFractionDigits: 2 }) + " Mkr" : Math.round(v).toLocaleString("sv-SE") + " kr";
   const pc = v => v == null ? "–" : (v * 100).toLocaleString("sv-SE", { maximumFractionDigits: 1 }) + " %";
   const SRC = { recipe: "Receptkalkyl", stock: "Lagerpris", fortnox: "Fortnox inköpspris" };
-  let D, L, T = location.hash.slice(1) || "oversikt", Q = "", SIM = { price_pct: 2, volume_pct: 0, raw_pct: 0, pack_pct: 0, yield_pct: 0, waste_pct: 0, overweight_pct: 0, mix_pct: 0, target_rev: "" }, SR = null, ASK = null;
+  let BK = null, BKD = null, D, L, T = location.hash.slice(1) || "oversikt", Q = "", SIM = { price_pct: 2, volume_pct: 0, raw_pct: 0, pack_pct: 0, yield_pct: 0, waste_pct: 0, overweight_pct: 0, mix_pct: 0, target_rev: "" }, SR = null, ASK = null;
   window.addEventListener("hashchange", () => { T = location.hash.slice(1) || "oversikt"; render(); });
 
   async function load() {
     try { [D, L] = await Promise.all([api("/api/lonsamhet"), api("/api/lonsamhet/lista")]); }
     catch (e) { $("#body").innerHTML = e.login ? `<div class="ps-err">Logga in. <a href="/?app=1">Till inloggningen</a></div>` : `<div class="ps-err">${esc(e.message)}</div>`; return; }
     const t = D.total;
-    $("#sub").textContent = `Fakturerat ${t.from} – ${t.to}${t.annualized ? " (uppräknat till helår)" : ""} · kalkylerad bruttovinst, inte bokföringens · ändrar aldrig priser`;
+    $("#sub").textContent = `Fakturerat ${t.from} – ${t.to}${t.annualized ? " (uppräknat till helår)" : ""} · kalkylerad bruttovinst (redovisad finns under Bokföring) · ändrar aldrig priser`;
     render();
   }
-  const tabs = () => [["oversikt", "Översikt"], ["mojligheter", `Möjligheter (${D.opportunities.length})`], ["lista", `Förbättringslista (${L.items.length})`], ["artiklar", "Artiklar"], ["kunder", "Kunder"], ["simulering", "Simulering"], ["fraga", "Fråga AI"], ["underlag", "Underlag"]];
+  const tabs = () => [["oversikt", "Översikt"], ["mojligheter", `Möjligheter (${D.opportunities.length})`], ["lista", `Förbättringslista (${L.items.length})`], ["artiklar", "Artiklar"], ["kunder", "Kunder"], ["simulering", "Simulering"], ["bokforing", "Bokföring"], ["fraga", "Fråga AI"], ["underlag", "Underlag"]];
 
   function render() {
     if (!D) return;
@@ -108,10 +109,35 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
     if (T === "fraga") h = `<div class="ps-card"><div class="fl">${["Hur kan vi öka bruttovinsten med en miljon kronor?", "Vilka tio artiklar bör vi se över priset på?", "Vilka kunder har sämst lönsamhet?", "Vilka åtgärder ger störst effekt med minst arbete?", "Vad saknas för att räkna rätt bruttovinst?"].map(x => `<button class="ps-btn sm" type="button" data-qq="${esc(x)}">${esc(x)}</button>`).join("")}</div>
       <div class="fl"><input class="ps-in" id="aq" placeholder="Ställ en fråga om lönsamheten…" style="flex:1;min-width:280px"><button class="ps-btn primary" id="aGo" type="button">Fråga</button></div>
       <div class="muted">AI:n får bara de beräknade siffrorna nedan (inga kontaktuppgifter) och ska ange underlag och osäkerhet. Beslut tar du.</div></div><div id="aOut">${askOut()}</div>`;
+    if (T === "bokforing") h = bkHtml();
     if (T === "underlag") h = `<div class="ps-card"><table class="t"><thead><tr><th>Kostnad / uppgift</th><th>Status</th><th>Källa</th><th>Detalj</th></tr></thead><tbody>${D.inventory.map(i => `<tr><td>${esc(i.what)}</td><td class="st-${esc(i.status)}"><b>${esc(i.status)}</b></td><td>${esc(i.source)}</td><td class="muted">${esc(i.detail)}</td></tr>`).join("")}</tbody></table>
       <div class="muted" style="margin-top:8px">Kostnad per artikel tas i ordningen receptkalkyl → lagerpris → Fortnox inköpspris. Receptkalkyl = standardkostnad; lagerpris och inköpspris = uppskattad kostnad. Faktisk kostnad per batch kräver produktionsmodulen. Frågor om saknat underlag ligger i din beslutskö.</div></div>`;
     $("#body").innerHTML = h;
   }
+  function bkHtml() {
+    if (!BK) { bkLoad(); return `<div class="ps-card">Laddar bokföringen…</div>`; }
+    if (BK.error) return `<div class="ps-err">${esc(BK.error)}</div>`;
+    const cell = (v, g, p) => `<td class="n"><a href="#bokforing" data-bk="${g}|${p}">${kr(v)}</a></td>`;
+    const ms = BK.months, last = ms.slice(-24);
+    const yrs = Object.entries(BK.years);
+    return `<div class="ps-card" style="margin-bottom:12px"><div class="fl" style="margin:0"><b>Redovisad bruttovinst ur bokföringen</b><span class="ps-grow"></span>
+        <button class="ps-btn primary" id="bkFetch" type="button">Hämta från Fortnox</button>
+        <label class="ps-btn" style="cursor:pointer">Ladda upp SIE-fil<input type="file" id="bkFile" accept=".se,.si,.sie,.txt" style="display:none"></label></div>
+        <div class="muted" style="margin-top:6px">Bara läsning. Inget skrivs till Fortnox.</div>
+        ${BK.fys.length ? `<table class="t" style="margin-top:8px"><thead><tr><th>Räkenskapsår</th><th>Källa</th><th>Hämtad</th><th>Kontroll mot årets saldo</th></tr></thead><tbody>${BK.fys.map(f => `<tr><td>${esc(f.date_from)} – ${esc(f.date_to)}</td><td>${esc(f.source)}</td><td>${esc((f.fetched_at || "").slice(0, 16).replace("T", " "))}</td><td class="${f.check_ok === 1 ? "st-finns" : f.check_ok === 0 ? "st-saknas" : "st-delvis"}">${f.check_ok === 1 ? "✓ " : f.check_ok === 0 ? "✗ " : "? "}${esc(f.check_detail)}</td></tr>`).join("")}</tbody></table>` : `<div style="margin-top:8px">Ingen bokföring hämtad än.</div>`}</div>
+      ${BK.signal ? `<div class="ps-card" style="margin-bottom:12px">${BK.signal[0] === "warn" ? "⚠️" : "✓"} ${esc(BK.signal[1])}</div>` : ""}
+      <details class="ps-card" style="margin-bottom:12px" ${ms.length ? "" : "open"}><summary><b>Så räknas modellen</b></summary><ol>${BK.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+        <div class="muted">Kontoindelning (ändra intervallen och spara – t.ex. 4000-4899, 4910-4919):</div>
+        <table class="t"><tbody>${BK.map.map(g => `<tr><td>${esc(g.label)}</td><td><input class="ps-in" data-map="${g.key}" value="${esc(g.ranges.map(r => r[0] + "-" + r[1]).join(", "))}" style="width:260px"></td></tr>`).join("")}</tbody></table>
+        <div class="fl" style="margin-top:6px"><button class="ps-btn primary" id="bkMap" type="button">Spara kontoindelning</button><button class="ps-btn" id="bkMapDef" type="button">Återställ BAS-standard</button></div></details>
+      ${yrs.length ? `<div class="kp">${yrs.map(([y, v]) => `<div class="ps-card"><div class="ps-lbl">${y}</div><div class="ps-big">${pc(v.margin)}</div><div class="muted">bruttovinst ${kr(v.gp)} på ${kr(v.revenue)}</div></div>`).join("")}</div>` : ""}
+      ${ms.length ? `<div class="ps-card" style="overflow-x:auto"><table class="t nost"><thead><tr><th>Månad</th><th class="n">Nettoomsättning</th><th class="n">Fakturerat</th><th class="n">Material/varor</th><th class="n">Lagerförändring</th><th class="n">Varukostnad</th><th class="n">Bruttovinst</th><th class="n">Marginal</th><th class="n">Före lagerförändring</th><th class="n">Kalkylerad</th><th class="n">Lager (14xx)</th></tr></thead><tbody>
+        ${last.map(m => `<tr><td>${m.period}</td>${cell(m.revenue, "revenue", m.period)}<td class="n ${m.invoiced != null && m.revenue && Math.abs(m.invoiced - m.revenue) / m.revenue > .05 ? "neg" : ""}" title="${m.invoiced != null ? "Skillnad " + kr(m.invoiced - m.revenue) : ""}">${m.invoiced == null ? "–" : kr(m.invoiced)}</td>${cell(m.material, "material", m.period)}${cell(m.stock_change, "stock_change", m.period)}<td class="n">${kr(m.cogs)}</td><td class="n"><b>${kr(m.gp)}</b></td><td class="n">${pc(m.margin)}</td><td class="n muted">${pc(m.margin_before_stock)}</td><td class="n muted" title="täckning ${pc(m.calc_coverage)}">${pc(m.calc_margin)}</td><td class="n">${kr(m.inventory_value)}</td></tr>`).join("")}</tbody></table>
+        <div class="muted" style="margin-top:6px">Klicka på ett belopp för att se kontona bakom. Fakturerat i rött = mer än 5 % skillnad mot bokförd nettoomsättning (t.ex. periodiseringar, frakt, öresavrundning). Kalkylerad = steg 1 på fakturerade artiklar med känd kostnad.</div></div>` : ""}
+      <div id="bkDet">${BKD ? `<div class="ps-card" style="margin-top:12px"><b>${esc((BK.map.find(g => g.key === BKD.group) || {}).label || BKD.group)} ${esc(BKD.period)}</b><table class="t"><tbody>${BKD.rows.map(r => `<tr><td>${esc(r.account)}</td><td>${esc(r.name)}</td><td class="n">${kr(r.amount)}</td></tr>`).join("") || "<tr><td>Inga konton</td></tr>"}</tbody></table></div>` : ""}</div>
+      ${BK.unmapped.length ? `<div class="ps-card" style="margin-top:12px"><b>Konton utanför indelningen</b> (ingår inte i modellen)<table class="t"><tbody>${BK.unmapped.map(r => `<tr><td>${esc(r.account)}</td><td>${esc(r.name)}</td><td class="n">${kr(r.amount)}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+  }
+  async function bkLoad() { try { BK = await api("/api/lonsamhet/bokforing"); } catch (e) { BK = { error: e.message }; } if (T === "bokforing") render(); }
   function artTable(rows, short) {
     return `<table class="t"><thead><tr><th>Artikel</th>${short ? "" : "<th>Grupp</th>"}<th class="n">Fakturerat/år</th>${short ? "" : '<th class="n">Antal/år</th><th class="n">Snittpris</th><th class="n">Kostnad/enhet</th>'}<th class="n">Bruttovinst</th><th class="n">Marginal</th>${short ? "" : "<th>Kostnadskälla</th>"}</tr></thead><tbody>` +
       rows.map(x => `<tr><td>${esc(x.name)} <span class="muted">${esc(x.article)}</span></td>${short ? "" : `<td class="muted">${esc(x.group)}</td>`}<td class="n">${kr(x.rev)}</td>${short ? "" : `<td class="n">${Math.round(x.qty).toLocaleString("sv-SE")}</td><td class="n">${x.price == null ? "–" : x.price.toFixed(2)}</td><td class="n">${x.cost_unit == null ? "–" : x.cost_unit.toFixed(2)}</td>`}<td class="n">${x.gp == null ? "–" : kr(x.gp)}</td><td class="n ${x.margin != null && x.margin < (D.cfg.target_margin || 0) / 100 ? "neg" : ""}">${pc(x.margin)}</td>${short ? "" : `<td class="muted" title="${esc(x.cost_label || "")}">${x.cost_source ? esc(SRC[x.cost_source]) : '<span class="st-saknas">saknas</span>'}</td>`}</tr>`).join("") + `</tbody></table>`;
@@ -139,12 +165,28 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
     if (e.target.id === "cSave") { try { await api("/api/lonsamhet/installningar", { method: "PUT", body: { target_margin: $("#cTm").value, spread_pct: $("#cSp").value, min_qty: $("#cMq").value } }); toast("Sparat"); await load(); } catch (er) { toast(er.message); } }
     if (e.target.id === "nSave") { try { await api("/api/lonsamhet/lista/egen", { method: "POST", body: { title: $("#nT").value, action: $("#nA").value, effect_year: $("#nE").value, owner: $("#nO").value } }); toast("Tillagd"); await load(); } catch (er) { toast(er.message); } }
     if (e.target.id === "sRun") { document.querySelectorAll("[data-s]").forEach(i => SIM[i.dataset.s] = i.value); try { SR = await api("/api/lonsamhet/simulera", { method: "POST", body: SIM }); $("#sOut").innerHTML = simOut(); } catch (er) { toast(er.message); } }
+    const bk = e.target.closest("[data-bk]");
+    if (bk) { e.preventDefault(); const [g, p] = bk.dataset.bk.split("|"); BKD = await api(`/api/lonsamhet/bokforing/detalj?grupp=${g}&period=${p}`); render(); document.getElementById("bkDet").scrollIntoView({ behavior: "smooth" }); return; }
+    if (e.target.id === "bkFetch") { e.target.disabled = true; e.target.textContent = "Hämtar…"; try { const r = await api("/api/lonsamhet/bokforing/hamta", { method: "POST" }); toast(`Hämtat ${r.years.length} räkenskapsår`); } catch (er) { toast(er.message); } BK = null; render(); return; }
+    if (e.target.id === "bkMap" || e.target.id === "bkMapDef") {
+      const map = e.target.id === "bkMapDef" ? "default" : BK.map.map(g => ({ key: g.key, ranges: (document.querySelector(`[data-map="${g.key}"]`).value.match(/\d{4}\s*-\s*\d{4}/g) || []).map(x => x.split("-").map(n => +n.trim())) }));
+      try { await api("/api/lonsamhet/bokforing/konton", { method: "PUT", body: { map } }); toast("Sparat"); } catch (er) { toast(er.message); } BK = null; render(); return; }
     if (e.target.dataset.qq) { $("#aq").value = e.target.dataset.qq; ask(e.target.dataset.qq); }
     if (e.target.id === "aGo") ask($("#aq").value);
   });
   document.addEventListener("change", async e => {
     const f = e.target.dataset.f, card = e.target.closest("[data-id]"); if (!f || !card) return;
     try { await api("/api/lonsamhet/lista/" + card.dataset.id, { method: "PUT", body: { [f]: e.target.value } }); toast("Sparat"); L = await api("/api/lonsamhet/lista"); } catch (er) { toast(er.message); }
+  });
+  document.addEventListener("change", async e => {
+    if (e.target.id !== "bkFile" || !e.target.files[0]) return;
+    const buf = new Uint8Array(await e.target.files[0].arrayBuffer());
+    // skicka bara raderna modellen behöver (SIE 4 innehåller alla verifikationer)
+    const keep = ["#FLAGGA", "#FORMAT", "#SIETYP", "#PROGRAM", "#RAR", "#KONTO", "#PSALDO", "#RES", "#IB", "#UB"], out = []; let st = 0;
+    for (let i = 0; i <= buf.length; i++) { if (i === buf.length || buf[i] === 10) { const line = buf.subarray(st, i); let h = ""; for (let j = 0; j < Math.min(9, line.length); j++) h += String.fromCharCode(line[j]); if (keep.some(k => h.startsWith(k + " ") || h.startsWith(k + "\t") || h.startsWith(k + "\r"))) { out.push(...line, 10); } st = i + 1; } }
+    let bin = ""; const u = new Uint8Array(out); for (let i = 0; i < u.length; i += 8192) bin += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
+    try { const r = await api("/api/lonsamhet/bokforing/sie", { method: "POST", body: { b64: btoa(bin) } }); toast(`Inläst ${r.from} – ${r.to}: ${r.check}`); } catch (er) { toast(er.message); }
+    BK = null; render();
   });
   document.addEventListener("input", e => { if (e.target.id === "q") { Q = e.target.value; const p = e.target.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p, p); } });
   document.addEventListener("keydown", e => { if (e.target.id === "aq" && e.key === "Enter") ask(e.target.value); });

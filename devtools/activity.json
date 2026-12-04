@@ -217,6 +217,13 @@
    "module": "Plattform",
    "text": "Statusrad 1–5 på alla sidor – Fortnox grön/röd syns alltid",
    "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T08:45",
+   "kind": "new",
+   "module": "Lönsamhet",
+   "text": "Redovisad bruttovinst ur bokföringen: SIE typ 2 från Fortnox eller uppladdad fil, kontroll mot årets saldo, modellen steg för steg, klick ner till konto, avstämning och lagersignal",
+   "tests": "14 nya kontroller"
   }
  ]
 }
