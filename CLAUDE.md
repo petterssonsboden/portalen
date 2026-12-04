@@ -55,3 +55,14 @@ Svara användaren (Mattias, VD) på svenska, kort. Han vill fungerande, testade 
 
 ## Ringlistan (fast regel, Mattias 2026-12-04)
 - Samma kund kan ha flera rader samma dag i ringlistan: det är **olika ärenden** (t.ex. delidisken, packad chark, lägga in en order). Slå aldrig ihop dem. Visa i stället vad som skiljer dem (etikett, annars anteckning/Excel-rad).
+
+## Nattpass (schemalagda, beslut d-unattended = upp till 3 pass/natt, d-dev-connection = A)
+Varje pass startar i en ny molnsession utan minne. Gör så här:
+1. **Utvecklingsmappen** `C:\Petterssons-dev\lagerapp` är arbetskopian. Lista den rekursivt (device_list_dir) och hämta in alla filer (device_stage_files, högst 50 per anrop) UTOM `lager*.db*`, `backup\`, `logs\`, `kod-backup\`, `fortnox_filer\`, `__pycache__\`. Kopiera till `/home/claude/lagerapp`, `git init` och committa en baslinje.
+2. **Produktionsmappen** `C:\Users\mattias\OneDrive - Pettersons Chark i Boden AB\Skrivbordet\Lagersaldo\lagerapp` är skrivskyddad för passet. Läs bara `claude-inbox.md`, `logs\app.log` och `..\Aktuell_Ringlista.xlsx` (testfil). Skriv ALDRIG programkod dit. Enda undantaget: statusfilerna `devtools\activity.json`, `devtools\heartbeat.json`, `devtools\session.json`, `devtools\handled.json` får uppdateras (alltid med expectedMtimeMs) så att Mattias ser "Sedan sist" i Min arbetsyta.
+3. Sätt heartbeat till working med uppgiften. Läs inkorgen: fel med hög prioritet först, sedan besluten, sedan `devtools/session.json` → next. Ta EN avgränsad uppgift per pass.
+4. Bygg, och kör sedan `RINGX=/mnt/user-data/uploads/Lagersaldo/Aktuell_Ringlista.xlsx python devtools/run_tests.py`. Allt ska vara grönt; annars rätta eller backa ändringen. Titta på skärmbilder av ändrade sidor.
+5. Uppdatera activity.json, session.json, CHANGELOG.md, handled.json, features.json (testblock), build_status, och lägg till ändrade filer i `PENDING_DEPLOY.md` (vad, varför, testat). Heartbeat → paused.
+6. Skriv tillbaka ändrade filer till utvecklingsmappen (stage först för mtime, expectedMtimeMs vid skrivning). Uppdatera statusfilerna i produktionsmappen enligt punkt 2.
+7. Produktionen uppdateras bara när Mattias säger till i chatten. Allt i listan "aldrig utan godkännande" gäller: inga Fortnox-skrivningar, inga mejl, inga destruktiva databasändringar, ingen extern publicering, inga nya schemalagda pass.
+8. Vid användningsgräns: spara det som är klart och testat, skriv vad som återstår i session.json.

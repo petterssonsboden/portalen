@@ -1,5 +1,5 @@
 """Test av budgetverktyget (budget.py + static/budget.html + kpi.budget) mot en isolerad kopia med syntetiska data.
-Kör: python devtools/tests/test_budget.py   (kräver playwright; /home/claude/tools/apitest.py sätter admin-lösenordet)
+Kör: python devtools/tests/test_budget.py   (kräver playwright; devtools/tests/apitest.py sätter admin-lösenordet)
 Skapar ALDRIG något i Fortnox – all data är påhittad och ligger i /tmp/fork-budget. Originalets databas rörs inte."""
 import json, os, random, re, shutil, sqlite3, subprocess, sys, time
 from datetime import date, timedelta
@@ -113,7 +113,7 @@ def main():
             m = re.search(r"Lösenord:\s+(\S+)", open(LOG, encoding="utf-8").read())
             if m:
                 break
-        at = open("/home/claude/tools/apitest.py", encoding="utf-8").read().replace("127.0.0.1:8099", f"127.0.0.1:{PORT}")
+        at = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "apitest.py"), encoding="utf-8").read().replace("127.0.0.1:8099", f"127.0.0.1:{PORT}")
         open("/tmp/fork-budget-apitest.py", "w", encoding="utf-8").write(at)
         r = subprocess.run([sys.executable, "/tmp/fork-budget-apitest.py", m.group(1)], capture_output=True, text=True)
         print("apitest:", (r.stdout.strip().splitlines() or ["?"])[-1])

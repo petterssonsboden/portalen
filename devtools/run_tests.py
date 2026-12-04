@@ -198,6 +198,8 @@ def t_live(tmp):
     p = start(d, 8099)
     try:
         t_suite("Min arbetsyta (test_workspace.py)", "test_workspace.py")
+        if not os.path.exists("/tmp/ringx_test.xlsx") and os.environ.get("RINGX"):
+            shutil.copy(os.environ["RINGX"], "/tmp/ringx_test.xlsx")
         if os.path.exists("/tmp/ringx_test.xlsx"):
             t_suite("Ringlista (test_ringlista.py)", "test_ringlista.py")
         else:
