@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04 08:38",
+ "updated": "2026-12-04 08:51",
  "implemented_pct": 45,
  "tested_pct": 38,
  "production_ready_pct": 0,
@@ -1725,7 +1725,7 @@
    ]
   }
  ],
- "git_last_commit": "83183f7 2026-12-04 08:33:02 +0100 Lönsamhet steg 2: redovisad bruttovinst ur bokföringen (SIE 2), modell steg för steg, avstämning och lagersignal",
+ "git_last_commit": "6d33c61 2026-12-04 08:39:41 +0100 Larmlampan visar larmen; tom ringlista förklarar varför",
  "versions": [
   {
    "id": "V1",

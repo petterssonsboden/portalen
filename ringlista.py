@@ -398,6 +398,8 @@ def import_preview(h, u):
             else:
                 p["match"] = {"status": "internal" if p.get("internal") else "none", "customer_number": None, "candidates": []}
         prev = c.execute("SELECT COUNT(*) FROM rl_profiles WHERE active=1 AND source_batch IS NOT NULL").fetchone()[0]
+        have = {(r[0], r[1]) for r in c.execute("SELECT customer_name, sort FROM rl_profiles WHERE active=1 AND source_batch IS NOT NULL")}
+        already = sum(1 for p in rows if not p.get("skip") and p.get("name") and (p["name"], p["row"]) in have)
         bid = c.execute("INSERT INTO rl_import(created_at, username, filename, rows, terminals) VALUES(?,?,?,?,?)",
                         (srv.now(), u["username"], srv.txt(d, "filename", 200), json.dumps(rows, ensure_ascii=False), json.dumps(legend, ensure_ascii=False))).lastrowid
         c.commit()
@@ -406,7 +408,7 @@ def import_preview(h, u):
                  "summary": {"rows": len(rows), "import": sum(1 for p in rows if not p.get("skip")), "skip": sum(1 for p in rows if p.get("skip")),
                              "auto": st["auto"] + st["mapped"], "uncertain": st["uncertain"], "none": st["none"], "internal": st["internal"],
                              "review": sum(1 for p in rows if p.get("review")), "leads": sum(len(p.get("leads", [])) for p in rows)},
-                 "previous_profiles": prev, "fortnox_customers": len(custs)})
+                 "previous_profiles": prev, "already": already, "fortnox_customers": len(custs)})
 
 
 def import_commit(h, u, bid):
@@ -429,6 +431,11 @@ def import_commit(h, u, bid):
             if dist not in fids:  # leveransform skapas utan tider – Mattias fyller i stopptider och ledtider (gissas inte)
                 fids[dist] = c.execute("INSERT INTO dl_forms(name, notes, created_at, updated_at) VALUES(?,?,?,?)",
                                        (dist, "Skapad från Excel-ringlistan – fyll i utleveransdagar, ledtid och stopptider.", srv.now(), srv.now())).lastrowid
+        if not d.get("replace_previous") and not d.get("add_anyway"):
+            have = {(r[0], r[1]) for r in c.execute("SELECT customer_name, sort FROM rl_profiles WHERE active=1 AND source_batch IS NOT NULL")}
+            dup = sum(1 for p in rows if not p.get("skip") and p.get("name") and (p["name"], p["row"]) in have)
+            if dup:
+                raise srv.ApiError(409, f"{dup} av raderna finns redan i ringlistan från en tidigare import. Välj 'Ersätt tidigare import' – annars blir varje kund dubbel.")
         if d.get("replace_previous"):  # tidigare importerade profiler avaktiveras (raderas inte)
             c.execute("UPDATE rl_profiles SET active=0, updated_at=? WHERE active=1 AND source_batch IS NOT NULL", (srv.now(),))
         sellers = {}
@@ -469,6 +476,45 @@ def import_commit(h, u, bid):
         c.execute("UPDATE rl_import SET status='committed', committed_at=? WHERE id=?", (srv.now(), bid))
         c.commit()
     h.send_json({"ok": True, "profiles": n, "tasks": tasks})
+
+
+def import_list(h, u):
+    _admin(u)
+    with srv.db_lock:
+        c = srv.db()
+        out = []
+        for b in c.execute("SELECT id, created_at, username, filename, status, committed_at FROM rl_import WHERE status IN ('committed','undone') ORDER BY id DESC"):
+            n = c.execute("SELECT COUNT(*) FROM rl_profiles WHERE source_batch=? AND active=1", (b["id"],)).fetchone()[0]
+            used = c.execute("SELECT COUNT(DISTINCT p.id) FROM rl_profiles p WHERE p.source_batch=? AND (EXISTS(SELECT 1 FROM rl_contacts x WHERE x.profile_id=p.id) "
+                             "OR EXISTS(SELECT 1 FROM rl_state s WHERE s.profile_id=p.id AND (s.status!='open' OR s.attempts>0 OR s.outcome IS NOT NULL)))", (b["id"],)).fetchone()[0]
+            out.append({**dict(b), "active": n, "used": used})
+    h.send_json({"imports": out})
+
+
+def import_undo(h, u, bid):
+    """Ångrar en import: profilerna avaktiveras (raderas inte) och importens öppna uppföljningar stängs.
+    Profiler som redan har kontakter eller registreringar lämnas kvar och räknas upp."""
+    _admin(u)
+    with srv.db_lock:
+        c = srv.db()
+        b = c.execute("SELECT * FROM rl_import WHERE id=?", (bid,)).fetchone()
+        if not b or b["status"] != "committed":
+            raise srv.ApiError(400, "Importen kan inte ångras (finns inte eller är redan ångrad)")
+        ids = [r[0] for r in c.execute("SELECT id FROM rl_profiles WHERE source_batch=? AND active=1", (bid,))]
+        kept, off = [], 0
+        for pid in ids:
+            used = c.execute("SELECT 1 FROM rl_contacts WHERE profile_id=? LIMIT 1", (pid,)).fetchone() or c.execute(
+                "SELECT 1 FROM rl_state WHERE profile_id=? AND (status!='open' OR attempts>0 OR outcome IS NOT NULL) LIMIT 1", (pid,)).fetchone()
+            if used:
+                kept.append(pid)
+                continue
+            c.execute("UPDATE rl_profiles SET active=0, updated_at=? WHERE id=?", (srv.now(), pid))
+            c.execute("INSERT INTO rl_audit(profile_id, at, username, field, old, new) VALUES(?,?,?,?,?,?)", (pid, srv.now(), u["username"], "active", "1", f"0 (import {bid} ångrad)"))
+            off += 1
+        tasks = c.execute("UPDATE rl_tasks SET status='cancelled' WHERE source='import' AND status='open' AND profile_id IN (SELECT id FROM rl_profiles WHERE source_batch=? AND active=0)", (bid,)).rowcount
+        c.execute("UPDATE rl_import SET status=? WHERE id=?", ("undone" if not kept else "committed", bid))
+        c.commit()
+    h.send_json({"ok": True, "deactivated": off, "kept": len(kept), "tasks_closed": tasks})
 
 
 # ================================================================== profiler
@@ -1319,6 +1365,8 @@ def summary(c):
 ROUTES = [
     ("POST", r"/api/ringlista/import", import_preview, ("calls_admin", "manage_users")),
     ("POST", r"/api/ringlista/import/(\d+)/genomfor", import_commit, ("calls_admin", "manage_users")),
+    ("GET", r"/api/ringlista/importer", import_list, ("calls_admin", "manage_users")),
+    ("POST", r"/api/ringlista/import/(\d+)/angra", import_undo, ("calls_admin", "manage_users")),
     ("GET", r"/api/ringlista/profiler", list_profiles, ("calls", "calls_admin", "sale")),
     ("POST", r"/api/ringlista/profiler", create_profile, ("calls_admin", "manage_users")),
     ("POST", r"/api/ringlista/profiler/massandring", bulk, ("calls_admin", "manage_users")),

@@ -11,9 +11,9 @@
    "note": "Klicka på lamporna: under 'Larmen' listas nu varje viktig notis med länk. Alla notiser finns också under klockan 🔔."
   },
   "2": {
-   "at": "2026-12-04T08:50",
+   "at": "2026-12-04T09:05",
    "stage": "fixed",
-   "note": "Ringlistan i din installation har inga kundprofiler än – Excel-ringlistan är inte importerad. Sidan säger nu det och visar vägen (Import). Har du importerat och den ändå är tom: säg till."
+   "note": "Varje kund fanns två gånger eftersom Excel-filen importerades två gånger (08:44 och 08:47). Ringlista → Import → 'Genomförda importer' → Ångra import 2. Ny spärr stoppar dubbelimport."
   }
  },
  "requests": {}

@@ -1,6 +1,6 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 08:38 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 08:51 (genererad av devtools/build_status.py)
 
 - **Implementerat:** 45 % (viktat efter arbetsinsats)
 - **Färdigtestat:** 38 %

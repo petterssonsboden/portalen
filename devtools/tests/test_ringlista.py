@@ -14,6 +14,11 @@ with sync_playwright() as p:
     rows=r["rows"]; print([(x["name"],x["match"]["status"],x["match"]["candidates"][:1] and x["match"]["candidates"][0]["name"]) for x in rows[:6]])
     s,c=api("POST",f"/api/ringlista/import/{r['batch']}/genomfor",{"rows":{}}); print("commit",s,c)
     s,c2=api("POST",f"/api/ringlista/import/{r['batch']}/genomfor",{"rows":{}}); print("commit igen",s,c2)
+    s,r2=api("POST","/api/ringlista/import",{"xlsx_b64":x64,"filename":"Aktuell Ringlista.xlsx"}); print("ny förhandsgranskning, redan importerade:", r2.get("already"))
+    s,c3=api("POST",f"/api/ringlista/import/{r2['batch']}/genomfor",{"rows":{}}); print("dubbelimport stoppas:", s); assert s==409 and r2.get("already")>200
+    s,c4=api("POST",f"/api/ringlista/import/{r2['batch']}/genomfor",{"rows":{},"add_anyway":True}); s,lst=api("GET","/api/ringlista/importer"); assert len([b for b in lst["imports"] if b["active"]])==2
+    s,u2=api("POST",f"/api/ringlista/import/{r2['batch']}/angra"); print("ångra:", u2); assert u2["deactivated"]>200
+    s,lst=api("GET","/api/ringlista/importer"); assert len([b for b in lst["imports"] if b["active"]])==1
     s,F=api("GET","/api/leverans"); print("forms",[(f["name"],f["customers"],f["missing"]) for f in F["forms"]][:5])
     m1=next(f for f in F["forms"] if f["name"]=="Mejeri 1")
     print("form upd", api("PUT",f"/api/leverans/former/{m1['id']}",{"name":"Mejeri 1","out_days":[1,2,3,4,5],"customer_days":[1,2,3,4,5],"lead_days":1})[0])

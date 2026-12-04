@@ -238,6 +238,13 @@
    "module": "Ringlista",
    "text": "Tom ringlista förklarar varför (ingen import, inga egna kunder idag, ingen ringdag) och visar vägen",
    "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T09:05",
+   "kind": "fixed",
+   "module": "Ringlista",
+   "text": "Ångra import per importtillfälle + spärr mot att samma Excel importeras två gånger",
+   "tests": "testat på kopia av er databas"
   }
  ]
 }

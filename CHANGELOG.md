@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 10)
+- **Ringlista:**
+  - "Genomförda importer" med **Ångra import**: profilerna avaktiveras och raderas inte, och importens öppna uppföljningar stängs.
+  - En spärr (409) stoppar import av rader som redan finns, och "Ersätt tidigare import" är nu ikryssat från början.
+  - En tom ringlista förklarar varför den är tom.
+- **Statusraden:** larmen listas under lampa 5.
+
 ## 2026-12-04 (V1, del 9)
 - **Lönsamhet → Bokföring:** redovisad bruttovinst per månad och år ur Fortnox bokföring. Appen läser periodsaldon (SIE typ 2) och skriver aldrig något. Fliken innehåller:
   - en kontroll mot årets saldo;

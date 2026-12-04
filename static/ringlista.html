@@ -361,15 +361,27 @@ const affHtml = a => `<div class="box warn" style="margin-top:8px"><b>${a.length
 let IM = null;
 function showImport() {
   $("#v-import").innerHTML = `<div class="ps-card"><b>Importera Excel-ringlistan</b><div class="ps-sub">Alla kolumner läses, även kolumner utan rubrik, färgmarkeringar och överstrykningar. Originalraden sparas på varje profil. Samma kund kan förekomma flera gånger (avdelningar, dagar) – raderna slås inte ihop.</div>
-    <div class="fl" style="margin-top:8px"><input type="file" accept=".xlsx" id="imf" class="ps-in"><button type="button" class="ps-btn primary" id="imgo">Läs in och förhandsgranska</button></div></div><div id="imres"></div>`;
+    <div class="fl" style="margin-top:8px"><input type="file" accept=".xlsx" id="imf" class="ps-in"><button type="button" class="ps-btn primary" id="imgo">Läs in och förhandsgranska</button></div></div><div id="imres"></div><div id="imhist"></div>`;
   if (IM) renderImport();
+  loadImports();
+}
+async function loadImports() {
+  let r; try { r = await api("/api/ringlista/importer"); } catch (e) { return; }
+  if (!r.imports.length) { $("#imhist").innerHTML = ""; return; }
+  const act = r.imports.filter(b => b.status === "committed" && b.active);
+  $("#imhist").innerHTML = `<div class="ps-card" style="margin-top:12px"><b>Genomförda importer</b>${act.length > 1 ? `<div class="box warn" style="margin-top:6px">${act.length} importer är aktiva samtidigt – kunderna finns troligen flera gånger. Ångra den senaste.</div>` : ""}
+    <table class="t" style="margin-top:6px"><tr><th>#</th><th>När</th><th>Av</th><th>Fil</th><th>Aktiva profiler</th><th>Med registreringar</th><th></th></tr>
+    ${r.imports.map(b => `<tr><td>${b.id}</td><td>${esc((b.committed_at || "").slice(0, 16))}</td><td>${esc(b.username)}</td><td>${esc(b.filename || "")}</td><td>${b.active}</td><td>${b.used}</td>
+      <td>${b.status === "committed" && b.active ? `<button type="button" class="ps-btn sm" data-imundo="${b.id}">Ångra importen</button>` : `<span class="ps-pill grey">${b.status === "undone" ? "ångrad" : "–"}</span>`}</td></tr>`).join("")}</table>
+    <div class="ps-sub">Ångra avaktiverar profilerna (de raderas inte) och stänger importens öppna uppföljningar. Profiler som redan har kontakter lämnas kvar.</div></div>`;
 }
 function renderImport() {
   const s = IM.summary;
   $("#imres").innerHTML = `<div class="stat" style="margin:12px 0">${[["Rader", s.rows], ["Importeras", s.import], ["Hoppas över", s.skip], ["Säker matchning", s.auto], ["Osäker – välj", s.uncertain], ["Ingen träff", s.none], ["Interna rader", s.internal], ["Att kontrollera", s.review], ["Säljmöjligheter → uppgifter", s.leads]].map(([n, v]) => `<div class="ps-card"><div class="ps-lbl">${n}</div><div class="ps-big" style="font-size:24px">${v}</div></div>`).join("")}</div>
+    ${IM.already ? `<div class="box warn"><b>${IM.already} av raderna finns redan i ringlistan</b> från en tidigare import. Låt "Ersätt tidigare importerade profiler" vara ikryssat – annars blir varje kund dubbel.</div>` : ""}
     ${IM.fortnox_customers ? "" : `<div class="box warn">Inga Fortnox-kunder finns i databasen än – hämta kunder från Fortnox först, annars kan raderna inte matchas.</div>`}
     <div class="ps-sub">Terminaler i teckenförklaringen: ${Object.entries(IM.terminals).map(([k, v]) => `${esc(k)} = ${esc(v)}`).join(" · ")}. Leveransformer som skapas (utan tider): ${IM.distributions.map(esc).join(", ")}.</div>
-    <div class="fl" style="margin-top:8px"><label class="ps-sub"><input type="checkbox" id="imonly"> Visa bara rader som behöver åtgärd</label><span class="ps-grow"></span>${IM.previous_profiles ? `<label class="ps-sub"><input type="checkbox" id="imrep"> Ersätt ${IM.previous_profiles} tidigare importerade profiler (avaktiveras, raderas inte)</label>` : ""}<button type="button" class="ps-btn primary" id="imcommit">Genomför importen</button></div>
+    <div class="fl" style="margin-top:8px"><label class="ps-sub"><input type="checkbox" id="imonly"> Visa bara rader som behöver åtgärd</label><span class="ps-grow"></span>${IM.previous_profiles ? `<label class="ps-sub"><input type="checkbox" id="imrep" checked> Ersätt ${IM.previous_profiles} tidigare importerade profiler (avaktiveras, raderas inte)</label>` : ""}<button type="button" class="ps-btn primary" id="imcommit">Genomför importen</button></div>
     <div style="overflow:auto;max-height:65vh"><table class="t"><tr><th>Rad</th><th>Importera</th><th>Kund i Excel</th><th>Fortnox-kund</th><th>Ringdag / tid</th><th>Leverans</th><th>Kontakt</th><th>Att kontrollera</th></tr>
     ${IM.rows.map((r, i) => { const m = r.match || {}, d = IM.dec[i] || {}; const cn = "customer_number" in d ? d.customer_number : m.customer_number; const need = !r.skip && !r.internal && !cn || (r.review || []).length;
       return `<tr data-im="${i}" class="${need ? "need" : ""}"><td>${r.row}${r.color ? `<div class="pill2">${esc(r.color)}</div>` : ""}</td><td><input type="checkbox" data-imk ${(d.skip ?? r.skip) ? "" : "checked"}></td>
@@ -466,6 +478,8 @@ document.addEventListener("click", async e => {
     if (t.closest("[data-imsearch]")) { e.preventDefault(); const i = +t.closest("[data-im]").dataset.im, q = prompt("Sök Fortnox-kund", IM.rows[i].name); if (!q) return;
       const r = await api("/api/ringlista/kundsok?q=" + encodeURIComponent(q)); if (!r.customers.length) return toast("Ingen träff");
       IM.rows[i].match.candidates = r.customers.map(c => ({ ...c, score: 1 })).concat(IM.rows[i].match.candidates || []).slice(0, 10); return renderImport(); }
+    if (t.dataset.imundo) { const b = t.dataset.imundo; if (!confirm(`Ångra import ${b}? Profilerna avaktiveras (raderas inte).`)) return;
+      const r = await api(`/api/ringlista/import/${b}/angra`, { method: "POST" }); toast(`${r.deactivated} profiler avaktiverade${r.kept ? `, ${r.kept} med registreringar lämnades kvar` : ""}`); return loadImports(); }
     if (t.id === "imcommit") { const n = IM.rows.filter((r, i) => !(IM.dec[i] || {}).skip && !r.skip).length; if (!confirm(`Importera ${n} kundprofiler till ringlistan?`)) return;
       const r = await api(`/api/ringlista/import/${IM.batch}/genomfor`, { method: "POST", body: { rows: IM.dec, replace_previous: $("#imrep") && $("#imrep").checked } });
       toast(`${r.profiles} profiler importerade, ${r.tasks} uppföljningar till säljare`); IM = null; return show("kunder"); }
