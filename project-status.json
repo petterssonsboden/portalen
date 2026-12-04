@@ -1,17 +1,17 @@
 {
- "updated": "2026-12-04 01:12",
- "implemented_pct": 38,
- "tested_pct": 33,
+ "updated": "2026-12-04 01:27",
+ "implemented_pct": 42,
+ "tested_pct": 37,
  "production_ready_pct": 0,
- "remaining_days": 132,
+ "remaining_days": 131,
  "counts": {
   "not_started": 40,
-  "in_progress": 2,
+  "in_progress": 3,
   "implemented": 4,
-  "testing": 4,
-  "tested": 42,
+  "testing": 3,
+  "tested": 49,
   "blocked": 3,
-  "needs_approval": 4
+  "needs_approval": 3
  },
  "status_names": {
   "not_started": "Ej påbörjad",
@@ -72,7 +72,7 @@
    "id": "fortnox",
    "name": "Fortnoxintegration",
    "weight": 16,
-   "implemented_pct": 56,
+   "implemented_pct": 73,
    "tested_pct": 50,
    "tasks": [
     {
@@ -133,10 +133,10 @@
      "id": "fx-invoices",
      "title": "Kundfakturor + krediteringar (fakturerad nettoförsäljning)",
      "weight": 3,
-     "status": "needs_approval",
-     "note": "Kräver behörigheten Faktura i Fortnox",
-     "test": "",
-     "version": "V2"
+     "status": "testing",
+     "note": "Synk + analys byggd; behörigheten Faktura tillagd av Mattias – verifieras vid hans nästa hämtning",
+     "test": "unit-test fake API",
+     "version": "V1"
     },
     {
      "id": "fx-write",
@@ -224,9 +224,9 @@
   {
    "id": "assign",
    "name": "Säljarfördelning",
-   "weight": 10,
-   "implemented_pct": 80,
-   "tested_pct": 80,
+   "weight": 11,
+   "implemented_pct": 82,
+   "tested_pct": 82,
    "tasks": [
     {
      "id": "as-sellers",
@@ -257,11 +257,20 @@
     },
     {
      "id": "as-import",
-     "title": "CSV-import med matchning (kundnr/orgnr/namn) + manuell bekräftelse, export",
+     "title": "Import Excel/CSV med matchning (kundnr/orgnr/namn) + manuell bekräftelse, export Excel",
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": "crmtest: exakt/osäker/ingen träff",
+     "test": "Excel export→import rundtur 2026-12-04",
+     "version": "V1"
+    },
+    {
+     "id": "as-free",
+     "title": "Fritt val av ansvarig säljare per kund + skapa säljare direkt i listan",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "UI-test: välj Anna, + Ny säljare Lisa",
      "version": "V1"
     },
     {
@@ -845,17 +854,44 @@
   {
    "id": "budget",
    "name": "Budget och prognoser",
-   "weight": 8,
-   "implemented_pct": 59,
-   "tested_pct": 25,
+   "weight": 15,
+   "implemented_pct": 80,
+   "tested_pct": 80,
    "tasks": [
     {
      "id": "bu-model",
      "title": "Budget per månad/säljare, fördelning på arbetsdagar och helgdagar",
      "weight": 2,
-     "status": "testing",
+     "status": "tested",
      "note": "",
-     "test": "kpi-test: veckomål från månadsbudget",
+     "test": "test_budget: månader summerar exakt, säsongsfördelning",
+     "version": "V1"
+    },
+    {
+     "id": "bu-auto",
+     "title": "Automatiskt budgetförslag: Försiktig/Realistisk/Offensiv + målscenario 50 Mkr 2028, engångsfakturor exkluderas",
+     "weight": 3,
+     "status": "tested",
+     "note": "",
+     "test": "test_budget 43/43",
+     "version": "V1"
+    },
+    {
+     "id": "bu-versions",
+     "title": "Budgetversioner utkast→godkänd→aktiv (endast med ditt godkännande), logg, Excel-export",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "test_budget: utkast kan ej aktiveras, bekräftelse krävs",
+     "version": "V1"
+    },
+    {
+     "id": "bu-split",
+     "title": "Fördelning per säljare, produktgrupp och län (summerar till total)",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "test_budget",
      "version": "V1"
     },
     {
@@ -869,11 +905,11 @@
     },
     {
      "id": "bu-forecast",
-     "title": "Prognos med tre scenarier",
+     "title": "Rullande prognos 12 mån mot beslutad budget",
      "weight": 1,
-     "status": "testing",
+     "status": "tested",
      "note": "",
-     "test": "",
+     "test": "test_budget",
      "version": "V1"
     },
     {
@@ -1070,15 +1106,33 @@
   {
    "id": "docs",
    "name": "Dokumentation",
-   "weight": 2,
-   "implemented_pct": 100,
-   "tested_pct": 100,
+   "weight": 7,
+   "implemented_pct": 72,
+   "tested_pct": 57,
    "tasks": [
     {
      "id": "do-readme",
      "title": "README per funktion",
      "weight": 1,
      "status": "tested",
+     "note": "",
+     "test": "",
+     "version": "V1"
+    },
+    {
+     "id": "do-devcenter",
+     "title": "Utvecklingscenter /admin/development (register, testlänkar, skärmar, roller, återkoppling)",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "UI-test: filter, länkkontroll, förhandsgranskning, återkoppling + export, utloggad nekas",
+     "version": "V1"
+    },
+    {
+     "id": "ds-designsystem",
+     "title": "Gemensamt designsystem ps-ui.css (från skärmdesignen) – successiv omdesign av appen",
+     "weight": 3,
+     "status": "in_progress",
      "note": "",
      "test": "",
      "version": "V1"
@@ -1158,25 +1212,25 @@
    ]
   }
  ],
- "git_last_commit": "7d76e5b 2026-12-04 01:12:09 +0100 V1: arbetslista, skärm-/budgetadmin, ledningsdashboard, CLAUDE.md, versionsplan",
+ "git_last_commit": "c3fa041 2026-12-04 01:12:10 +0100 Projektstatus",
  "versions": [
   {
    "id": "V1",
    "name": "Version 1 – grund, statistik, skärmar, ledning, arbetslistor",
-   "tasks": 54,
-   "weight": 88,
-   "implemented_pct": 91,
+   "tasks": 61,
+   "weight": 104,
+   "implemented_pct": 90,
    "tested_pct": 81,
-   "remaining_human_days": 8
+   "remaining_human_days": 10
   },
   {
    "id": "V2",
    "name": "Version 2 – CRM, orderbevakning, risk, AI-coach, orderregistrering",
-   "tasks": 20,
-   "weight": 57,
+   "tasks": 19,
+   "weight": 54,
    "implemented_pct": 4,
    "tested_pct": 0,
-   "remaining_human_days": 55
+   "remaining_human_days": 52
   },
   {
    "id": "V3",
@@ -1197,12 +1251,12 @@
    "remaining_human_days": 26
   }
  ],
- "current": "Ingen aktiv utveckling – session pausad 2026-12-04 ~01:30. Nästa: V1-avslut (driftförberedelser: konfig, backup, autostart) och testsvit i repo.",
+ "current": "Budgetmotor + löpande prognos byggs av parallell agent; huvudagent: integration och test.",
  "last_done": [
-  "Arbetslista 'Det här bör du göra idag' (Sälj → Idag)",
-  "Skärmar & mål: kiosk-PC, profiler, budget",
-  "Ledningsdashboard /admin/ledning med merförsäljningskalkylator (parallell agent)",
-  "CLAUDE.md för snabbare sessioner"
+  "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
+  "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
+  "Fritt val av säljare per kund + Excel import/export",
+  "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
   "V1: driftförberedelser – config per miljö (dev får aldrig skriva till Fortnox), nattlig backup + återställning, autostart (Windows-tjänst), loggfil",
@@ -1212,15 +1266,14 @@
   "V2: faktura-synk (kräver behörigheten Faktura)"
  ],
  "issues": [
-  "B2B-källkod saknas – kanal/registrerare för B2B-ordrar kan inte identifieras",
-  "Fakturerad försäljning saknas tills Fortnox-behörigheten Faktura finns – all statistik är orderbaserad",
-  "Prislistor kräver behörigheten Pris",
-  "Inget testat mot riktig Fortnox/AI-nyckel i denna session"
+  "B2B-källkod finns inte – B2B används som referens; funktioner byggs i nya systemet (beslut 2026-12-04)",
+  "Fakturor och prislistor är inte verifierade mot er Fortnox än – kör Testa behörigheterna + Hämta nu",
+  "Avstämning mot Fortnox: jämför /api/forsaljning (månadsvis) med Fortnox försäljningsrapport"
  ],
  "approvals": [
-  "Fortnox-behörigheter: Faktura, Pris (och senare Order-skrivning)",
-  "Testkonto/sandlåda i Fortnox för orderöverföring",
+  "Aktivera budget (budgeten aktiveras aldrig automatiskt)",
   "Visa individuella säljarresultat på gemensam skärm? (standard: nej)",
+  "Orderskrivning till Fortnox + testkonto (V2)",
   "Serverflytt/HTTPS/extern publicering – görs inte utan ditt OK"
  ],
  "tests_failed": [],
@@ -1266,10 +1319,9 @@
   "explanation": "Kodskrivning med Claude går ca 20–50 ggr snabbare än vikterna anger (uppmätt: ~24 mänskliga dagar på ~25 min). Det som styr kalendertiden är i stället: test mot riktig Fortnox-data, dina beslut/behörigheter, B2B-källkoden och användartester med säljarna."
  },
  "dependencies": [
-  "Fortnox-behörighet Faktura (fakturerad försäljning, V2)",
-  "Fortnox-behörighet Pris (prislistor, V1 rabatter)",
-  "Fortnox Order-skrivning + testkonto (orderregistrering, V2)",
-  "B2B-källkod (kanal, kampanjer, portal, V3)",
+  "Fortnox Faktura (tillagd 2026-12-04) – behöver kopplas om i appen för att få den nya behörigheten",
+  "Fortnox Pris (finns enligt Mattias) – verifieras med behörighetstestet",
+  "Fortnox Order-skrivning + testkonto (V2)",
   "Driftbeslut: server/VM, HTTPS, VPN (V3)"
  ],
  "parallel": [

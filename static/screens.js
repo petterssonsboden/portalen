@@ -7,7 +7,7 @@
   window.openScreens = async function () {
     const tasks = [];
     if (can("display_admin")) tasks.push(loadScreens()); else $("#scScreens").innerHTML = "";
-    if (can("budget_admin")) tasks.push(loadBudget()); else $("#scBudget").innerHTML = "";
+    if (can("budget_admin") || can("mgmt_view")) tasks.push(loadBudget()); else $("#scBudget").innerHTML = "";
     await Promise.all(tasks);
   };
 
@@ -83,41 +83,21 @@
       <div class="small">Öppna <code>${esc(location.origin)}/display</code> på kiosk-PC:n, skriv in koden och tryck <i>Koppla skärmen</i>. Kioskläge i Windows: se README (Chrome --kiosk).</div></div>`;
   }
 
-  // ---------------- budget och mål
+  // ---------------- budget och mål (läsvy – redigering sker i /admin/budget)
   async function loadBudget() {
-    try { S.b = await api(`/api/kpi/budget?year=${S.year}&metric=${S.metric}`); } catch (e) { $("#scBudget").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
-    const b = S.b, cur = {}; b.budget.filter(x => x.scope === S.scope).forEach(x => cur[x.period] = x.amount);
-    const scopes = [["company", "Hela företaget"], ...b.sellers.map(s => ["seller:" + s, "Säljare: " + s])];
-    const sum = a => a.reduce((x, y) => x + (y || 0), 0);
-    const months = MON.map((m, i) => `${S.year}-${String(i + 1).padStart(2, "0")}`);
-    $("#scBudget").innerHTML = `<div class="incard"><h3>🎯 Budget och mål</h3><div class="lead">Månadsbudget för orderingång. Vecko- och dagsmål på skärmarna räknas fram ur månadsbudgeten fördelad på arbetsdagar (helgdagar räknas bort).</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-        <select id="buYear">${[S.year - 1, S.year, S.year + 1, S.year + 2].map(y => `<option ${y === S.year ? "selected" : ""}>${y}</option>`).join("")}</select>
-        <select id="buScope">${scopes.map(([k, n]) => `<option value="${esc(k)}" ${k === S.scope ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
-        <span class="grow"></span>
-        <input type="text" id="buTotal" placeholder="Årsbelopp, t.ex. 6 500 000" style="max-width:190px"><button type="button" class="btn sm" id="buSpread" title="Fördelar årsbeloppet efter ${esc(S.b.season_basis || "säsong")}">Fördela (${esc((S.b.season_basis || "säsong").split(" ")[0])})</button>
-        <button type="button" class="btn sm" id="buCopy" title="Förra årets utfall per månad + angiven procent">Förra året + <input type="number" id="buPct" value="10" style="width:52px;padding:2px 4px"> %</button></div>
-      <table class="crtbl"><thead><tr><th>Månad</th><th class="num">Arbetsdagar</th><th class="num">Utfall förra året</th><th class="num">Utfall i år</th><th class="num" style="width:180px">Budget</th><th class="num">Uppfyllt</th></tr></thead><tbody>
-      ${months.map((p, i) => `<tr><td>${MON[i]}</td><td class="num">${b.workdays[i]}</td><td class="num">${nf.format(b.last_year[i])}</td><td class="num">${nf.format(b.actual[i])}</td>
-        <td class="num"><input type="text" data-m="${p}" value="${cur[p] != null ? nf.format(cur[p]) : ""}" style="text-align:right"></td>
-        <td class="num">${cur[p] ? Math.round(b.actual[i] / cur[p] * 100) + " %" : "–"}</td></tr>`).join("")}
-      <tr><td><b>Totalt</b></td><td class="num">${sum(b.workdays)}</td><td class="num"><b>${nf.format(sum(b.last_year))}</b></td><td class="num"><b>${nf.format(sum(b.actual))}</b></td><td class="num"><b id="buSum">${nf.format(sum(Object.values(cur)))}</b></td><td></td></tr></tbody></table>
-      <div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn primary" id="buSave">Spara budget</button><span class="small muted" style="align-self:center">Utfall = orderingång (orderbaserat) exkl. moms. Tomt fält = ingen budget den månaden.</span></div></div>`;
+    let a;
+    try { a = await api(`/api/budget/aktiv?year=${S.year}`); } catch (e) { $("#scBudget").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    const months = MON.map((m, i) => `${S.year}-${String(i + 1).padStart(2, "0")}`), co = (a.lines && a.lines.company) || {};
+    const tot = months.reduce((x, p) => x + (co[p] || 0), 0);
+    $("#scBudget").innerHTML = `<div class="incard"><h3>🎯 Budget och mål</h3>
+      <div class="lead">Budgeten tas fram, godkänns och aktiveras i budgetverktyget. Skärmar och mål använder bara den <b>beslutade (aktiva)</b> budgeten – finns ingen jämförs mot förra året.</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><a class="btn primary" href="/admin/budget" target="_blank" rel="noopener">Öppna budget och prognos ↗</a>
+        <select id="buYear">${[S.year - 1, S.year, S.year + 1, S.year + 2].map(y => `<option ${y === S.year ? "selected" : ""}>${y}</option>`).join("")}</select></div>
+      ${a.version ? `<div class="small muted" style="margin-bottom:6px">Aktiv: <b>${esc(a.version.name)}</b> · aktiverad ${esc(a.version.activated_at || "")} · underlag ${a.version.basis === "invoiced" ? "fakturerad försäljning" : "orderingång"}</div>
+        <table class="crtbl"><thead><tr><th>Månad</th><th class="num">Budget</th></tr></thead><tbody>
+        ${months.map((p, i) => `<tr><td>${MON[i]}</td><td class="num">${nf.format(co[p] || 0)}</td></tr>`).join("")}
+        <tr><td><b>Totalt</b></td><td class="num"><b>${nf.format(tot)}</b></td></tr></tbody></table>`
+        : `<div class="empty">Ingen aktiv budget för ${S.year}. Skärmarna jämför mot förra året.</div>`}</div>`;
   }
-  const num = v => +String(v || "").replace(/\s/g, "").replace(",", ".") || 0;
-  $("#scBudget").addEventListener("change", e => {
-    if (e.target.id === "buYear") { S.year = +e.target.value; loadBudget(); }
-    if (e.target.id === "buScope") { S.scope = e.target.value; loadBudget(); }
-  });
-  $("#scBudget").addEventListener("input", e => { if (e.target.dataset.m) $("#buSum").textContent = nf.format($$("#scBudget [data-m]").reduce((a, x) => a + num(x.value), 0)); });
-  $("#scBudget").addEventListener("click", async e => {
-    const t = e.target, ins = $$("#scBudget [data-m]");
-    if (t.id === "buSpread") { const tot = num($("#buTotal").value); if (!tot) { toast("Skriv ett årsbelopp först", true); return; }
-      ins.forEach((x, i) => x.value = nf.format(Math.round(tot * S.b.season_share[i] / 100) * 100)); ins[0].dispatchEvent(new Event("input", { bubbles: true })); return; }
-    if (t.id === "buCopy") { const f = 1 + num($("#buPct").value) / 100; ins.forEach((x, i) => x.value = S.b.last_year[i] ? nf.format(Math.round(S.b.last_year[i] * f / 100) * 100) : ""); ins[0].dispatchEvent(new Event("input", { bubbles: true })); return; }
-    if (t.id === "buSave") {
-      const months = {}; ins.forEach(x => months[x.dataset.m] = x.value.trim() === "" ? null : num(x.value));
-      try { await api("/api/kpi/budget", { method: "PUT", body: { scope: S.scope, metric: S.metric, months } }); toast("Budgeten är sparad"); loadBudget(); } catch (err) { toast(err.message, true); }
-    }
-  });
+  $("#scBudget").addEventListener("change", e => { if (e.target.id === "buYear") { S.year = +e.target.value; loadBudget(); } });
 })();

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Utvecklingscenter – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.stat{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.stat .ps-card{min-width:150px;flex:1;cursor:pointer}.stat .ps-card.on{outline:2px solid var(--ps-neu)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0 14px}.tools .ps-in{min-width:260px}
+.feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+.feat{border-left:4px solid var(--ps-track);display:flex;flex-direction:column;gap:8px}
+.feat.planned{border-left-color:#5b6b80}.feat.dev{border-left-color:var(--ps-neu)}.feat.ready{border-left-color:var(--ps-warn)}.feat.tested{border-left-color:var(--ps-pos)}.feat.blocked{border-left-color:var(--ps-neg)}
+.feat h3{margin:0;font-size:16px;display:flex;align-items:center;gap:8px}.feat h3 .star{margin-left:auto;cursor:pointer;color:var(--ps-sec);font-size:18px;background:none;border:0}.feat h3 .star.on{color:#ffd27a}
+.feat .url{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--ps-neu);word-break:break-all}
+.meta{display:flex;flex-wrap:wrap;gap:6px}.meta span{font-size:11.5px;background:#0c121b;border:1px solid var(--ps-line);color:var(--ps-sec);border-radius:8px;padding:2px 7px}
+.meta span.warn{color:#ffd27a;border-color:rgba(245,184,90,.4)}.meta span.red{color:var(--ps-neg);border-color:rgba(255,122,122,.4)}
+.issue{font-size:12.5px;color:#ffd27a}.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.new{font-size:10px;font-weight:800;background:var(--ps-neu);color:#fff;border-radius:6px;padding:1px 6px}
+details.tk summary{cursor:pointer;color:var(--ps-sec);font-size:12px}details.tk div{font-size:12.5px;margin-top:4px}
+h2{font-size:17px;margin:28px 0 12px}
+.scr{display:grid;grid-template-columns:320px 1fr;gap:14px}@media(max-width:900px){.scr{grid-template-columns:1fr}}
+.frame{background:#000;border-radius:12px;overflow:hidden;position:relative}.frame iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}
+.roles td.y{color:var(--ps-pos);text-align:center}.roles td.n{color:#3a4a60;text-align:center}
+.fb .k{font-weight:700}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Utvecklingscenter</h1><div class="s" id="sub">Laddar…</div></div><span class="ps-env" id="env"></span>
+    <div class="ps-grow"></div><a class="ps-btn" href="/admin/project-status">Projektstatus</a><a class="ps-btn" href="/">← Till appen</a></div>
+  <div id="body"></div>
+</div>
+<dialog class="ps-dlg" id="fbDlg"><form method="dialog">
+  <div class="h"><b id="fbTitle">Återkoppling</b></div>
+  <div class="b"><div class="ps-chips" id="fbKinds" style="margin-bottom:10px"></div>
+    <label class="ps-lbl">Prioritet</label><div class="ps-chips" id="fbPrio" style="margin:6px 0 10px"></div>
+    <textarea class="ps-in" id="fbText" rows="5" style="width:100%" placeholder="Vad fungerar, vad ska ändras?"></textarea></div>
+  <div class="f"><button class="ps-btn" value="cancel">Avbryt</button><button class="ps-btn primary" id="fbSave" value="ok">Spara</button></div></form></dialog>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2400); };
+  const ST = { planned: ["grey", "Planerad"], dev: ["blue", "Under utveckling"], ready: ["yellow", "Redo att testa"], tested: ["green", "Färdigtestad"], blocked: ["red", "Blockerad / fel"] };
+  const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "X-Requested-With": "lagerapp", "Content-Type": "application/json" }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) throw Object.assign(new Error("login"), { login: true }); if (!r.ok) throw new Error(d.error || r.status); return d; };
+  let D; try { D = await api("/api/dev/center"); } catch (e) { $("#body").innerHTML = e.login ? `<div class="ps-err">Logga in som administratör först. <a href="/">Till inloggningen</a></div>` : `<div class="ps-err">${esc(e.message)}</div>`; return; }
+  const fav = new Set(LS.get("dev_fav", [])), seen = LS.get("dev_seen", {});
+  const sig = f => [f.status, f.known_issues, f.completion, f.tested_pct].join("|");
+  const isNew = f => seen[f.id] === undefined, changed = f => seen[f.id] !== undefined && seen[f.id] !== sig(f);
+  const fbBy = {}; D.feedback.forEach(x => (fbBy[x.feature_id] = fbBy[x.feature_id] || []).push(x));
+  const approved = f => (fbBy[f.id] || []).some(x => x.kind === "approved");
+  const waiting = f => f.status === "ready" && !approved(f);
+  const isProd = /prod/i.test(D.env);
+  $("#env").textContent = isProd ? "Produktion" : "Testmiljö / utveckling"; $("#env").className = "ps-env " + (isProd ? "prod" : "dev");
+  $("#sub").textContent = `${D.features.length} funktioner · registret uppdaterat ${D.updated || "–"} · projektstatus ${D.status_updated || "–"}`;
+  const S = { f: "all", q: "", cat: "" };
+  const FILTERS = { all: ["Alla", f => true], new: ["Nya", isNew], changed: ["Ändrade sedan senaste besök", changed], ready: ["Redo att testa", f => f.status === "ready"],
+    dev: ["Under utveckling", f => f.status === "dev"], bugs: ["Kända fel", f => f.status === "blocked" || (fbBy[f.id] || []).some(x => x.kind === "bug" && x.status === "open")],
+    waiting: ["Väntar på ditt godkännande", waiting], unpublished: ["Ej publicerade", f => !/^intern/.test(f.published || "")], planned: ["Planerade", f => f.status === "planned"], fav: ["★ Favoriter", f => fav.has(f.id)] };
+  const cats = [...new Set(D.features.map(f => f.category))].sort();
+  const body = $("#body");
+  body.innerHTML = `<div class="stat" id="stat"></div>
+    <div class="tools"><input class="ps-in" id="q" type="search" placeholder="Sök funktion, sida eller adress…"><select class="ps-in" id="cat"><option value="">Alla kategorier</option>${cats.map(c => `<option>${esc(c)}</option>`).join("")}</select>
+      <div class="ps-chips" id="flt"></div></div>
+    <div class="feats" id="feats"></div>
+    <h2>📺 Informationsskärmar</h2><div id="screens"></div>
+    <h2>👥 Roller – vad respektive roll kommer åt</h2><div class="ps-card" id="roles"></div>
+    <h2>💬 Återkoppling <a class="ps-btn sm" href="/api/dev/feedback/export" style="margin-left:8px">Exportera till Claude (.md)</a></h2><div class="ps-card" id="fb"></div>`;
+  function stats() {
+    const c = k => D.features.filter(f => f.status === k).length;
+    $("#stat").innerHTML = Object.entries(ST).map(([k, [col, n]]) => `<div class="ps-card hover ${S.f === "st:" + k ? "on" : ""}" data-st="${k}"><span class="ps-pill ${col}">${n}</span><div class="ps-big">${c(k)}</div></div>`).join("")
+      + `<div class="ps-card hover ${S.f === "waiting" ? "on" : ""}" data-fl="waiting"><span class="ps-pill yellow">Väntar på godkännande</span><div class="ps-big">${D.features.filter(waiting).length}</div></div>`;
+  }
+  function chips() { $("#flt").innerHTML = Object.entries(FILTERS).map(([k, [n, fn]]) => `<button type="button" class="ps-chip ${S.f === k ? "on" : ""}" data-fl="${k}">${n}<span>${D.features.filter(fn).length}</span></button>`).join(""); }
+  function list() {
+    const q = S.q.toLowerCase();
+    const fn = S.f.startsWith("st:") ? (f => f.status === S.f.slice(3)) : FILTERS[S.f][1];
+    const fs = D.features.filter(f => fn(f) && (!S.cat || f.category === S.cat) && (!q || (f.name + f.description + (f.url || "") + f.category).toLowerCase().includes(q)));
+    $("#feats").innerHTML = fs.map(f => { const [col, n] = ST[f.status] || ST.planned; const open = (fbBy[f.id] || []).filter(x => x.status === "open");
+      return `<div class="ps-card feat ${f.status}" data-id="${esc(f.id)}"><h3>${esc(f.name)} ${isNew(f) ? `<span class="new">NY</span>` : changed(f) ? `<span class="new" style="background:var(--ps-warn);color:#111">ÄNDRAD</span>` : ""}<button type="button" class="star ${fav.has(f.id) ? "on" : ""}" data-fav title="Favorit">★</button></h3>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="ps-pill ${col}">${n}</span>${approved(f) ? `<span class="ps-pill green">✓ Godkänd av dig</span>` : waiting(f) ? `<span class="ps-pill yellow">Väntar på ditt test</span>` : ""}<span class="ps-pill grey">${esc(f.category)}</span></div>
+        <div class="ps-sub">${esc(f.description)}</div>
+        ${f.url ? `<div class="url">${esc(f.url)}${f.link_ok === false ? ` <span class="ps-neg">(saknas)</span>` : ""}</div>` : `<div class="ps-sub"><i>Ingen sida än – planerad</i></div>`}
+        ${f.completion != null ? `<div><div class="ps-bar"><i class="blue" style="width:${f.completion}%"></i><i style="width:${f.tested_pct}%"></i></div><div class="ps-sub" style="font-size:12px;margin-top:3px">${f.completion} % implementerat · ${f.tested_pct} % testat</div></div>` : ""}
+        <div class="meta"><span>Behörighet: ${esc(f.permission)}</span><span>${f.data === "real" ? "Verkliga data" : "Testdata"}</span><span>${esc(f.published || "intern")}</span>${f.affects_production ? `<span class="red">⚠ Kan påverka verklig verksamhet</span>` : ""}${open.length ? `<span class="warn">${open.length} öppen återkoppling</span>` : ""}</div>
+        ${f.known_issues ? `<div class="issue">⚠ ${esc(f.known_issues)}</div>` : ""}
+        ${f.task_status.length ? `<details class="tk"><summary>${f.task_status.length} uppgifter i projektplanen</summary>${f.task_status.map(t => `<div>• ${esc(t.title)} – <i>${esc(t.status)}</i></div>`).join("")}</details>` : ""}
+        <div class="acts">${f.url && f.link_ok !== false ? `<a class="ps-btn sm primary" href="${esc(f.url)}" target="_blank" rel="noopener">Öppna ↗</a><button type="button" class="ps-btn sm" data-copy="${esc(location.origin + f.url)}">Kopiera adress</button>` : ""}<button type="button" class="ps-btn sm" data-fb>Ge återkoppling</button></div></div>`; }).join("") || `<div class="ps-empty">Inga funktioner matchar.</div>`;
+  }
+  // skärmar
+  const RES = [["1920×1080", 1920, 1080], ["1366×768", 1366, 768], ["3840×2160 (4K)", 3840, 2160], ["Surfplatta 1024×768", 1024, 768]];
+  function screens() {
+    $("#screens").innerHTML = D.profiles.length ? `<div class="scr"><div class="ps-card">${D.profiles.map((p, i) => { const devs = D.devices.filter(d => d.profile_id === p.id && !d.revoked);
+      return `<div style="padding:10px 0;border-top:${i ? "1px solid var(--ps-line)" : "0"}"><b>${esc(p.name)}</b> ${p.private ? `<span class="ps-pill red">Privat</span>` : ""}
+        <div class="ps-sub" style="font-size:12px">${p.views.map(v => `${esc(v.type)} ${v.seconds}s`).join(" · ")} · uppdatering ${p.settings.refresh || 45}s · namn ${p.settings.names ? "visas" : "dolda"}</div>
+        <div class="ps-sub" style="font-size:12px">Kiosk-PC: ${devs.length ? devs.map(d => `${esc(d.name)} (${d.paired ? "kopplad" : "ej kopplad"}${d.last_seen ? ", senast " + esc(d.last_seen.slice(5, 16)) : ""})`).join(", ") : "inga"}</div>
+        <div class="acts" style="margin-top:6px"><button type="button" class="ps-btn sm" data-prev="${p.id}">Förhandsgranska här</button><a class="ps-btn sm" href="/display?preview=${p.id}" target="_blank" rel="noopener">Ny flik ↗</a>
+          <button type="button" class="ps-btn sm" data-copy="${esc(location.origin)}/display">Kopiera kiosk-adress</button><a class="ps-btn sm" href="/#screens" target="_blank" rel="noopener">Administrera</a></div></div>`; }).join("")}</div>
+      <div class="ps-card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span class="ps-lbl" id="pvName">Välj en skärm</span><span class="ps-grow"></span>
+        <select class="ps-in" id="res">${RES.map((r, i) => `<option value="${i}">${r[0]}</option>`).join("")}</select><button type="button" class="ps-btn sm" id="fs">Helskärm</button></div>
+        <div class="frame" id="frame" style="aspect-ratio:16/9"><div class="ps-empty" style="padding-top:18%">Tryck "Förhandsgranska här" på en skärmprofil.</div></div></div></div>` : `<div class="ps-card ps-empty">Inga skärmprofiler.</div>`;
+  }
+  function preview(pid) {
+    const r = RES[+$("#res").value], fr = $("#frame"), w = fr.clientWidth, scale = w / r[1];
+    fr.style.aspectRatio = `${r[1]}/${r[2]}`;
+    fr.innerHTML = `<iframe src="/display?preview=${pid}" style="width:${r[1]}px;height:${r[2]}px;transform:scale(${scale})"></iframe>`;
+    $("#pvName").textContent = (D.profiles.find(p => p.id == pid) || {}).name + " – " + r[0]; S.pv = pid;
+  }
+  // roller
+  function roles() {
+    const has = (g, perm) => { const ps = new Set(g.id === 1 ? D.admin_perms : g.perms); const toks = String(perm || "").split(/[^a-z_]+/).filter(t => /^[a-z_]{3,}$/.test(t) && t !== "ny" && t !== "kund" && t !== "ingen");
+      return !toks.length ? null : toks.some(t => ps.has(t) || ps.has(t + "_always") || ps.has(t + "_day")); };
+    const fs = D.features.filter(f => f.url);
+    $("#roles").innerHTML = `<div class="ps-sub" style="margin-bottom:8px">Visar vilka sidor varje behörighetsgrupp når enligt behörigheterna (kontrolleras på servern). "Logga in som roll" med loggning och skrivspärr kommer i V3 tillsammans med kundrollerna – därför går det ännu inte att se kundportalen som kund.</div>
+      <div style="overflow-x:auto"><table class="ps-tbl roles"><tr><th>Sida</th>${D.groups.map(g => `<th style="text-align:center">${esc(g.name)}</th>`).join("")}<th style="text-align:center">Skärmenhet</th></tr>
+      ${fs.map(f => `<tr><td>${esc(f.name)}</td>${D.groups.map(g => { const v = has(g, f.permission); return v == null ? `<td class="n">–</td>` : `<td class="${v ? "y" : "n"}">${v ? "✓" : "✗"}</td>`; }).join("")}<td class="${f.category === "Kiosk-PC" ? "y" : "n"}">${f.category === "Kiosk-PC" ? "✓" : "✗"}</td></tr>`).join("")}</table></div>`;
+  }
+  // återkoppling
+  const KC = { approved: "green", improve: "yellow", bug: "red", design: "blue", feature: "blue", comment: "grey" };
+  function fbList() {
+    const name = id => (D.features.find(f => f.id === id) || {}).name || id;
+    $("#fb").innerHTML = D.feedback.length ? `<table class="ps-tbl fb">${D.feedback.map(x => `<tr style="${x.status !== "open" ? "opacity:.5" : ""}"><td style="width:160px">${esc(x.at.slice(0, 16))}<div class="ps-sub" style="font-size:12px">${esc(x.username || "")}</div></td>
+      <td><b>${esc(name(x.feature_id))}</b> <span class="ps-pill ${KC[x.kind]}">${esc(D.kinds[x.kind])}</span> <span class="ps-pill grey">${esc(x.priority)}</span><div>${esc(x.comment || "")}</div></td>
+      <td class="n">${x.status === "open" ? `<button type="button" class="ps-btn sm" data-done="${x.id}">Markera åtgärdad</button>` : esc(x.status === "done" ? "åtgärdad" : x.status)}</td></tr>`).join("")}</table>` : `<div class="ps-empty">Ingen återkoppling än. Tryck "Ge återkoppling" på en funktion.</div>`;
+  }
+  stats(); chips(); list(); screens(); roles(); fbList();
+  // markera som sedda efter 3 s (så att "Ny/Ändrad" syns vid besöket)
+  setTimeout(() => { D.features.forEach(f => seen[f.id] = sig(f)); LS.set("dev_seen", seen); }, 3000);
+  $("#q").oninput = e => { S.q = e.target.value; list(); };
+  $("#cat").onchange = e => { S.cat = e.target.value; list(); };
+  document.addEventListener("click", async e => {
+    const t = e.target;
+    const fl = t.closest("[data-fl]"); if (fl) { S.f = fl.dataset.fl; stats(); chips(); list(); return; }
+    const st = t.closest("[data-st]"); if (st) { S.f = S.f === "st:" + st.dataset.st ? "all" : "st:" + st.dataset.st; stats(); chips(); list(); return; }
+    const cp = t.closest("[data-copy]"); if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast("Adressen är kopierad"); } catch (err) { prompt("Kopiera adressen:", cp.dataset.copy); } return; }
+    const pv = t.closest("[data-prev]"); if (pv) { preview(pv.dataset.prev); return; }
+    if (t.id === "fs") { const f = $("#frame iframe"); if (f && f.requestFullscreen) { f.style.transform = "none"; f.requestFullscreen(); document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && S.pv) preview(S.pv); }, { once: true }); } return; }
+    const dn = t.closest("[data-done]"); if (dn) { await api("/api/dev/feedback/" + dn.dataset.done, { method: "PUT", body: { status: "done" } }); D.feedback.find(x => x.id == dn.dataset.done).status = "done"; fbList(); list(); return; }
+    const card = t.closest(".feat"); if (!card) return; const f = D.features.find(x => x.id === card.dataset.id);
+    if (t.closest("[data-fav]")) { fav.has(f.id) ? fav.delete(f.id) : fav.add(f.id); LS.set("dev_fav", [...fav]); list(); chips(); return; }
+    if (t.closest("[data-fb]")) openFb(f);
+  });
+  $("#res").onchange = () => { if (S.pv) preview(S.pv); };
+  let FB = {};
+  function openFb(f) {
+    FB = { f, kind: "approved", prio: "normal" }; $("#fbTitle").textContent = "Återkoppling: " + f.name; $("#fbText").value = "";
+    const draw = () => { $("#fbKinds").innerHTML = Object.entries(D.kinds).map(([k, n]) => `<button type="button" class="ps-chip ${FB.kind === k ? "on" : ""}" data-k="${k}">${esc(n)}</button>`).join("");
+      $("#fbPrio").innerHTML = [["low", "Låg"], ["normal", "Normal"], ["high", "Hög"], ["critical", "Kritisk"]].map(([k, n]) => `<button type="button" class="ps-chip ${FB.prio === k ? "on" : ""}" data-p="${k}">${n}</button>`).join(""); };
+    draw(); $("#fbKinds").onclick = e => { const b = e.target.closest("[data-k]"); if (b) { FB.kind = b.dataset.k; draw(); } };
+    $("#fbPrio").onclick = e => { const b = e.target.closest("[data-p]"); if (b) { FB.prio = b.dataset.p; draw(); } };
+    $("#fbDlg").showModal();
+  }
+  $("#fbSave").onclick = async e => { e.preventDefault();
+    try { await api("/api/dev/feedback", { method: "POST", body: { feature_id: FB.f.id, kind: FB.kind, priority: FB.prio, comment: $("#fbText").value } });
+      D = Object.assign(D, await api("/api/dev/center")); D.feedback.forEach(() => 0); Object.keys(fbBy).forEach(k => delete fbBy[k]); D.feedback.forEach(x => (fbBy[x.feature_id] = fbBy[x.feature_id] || []).push(x));
+      $("#fbDlg").close(); toast("Tack – återkopplingen är sparad"); stats(); chips(); list(); fbList(); } catch (err) { toast(err.message); } };
+})();
+</script>
+</body>
+</html>

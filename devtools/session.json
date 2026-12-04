@@ -1,10 +1,10 @@
 {
- "current": "Ingen aktiv utveckling – session pausad 2026-12-04 ~01:30. Nästa: V1-avslut (driftförberedelser: konfig, backup, autostart) och testsvit i repo.",
+ "current": "Budgetmotor + löpande prognos byggs av parallell agent; huvudagent: integration och test.",
  "last_done": [
-  "Arbetslista 'Det här bör du göra idag' (Sälj → Idag)",
-  "Skärmar & mål: kiosk-PC, profiler, budget",
-  "Ledningsdashboard /admin/ledning med merförsäljningskalkylator (parallell agent)",
-  "CLAUDE.md för snabbare sessioner"
+  "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
+  "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
+  "Fritt val av säljare per kund + Excel import/export",
+  "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
   "V1: driftförberedelser – config per miljö (dev får aldrig skriva till Fortnox), nattlig backup + återställning, autostart (Windows-tjänst), loggfil",
@@ -14,15 +14,14 @@
   "V2: faktura-synk (kräver behörigheten Faktura)"
  ],
  "issues": [
-  "B2B-källkod saknas – kanal/registrerare för B2B-ordrar kan inte identifieras",
-  "Fakturerad försäljning saknas tills Fortnox-behörigheten Faktura finns – all statistik är orderbaserad",
-  "Prislistor kräver behörigheten Pris",
-  "Inget testat mot riktig Fortnox/AI-nyckel i denna session"
+  "B2B-källkod finns inte – B2B används som referens; funktioner byggs i nya systemet (beslut 2026-12-04)",
+  "Fakturor och prislistor är inte verifierade mot er Fortnox än – kör Testa behörigheterna + Hämta nu",
+  "Avstämning mot Fortnox: jämför /api/forsaljning (månadsvis) med Fortnox försäljningsrapport"
  ],
  "approvals": [
-  "Fortnox-behörigheter: Faktura, Pris (och senare Order-skrivning)",
-  "Testkonto/sandlåda i Fortnox för orderöverföring",
+  "Aktivera budget (budgeten aktiveras aldrig automatiskt)",
   "Visa individuella säljarresultat på gemensam skärm? (standard: nej)",
+  "Orderskrivning till Fortnox + testkonto (V2)",
   "Serverflytt/HTTPS/extern publicering – görs inte utan ditt OK"
  ],
  "tests_failed": [],
@@ -68,10 +67,9 @@
   "explanation": "Kodskrivning med Claude går ca 20–50 ggr snabbare än vikterna anger (uppmätt: ~24 mänskliga dagar på ~25 min). Det som styr kalendertiden är i stället: test mot riktig Fortnox-data, dina beslut/behörigheter, B2B-källkoden och användartester med säljarna."
  },
  "dependencies": [
-  "Fortnox-behörighet Faktura (fakturerad försäljning, V2)",
-  "Fortnox-behörighet Pris (prislistor, V1 rabatter)",
-  "Fortnox Order-skrivning + testkonto (orderregistrering, V2)",
-  "B2B-källkod (kanal, kampanjer, portal, V3)",
+  "Fortnox Faktura (tillagd 2026-12-04) – behöver kopplas om i appen för att få den nya behörigheten",
+  "Fortnox Pris (finns enligt Mattias) – verifieras med behörighetstestet",
+  "Fortnox Order-skrivning + testkonto (V2)",
   "Driftbeslut: server/VM, HTTPS, VPN (V3)"
  ],
  "parallel": [

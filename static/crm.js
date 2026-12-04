@@ -32,6 +32,15 @@
 
   function chg(a, b) { if (!b) return a ? `<span class="sub" style="color:var(--ok,#2f9e5b)">ny</span>` : ""; const p = Math.round((a - b) / b * 100); return `<span class="sub" style="color:${p >= 0 ? "var(--ok,#2f9e5b)" : "var(--out)"}">${p >= 0 ? "+" : ""}${p} % mot 90 d innan</span>`; }
 
+  // alla aktiva säljare + nuvarande (även om den är inaktiv) – fritt val, förslaget styr inget
+  const pickOpts = cur => `<option value="">– välj säljare –</option>` + C.d.sellers.filter(s => s.active || s.id === cur)
+    .map(s => `<option value="${s.id}" ${s.id === cur ? "selected" : ""}>${esc(s.name)}${s.active ? "" : " (inaktiv)"}</option>`).join("") + `<option value="__new">+ Ny säljare…</option>`;
+  async function newSeller() {
+    const name = (prompt("Namn på ny säljare:") || "").trim(); if (!name) return null;
+    const refs = (prompt(`Fortnox Vår referens för ${name} (t.ex. initialer, valfritt):`) || "").trim();
+    try { const s = await api("/api/crm/saljare", { method: "POST", body: { name, refs } }); C.d.sellers.push(s); toast(`Säljaren ${name} är skapad`); return s; }
+    catch (e) { toast(e.message, true); return null; }
+  }
   function render() {
     const d = C.d, list = filtered(), none = d.customers.filter(c => !c.primary && c.year > 0);
     // portföljer
@@ -50,8 +59,8 @@
         <td><button type="button" class="cl" data-open="${esc(c.customer_number)}"><b>${esc(c.name)}</b></button><span class="sub">${esc(c.customer_number)}${c.price_list ? " · prislista " + esc(c.price_list) : ""}${c.only_orders ? " · finns bara på ordrar" : ""}</span></td>
         <td>${esc(c.city || "–")}<span class="sub">${esc(c.county || "")}</span></td>
         <td>${esc(c.store_type || "–")}<span class="sub">${esc([c.chain, c.segment].filter(Boolean).join(" · "))}${c.manual.length ? " · manuell" : c.store_type ? " · förslag" : ""}</span></td>
-        <td>${c.primary ? `<b>${esc(c.primary)}</b><span class="sub">sedan ${esc(c.since || "–")}${c.district ? " · " + esc(c.district) : ""}</span>`
-          : c.suggest ? `<span class="crsug">förslag: ${esc(c.suggest)}</span>${edit() ? ` <button type="button" class="btn sm" data-accept="${esc(c.customer_number)}">✓</button>` : ""}` : `<span class="muted">–</span>`}</td>
+        <td>${edit() ? `<select class="crpick ${c.primary ? "" : "none"}" data-pick="${esc(c.customer_number)}">${pickOpts(c.primary_id)}</select>` : c.primary ? `<b>${esc(c.primary)}</b>` : `<span class="muted">–</span>`}
+          <span class="sub">${c.primary ? `sedan ${esc(c.since || "–")}${c.district ? " · " + esc(c.district) : ""}` : ""}${!c.primary && c.suggest ? `förslag: ${esc(c.suggest)}${edit() && C.d.sellers.some(s => s.name === c.suggest && s.active) ? ` <button type="button" class="linkbtn" data-accept="${esc(c.customer_number)}">använd</button>` : ""}` : ""}</span></td>
         <td class="small">${esc(c.secondary || "")}${c.substitute ? `<span class="sub">ersättare ${esc(c.substitute)}${c.substitute_until ? " t.o.m. " + esc(c.substitute_until) : ""}</span>` : ""}</td>
         <td class="num">${kr(c.year)}${chg(c.recent, c.prev)}</td><td class="small">${esc(c.last || "–")}</td></tr>`).join("")}
       </tbody></table></div>${list.length > rows.length ? `<button type="button" class="btn" id="crMore" style="margin-top:10px">Visa fler</button>` : ""}`;
@@ -62,7 +71,7 @@
     const n = C.sel.size, b = $("#crBulk");
     b.classList.toggle("hidden", !n || !edit());
     if (!n || !edit()) return;
-    const so = C.d.sellers.filter(s => s.active).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("") + `<option value="">– Ingen (ta bort) –</option>`;
+    const so = C.d.sellers.filter(s => s.active).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("") + `<option value="">– Ingen (ta bort) –</option><option value="__new">+ Ny säljare…</option>`;
     b.innerHTML = `<b>${n} markerade</b>
       <select id="crRole"><option value="primary">Ansvarig säljare</option><option value="secondary">Sekundär säljare</option><option value="substitute">Tillfällig ersättare</option><option value="district">Distrikt</option><option value="team">Team</option><option value="class">Klassificering</option></select>
       <span id="crRoleVal"><select id="crSid">${so}</select></span>
@@ -131,7 +140,19 @@
     const id = e.target.id, map = { crQ: "q", crCity: "city" };
     if (map[id]) { C.f[map[id]] = e.target.value; C.limit = 300; clearTimeout(C.t); C.t = setTimeout(render, 200); }
   });
-  $("#view-customers").addEventListener("change", e => {
+  $("#view-customers").addEventListener("change", async e => {
+    const pk = e.target.closest("[data-pick]");
+    if (pk) {
+      const cn = pk.dataset.pick, c = C.d.customers.find(x => x.customer_number === cn);
+      let sid = pk.value;
+      if (sid === "__new") { const s = await newSeller(); if (!s) { pk.value = c.primary_id || ""; return; } sid = String(s.id); }
+      const to = C.d.sellers.find(s => String(s.id) === sid);
+      try { await api("/api/crm/fordela", { method: "POST", body: { customers: [cn], role: "primary", seller_id: sid || null } });
+        toast(to ? `${c.name} → ${to.name}` : `${c.name} saknar nu ansvarig säljare`); window.openCustomers(); }
+      catch (err) { toast(err.message, true); pk.value = c.primary_id || ""; }
+      return;
+    }
+    if (e.target.id === "crSid" && e.target.value === "__new") { const s = await newSeller(); if (s) { bulkBar(); $("#crSid").value = s.id; } else e.target.value = ""; return; }
     const map = { crSeller: "seller", crCounty: "county", crType: "type", crChain: "chain", crActive: "active" };
     if (map[e.target.id]) { C.f[map[e.target.id]] = e.target.id === "crActive" ? (e.target.checked ? "1" : "") : e.target.value; C.limit = 300; render(); }
   });
@@ -177,10 +198,13 @@
   };
 
   // import
-  $("#crImpBtn").onclick = () => { $("#crImpText").value = ""; $("#crImpRes").innerHTML = ""; $("#crImpSave").disabled = true; $("#dlgCrImp").showModal(); };
-  $("#crImpFile").onchange = async e => { const f = e.target.files[0]; if (!f) return; const buf = await f.arrayBuffer(); let t = new TextDecoder("utf-8").decode(buf); if (t.includes("�")) t = new TextDecoder("windows-1252").decode(buf); $("#crImpText").value = t; e.target.value = ""; };
+  $("#crImpBtn").onclick = () => { C.xlsx = null; $("#crImpText").value = ""; $("#crImpRes").innerHTML = ""; $("#crImpSave").disabled = true; $("#dlgCrImp").showModal(); };
+  $("#crImpFile").onchange = async e => { const f = e.target.files[0]; if (!f) return; const buf = await f.arrayBuffer();
+    if (/\.xlsx$/i.test(f.name)) { let b = ""; new Uint8Array(buf).forEach(x => b += String.fromCharCode(x)); C.xlsx = btoa(b); $("#crImpText").value = `(Excel-fil: ${f.name} – tryck Granska matchning)`; e.target.value = ""; return; }
+    C.xlsx = null; let t = new TextDecoder("utf-8").decode(buf); if (t.includes("�")) t = new TextDecoder("windows-1252").decode(buf); $("#crImpText").value = t; e.target.value = ""; };
+  $("#crImpText").addEventListener("input", () => { C.xlsx = null; });
   $("#crImpCheck").onclick = async () => {
-    let r; try { r = await api("/api/crm/import", { method: "POST", body: { csv: $("#crImpText").value } }); } catch (e) { $("#crImpRes").innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; return; }
+    let r; try { r = await api("/api/crm/import", { method: "POST", body: C.xlsx ? { xlsx_b64: C.xlsx } : { csv: $("#crImpText").value } }); } catch (e) { $("#crImpRes").innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; return; }
     C.imp = r.rows;
     const cnt = k => r.rows.filter(x => x.how === k).length;
     $("#crImpRes").innerHTML = `<div class="small" style="margin:8px 0"><b>${r.rows.length} rader:</b> ${cnt("kundnr")} på kundnummer · ${cnt("orgnr")} på org.nr · ${cnt("namn")} på namn · <span style="color:var(--warn)">${cnt("osäker")} osäkra – välj kund</span> · <span style="color:var(--out)">${cnt("none")} utan träff</span></div>
@@ -202,5 +226,5 @@
     try { const r = await api("/api/crm/import", { method: "POST", body: { apply } }); toast(`${r.changed} ändringar sparade${r.new_sellers.length ? `, nya säljare: ${r.new_sellers.join(", ")}` : ""}`); $("#dlgCrImp").close(); window.openCustomers(); }
     catch (err) { toast(err.message, true); }
   };
-  $("#crExpBtn").onclick = () => { location.href = "/api/crm/export"; };
+  $("#crExpBtn").onclick = () => { location.href = "/api/crm/export?format=xlsx"; };
 })();

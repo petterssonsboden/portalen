@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Budget och prognos – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<style>
+:root{--bg:#101722;--card:#1C2736;--card2:#223044;--pos:#55DC96;--neu:#5E9FE8;--sec:#A6B5C8;--neg:#FF7A7A;--warn:#F5B85A;--line:#2A3A50}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font-family:Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1360px;margin:0 auto;padding:26px 24px 60px}
+header{display:flex;align-items:center;gap:16px;margin-bottom:16px}header img{height:48px}header h1{font-size:24px;margin:0}header .s{color:var(--sec);font-size:13px}
+.grow{flex:1}a{color:var(--neu)}
+.tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}.tabs button{background:var(--card);color:var(--sec);border:1px solid var(--line);border-radius:99px;padding:8px 16px;font:inherit;font-size:14px;cursor:pointer}.tabs button.on{background:var(--neu);border-color:var(--neu);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}@media(max-width:1000px){.kpis{grid-template-columns:1fr 1fr}}
+.card{background:var(--card);border-radius:14px;padding:16px 18px;min-width:0;margin-bottom:14px}
+.kpis .card{margin:0}
+.lbl{font-size:11.5px;color:var(--sec);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.big{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;margin:4px 0;white-space:nowrap}
+.sub{font-size:13px;color:var(--sec)}.pos{color:var(--pos)}.neg{color:var(--neg)}.neu{color:var(--neu)}.warn{color:var(--warn)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}@media(max-width:1000px){.g2,.g3{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--sec);padding:6px;border-bottom:1px solid var(--line);font-weight:600}
+td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td small{display:block;color:var(--sec);font-size:12px}
+.tw{max-height:460px;overflow:auto}
+.btn{background:var(--card2);color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}.btn.p{background:var(--neu);border-color:var(--neu)}.btn.g{background:var(--pos);border-color:var(--pos);color:#0b1a12;font-weight:700}
+.btn:disabled{opacity:.45;cursor:default}
+input,select{background:#0c121b;color:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit;font-size:13.5px}
+input.m{width:110px;text-align:right}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.st-draft{background:#2B3A4F;color:var(--sec)}.st-approved{background:rgba(94,159,232,.18);color:var(--neu)}.st-active{background:rgba(85,220,150,.18);color:var(--pos)}.st-archived{background:#1a2230;color:#6f7f94}
+.err{background:rgba(255,122,122,.12);color:var(--neg);padding:14px;border-radius:10px}
+.note{font-size:12.5px;color:var(--sec);margin-top:8px;line-height:1.45}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--sec);flex-wrap:wrap}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0c121b;border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s;z-index:9}.toast.on{opacity:1}.toast.bad{border-color:var(--neg);color:var(--neg)}
+.kind{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:6px}
+.k-prog{background:rgba(94,159,232,.16);color:var(--neu)}.k-forslag{background:rgba(245,184,90,.16);color:var(--warn)}.k-beslut{background:rgba(85,220,150,.16);color:var(--pos)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Budget och prognos</h1><div class="s" id="upd">Laddar…</div></div><div class="grow"></div><a href="/admin/ledning">Ledning</a> · <a href="/">← Till Lagersaldo</a></header>
+  <div class="note" style="margin:-6px 0 14px"><span class="kind k-prog">Statistisk prognos</span> räknas om automatiskt · <span class="kind k-forslag">Föreslagen budget</span> scenarier som inte är beslutade · <span class="kind k-beslut">Beslutad budget</span> den godkända och aktiverade versionen – bara den används på skärmar och i mål.</div>
+  <div class="tabs" id="tabs"><button data-t="analys" class="on">Analys</button><button data-t="forslag">Förslag</button><button data-t="versioner">Versioner</button><button data-t="prognos">Prognos</button></div>
+  <div id="body"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nf = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 1 });
+  const kr = v => v == null ? "–" : nf.format(Math.round(v)) + " kr", mkr = v => v == null ? "–" : Math.abs(v) >= 1e6 ? nf1.format(v / 1e6) + " Mkr" : kr(v);
+  const pct = v => v == null ? "–" : `<span class="${v >= 0 ? "pos" : "neg"}">${v >= 0 ? "+" : ""}${nf1.format(v)} %</span>`;
+  const MON = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+  const B = document.getElementById("body");
+  const S = { tab: "analys", an: null, pr: null, vs: null, cur: null };
+  const toast = (m, bad) => { const t = document.getElementById("toast"); t.textContent = m; t.className = "toast on" + (bad ? " bad" : ""); clearTimeout(t._t); t._t = setTimeout(() => t.className = "toast", 2800); };
+  async function api(path, opt = {}) {
+    const r = await fetch(path, { method: opt.method || "GET", credentials: "same-origin", headers: { "X-Requested-With": "lagerapp", "Content-Type": "application/json" }, body: opt.body ? JSON.stringify(opt.body) : undefined });
+    if (r.status === 401) { B.innerHTML = `<div class="err">Logga in först. <a href="/">Till inloggningen</a></div>`; throw new Error("Inte inloggad"); }
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || ("Fel " + r.status)); return d;
+  }
+  function bars(series, opts = {}) {
+    // series: [{name, color, values[12], dashed}]
+    const W = 1000, H = 220, max = Math.max(1, ...series.flatMap(s => s.values.map(v => v || 0))), n = 12, gw = W / n, bw = gw * .8 / series.length;
+    let s = `<svg viewBox="0 0 ${W} ${H + 30}" style="width:100%;height:${opts.h || 240}px">`;
+    series.forEach((se, k) => se.values.forEach((v, i) => { const h = (v || 0) / max * H, x = i * gw + gw * .1 + k * bw;
+      s += se.dashed ? `<rect x="${x}" y="${H - h}" width="${bw - 3}" height="${h}" rx="3" fill="none" stroke="${se.color}" stroke-width="2" stroke-dasharray="6 4"/>` : `<rect x="${x}" y="${H - h}" width="${bw - 3}" height="${Math.max(1, h)}" rx="3" fill="${se.color}"/>`; }));
+    MON.forEach((m, i) => s += `<text x="${i * gw + gw / 2}" y="${H + 22}" fill="#A6B5C8" font-size="16" text-anchor="middle">${m}</text>`);
+    return s + `</svg><div class="legend">${series.map(se => `<span><i style="background:${se.dashed ? "transparent;border:2px dashed " + se.color : se.color}"></i>${esc(se.name)}</span>`).join("")}</div>`;
+  }
+
+  // ---------------- Analys
+  async function analys() {
+    if (!S.an) S.an = await api("/api/budget/analys");
+    const a = S.an;
+    document.getElementById("upd").textContent = a.available ? `Underlag: ${a.basis_sv} · historik från ${a.history_from}` : "Ingen historik";
+    if (!a.available) { B.innerHTML = `<div class="err">Ingen försäljningshistorik att analysera än.</div>`; return; }
+    const t = a.trends, dims = a.dims;
+    const dimTbl = (title, rows) => `<div class="card"><div class="lbl">${title} – senaste 12 mån mot föregående 12</div><div class="tw"><table><tr><th></th><th class="n">R12</th><th class="n">Föregående</th><th class="n">Utveckling</th></tr>
+      ${rows.slice(0, 25).map(x => `<tr><td>${esc(x.key)}</td><td class="n">${kr(x.r12)}</td><td class="n">${kr(x.prev12)}</td><td class="n">${pct(x.growth_pct)}</td></tr>`).join("")}</table></div></div>`;
+    B.innerHTML = `<div class="kpis">
+        <div class="card"><div class="lbl">Rullande 12 månader</div><div class="big">${mkr(a.r12)}</div><div class="sub">utan avvikande engångsbeställningar</div></div>
+        <div class="card"><div class="lbl">Tillväxt R12</div><div class="big">${pct(a.growth_r12_pct)}</div><div class="sub">${a.prev12 ? "mot föregående 12 mån (" + mkr(a.prev12) + ")" : "kräver 24 månaders historik"}</div></div>
+        <div class="card"><div class="lbl">Trend 90 dagar (årstakt, säsongsjusterad)</div><div class="big">${mkr(t["90"].annualized_season)}</div><div class="sub">mot samma 90 d förra året ${pct(t["90"].vs_ly_pct)}</div></div>
+        <div class="card"><div class="lbl">Avvikande engångsbeställningar</div><div class="big">${a.outliers.length} st</div><div class="sub">${kr(a.outlier_value)} – räknas inte in i budgetbasen</div></div></div>
+      <div class="card"><div class="lbl">Trender</div><table><tr><th>Period</th><th class="n">Försäljning</th><th class="n">Årstakt (rak)</th><th class="n">Årstakt (säsongsjusterad)</th><th class="n">Mot förra året</th></tr>
+        ${["30", "90", "180", "365"].map(k => `<tr><td>Senaste ${k} dagarna</td><td class="n">${kr(t[k].value)}</td><td class="n">${kr(t[k].annualized_raw)}</td><td class="n">${kr(t[k].annualized_season)}</td><td class="n">${pct(t[k].vs_ly_pct)}</td></tr>`).join("")}</table></div>
+      <div class="g2"><div class="card"><div class="lbl">Säsongsindex per arbetsdag (${esc(a.season_source)})</div>${bars([{ name: "Index (1,0 = normal arbetsdag)", color: "#5E9FE8", values: a.season_index }], { h: 200 })}<div class="note">${esc(a.season_text)}</div></div>
+        <div class="card"><div class="lbl">År och kvartal</div><table><tr><th>År</th><th class="n">Försäljning</th></tr>${a.years.map(y => `<tr><td>${y.y}${y.partial ? " *" : ""}</td><td class="n">${kr(y.v)}</td></tr>`).join("")}</table>
+          <table><tr><th>Kvartal</th><th class="n">Försäljning</th></tr>${a.quarters.slice(-8).map(q => `<tr><td>${q.q}</td><td class="n">${kr(q.v)}</td></tr>`).join("")}</table><div class="note">* ofullständigt år</div></div></div>
+      <div class="g2"><div class="card"><div class="lbl">Försäljning per arbetsdag, senaste 24 månaderna</div><div class="tw"><table><tr><th>Månad</th><th class="n">Försäljning</th><th class="n">Arbetsdagar</th><th class="n">Per arbetsdag</th></tr>
+          ${a.per_workday.slice().reverse().map(x => `<tr><td>${x.m}</td><td class="n">${kr(x.value)}</td><td class="n">${x.workdays}</td><td class="n">${kr(x.per_workday)}</td></tr>`).join("")}</table></div></div>
+        <div class="card"><div class="lbl">Kunder per år</div><table><tr><th>År</th><th class="n">Aktiva</th><th class="n">Nya</th><th class="n">Förlorade</th></tr>${a.customers.map(x => `<tr><td>${x.year}</td><td class="n">${x.active}</td><td class="n">${x.new}</td><td class="n">${x.lost ?? "–"}</td></tr>`).join("")}</table>
+          ${a.price_volume ? `<div class="lbl" style="margin-top:14px">Pris mot volym (R12 mot föregående, ${a.price_volume.articles} artiklar)</div><table><tr><td>Priseffekt</td><td class="n">${kr(a.price_volume.price_effect)} (${pct(a.price_volume.price_pct)})</td></tr><tr><td>Volymeffekt</td><td class="n">${kr(a.price_volume.volume_effect)} (${pct(a.price_volume.volume_pct)})</td></tr></table><div class="note">${esc(a.price_volume.text)}</div>` : ""}</div></div>
+      <div class="g2">${dimTbl("Per säljare (kundansvar)", dims.seller)}${dimTbl("Per produktgrupp", dims.group)}</div>
+      <div class="g2">${dimTbl("Per kedja / butikstyp", dims.chain)}${dimTbl("Per län", dims.county)}</div>
+      <div class="card"><div class="lbl">Avvikande engångsbeställningar (exkluderas ur budgetbasen)</div>${a.outliers.length ? `<table><tr><th>Datum</th><th>Dokument</th><th>Kund</th><th class="n">Värde</th><th class="n">× median</th><th class="n">Andel av månaden</th></tr>${a.outliers.map(o => `<tr><td>${o.date}</td><td>${esc(o.doc)}</td><td>${esc(o.customer_number)}</td><td class="n">${kr(o.value)}</td><td class="n">${o.x_median}</td><td class="n">${o.share_of_month} %</td></tr>`).join("")}</table>` : `<div class="note">Inga hittades.</div>`}</div>`;
+  }
+
+  // ---------------- Förslag
+  async function forslag(force) {
+    const y0 = new Date().getFullYear();
+    if (!S.pr || force) { S.pr = await api("/api/budget/forslag", { method: "POST", body: { years: S.years || [y0 + 1, y0 + 2], amount: S.amount || null, growth: S.growth ?? null } }); }
+    const colors = { cautious: "#A6B5C8", realistic: "#5E9FE8", offensive: "#55DC96", target: "#F5B85A", custom: "#c79bff" };
+    B.innerHTML = `<div class="card"><div class="row"><span class="lbl">År</span><input id="fYears" value="${(S.years || [y0 + 1, y0 + 2]).join(", ")}" style="width:120px">
+        <span class="lbl">Egen årsomsättning</span><input id="fAmt" class="m" placeholder="t.ex. 8 000 000" value="${S.amount ? nf.format(S.amount) : ""}" style="width:150px">
+        <span class="lbl">eller egen tillväxt %</span><input id="fGr" class="m" placeholder="t.ex. 12" value="${S.growth ?? ""}" style="width:80px">
+        <button class="btn p" id="fGo">Räkna om</button></div>
+        <div class="note"><span class="kind k-forslag">Föreslagen budget</span> Inget sparas förrän du trycker <b>Spara som utkast</b>. Ett utkast måste sedan godkännas och aktiveras under Versioner innan det används.</div></div>
+      ${S.pr.proposals.map(p => `<div class="card"><div class="row"><div class="lbl" style="font-size:14px;color:#fff">Budgetförslag ${p.year}</div><span class="sub">Underlag: ${esc(p.basis_sv)} · bas R12 ${kr(p.base_r12)}${p.outlier_value ? ` (exkl. ${kr(p.outlier_value)} engångsbeställningar)` : ""} · säsong: ${esc(p.season_source)}</span></div>
+        <table><tr><th>Scenario</th><th class="n">Tillväxt/år</th><th class="n">Årsbudget</th>${MON.map(m => `<th class="n">${m}</th>`).join("")}<th></th></tr>
+        ${p.scenarios.map(s => `<tr><td><b style="color:${colors[s.scenario]}">${esc(s.name)}</b><small>${esc(s.assumption)}</small></td><td class="n">${pct(s.growth_pct)}</td><td class="n"><b>${mkr(s.amount)}</b></td>
+          ${Object.values(s.months).map(v => `<td class="n" style="font-size:12px">${nf.format(Math.round(v / 1000))}k</td>`).join("")}
+          <td class="n"><button class="btn" data-save="${p.year}|${s.scenario}">Spara som utkast</button></td></tr>`).join("")}</table>
+        ${bars(p.scenarios.map(s => ({ name: s.name, color: colors[s.scenario], values: Object.values(s.months), dashed: s.scenario === "target" })))}
+        ${p.growth_needed_2028_pct != null ? `<div class="note">För att nå 50 Mkr 2028 krävs ca <b>${nf1.format(p.growth_needed_2028_pct)} % tillväxt per år</b> från dagens R12.</div>` : ""}</div>`).join("")}`;
+    document.getElementById("fGo").onclick = async () => {
+      S.years = document.getElementById("fYears").value.split(/[ ,;]+/).map(Number).filter(y => y > 2000);
+      const a = document.getElementById("fAmt").value.replace(/\s/g, ""), g = document.getElementById("fGr").value.replace(",", ".");
+      S.amount = a ? +a : null; S.growth = !a && g !== "" ? +g : null;
+      try { await forslag(true); } catch (e) { toast(e.message, true); }
+    };
+  }
+
+  // ---------------- Versioner
+  async function versioner(openId) {
+    S.vs = await api("/api/budget/versioner");
+    const v = S.vs.versions;
+    B.innerHTML = `<div class="card"><div class="lbl">Budgetversioner</div><table><tr><th>Namn</th><th>År</th><th>Scenario</th><th>Status</th><th class="n">Årsbudget</th><th>Godkänd</th><th></th></tr>
+      ${v.map(x => `<tr><td><a href="#" data-open="${x.id}">${esc(x.name)}</a><small>${x.basis === "invoiced" ? "fakturerad försäljning" : "orderingång"}</small></td><td>${x.year}</td><td>${esc(x.scenario_sv)}</td>
+        <td><span class="pill st-${x.status}">${esc(x.status_sv)}</span></td><td class="n">${kr(x.total)}</td><td class="sub">${esc(x.approved_at || "–")} ${esc(x.approved_by_name || "")}</td>
+        <td class="n" style="white-space:nowrap">${x.status === "draft" ? `<button class="btn p" data-approve="${x.id}">Godkänn</button>` : ""}${x.status === "approved" ? `<button class="btn g" data-activate="${x.id}">Aktivera</button>` : ""}
+          <a class="btn" href="/api/budget/versioner/${x.id}/export">Excel</a>${x.status !== "archived" && x.status !== "active" ? ` <button class="btn" data-archive="${x.id}">Arkivera</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="sub">Inga versioner än – skapa ett förslag under Förslag.</td></tr>`}</table>
+      <div class="note">Flöde: <b>Utkast</b> (kan ändras) → <b>Godkänd</b> (låst) → <b>Aktiv</b> (beslutad budget, används på skärmar och i mål). Bara en aktiv budget per år; den tidigare arkiveras.</div></div>
+      <div id="vDet"></div>
+      <div class="card"><div class="lbl">Logg</div><table>${S.vs.log.map(l => `<tr><td class="sub">${esc(l.at)}</td><td>${esc(l.username || "")}</td><td>${esc(l.action)}</td><td class="sub">${esc(l.detail)}</td></tr>`).join("")}</table></div>`;
+    if (openId) openVersion(openId);
+  }
+  async function openVersion(id) {
+    const v = await api("/api/budget/versioner/" + id); S.cur = v;
+    const pers = MON.map((m, i) => `${v.year}-${String(i + 1).padStart(2, "0")}`), edit = v.status === "draft", co = v.lines.company || {};
+    const scopes = Object.keys(v.lines).filter(k => k !== "company");
+    const grp = p => scopes.filter(k => k.startsWith(p));
+    const tbl = (title, keys) => keys.length ? `<div class="lbl" style="margin-top:14px">${title}</div><div class="tw"><table><tr><th></th>${MON.map(m => `<th class="n">${m}</th>`).join("")}<th class="n">Totalt</th></tr>
+      ${keys.map(k => `<tr><td>${esc(k.split(":").slice(1).join(":"))}</td>${pers.map(p => `<td class="n" style="font-size:12px">${nf.format(v.lines[k][p] || 0)}</td>`).join("")}<td class="n"><b>${nf.format(pers.reduce((a, p) => a + (v.lines[k][p] || 0), 0))}</b></td></tr>`).join("")}</table></div>` : "";
+    document.getElementById("vDet").innerHTML = `<div class="card"><div class="row"><div class="lbl" style="font-size:14px;color:#fff">${esc(v.name)}</div><span class="pill st-${v.status}">${esc(v.status_sv)}</span><span class="grow"></span>
+        ${edit ? `<button class="btn p" id="vSave">Spara ändringar</button>` : `<span class="sub">Låst – bara utkast kan ändras</span>`}</div>
+      <div class="note">${esc(v.params.assumption || "")} ${v.params.season_source ? "Säsong: " + esc(v.params.season_source) + "." : ""}</div>
+      <table><tr><th>Hela företaget</th>${MON.map(m => `<th class="n">${m}</th>`).join("")}<th class="n">Totalt</th></tr><tr><td></td>
+        ${pers.map(p => `<td class="n">${edit ? `<input class="m" data-p="${p}" value="${nf.format(co[p] || 0)}" style="width:92px">` : nf.format(co[p] || 0)}</td>`).join("")}<td class="n"><b id="vTot">${nf.format(pers.reduce((a, p) => a + (co[p] || 0), 0))}</b></td></tr></table>
+      ${edit ? `<div class="note">När du ändrar en månad räknas säljare, produktgrupper och län om automatiskt med versionens andelar.</div>` : ""}
+      ${tbl("Per säljare", grp("seller:"))}${tbl("Per produktgrupp", grp("group:"))}${tbl("Per län", grp("county:"))}</div>`;
+    if (edit) {
+      document.getElementById("vDet").addEventListener("input", () => { document.getElementById("vTot").textContent = nf.format([...document.querySelectorAll("[data-p]")].reduce((a, x) => a + (+x.value.replace(/\s/g, "") || 0), 0)); });
+      document.getElementById("vSave").onclick = async () => {
+        const months = {}; document.querySelectorAll("[data-p]").forEach(x => months[x.dataset.p] = +x.value.replace(/\s/g, "").replace(",", ".") || 0);
+        try { await api("/api/budget/versioner/" + v.id, { method: "PUT", body: { months } }); toast("Utkastet är sparat"); versioner(v.id); } catch (e) { toast(e.message, true); }
+      };
+    }
+  }
+
+  // ---------------- Prognos
+  async function prognos() {
+    const y = S.fy || new Date().getFullYear();
+    const f = await api("/api/budget/prognos?year=" + y);
+    const r = f.rows;
+    B.innerHTML = `<div class="card"><div class="row"><span class="lbl">År</span><select id="pY">${[y - 1, y, y + 1].map(x => `<option ${x === y ? "selected" : ""}>${x}</option>`).join("")}</select>
+        <span class="sub">Underlag: ${f.basis === "invoiced" ? "fakturerad nettoförsäljning" : "orderingång"} · <span class="kind k-prog">Statistisk prognos</span> ${f.budget_version ? `mot <span class="kind k-beslut">beslutad budget</span> ${esc(f.budget_version.name)}` : "– ingen aktiv budget för året, jämförelse mot förra året"}</span></div></div>
+      <div class="kpis"><div class="card"><div class="lbl">Utfall hittills</div><div class="big">${mkr(f.actual_ytd)}</div><div class="sub">förra året helår ${mkr(f.ly_year)}</div></div>
+        <div class="card"><div class="lbl">Förväntad årsomsättning</div><div class="big neu">${mkr(f.expected_year)}</div><div class="sub">${f.budget_year ? `budget ${mkr(f.budget_year)} · ${pct((f.expected_year / f.budget_year - 1) * 100)}` : `mot förra året ${pct(f.ly_year ? (f.expected_year / f.ly_year - 1) * 100 : null)}`}</div></div>
+        <div class="card"><div class="lbl">Kvar till budget</div><div class="big">${f.left_to_budget != null ? mkr(f.left_to_budget) : "–"}</div><div class="sub">${f.workdays_left} arbetsdagar kvar</div></div>
+        <div class="card"><div class="lbl">Krävs per arbetsdag</div><div class="big">${f.per_workday_needed != null ? kr(f.per_workday_needed) : "–"}</div><div class="sub">nuvarande takt ${kr(f.run_rate_per_workday)} (säsongsjusterad)</div></div></div>
+      <div class="card">${bars([{ name: "Utfall", color: "#55DC96", values: r.map(x => x.actual) }, { name: "Prognos", color: "#5E9FE8", values: r.map(x => x.closed ? 0 : x.forecast), dashed: true }, { name: "Beslutad budget", color: "#F5B85A", values: r.map(x => x.budget || 0) }, { name: "Förra året", color: "#5b6b80", values: r.map(x => x.ly) }])}
+        <table><tr><th>Månad</th><th class="n">Utfall</th><th class="n">Prognos</th><th class="n">Budget</th><th class="n">Avvikelse mot budget</th><th class="n">Förra året</th><th class="n">Avvikelse mot förra året</th></tr>
+        ${r.map(x => `<tr><td>${x.m}${x.closed ? "" : " <span class='sub'>(prognos)</span>"}</td><td class="n">${kr(x.actual)}</td><td class="n">${kr(x.forecast)}</td><td class="n">${kr(x.budget)}</td><td class="n ${x.vs_budget >= 0 ? "pos" : "neg"}">${x.vs_budget == null ? "–" : kr(x.vs_budget)}</td><td class="n">${kr(x.ly)}</td><td class="n ${x.vs_ly >= 0 ? "pos" : "neg"}">${kr(x.vs_ly)}</td></tr>`).join("")}</table>
+        <div class="note">${esc(f.note)}</div></div>`;
+    document.getElementById("pY").onchange = e => { S.fy = +e.target.value; prognos(); };
+  }
+
+  const T = { analys, forslag, versioner, prognos };
+  async function show(t) { S.tab = t; document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); B.innerHTML = `<div class="sub">Laddar…</div>`;
+    try { await T[t](); } catch (e) { if (e.message !== "Inte inloggad") B.innerHTML = `<div class="err">${esc(e.message)}</div>`; } }
+  document.getElementById("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) { history.replaceState(null, "", "#" + b.dataset.t); show(b.dataset.t); } });
+  window.addEventListener("hashchange", () => { const t = location.hash.slice(1); if (T[t] && t !== S.tab) show(t); });
+  B.addEventListener("click", async e => {
+    const t = e.target;
+    try {
+      if (t.dataset.save) { const [y, sc] = t.dataset.save.split("|"); const name = prompt("Namn på budgetversionen:", `Budget ${y} – ${t.closest("tr").querySelector("b").textContent}`); if (name === null) return;
+        const v = await api("/api/budget/versioner", { method: "POST", body: { year: +y, scenario: sc, name, amount: S.amount, growth: S.growth } }); toast("Sparat som utkast"); show("versioner"); setTimeout(() => openVersion(v.id), 300); }
+      if (t.dataset.open) { e.preventDefault(); openVersion(+t.dataset.open); }
+      if (t.dataset.approve) { if (!confirm("Godkänna budgeten? Den låses och kan sedan aktiveras.")) return; await api(`/api/budget/versioner/${t.dataset.approve}/godkann`, { method: "POST", body: {} }); toast("Godkänd"); versioner(); }
+      if (t.dataset.activate) { if (!confirm("Aktivera som beslutad budget? Den används då på informationsskärmar, i mål och i ledningsvyn. En tidigare aktiv budget för samma år arkiveras.")) return;
+        await api(`/api/budget/versioner/${t.dataset.activate}/aktivera`, { method: "POST", body: { confirm: true } }); toast("Budgeten är aktiv"); versioner(); }
+      if (t.dataset.archive) { if (!confirm("Arkivera versionen?")) return; await api(`/api/budget/versioner/${t.dataset.archive}/arkivera`, { method: "POST", body: {} }); versioner(); }
+    } catch (err) { toast(err.message, true); }
+  });
+  show(T[location.hash.slice(1)] ? location.hash.slice(1) : "analys");
+})();
+</script>
+</body>
+</html>

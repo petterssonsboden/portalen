@@ -1,0 +1,444 @@
+{
+ "updated": "2026-12-04",
+ "features": [
+  {
+   "id": "today",
+   "name": "Idag – dagens arbetslista",
+   "category": "Säljarverktyg",
+   "url": "/#today",
+   "description": "Prioriterad lista över kunder att kontakta, varför, vad som ska erbjudas och värde.",
+   "status": "tested",
+   "permission": "sale",
+   "tasks": [
+    "sd-today"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": true
+  },
+  {
+   "id": "insights",
+   "name": "Säljinsikter",
+   "category": "Statistik",
+   "url": "/#insights",
+   "description": "Slutat köpa, säsong, tappade kunder, trender, merförsäljning, kundersättningar.",
+   "status": "tested",
+   "permission": "sale",
+   "tasks": [
+    "st-insights",
+    "st-trends",
+    "st-comp"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": true
+  },
+  {
+   "id": "customers",
+   "name": "Kunder & kundansvar",
+   "category": "Säljarverktyg",
+   "url": "/#customers",
+   "description": "Kundfördelning mellan säljare, klassificering, import/export Excel.",
+   "status": "ready",
+   "permission": "sale (ändra: crm_assign)",
+   "tasks": [
+    "as-assign",
+    "as-bulk",
+    "as-import",
+    "cu-class"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "Nytt: fritt val av säljare per kund och Excel-import/export – testa gärna",
+   "ready_to_test": true
+  },
+  {
+   "id": "sellers",
+   "name": "Säljare – korder, trender, säljaranalys",
+   "category": "Statistik",
+   "url": "/#sellers",
+   "description": "Korder per säljare, trend per säljare, kundstock, ringlista, AI-coachning.",
+   "status": "tested",
+   "permission": "sale",
+   "tasks": [
+    "sd-analysis",
+    "st-comp"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": true
+  },
+  {
+   "id": "discounts",
+   "name": "Rabatter",
+   "category": "Statistik",
+   "url": "/#discounts",
+   "description": "Rabatt mot kundens prislista per säljare, kund och artikel med orderrader.",
+   "status": "ready",
+   "permission": "sale",
+   "tasks": [
+    "st-discounts"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "Kräver att prislistorna hämtats (behörigheten Pris)",
+   "ready_to_test": true
+  },
+  {
+   "id": "screens-admin",
+   "name": "Skärmar & mål",
+   "category": "Administration",
+   "url": "/#screens",
+   "description": "Skapa skärmar och koppla kiosk-PC, skärmprofiler, budget.",
+   "status": "tested",
+   "permission": "display_admin / budget_admin",
+   "tasks": [
+    "ds-admin",
+    "bu-ui"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": true
+  },
+  {
+   "id": "offers",
+   "name": "Erbjudanden",
+   "category": "Säljarverktyg",
+   "url": "/#offers",
+   "description": "E-posterbjudanden (överskott, bäst före) med beställknapp.",
+   "status": "tested",
+   "permission": "sale",
+   "tasks": [
+    "cl-offers"
+   ],
+   "data": "real",
+   "affects_production": true,
+   "published": "intern",
+   "known_issues": "Skickar riktig e-post till kunder när du trycker Skicka",
+   "ready_to_test": true
+  },
+  {
+   "id": "fortnox",
+   "name": "Fortnox – anslutning, hämtning, behörighetstest",
+   "category": "Administration",
+   "url": "/#fortnox",
+   "description": "Koppla Fortnox, välj behörigheter, testa behörigheter, hämta data.",
+   "status": "ready",
+   "permission": "manage_users",
+   "tasks": [
+    "fx-auth",
+    "fx-prices",
+    "fx-invoices"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "Nytt: Testa behörigheterna och kundfakturor – testa mot er Fortnox",
+   "ready_to_test": true
+  },
+  {
+   "id": "ledning",
+   "name": "Ledningsdashboard",
+   "category": "Dashboards",
+   "url": "/admin/ledning",
+   "description": "Nyckeltal, prognos, portföljer, topp 20-listor och merförsäljningskalkylator.",
+   "status": "tested",
+   "permission": "mgmt_view",
+   "tasks": [
+    "mg-dash",
+    "mg-calc"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": true
+  },
+  {
+   "id": "budget",
+   "name": "Budgetverktyg och prognos",
+   "category": "Dashboards",
+   "url": "/admin/budget",
+   "description": "Automatiska budgetförslag (försiktig/realistisk/offensiv/mål 50 Mkr), versioner, godkänn/aktivera, löpande prognos.",
+   "status": "ready",
+   "permission": "budget_admin / mgmt_view",
+   "tasks": [
+    "bu-model",
+    "bu-auto",
+    "bu-versions",
+    "bu-split",
+    "bu-forecast",
+    "bu-growth"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "Skärmarna jämför orderingång mot budget som kan bygga på fakturerad försäljning (olika datum). Fördelning per produktgrupp/län kräver kategorier/län på artiklar och kunder.",
+   "ready_to_test": true
+  },
+  {
+   "id": "project-status",
+   "name": "Projektstatus",
+   "category": "Utvecklingsverktyg",
+   "url": "/admin/project-status",
+   "description": "Projektplan, färdiggrad per modul och version, tidsuppskattningar.",
+   "status": "tested",
+   "permission": "manage_users",
+   "tasks": [
+    "do-plan"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": true
+  },
+  {
+   "id": "development",
+   "name": "Utvecklingscenter",
+   "category": "Utvecklingsverktyg",
+   "url": "/admin/development",
+   "description": "Alla funktioner, testlänkar, status, återkoppling.",
+   "status": "ready",
+   "permission": "manage_users",
+   "tasks": [
+    "do-devcenter"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": true
+  },
+  {
+   "id": "display-sales",
+   "name": "Skärm: Säljkontoret",
+   "category": "Informationsskärmar",
+   "url": "/display?preview=1",
+   "description": "Förhandsgranskning av profilen Säljkontoret (försäljning live, team, tillväxt, rekord, produkter).",
+   "status": "tested",
+   "permission": "display_admin",
+   "tasks": [
+    "ds-views"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": true
+  },
+  {
+   "id": "display-mgmt",
+   "name": "Skärm: VD-kontoret (privat)",
+   "category": "Informationsskärmar",
+   "url": "/display?preview=2",
+   "description": "Förhandsgranskning av ledningsskärmen.",
+   "status": "tested",
+   "permission": "display_admin + mgmt_view",
+   "tasks": [
+    "ds-views"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": true
+  },
+  {
+   "id": "kiosk",
+   "name": "Kiosk-PC: kopplingsvy",
+   "category": "Kiosk-PC",
+   "url": "/display",
+   "description": "Vyn en kiosk-PC visar – kopplas med engångskod.",
+   "status": "tested",
+   "permission": "ingen (enhetskoppling)",
+   "tasks": [
+    "ds-pair"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern (kiosk)",
+   "known_issues": "",
+   "ready_to_test": true
+  },
+  {
+   "id": "api-forsaljning",
+   "name": "API: fakturerad försäljning",
+   "category": "API och diagnostik",
+   "url": "/api/forsaljning",
+   "description": "Fakturerad nettoförsäljning (JSON) – för kontroll mot Fortnox.",
+   "status": "ready",
+   "permission": "mgmt_view",
+   "tasks": [
+    "fx-invoices"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "Kräver behörigheten Faktura och en hämtning",
+   "ready_to_test": true
+  },
+  {
+   "id": "stock",
+   "name": "Lager",
+   "category": "Lager",
+   "url": "/#stock",
+   "description": "Lagersaldo, uttag/inleverans, priser.",
+   "status": "tested",
+   "permission": "stock_view",
+   "tasks": [],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": true
+  },
+  {
+   "id": "recipes",
+   "name": "Recept",
+   "category": "Recept",
+   "url": "/#recipes",
+   "description": "Recept, kalkyl, satsningslista.",
+   "status": "tested",
+   "permission": "rec_view",
+   "tasks": [],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": true
+  },
+  {
+   "id": "crm-activities",
+   "name": "CRM-aktiviteter (samtal, besök, anteckningar)",
+   "category": "Säljarverktyg",
+   "url": null,
+   "description": "Registrera kundkontakter och uppföljningar.",
+   "status": "planned",
+   "permission": "sale",
+   "tasks": [
+    "crm-activities"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": false
+  },
+  {
+   "id": "order-entry",
+   "name": "Orderregistrering till Fortnox",
+   "category": "Order",
+   "url": null,
+   "description": "Snabborder, kundpriser, merförsäljning i ordern, säker överföring.",
+   "status": "planned",
+   "permission": "order (ny)",
+   "tasks": [
+    "or-ui",
+    "or-transfer"
+   ],
+   "data": "real",
+   "affects_production": true,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": false
+  },
+  {
+   "id": "campaigns",
+   "name": "Kampanjer",
+   "category": "Kampanj",
+   "url": null,
+   "description": "Kampanjplanering och uppföljning.",
+   "status": "planned",
+   "permission": "campaign (ny)",
+   "tasks": [
+    "ca-model"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": false
+  },
+  {
+   "id": "clips",
+   "name": "Klippförsäljning med reservation",
+   "category": "Kampanj",
+   "url": null,
+   "description": "Restpartier/klipp med reserverade volymer.",
+   "status": "planned",
+   "permission": "sale",
+   "tasks": [
+    "cl-reserve"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": false
+  },
+  {
+   "id": "portal",
+   "name": "Extern kundportal",
+   "category": "Kundvyer",
+   "url": null,
+   "description": "Kundinloggning, kundpriser, beställning. Avstängd som standard (feature flags).",
+   "status": "planned",
+   "permission": "kund (ny)",
+   "tasks": [
+    "po-auth",
+    "po-shop"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "ej publicerad",
+   "known_issues": "",
+   "ready_to_test": false
+  },
+  {
+   "id": "ai-coach",
+   "name": "AI-säljcoach (chatt)",
+   "category": "AI",
+   "url": null,
+   "description": "Chatt med kontrollerade datafunktioner.",
+   "status": "planned",
+   "permission": "sale",
+   "tasks": [
+    "ai-chat"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": false
+  },
+  {
+   "id": "orderwatch",
+   "name": "Orderbevakning och riskvärde",
+   "category": "Statistik",
+   "url": null,
+   "description": "Förväntad nästa order, saknade vanliga artiklar, riskvärde 0–100.",
+   "status": "planned",
+   "permission": "sale",
+   "tasks": [
+    "ow-expected",
+    "rk-score"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "",
+   "ready_to_test": false
+  }
+ ]
+}

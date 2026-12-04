@@ -74,6 +74,13 @@
   const parseArt = v => { v = (v || "").trim(); if (!v) return ""; const nr = v.split(" – ")[0].trim(); return artByNr(nr) ? nr : null; };
 
   // ======================================================================= anslutning
+  document.addEventListener("click", async e => {
+    if (!e.target.closest("#fxScopeTest")) return;
+    const box = $("#fxScopeRes"); box.innerHTML = `<div class="small muted">Provar varje behörighet mot Fortnox…</div>`;
+    try { const r = await api("/api/fortnox/behorigheter", { method: "POST" });
+      box.innerHTML = `<table class="crtbl" style="margin-top:8px">${r.results.map(x => `<tr><td>${x.ok ? "✅" : "❌"} <b>${esc(x.name)}</b>${x.selected ? "" : ` <span class="muted small">(ej ikryssad här)</span>`}</td><td class="small">${esc(x.detail || (x.ok ? "OK" : ""))}</td></tr>`).join("")}</table><div class="small" style="margin-top:6px">${esc(r.advice)}</div>`; }
+    catch (err) { box.innerHTML = `<div class="small" style="color:var(--out)">${esc(err.message)}</div>`; }
+  });
   function renderConn() {
     const s = F.st, auto = location.origin + "/api/fortnox/callback", manual = !!s.redirect, redirect = s.redirect || auto;
     $("#fxBody").innerHTML = `<div class="repgrid"><div class="card pad">
@@ -81,7 +88,7 @@
       <p class="lead">${s.connected ? `<span class="okline">✓ Kopplad${s.company ? " till " + esc(s.company) : ""}</span> sedan ${esc((s.connected_at || "").slice(0, 16))}` : "Görs en gång. Du behöver vara systemadministratör i Fortnox."}</p>
       <ol class="steps">
         <li><b>Välj vad appen ska läsa.</b> Exakt samma behörigheter måste vara ikryssade i integrationen i Fortnox utvecklarportal, annars svarar Fortnox <i>unexpected scope</i>.
-          <div style="display:grid;gap:4px;margin-top:8px">${[["article", "Artikel", "artiklar och priser"], ["customer", "Kund", "kundregistret"], ["supplierinvoice", "Leverantörsfaktura", "leverantörsfakturor (kräver licensen Bokföring)"], ["connectfile", "Filkoppling", "vilka bilder som hör till leverantörsfakturorna"], ["archive", "Arkivplats", "själva fakturabilderna (behövs ihop med Filkoppling)"], ["bookkeeping", "Bokföring", "kontoplanen, så att kontonas namn visas på fakturaraderna"], ["order", "Order", "kundordrar, för att dra av försäljning från lagret (kräver licensen Order)"], ["price", "Pris", "kundernas prislistor, för att räkna rabatt mot kundens ordinarie pris"], ["companyinformation", "Företagsinformation", "företagsnamnet, valfritt"]]
+          <div style="display:grid;gap:4px;margin-top:8px">${[["article", "Artikel", "artiklar och priser"], ["customer", "Kund", "kundregistret"], ["supplierinvoice", "Leverantörsfaktura", "leverantörsfakturor (kräver licensen Bokföring)"], ["connectfile", "Filkoppling", "vilka bilder som hör till leverantörsfakturorna"], ["archive", "Arkivplats", "själva fakturabilderna (behövs ihop med Filkoppling)"], ["bookkeeping", "Bokföring", "kontoplanen, så att kontonas namn visas på fakturaraderna"], ["order", "Order", "kundordrar, för att dra av försäljning från lagret (kräver licensen Order)"], ["invoice", "Faktura", "kundfakturor och kreditfakturor – fakturerad nettoförsäljning, budget och prognos"], ["price", "Pris", "kundernas prislistor, för att räkna rabatt mot kundens ordinarie pris"], ["companyinformation", "Företagsinformation", "företagsnamnet, valfritt"]]
             .map(([k, n, d]) => `<label class="chk" style="color:var(--ink)"><input type="checkbox" data-scope="${k}" ${(s.scopes || []).includes(k) ? "checked" : ""}> <b>${n}</b> <span class="muted">– ${d}</span></label>`).join("")}</div>
           <div class="small muted" style="margin-top:6px">I utvecklarportalen: välj också att integrationen bara får aktiveras av <i>administratör</i> (servicekonto).</div></li>
         <li><b>Returadress</b> (Redirect URI på fliken Oauth i integrationen).
@@ -107,6 +114,7 @@
             <div class="small muted" style="margin-top:4px">Koden gäller i 10 minuter.</div>
           </div></li>
       </ol>
+      ${s.connected && can("manage_users") ? `<div style="margin-top:12px"><button type="button" class="btn" id="fxScopeTest">Testa behörigheterna</button><div id="fxScopeRes"></div></div>` : ""}
     </div>
     <div class="card pad"><h3>Hämtning</h3>
       <p class="lead">Appen hämtar artiklar, kunder och leverantörsfakturor från Fortnox. Inget skrivs tillbaka till Fortnox.</p>

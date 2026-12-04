@@ -18,10 +18,10 @@ import urllib.request
 
 AUTH_BASE = os.environ.get("FORTNOX_AUTH_BASE", "https://apps.fortnox.se/oauth-v1").rstrip("/")
 API_BASE = os.environ.get("FORTNOX_API_BASE", "https://api.fortnox.se/3").rstrip("/")
-ALL_SCOPES = ["article", "customer", "supplierinvoice", "connectfile", "archive", "bookkeeping", "order", "price", "companyinformation"]
+ALL_SCOPES = ["article", "customer", "supplierinvoice", "connectfile", "archive", "bookkeeping", "order", "invoice", "price", "companyinformation"]
 DEFAULT_SCOPES = ["article", "customer", "supplierinvoice", "companyinformation"]
 PART_SCOPE = {"articles": "article", "customers": "customer", "invoices": "supplierinvoice", "files": "connectfile",
-              "accounts": "bookkeeping", "orders": "order", "prices": "price"}
+              "accounts": "bookkeeping", "orders": "order", "prices": "price", "cinvoices": "invoice"}
 
 
 def scopes():
@@ -110,6 +110,34 @@ CREATE TABLE IF NOT EXISTS fx_prices (
   raw TEXT,
   PRIMARY KEY (price_list, article_number, from_qty)
 );
+CREATE TABLE IF NOT EXISTS fx_cinvoices (
+  doc TEXT PRIMARY KEY,                 -- fakturanummer i Fortnox
+  customer_number TEXT NOT NULL DEFAULT '',
+  customer_name TEXT NOT NULL DEFAULT '',
+  invoice_date TEXT NOT NULL DEFAULT '',
+  due_date TEXT,
+  total REAL, net REAL, vat REAL, freight REAL, admin_fee REAL, roundoff REAL,
+  credit INTEGER NOT NULL DEFAULT 0,    -- kreditfaktura (beloppen lagras negativa)
+  credit_ref TEXT,
+  cancelled INTEGER NOT NULL DEFAULT 0,
+  booked INTEGER NOT NULL DEFAULT 0,
+  currency TEXT, rate REAL,
+  our_ref TEXT, your_ref TEXT, order_ref TEXT, invoice_type TEXT,
+  raw TEXT,
+  rows_fetched INTEGER NOT NULL DEFAULT 0,
+  fetched_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_fx_cinv_date ON fx_cinvoices(invoice_date);
+CREATE INDEX IF NOT EXISTS idx_fx_cinv_cust ON fx_cinvoices(customer_number);
+CREATE TABLE IF NOT EXISTS fx_cinvoice_rows (
+  id INTEGER PRIMARY KEY,
+  doc TEXT NOT NULL,
+  article_number TEXT NOT NULL DEFAULT '',
+  description TEXT,
+  qty REAL, price REAL, total REAL, discount REAL, vat REAL, unit TEXT, account TEXT, cost_center TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_fx_cinvr_doc ON fx_cinvoice_rows(doc);
+CREATE INDEX IF NOT EXISTS idx_fx_cinvr_art ON fx_cinvoice_rows(article_number);
 CREATE TABLE IF NOT EXISTS fx_orders (
   doc TEXT PRIMARY KEY,
   customer_number TEXT NOT NULL DEFAULT '',
@@ -587,6 +615,117 @@ def _sync_customers():
     return len(rows)
 
 
+CINV_FROM = "2010-01-01"  # första hämtningen av kundfakturor: så långt bakåt Fortnox har
+
+
+def _sign(credit, v):
+    """Kreditfakturor räknas negativt (oavsett hur Fortnox skickar tecknet)."""
+    if v is None:
+        return None
+    return -abs(v) if credit else v
+
+
+def _sync_cust_invoices():
+    """Kundfakturor inkl. kreditfakturor: huvuden inkrementellt (första gången så långt bakåt som möjligt),
+    sedan hela fakturan med rader för nya/ändrade fakturor – i omgångar som fortsätter automatiskt."""
+    last = _get("cinv_last_sync")
+    params = {"lastmodified": last[:16]} if last else {"fromdate": CINV_FROM}
+    started = srv.now()
+    heads = _pages("/invoices", "Invoices", params)
+    with srv.db_lock:
+        c = srv.db()
+        for a in heads:
+            doc = str(a.get("DocumentNumber") or "").strip()
+            if not doc:
+                continue
+            c.execute("INSERT INTO fx_cinvoices(doc,customer_number,customer_name,invoice_date,due_date,total,cancelled,booked,currency,rate,rows_fetched,fetched_at) "
+                      "VALUES(?,?,?,?,?,?,?,?,?,?,0,?) ON CONFLICT(doc) DO UPDATE SET customer_number=excluded.customer_number, customer_name=excluded.customer_name, "
+                      "invoice_date=excluded.invoice_date, due_date=excluded.due_date, cancelled=excluded.cancelled, booked=excluded.booked, "
+                      "currency=excluded.currency, rate=excluded.rate, fetched_at=excluded.fetched_at, "
+                      "rows_fetched=CASE WHEN fx_cinvoices.total IS NOT excluded.total OR fx_cinvoices.cancelled<>excluded.cancelled THEN 0 ELSE fx_cinvoices.rows_fetched END, "
+                      "total=excluded.total",
+                      (doc, str(a.get("CustomerNumber") or ""), a.get("CustomerName") or "", a.get("InvoiceDate") or "", a.get("DueDate") or "",
+                       _num(a.get("Total")), _bool(a.get("Cancelled")), _bool(a.get("Booked")), a.get("Currency") or "SEK",
+                       _num(a.get("CurrencyRate")) or 1, started))
+        c.commit()
+        todo = [r[0] for r in c.execute("SELECT doc FROM fx_cinvoices WHERE rows_fetched=0 AND cancelled=0 ORDER BY invoice_date DESC")]
+        c.execute("UPDATE fx_cinvoices SET rows_fetched=1 WHERE rows_fetched=0 AND cancelled=1")
+        c.commit()
+    total_todo = len(todo)
+    todo = todo[:ROWS_PER_RUN]
+    done, t0 = [0], time.time()
+
+    def fetch_one(doc):
+        inv = api_get(f"/invoices/{urllib.parse.quote(doc)}").get("Invoice") or {}
+        done[0] += 1
+        left = (time.time() - t0) / done[0] * (len(todo) - done[0])
+        _progress["text"] = f"Hämtar kundfakturor {done[0]} av {total_todo}" + (f" – ca {round(left / 60)} min kvar" if left > 90 else "") + "…"
+        return doc, inv
+
+    import concurrent.futures
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        for doc, inv in ex.map(fetch_one, todo):
+            _store_cust_invoice(doc, inv)
+    _set(cinv_rows_left=str(total_todo - len(todo)) if total_todo > len(todo) else "", cinv_last_sync=started)
+    return len(heads)
+
+
+def _store_cust_invoice(doc, inv):
+    cr = _bool(inv.get("Credit"))
+    rate = _num(inv.get("CurrencyRate")) or 1
+    with srv.db_lock:
+        c = srv.db()
+        c.execute("UPDATE fx_cinvoices SET customer_number=?, customer_name=?, invoice_date=?, total=?, net=?, vat=?, freight=?, admin_fee=?, roundoff=?, "
+                  "credit=?, credit_ref=?, cancelled=?, booked=?, currency=?, rate=?, our_ref=?, your_ref=?, order_ref=?, invoice_type=?, raw=?, rows_fetched=1 WHERE doc=?",
+                  (str(inv.get("CustomerNumber") or ""), inv.get("CustomerName") or "", inv.get("InvoiceDate") or "",
+                   _sign(cr, _num(inv.get("Total"))), _sign(cr, _num(inv.get("Net"))), _sign(cr, _num(inv.get("TotalVAT"))),
+                   _sign(cr, _num(inv.get("Freight"))), _sign(cr, _num(inv.get("AdministrationFee"))), _num(inv.get("RoundOff")),
+                   cr, str(inv.get("CreditInvoiceReference") or ""), _bool(inv.get("Cancelled")), _bool(inv.get("Booked")),
+                   inv.get("Currency") or "SEK", rate, str(inv.get("OurReference") or "").strip(), str(inv.get("YourReference") or "").strip(),
+                   str(inv.get("OrderReference") or ""), inv.get("InvoiceType") or "", json.dumps(inv, ensure_ascii=False), doc))
+        c.execute("DELETE FROM fx_cinvoice_rows WHERE doc=?", (doc,))
+        for r in inv.get("InvoiceRows") or []:
+            c.execute("INSERT INTO fx_cinvoice_rows(doc,article_number,description,qty,price,total,discount,vat,unit,account,cost_center) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                      (doc, str(r.get("ArticleNumber") or "").strip(), r.get("Description") or "", _sign(cr, _num(r.get("DeliveredQuantity"))),
+                       _num(r.get("Price")), _sign(cr, _num(r.get("Total"))), _num(r.get("Discount")), _num(r.get("VAT")), r.get("Unit") or "",
+                       str(r.get("AccountNumber") or ""), str(r.get("CostCenter") or "")))
+        c.commit()
+
+
+SCOPE_TEST = [("article", "Artikel", "/articles", {"limit": 1}), ("customer", "Kund", "/customers", {"limit": 1}),
+              ("order", "Order", "/orders", {"limit": 1}), ("invoice", "Faktura", "/invoices", {"limit": 1}),
+              ("price", "Pris", "/pricelists", {"limit": 1}), ("supplierinvoice", "Leverantörsfaktura", "/supplierinvoices", {"limit": 1}),
+              ("bookkeeping", "Bokföring", "/accounts", {"limit": 1}), ("companyinformation", "Företagsinformation", "/companyinformation", None)]
+
+
+def scope_test(h, u):
+    """Provar varje behörighet med ett litet läsanrop och svarar ok/fel per behörighet (skriver inget)."""
+    out = []
+    chosen = scopes()
+    for key, name, path, params in SCOPE_TEST:
+        r = {"scope": key, "name": name, "selected": key in chosen}
+        try:
+            d = api_get(path, params)
+            r["ok"] = True
+            if key == "price":
+                r["detail"] = f"{len(d.get('PriceLists') or [])} prislistor synliga"
+            elif key == "invoice":
+                r["detail"] = f"{(d.get('MetaInformation') or {}).get('@TotalResources', '?')} kundfakturor i Fortnox"
+            elif key == "order":
+                r["detail"] = f"{(d.get('MetaInformation') or {}).get('@TotalResources', '?')} ordrar"
+        except FortnoxError as e:
+            r["ok"] = False
+            r["detail"] = str(e)[:200]
+        except Exception as e:
+            r["ok"] = False
+            r["detail"] = "Fel: " + str(e)[:200]
+        out.append(r)
+    missing = [r["name"] for r in out if not r["ok"] and r["scope"] in ("invoice", "price", "order", "customer", "article")]
+    h.send_json({"results": out, "missing": missing,
+                 "advice": ("Kryssa i saknade behörigheter under Anslutning (samma som i Fortnox utvecklarportal) och tryck Koppla om – "
+                            "Fortnox ger nya behörigheter först när integrationen godkänns på nytt.") if missing else "Alla behörigheter som behövs fungerar."})
+
+
 def _sync_prices():
     """Alla prislistor och deras priser (kundernas ordinarie priser) – för rabattanalysen."""
     lists = _pages("/pricelists", "PriceLists", {})
@@ -928,7 +1067,8 @@ PARTS = [("articles", "artiklar", _sync_articles), ("customers", "kunder", _sync
          ("invoices", "leverantörsfakturor", _sync_supplier_invoices), ("files", "fakturabilder", _sync_invoice_files),
          ("accounts", "kontoplan", _sync_accounts),
          ("prices", "prislistor", _sync_prices),
-         ("orders", "kundordrar", _sync_orders)]
+         ("orders", "kundordrar", _sync_orders),
+         ("cinvoices", "kundfakturor", _sync_cust_invoices)]
 
 
 def sync_all():
@@ -972,13 +1112,18 @@ def sync_articles():  # bakåtkompatibelt namn
 def continue_orders(max_rounds=100):
     """Fortsätter hämta orderrader i omgångar (3 000 åt gången) tills inget återstår – utan att någon behöver trycka igen."""
     for _ in range(max_rounds):
-        if not _get("ord_rows_left") or "order" not in scopes() or not connected():
+        inv_left = _get("cinv_rows_left") and "invoice" in scopes()
+        ord_left = _get("ord_rows_left") and "order" in scopes()
+        if not (inv_left or ord_left) or not connected():
             return
         if not _sync_lock.acquire(blocking=False):
             return
-        _progress.update(running=True, text="Fortsätter hämta ordrar…", started=time.time())
+        _progress.update(running=True, text="Fortsätter hämta ordrar och fakturor…", started=time.time())
         try:
-            _sync_orders()
+            if ord_left:
+                _sync_orders()
+            if inv_left:
+                _sync_cust_invoices()
         except FortnoxError as e:
             _set(last_error=f"Kundordrar: {e}", last_error_at=srv.now())
             return
@@ -1048,9 +1193,9 @@ def start_scheduler():
 # ---------------------------------------------------------------------------- API (route-hanterare)
 def progress(h, u):
     """Lätt statusanrop för indikatorn i sidhuvudet (alla inloggade)."""
-    left = _get("ord_rows_left")
+    left = sum(int(x) for x in (_get("ord_rows_left"), _get("cinv_rows_left")) if x.isdigit())
     h.send_json({"running": _progress["running"], "text": _progress["text"], "connected": connected(),
-                 "starting": _start_pending[0], "left": int(left) if left.isdigit() else 0, "last_sync": _get("last_sync")})
+                 "starting": _start_pending[0], "left": left, "last_sync": _get("last_sync")})
 
 
 _start_pending = [False]
@@ -1459,6 +1604,7 @@ STOCKADM = ("manage_users", "manage_stock")
 VIEW = ("manage_users", "manage_stock", "rec_ingredients", "fx_invoices", "fx_customers")
 ROUTES = [
     ("GET", r"/api/fortnox/status", _wrap(status), VIEW),
+    ("POST", r"/api/fortnox/behorigheter", _wrap(scope_test), "manage_users"),
     ("GET", r"/api/fortnox/progress", progress, "any"),
     ("PUT", r"/api/fortnox/settings", _wrap(save_settings), ADMIN),
     ("POST", r"/api/fortnox/connect", _wrap(connect), ADMIN),

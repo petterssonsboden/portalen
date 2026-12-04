@@ -427,11 +427,12 @@ HEAD = {"kundnr": "cn", "kundnummer": "cn", "customer_number": "cn", "kund nr": 
         "butikstyp": "store_type", "kedja": "chain"}
 
 
-def _parse_csv(text):
-    text = text.lstrip("﻿")
-    sample = text[:2000]
-    delim = ";" if sample.count(";") >= sample.count(",") else ","
-    rows = list(csv.reader(io.StringIO(text), delimiter=delim))
+def _parse_csv(text, rows=None):
+    if rows is None:
+        text = text.lstrip("﻿")
+        sample = text[:2000]
+        delim = ";" if sample.count(";") >= sample.count(",") else ","
+        rows = list(csv.reader(io.StringIO(text), delimiter=delim))
     rows = [r for r in rows if any(x.strip() for x in r)]
     if not rows:
         return [], []
@@ -481,7 +482,16 @@ def import_csv(h, u):
             c.commit()
             h.send_json({"ok": True, "changed": n, "new_sellers": made})
             return
-    head, rows = _parse_csv(str(d.get("csv") or ""))
+    if d.get("xlsx_b64"):
+        import base64
+        import xlsxio
+        try:
+            xr = xlsxio.read_xlsx(base64.b64decode(d["xlsx_b64"]))
+        except Exception:
+            raise srv.ApiError(400, "Kunde inte läsa Excel-filen. Spara som .xlsx eller CSV och försök igen.")
+        head, rows = _parse_csv("", [[str(x) for x in r] for r in xr])
+    else:
+        head, rows = _parse_csv(str(d.get("csv") or ""))
     by_org = {}
     by_name = {}
     for cn, cu in cus.items():
@@ -526,14 +536,15 @@ def import_csv(h, u):
 
 
 def export_csv(h, u):
+    xlsx = (getattr(h, "query", {}) or {}).get("format") == "xlsx"
     with srv.db_lock:
         c = srv.db()
         cus = _customers(c)
         sl = {s["id"]: s["name"] for s in sellers(c)}
         asg = {r["customer_number"]: dict(r) for r in c.execute("SELECT * FROM crm_assign")}
         cls = _class_rows(c)
-    buf = io.StringIO()
-    w = csv.writer(buf, delimiter=";")
+    rows = []
+    w = type("W", (), {"writerow": staticmethod(rows.append)})
     w.writerow(["Kundnr", "Kund", "Orgnr", "Ort", "Län", "Kedja", "Butikstyp", "Segment", "Säljare", "Sekundär säljare", "Ersättare",
                 "Ersättare till", "Distrikt", "Team", "Ansvar sedan", "Prislista"])
     for cn, cu in sorted(cus.items(), key=lambda kv: kv[1]["name"].lower()):
@@ -542,6 +553,15 @@ def export_csv(h, u):
         w.writerow([cn, cu["name"], cu["org"], cu["city"], k["county"], k["chain"], k["store_type"], k["segment"],
                     sl.get(a.get("primary_id"), ""), sl.get(a.get("secondary_id"), ""), sl.get(a.get("substitute_id"), ""),
                     a.get("substitute_until") or "", a.get("district") or "", a.get("team") or "", a.get("since") or "", cu["price_list"]])
+    if xlsx:
+        import xlsxio
+        h.send_bytes(xlsxio.write_xlsx([("Kundfördelning", rows)]), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                     f"kundfordelning-{_today()}.xlsx")
+        return
+    buf = io.StringIO()
+    cw = csv.writer(buf, delimiter=";")
+    for r in rows:
+        cw.writerow(r)
     h.send_bytes(("﻿" + buf.getvalue()).encode("utf-8"), "text/csv; charset=utf-8", f"kundfordelning-{_today()}.csv")
 
 

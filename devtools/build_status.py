@@ -23,7 +23,7 @@ MODULES = [
    T("fx-custdetail", "Hela kundkortet (prislista m.m.)", 1, "tested", "", "unit-test fake API"),
    T("fx-prices", "Prislistor och priser", 1, "testing", "Kräver behörigheten Pris i Fortnox", "unit-test fake API; ej mot riktig Fortnox"),
    T("fx-autocontinue", "Automatisk fortsättning av orderhämtning + hämtning vid start", 1, "tested", "", "unit-test continue_orders"),
-   T("fx-invoices", "Kundfakturor + krediteringar (fakturerad nettoförsäljning)", 3, "needs_approval", "Kräver behörigheten Faktura i Fortnox"),
+   T("fx-invoices", "Kundfakturor + krediteringar (fakturerad nettoförsäljning)", 3, "testing", "Synk + analys byggd; behörigheten Faktura tillagd av Mattias – verifieras vid hans nästa hämtning", "unit-test fake API"),
    T("fx-write", "Skrivning av ordrar till Fortnox (idempotent, avstämning)", 4, "needs_approval", "Kräver testkonto/godkännande – inga riktiga ordrar utan OK"),
  ]),
  ("db", "Databas och arkitektur", [
@@ -40,7 +40,8 @@ MODULES = [
    T("as-sellers", "Säljarregister med alias för Fortnox Vår referens", 1, "tested", "", "crmtest"),
    T("as-assign", "Primär/sekundär/ersättare, distrikt, team, historik", 2, "tested", "", "crmtest: tilldela, flytta, historik"),
    T("as-bulk", "Massfördelning med förhandsgranskning, filter, otilldelade", 2, "tested", "", "crmtest UI"),
-   T("as-import", "CSV-import med matchning (kundnr/orgnr/namn) + manuell bekräftelse, export", 2, "tested", "", "crmtest: exakt/osäker/ingen träff"),
+   T("as-import", "Import Excel/CSV med matchning (kundnr/orgnr/namn) + manuell bekräftelse, export Excel", 2, "tested", "", "Excel export→import rundtur 2026-12-04"),
+   T("as-free", "Fritt val av ansvarig säljare per kund + skapa säljare direkt i listan", 1, "tested", "", "UI-test: välj Anna, + Ny säljare Lisa"),
    T("as-analysis", "Analyser räknar på ansvarig säljare (Vår referens som reserv)", 1, "tested", "", "crmtest trend owner/ref"),
    T("as-ai", "AI-förslag på kundfördelning", 2, "not_started"),
  ]),
@@ -120,9 +121,12 @@ MODULES = [
    T("ds-kiosk-doc", "Dokumentation kiosk-PC (Windows)", 1, "implemented"),
  ]),
  ("budget", "Budget och prognoser", [
-   T("bu-model", "Budget per månad/säljare, fördelning på arbetsdagar och helgdagar", 2, "testing", "", "kpi-test: veckomål från månadsbudget"),
+   T("bu-model", "Budget per månad/säljare, fördelning på arbetsdagar och helgdagar", 2, "tested", "", "test_budget: månader summerar exakt, säsongsfördelning"),
+   T("bu-auto", "Automatiskt budgetförslag: Försiktig/Realistisk/Offensiv + målscenario 50 Mkr 2028, engångsfakturor exkluderas", 3, "tested", "", "test_budget 43/43"),
+   T("bu-versions", "Budgetversioner utkast→godkänd→aktiv (endast med ditt godkännande), logg, Excel-export", 2, "tested", "", "test_budget: utkast kan ej aktiveras, bekräftelse krävs"),
+   T("bu-split", "Fördelning per säljare, produktgrupp och län (summerar till total)", 2, "tested", "", "test_budget"),
    T("bu-ui", "Budgetredigering med säsongsförslag + CSV-import", 2, "tested", "", "UI: fördela årsbelopp, spara, 12 månader i DB"),
-   T("bu-forecast", "Prognos med tre scenarier", 1, "testing"),
+   T("bu-forecast", "Rullande prognos 12 mån mot beslutad budget", 1, "tested", "", "test_budget"),
    T("bu-growth", "Total tillväxtpotential", 3, "not_started"),
  ]),
  ("geo", "Geografisk försäljningsanalys", [
@@ -153,6 +157,8 @@ MODULES = [
  ]),
  ("docs", "Dokumentation", [
    T("do-readme", "README per funktion", 1, "tested"),
+   T("do-devcenter", "Utvecklingscenter /admin/development (register, testlänkar, skärmar, roller, återkoppling)", 2, "tested", "", "UI-test: filter, länkkontroll, förhandsgranskning, återkoppling + export, utloggad nekas"),
+   T("ds-designsystem", "Gemensamt designsystem ps-ui.css (från skärmdesignen) – successiv omdesign av appen", 3, "in_progress"),
    T("do-plan", "PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard", 1, "tested", "", "dashboard: admin ser allt, utloggad nekas"),
  ]),
  ("ops", "Framtida produktionsdrift", [
@@ -166,13 +172,13 @@ MODULES = [
 ]
 # Version per uppgift (V1 grund + ledning, V2 CRM/order, V3 kampanj/klipp/portal, V4 avancerat)
 VERSION = {
- "V1": ["b2b-scan", "fx-auth", "fx-articles", "fx-orders", "fx-custdetail", "fx-prices", "fx-autocontinue", "db-sqlite", "db-docs",
+ "V1": ["as-free", "do-devcenter", "ds-designsystem", "fx-invoices", "b2b-scan", "fx-auth", "fx-articles", "fx-orders", "fx-custdetail", "fx-prices", "fx-autocontinue", "db-sqlite", "db-docs",
         "cu-list", "cu-class", "as-sellers", "as-assign", "as-bulk", "as-import", "as-analysis", "st-insights", "st-trends", "st-discounts",
         "st-comp", "st-kpi", "st-kg", "mg-screen", "mg-dash", "mg-calc", "sd-analysis", "sd-today", "ai-calls", "ai-coach-seller", "up-cf",
-        "ow-due", "rk-lists", "cl-offers", "ds-platform", "ds-pair", "ds-views", "ds-milestones", "ds-admin", "ds-kiosk-doc", "bu-model",
+        "ow-due", "rk-lists", "cl-offers", "ds-platform", "ds-pair", "ds-views", "ds-milestones", "ds-admin", "ds-kiosk-doc", "bu-model", "bu-auto", "bu-versions", "bu-split",
         "bu-ui", "bu-forecast", "ge-county", "pe-groups", "pe-new", "se-basics", "te-api", "te-modules", "do-readme", "do-plan",
         "op-backup", "op-git", "op-config", "op-service"],
- "V2": ["fx-invoices", "crm-card", "crm-activities", "crm-opps", "sd-personal", "ai-chat", "ai-prep", "ai-log", "up-peer", "up-measure",
+ "V2": ["crm-card", "crm-activities", "crm-opps", "sd-personal", "ai-chat", "ai-prep", "ai-log", "up-peer", "up-measure",
         "ow-expected", "rk-score", "or-ui", "or-upsell", "or-transfer", "fx-write", "st-unitmap", "cu-segment", "db-migr", "se-mfa"],
  "V3": ["b2b-code", "b2b-channel", "b2b-migrate", "ca-model", "ca-follow", "cl-reserve", "cl-target", "po-auth", "po-shop", "po-preview",
         "fl-core", "fl-admin", "pe-customer", "se-tests", "ds-campaign", "op-https"],

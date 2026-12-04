@@ -257,6 +257,7 @@ dialog::backdrop{background:rgba(20,28,24,.45)}
 .crtbl{width:100%;border-collapse:collapse;font-size:13.5px}.crtbl th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);padding:6px;border-bottom:1px solid var(--line)}
 .crtbl td{padding:7px 6px;border-top:1px solid var(--line2);vertical-align:top}.crtbl .sub{display:block;font-size:12px;color:var(--muted)}.crtbl tr.sel td{background:#fdf3f1}.crtbl .num,.crtbl th.num{text-align:right}
 .crtbl input[type=text]{padding:5px 7px}
+.crpick{width:auto;max-width:190px;padding:4px 6px;font-weight:600}.crpick.none{color:var(--muted);font-weight:400;border-style:dashed}
 .crsug{display:inline-block;font-size:12px;background:#eef4fb;color:#2f5f8f;border-radius:10px;padding:1px 8px}
 .scprof{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
 .scviews{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.scv{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;font-size:13px;cursor:pointer}
@@ -717,7 +718,7 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
       <div class="sectionhead"><div class="grow"><h2 class="title">Det här bör du göra idag</h2><div class="subtitle" style="margin:0">Kunderna att kontakta först – varför, vad du ska erbjuda och hur mycket det kan vara värt. Räknat från ordrarna i Fortnox.</div></div>
         <select id="wlSeller" style="width:auto;max-width:220px"></select>
         <a class="btn" href="/admin/ledning" target="_blank" rel="noopener" data-perm="mgmt_view">Ledning ↗</a>
-        <a class="btn" href="/admin/project-status" target="_blank" rel="noopener" data-perm="manage_users">Projektstatus ↗</a></div>
+        <a class="btn" href="/admin/development" target="_blank" rel="noopener" data-perm="manage_users">Utvecklingscenter ↗</a></div>
       <div id="wlHead"></div><div id="wlList"></div>
     </div>
     <!-- SÄLJ: skärmar och budget -->
@@ -731,7 +732,7 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
         <div class="grow"><h2 class="title">Kunder & kundansvar</h2><div class="subtitle" style="margin:0">Vilken säljare som ansvarar för varje kund. Försäljningen räknas till ansvarig säljares portfölj oavsett vem som registrerade ordern.</div></div>
         <button class="btn" id="crSlBtn" data-crm-edit>Säljare</button>
         <button class="btn" id="crImpBtn" data-crm-edit>Importera</button>
-        <button class="btn" id="crExpBtn">Exportera</button>
+        <button class="btn" id="crExpBtn">Exportera Excel</button>
       </div>
       <div class="crports" id="crPorts"></div>
       <div class="warnbox hidden" id="crWarn"></div>
@@ -1182,9 +1183,9 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
 </dialog>
 <dialog id="dlgCrImp" class="wide" style="max-width:1050px">
   <form method="dialog">
-    <div class="dlg-h"><div><h3>Importera kundfördelning</h3><div class="small muted">CSV från Excel (spara som CSV). Första raden = rubriker, t.ex. <code>Kundnr;Kund;Ort;Säljare;Sekundär säljare;Distrikt;Team</code>. Kunder matchas på kundnummer, annars org.nr, annars namn (+ ort). Osäkra matchningar väljer du själv.</div></div><button type="button" class="x" data-close aria-label="Stäng">&times;</button></div>
+    <div class="dlg-h"><div><h3>Importera kundfördelning</h3><div class="small muted">Excel (.xlsx) eller CSV. Första raden = rubriker, t.ex. <code>Kundnr;Kund;Ort;Säljare;Sekundär säljare;Distrikt;Team</code>. Kunder matchas på kundnummer, annars org.nr, annars namn (+ ort). Osäkra matchningar väljer du själv.</div></div><button type="button" class="x" data-close aria-label="Stäng">&times;</button></div>
     <div class="dlg-b">
-      <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><input type="file" id="crImpFile" accept=".csv,.txt"><span class="small muted">eller klistra in nedan</span></div>
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><input type="file" id="crImpFile" accept=".xlsx,.csv,.txt"><span class="small muted">eller klistra in nedan</span></div>
       <textarea id="crImpText" rows="6" style="width:100%;font-family:monospace;font-size:12px" placeholder="Kundnr;Kund;Säljare"></textarea>
       <button type="button" class="btn" id="crImpCheck" style="margin-top:8px">Granska matchning</button>
       <div id="crImpRes"></div>
@@ -1586,8 +1587,12 @@ function start() {
     toast(qp.get("msg") || (qp.get("fortnox") === "ok" ? "Kopplad till Fortnox" : "Kopplingen misslyckades"), qp.get("fortnox") !== "ok");
     return;
   }
+  // djuplänk från t.ex. utvecklingscentret: /#customers
+  const hv = location.hash.slice(1), ht = hv && $(`#tabs button[data-view="${hv}"]`);
+  if (ht && !ht.classList.contains("hidden")) { showView(hv); return; }
   showView(defaultView());
 }
+window.addEventListener("hashchange", () => { const hv = location.hash.slice(1), ht = hv && $(`#tabs button[data-view="${hv}"]`); if (ht && !ht.classList.contains("hidden") && state.me) showView(hv); });
 function defaultView() {
   const first = $$("#tabs button").find(b => !b.classList.contains("hidden") && b.dataset.mod.split(" ").includes(state.module));
   return first ? first.dataset.view : "stock";

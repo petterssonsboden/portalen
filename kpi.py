@@ -153,9 +153,26 @@ def _data(c):
 
 
 # ------------------------------------------------------------------ budget
+def active_budget_rows(c, scope="company", years=None):
+    """Månadsrader {YYYY-MM: belopp} från den AKTIVA (godkända och aktiverade) budgetversionen per år.
+    Utkast och godkända men inte aktiverade versioner används aldrig."""
+    try:
+        q = ("SELECT l.period, l.amount FROM bud_lines l JOIN bud_versions v ON v.id=l.version_id "
+             "WHERE v.status='active' AND l.scope=?")
+        rows = {r[0]: r[1] for r in c.execute(q, (scope,))}
+    except Exception:
+        return {}
+    if years:
+        rows = {k: v for k, v in rows.items() if int(k[:4]) in years}
+    return rows
+
+
 def budget(c, metric, a, b, scope="company"):
-    """Budget för perioden a..b. Månadsbudget fördelas på arbetsdagar inom månaden."""
-    rows = {r[0]: r[1] for r in c.execute("SELECT period, amount FROM kpi_budget WHERE scope=? AND metric=?", (scope, metric))}
+    """Beslutad (aktiv) budget för perioden a..b. Månadsbudget fördelas på arbetsdagar inom månaden.
+    Finns ingen aktiv budget för perioden → None (vyerna jämför då mot förra året)."""
+    if metric not in ("orders", "sales"):
+        return None
+    rows = active_budget_rows(c, scope, set(range(a.year, b.year + 1)))
     if not rows:
         return None
     tot, d = 0.0, a.replace(day=1)

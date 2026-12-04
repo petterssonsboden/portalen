@@ -1,24 +1,24 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 01:12 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 01:27 (genererad av devtools/build_status.py)
 
-- **Implementerat:** 38 % (viktat efter arbetsinsats)
-- **Färdigtestat:** 33 %
+- **Implementerat:** 42 % (viktat efter arbetsinsats)
+- **Färdigtestat:** 37 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 132 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 131 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
 | Ej påbörjad | 40 |
-| Pågående | 2 |
+| Pågående | 3 |
 | Implementerad | 4 |
-| Under testning | 4 |
-| Färdigtestad | 42 |
+| Under testning | 3 |
+| Färdigtestad | 49 |
 | Blockerad | 3 |
-| Kräver godkännande | 4 |
+| Kräver godkännande | 3 |
 
 ## Just nu
-- Ingen aktiv utveckling – session pausad 2026-12-04 ~01:30. Nästa: V1-avslut (driftförberedelser: konfig, backup, autostart) och testsvit i repo.
+- Budgetmotor + löpande prognos byggs av parallell agent; huvudagent: integration och test.
 
 ## Nästa steg
 - V1: driftförberedelser – config per miljö (dev får aldrig skriva till Fortnox), nattlig backup + återställning, autostart (Windows-tjänst), loggfil
@@ -28,15 +28,14 @@ Senast uppdaterad: 2026-12-04 01:12 (genererad av devtools/build_status.py)
 - V2: faktura-synk (kräver behörigheten Faktura)
 
 ## Problem / hinder
-- B2B-källkod saknas – kanal/registrerare för B2B-ordrar kan inte identifieras
-- Fakturerad försäljning saknas tills Fortnox-behörigheten Faktura finns – all statistik är orderbaserad
-- Prislistor kräver behörigheten Pris
-- Inget testat mot riktig Fortnox/AI-nyckel i denna session
+- B2B-källkod finns inte – B2B används som referens; funktioner byggs i nya systemet (beslut 2026-12-04)
+- Fakturor och prislistor är inte verifierade mot er Fortnox än – kör Testa behörigheterna + Hämta nu
+- Avstämning mot Fortnox: jämför /api/forsaljning (månadsvis) med Fortnox försäljningsrapport
 
 ## Beslut som kräver godkännande
-- Fortnox-behörigheter: Faktura, Pris (och senare Order-skrivning)
-- Testkonto/sandlåda i Fortnox för orderöverföring
+- Aktivera budget (budgeten aktiveras aldrig automatiskt)
 - Visa individuella säljarresultat på gemensam skärm? (standard: nej)
+- Orderskrivning till Fortnox + testkonto (V2)
 - Serverflytt/HTTPS/extern publicering – görs inte utan ditt OK
 
 ## Befintligt B2B-system – 14 % implementerat, 14 % testat
@@ -46,7 +45,7 @@ Senast uppdaterad: 2026-12-04 01:12 (genererad av devtools/build_status.py)
 - [ ] Identifiera orderkanal/registrerare för B2B-ordrar — *Blockerad* (Kräver B2B-kod eller märkning i Fortnox)
 - [ ] Plan för successiv migrering (kampanjer, kundportal) — *Ej påbörjad*
 
-## Fortnoxintegration – 56 % implementerat, 50 % testat
+## Fortnoxintegration – 73 % implementerat, 50 % testat
 
 - [x] OAuth service-konto, token, rate limit, paginering, återförsök — *Färdigtestad*
 - [x] Artiklar, kunder, leverantörsfakturor, kontoplan — *Färdigtestad*
@@ -54,7 +53,7 @@ Senast uppdaterad: 2026-12-04 01:12 (genererad av devtools/build_status.py)
 - [x] Hela kundkortet (prislista m.m.) — *Färdigtestad*
 - [ ] Prislistor och priser — *Under testning* (Kräver behörigheten Pris i Fortnox)
 - [x] Automatisk fortsättning av orderhämtning + hämtning vid start — *Färdigtestad*
-- [ ] Kundfakturor + krediteringar (fakturerad nettoförsäljning) — *Kräver godkännande* (Kräver behörigheten Faktura i Fortnox)
+- [ ] Kundfakturor + krediteringar (fakturerad nettoförsäljning) — *Under testning* (Synk + analys byggd; behörigheten Faktura tillagd av Mattias – verifieras vid hans nästa hämtning)
 - [ ] Skrivning av ordrar till Fortnox (idempotent, avstämning) — *Kräver godkännande* (Kräver testkonto/godkännande – inga riktiga ordrar utan OK)
 
 ## Databas och arkitektur – 50 % implementerat, 50 % testat
@@ -69,12 +68,13 @@ Senast uppdaterad: 2026-12-04 01:12 (genererad av devtools/build_status.py)
 - [x] Klassificering: auto-förslag (kedja/butikstyp/län) + manuell — *Färdigtestad*
 - [ ] Segment (storkund, tillväxt, risk …) automatiskt beräknade — *Ej påbörjad*
 
-## Säljarfördelning – 80 % implementerat, 80 % testat
+## Säljarfördelning – 82 % implementerat, 82 % testat
 
 - [x] Säljarregister med alias för Fortnox Vår referens — *Färdigtestad*
 - [x] Primär/sekundär/ersättare, distrikt, team, historik — *Färdigtestad*
 - [x] Massfördelning med förhandsgranskning, filter, otilldelade — *Färdigtestad*
-- [x] CSV-import med matchning (kundnr/orgnr/namn) + manuell bekräftelse, export — *Färdigtestad*
+- [x] Import Excel/CSV med matchning (kundnr/orgnr/namn) + manuell bekräftelse, export Excel — *Färdigtestad*
+- [x] Fritt val av ansvarig säljare per kund + skapa säljare direkt i listan — *Färdigtestad*
 - [x] Analyser räknar på ansvarig säljare (Vår referens som reserv) — *Färdigtestad*
 - [ ] AI-förslag på kundfördelning — *Ej påbörjad*
 
@@ -166,11 +166,14 @@ Senast uppdaterad: 2026-12-04 01:12 (genererad av devtools/build_status.py)
 - [ ] Dashboardbyggare (block, storlek, tema) — *Ej påbörjad*
 - [ ] Dokumentation kiosk-PC (Windows) — *Implementerad*
 
-## Budget och prognoser – 59 % implementerat, 25 % testat
+## Budget och prognoser – 80 % implementerat, 80 % testat
 
-- [ ] Budget per månad/säljare, fördelning på arbetsdagar och helgdagar — *Under testning*
+- [x] Budget per månad/säljare, fördelning på arbetsdagar och helgdagar — *Färdigtestad*
+- [x] Automatiskt budgetförslag: Försiktig/Realistisk/Offensiv + målscenario 50 Mkr 2028, engångsfakturor exkluderas — *Färdigtestad*
+- [x] Budgetversioner utkast→godkänd→aktiv (endast med ditt godkännande), logg, Excel-export — *Färdigtestad*
+- [x] Fördelning per säljare, produktgrupp och län (summerar till total) — *Färdigtestad*
 - [x] Budgetredigering med säsongsförslag + CSV-import — *Färdigtestad*
-- [ ] Prognos med tre scenarier — *Under testning*
+- [x] Rullande prognos 12 mån mot beslutad budget — *Färdigtestad*
 - [ ] Total tillväxtpotential — *Ej påbörjad*
 
 ## Geografisk försäljningsanalys – 25 % implementerat, 25 % testat
@@ -205,9 +208,11 @@ Senast uppdaterad: 2026-12-04 01:12 (genererad av devtools/build_status.py)
 - [ ] Modultester (CRM, skärmar, KPI, ledning) inbyggda i repo — *Pågående* (devtools/tests/test_mgmt.py finns; övriga tester ligger utanför repo än)
 - [ ] Backtest av analysmodeller mot historik — *Ej påbörjad*
 
-## Dokumentation – 100 % implementerat, 100 % testat
+## Dokumentation – 72 % implementerat, 57 % testat
 
 - [x] README per funktion — *Färdigtestad*
+- [x] Utvecklingscenter /admin/development (register, testlänkar, skärmar, roller, återkoppling) — *Färdigtestad*
+- [ ] Gemensamt designsystem ps-ui.css (från skärmdesignen) – successiv omdesign av appen — *Pågående*
 - [x] PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard — *Färdigtestad*
 
 ## Framtida produktionsdrift – 4 % implementerat, 0 % testat
