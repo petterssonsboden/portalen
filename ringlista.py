@@ -899,7 +899,9 @@ def today_view(h, u):
         mine = [x for x in items if x["owner_id"] in (None, u["id"])]
     else:
         mine = items
-    h.send_json({"items": mine, "all_count": len(items), "countdown": countdown(items, ctx), "now": ctx.now.isoformat(sep=" "),
+    with srv.db_lock:
+        n_prof = srv.db().execute("SELECT COUNT(*) FROM rl_profiles WHERE active=1").fetchone()[0]
+    h.send_json({"items": mine, "all_count": len(items), "profiles": n_prof, "weekday": ctx.today.isoweekday(), "countdown": countdown(items, ctx), "now": ctx.now.isoformat(sep=" "),
                  "me": u["id"], "admin": bool({"calls_admin", "manage_users"} & ps), "last_sync": last_sync, "outcomes": OUTCOMES,
                  "task_kinds": TASK_KINDS, "margin": ctx.margin,
                  "counts": dict(Counter(x["bucket"] for x in items)),

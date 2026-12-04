@@ -4,6 +4,16 @@
    "at": "2026-12-04T08:20",
    "stage": "fixed",
    "note": "Orsak: Fortnox svarade invalid_scope – behörigheten Faktura finns inte på integrationen i Fortnox Developer Portal. Appen är frånkopplad, ingen data förlorad. Bocka ur Faktura och koppla igen, eller lägg till Faktura i Developer Portal först. Felmeddelandet säger nu detta tydligt."
+  },
+  "3": {
+   "at": "2026-12-04T08:50",
+   "stage": "fixed",
+   "note": "Klicka på lamporna: under 'Larmen' listas nu varje viktig notis med länk. Alla notiser finns också under klockan 🔔."
+  },
+  "2": {
+   "at": "2026-12-04T08:50",
+   "stage": "fixed",
+   "note": "Ringlistan i din installation har inga kundprofiler än – Excel-ringlistan är inte importerad. Sidan säger nu det och visar vägen (Import). Har du importerat och den ändå är tom: säg till."
   }
  },
  "requests": {}

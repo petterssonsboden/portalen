@@ -7,10 +7,12 @@
   "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
-  "Lönsamhet steg 2 – bokföringens bruttovinst och bruttovinstbudget (efter d-profit-bookkeeping)",
-  "Kontrollcenter + avvikelsekontroll (om du väljer det)",
-  "Quality steg 1 (om du väljer det)",
-  "Ringlista: lönsamhetssignal för merförsäljning (efter d-profit-access)"
+  "Kontrollcenter + avvikelsekontroll av inkommande ordrar (d-efficiency A)",
+  "Ringlista: färgerna från Excel vid import (d-rl-colors: blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallistor/intern order)",
+  "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
+  "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
+  "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
+  "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)"
  ],
  "issues": [
   "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
@@ -103,9 +105,11 @@
   }
  },
  "queue": [
-  "Lönsamhet steg 2 – bokföringens bruttovinst och bruttovinstbudget (efter d-profit-bookkeeping)",
-  "Kontrollcenter + avvikelsekontroll (om du väljer det)",
-  "Quality steg 1 (om du väljer det)",
-  "Ringlista: lönsamhetssignal för merförsäljning (efter d-profit-access)"
+  "Kontrollcenter + avvikelsekontroll av inkommande ordrar (d-efficiency A)",
+  "Ringlista: färgerna från Excel vid import (d-rl-colors: blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallistor/intern order)",
+  "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
+  "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
+  "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
+  "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)"
  ]
 }

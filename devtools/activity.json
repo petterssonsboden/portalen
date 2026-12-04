@@ -224,6 +224,20 @@
    "module": "Lönsamhet",
    "text": "Redovisad bruttovinst ur bokföringen: SIE typ 2 från Fortnox eller uppladdad fil, kontroll mot årets saldo, modellen steg för steg, klick ner till konto, avstämning och lagersignal",
    "tests": "14 nya kontroller"
+  },
+  {
+   "at": "2026-12-04T08:50",
+   "kind": "fixed",
+   "module": "Plattform",
+   "text": "Larmlampan (5) visar vilka larm som är öppna, med länk",
+   "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T08:50",
+   "kind": "fixed",
+   "module": "Ringlista",
+   "text": "Tom ringlista förklarar varför (ingen import, inga egna kunder idag, ingen ringdag) och visar vägen",
+   "tests": "OK"
   }
  ]
 }

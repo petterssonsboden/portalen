@@ -1,6 +1,6 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 08:31 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 08:38 (genererad av devtools/build_status.py)
 
 - **Implementerat:** 45 % (viktat efter arbetsinsats)
 - **Färdigtestat:** 38 %
@@ -21,10 +21,12 @@ Senast uppdaterad: 2026-12-04 08:31 (genererad av devtools/build_status.py)
 - Lönsamhet steg 1, statusrad 1–5 och Fortnox-felmeddelande klara.
 
 ## Nästa steg
-- Lönsamhet steg 2 – bokföringens bruttovinst och bruttovinstbudget (efter d-profit-bookkeeping)
-- Kontrollcenter + avvikelsekontroll (om du väljer det)
-- Quality steg 1 (om du väljer det)
-- Ringlista: lönsamhetssignal för merförsäljning (efter d-profit-access)
+- Kontrollcenter + avvikelsekontroll av inkommande ordrar (d-efficiency A)
+- Ringlista: färgerna från Excel vid import (d-rl-colors: blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallistor/intern order)
+- Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)
+- Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)
+- Säljskärm med namn bara på säljkontorets skärm (d-screen-names)
+- Quality: HACCP-planer som förslag i Quality (d-haccp-plans)
 
 ## Problem / hinder
 - Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan

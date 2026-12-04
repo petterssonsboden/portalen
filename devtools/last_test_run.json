@@ -1,6 +1,6 @@
 {
- "at": "2026-12-04T08:32",
- "seconds": 80,
+ "at": "2026-12-04T08:39",
+ "seconds": 81,
  "passed": 16,
  "failed": 0,
  "results": [
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_0831.db\nVERIFY True OK – 85 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 85 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-s8njsa5f/bk/backup/pre_restore_2026-12-04_0831.db\nÅterställd från /tmp/ps-test-s8njsa5f/bk/backup/lager_2026-12-04_0831.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_0838.db\nVERIFY True OK – 85 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 85 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-insi3f9m/bk/backup/pre_restore_2026-12-04_0838.db\nÅterställd från /tmp/ps-test-insi3f9m/bk/backup/lager_2026-12-04_0838.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 85 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-s8njsa5f/bk/backup/pre_restore_2026-12-04_0831.db\nÅterställd från /tmp/ps-test-s8njsa5f/bk/backup/lager_2026-12-04_0831.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 85 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-insi3f9m/bk/backup/pre_restore_2026-12-04_0838.db\nÅterställd från /tmp/ps-test-insi3f9m/bk/backup/lager_2026-12-04_0838.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_0831.db\nVERIFY True OK – 85 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 85 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-s8njsa5f/bk/backup/pre_restore_2026-12-04_0831.db\nÅterställd från /tmp/ps-test-s8njsa5f/bk/backup/lager_2026-12-04_0831.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_0838.db\nVERIFY True OK – 85 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 85 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-insi3f9m/bk/backup/pre_restore_2026-12-04_0838.db\nÅterställd från /tmp/ps-test-insi3f9m/bk/backup/lager_2026-12-04_0838.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -72,12 +72,12 @@
   {
    "test": "Lönsamhet + statusrad (test_profit.py)",
    "ok": true,
-   "detail": " perm finns\n  ✓ statusrad 1–5, Fortnox röd när ej kopplad\n  ✓ SIE inläst + kontroll OK\n  ✓ teckenkodning (å/ö)\n  ✓ juni: bruttovinst 35 000, marginal 35 %\n  ✓ före lagerförändring 40 %\n  ✓ lagervärde 200 000 → 195 000\n  ✓ rörelseresultat juni 15 000\n  ✓ helår 2026\n  ✓ lagersignal varnar (bara en månad)\n  ✓ ackumulerad fil räknas om + ersätter året\n  ✓ ändrad kontoindelning slår igenom\n  ✓ fel fil stoppas\n  ✓ hämta utan Fortnox ger tydligt fel\nstatusrader på startsidan: 1\nJS-fel: []\nRESULTAT: OK\n"
+   "detail": " ✓ ringlistan säger att kunder saknas\n  ✓ SIE inläst + kontroll OK\n  ✓ teckenkodning (å/ö)\n  ✓ juni: bruttovinst 35 000, marginal 35 %\n  ✓ före lagerförändring 40 %\n  ✓ lagervärde 200 000 → 195 000\n  ✓ rörelseresultat juni 15 000\n  ✓ helår 2026\n  ✓ lagersignal varnar (bara en månad)\n  ✓ ackumulerad fil räknas om + ersätter året\n  ✓ ändrad kontoindelning slår igenom\n  ✓ fel fil stoppas\n  ✓ hämta utan Fortnox ger tydligt fel\nringlista tom: True\nstatusrader på startsidan: 1\nJS-fel: []\nRESULTAT: OK\n"
   },
   {
    "test": "Min arbetsyta (test_workspace.py)",
    "ok": true,
-   "detail": "terkoppling på funktioner\n- [5] Budgetverktyg och prognos: Behöver förbättras (normal, Mottagen) – Vill se kg också\n- [3] Budgetverktyg och prognos:\nefter seen kpi {'tests': 13, 'decisions': 13, 'new': 2, 'fixed': 0, 'critical': 1, 'minutes': 168, 'implemented_pct': 45, 'tested_pct': 38, 'approved_pct': 4, 'production_pct': 0, 'remaining_days': 202, 'pct_change': 0}\nstartsida → http://127.0.0.1:8099/admin/my-workspace\nanon: Logga in som administratör först. Till inloggninge\nanon api 401\nerrs []\n"
+   "detail": "terkoppling på funktioner\n- [5] Budgetverktyg och prognos: Behöver förbättras (normal, Mottagen) – Vill se kg också\n- [3] Budgetverktyg och prognos:\nefter seen kpi {'tests': 13, 'decisions': 13, 'new': 1, 'fixed': 2, 'critical': 1, 'minutes': 168, 'implemented_pct': 45, 'tested_pct': 38, 'approved_pct': 4, 'production_pct': 0, 'remaining_days': 202, 'pct_change': 0}\nstartsida → http://127.0.0.1:8099/admin/my-workspace\nanon: Logga in som administratör först. Till inloggninge\nanon api 401\nerrs []\n"
   },
   {
    "test": "Ringlista (test_ringlista.py)",

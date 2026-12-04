@@ -66,20 +66,21 @@ def lights(c, u):
     # 5 Larm (notiser med hög prioritet som användaren får se)
     ps = srv.perms_of(u)
     try:
-        rows = c.execute("SELECT priority, perm FROM notifications WHERE status!='done' AND priority IN ('high','critical')").fetchall()
+        rows = c.execute("SELECT priority, perm, title, link FROM notifications WHERE status!='done' AND priority IN ('high','critical') ORDER BY id DESC").fetchall()
         hi = [r for r in rows if not r["perm"] or r["perm"] in ps]
     except Exception:
         hi = []
     crit = sum(1 for r in hi if r["priority"] == "critical")
-    out.append(("red" if crit else "yellow" if hi else "green", "Larm", f"{len(hi)} viktiga notiser öppna" if hi else "Inga viktiga notiser"))
-    return [{"n": i + 1, "color": col, "name": name, "text": txt if admin or i in (0, 1, 2) else txt.split(" – ")[0]}
+    out.append(("red" if crit else "yellow" if hi else "green", "Larm", (f"{len(hi)} viktig notis öppen" if len(hi) == 1 else f"{len(hi)} viktiga notiser öppna") if hi else "Inga viktiga notiser"))
+    alarms = [{"title": r["title"], "link": r["link"] or "", "critical": r["priority"] == "critical"} for r in hi[:6]]
+    return alarms, [{"n": i + 1, "color": col, "name": name, "text": txt if admin or i in (0, 1, 2) else txt.split(" – ")[0]}
             for i, (col, name, txt) in enumerate(out)], admin
 
 
 def api(h, u):
     with srv.db_lock:
-        L, admin = lights(srv.db(), u)
-    h.send_json({"lights": L, "admin": admin, "link": "/?app=1#fortnox" if admin else ""})
+        alarms, L, admin = lights(srv.db(), u)
+    h.send_json({"lights": L, "alarms": alarms, "admin": admin, "link": "/?app=1#fortnox" if admin else ""})
 
 
 ROUTES = [("GET", r"/api/systemstatus", api, "any")]

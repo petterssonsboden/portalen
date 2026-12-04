@@ -31,6 +31,7 @@ def seed(db):
             for a, q, p in rows:
                 c.execute("INSERT INTO fx_cinvoice_rows(doc,article_number,description,qty,price,total) VALUES(?,?,?,?,?,?)", (str(doc), a, arts[a][0], q, p, q * p))
             doc += 1
+    c.execute("INSERT INTO notifications(module,priority,title,perm,status,link,created_at,updated_at) VALUES('fortnox','high','Testlarm: Fortnox-hämtningen misslyckades','manage_users','open','/?app=1#fortnox',datetime('now'),datetime('now'))")
     c.commit(); c.close()
 
 
@@ -122,6 +123,9 @@ def main():
             chk["perm finns"] = "profit" in open(os.path.join(DST, "server.py"), encoding="utf-8").read()
             st5 = pg.evaluate(J, ["/api/systemstatus"])[1]
             chk["statusrad 1–5, Fortnox röd när ej kopplad"] = [l["n"] for l in st5["lights"]] == [1, 2, 3, 4, 5] and st5["lights"][0]["color"] == "red"
+            chk["larmlampan visar vilka larm"] = any("Testlarm" in a["title"] for a in st5.get("alarms", [])) and st5["lights"][4]["color"] == "yellow"
+            rl = pg.evaluate(J, ["/api/ringlista/idag?scope=mine"])[1]
+            chk["ringlistan säger att kunder saknas"] = rl.get("profiles") == 0
             print("statusrad:", [(l["n"], l["color"], l["text"]) for l in st5["lights"]])
             import base64
             up = pg.evaluate(J, ["/api/lonsamhet/bokforing/sie", "POST", {"b64": base64.b64encode(sie_file()).decode()}])
@@ -166,6 +170,8 @@ def main():
             pg.screenshot(path="/tmp/profit_overview.png", full_page=True)
             ok &= pg.is_visible("#psStat"); pg.click("#psStat"); pg.wait_for_timeout(200); ok &= pg.is_visible("#psStatP")
             pg.screenshot(path="/tmp/status_pop.png")
+            ok &= "Testlarm" in pg.inner_text("#psStatP")
+            pg.goto(B + "/ringlista"); pg.wait_for_timeout(1500); t_rl = pg.inner_text("body"); print("ringlista tom:", "inga kunder än" in t_rl); ok &= "inga kunder än" in t_rl
             pg.goto(B + "/?app=1"); pg.wait_for_timeout(1500); n_bars = pg.evaluate("document.querySelectorAll('#psStat').length")
             print("statusrader på startsidan:", n_bars); ok &= n_bars == 1
             print("JS-fel:", errs); ok &= not errs

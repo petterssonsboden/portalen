@@ -31,6 +31,7 @@
   }
   function fill() {
     pop.innerHTML = D.lights.map(l => `<div><i style="background:${C[l.color]}"></i><b>${l.n} ${esc(l.name)}</b><span>${esc(l.text)}</span></div>`).join("") +
+      ((D.alarms || []).length ? `<div style="display:block;margin:8px 0 0;border-top:1px solid rgba(255,255,255,.12);padding-top:6px"><b>Larmen (5):</b>${D.alarms.map(a => `<div style="margin:4px 0 0 4px">${a.critical ? "🔴" : "🟡"} ${a.link ? `<a href="${esc(a.link)}">${esc(a.title)}</a>` : esc(a.title)}</div>`).join("")}<div style="margin:4px 0 0 4px;color:#9aa7b8;font-size:12px">Alla notiser finns under klockan 🔔 i appen.</div></div>` : "") +
       (D.link ? `<div style="margin-top:8px"><a href="${D.link}">Öppna Fortnox-inställningarna →</a></div>` : "");
   }
   document.addEventListener("click", e => {

@@ -99,10 +99,16 @@ async function loadDay(keep) {
       ${g.status === "red" && g.remaining ? `<div class="s ps-neg">Beräknat ${g.work_min} min arbete kvar</div>` : ""}</div>`).join("") || `<div class="ps-sub">Inga orderstopp idag med registrerade stopptider. Fyll i dem under <a href="#leverans" data-tab="leverans">Leveransformer & orderstopp</a>.</div>`}</div>
     <div class="fl"><div class="ps-chips"><button type="button" class="ps-chip ${scope === "mine" ? "on" : ""}" data-scope="mine">Min lista + gemensam kö</button><button type="button" class="ps-chip ${scope === "all" ? "on" : ""}" data-scope="all">Hela teamet</button></div>
       <button type="button" class="ps-btn primary" id="next">▶ Ta nästa kund <kbd>N</kbd></button><span class="ps-sub">Kortkommandon: N nästa · O order · X ingen order · I inget svar · R ring tillbaka · B redan beställt · F färdig · U uppföljning</span></div>
-    <div class="day"><div class="list" id="lst">${Object.keys(BK).filter(k => by[k]).map(k => `<div class="bk">${BK[k]} (${by[k].length})</div>` + by[k].map(it).join("")).join("") || `<div class="ps-empty">Inga kunder idag.</div>`}</div><div class="panel" id="pnl"></div></div>`;
+    <div class="day"><div class="list" id="lst">${Object.keys(BK).filter(k => by[k]).map(k => `<div class="bk">${BK[k]} (${by[k].length})</div>` + by[k].map(it).join("")).join("") || emptyDay()}</div><div class="panel" id="pnl"></div></div>`;
   if (keep && sel) { const x = D.items.find(i => i.id === sel.id); if (x) return panel(x); }
   panel(null);
 }
+const emptyDay = () => {
+  const WD = ["", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag"];
+  if (!D.profiles) return `<div class="ps-empty" style="text-align:left;padding:18px"><b>Ringlistan har inga kunder än.</b><br>Importera er Excel-ringlista (Aktuell Ringlista.xlsx) under fliken <a href="#import">Import</a> – då skapas kundprofilerna med ringdagar, kundansvarig och leveransform.${D.admin ? "" : "<br>Be en administratör göra importen."}</div>`;
+  if (scope === "mine" && D.all_count) return `<div class="ps-empty" style="text-align:left;padding:18px"><b>Inga av dina kunder ska ringas idag.</b><br>Hela teamet har ${D.all_count} kunder i dagens lista. <button type="button" class="ps-btn sm" data-scope="all">Visa hela teamet</button></div>`;
+  return `<div class="ps-empty" style="text-align:left;padding:18px"><b>Inga kunder ska ringas idag (${WD[D.weekday] || ""}).</b><br>${D.profiles} kunder finns i ringlistan, men ingen har ringdag idag och ingen återuppringning är bokad. Planen för veckan finns under <a href="#vecka">Vecka</a>.</div>`;
+};
 const it = x => `<div class="it ${x.bucket} ${sel && sel.id === x.id ? "sel" : ""}" data-it="${x.id}"><span class="sc" title="Prioritet">${x.bucket === "done" ? "✓" : x.score}</span><div class="n">${esc(x.customer)}${x.label ? ` <span class="pill2">${esc(x.label)}</span>` : ""}</div>
   <div class="m">${x.call_time ? "⏰ " + esc(x.call_time) + " · " : ""}${x.plan.deadline ? "stopp " + esc(x.plan.deadline.slice(11, 16)) + " · " : ""}${esc(x.form || "")}${x.claimed_by && x.claimed_by !== D.me ? ` · <span class="ps-warn">🔒 ${esc(x.claimed_name)}</span>` : ""}${x.owner ? ` · ${esc(x.owner)}` : ""}</div>
   <div class="m">${esc((x.reasons || []).slice(0, 2).join(" · "))}</div></div>`;
