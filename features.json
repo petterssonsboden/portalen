@@ -111,6 +111,37 @@
    }
   },
   {
+   "id": "haccp-inventory",
+   "name": "Kvalitet – inventering av HACCP-pärmen",
+   "category": "Kvalitet",
+   "url": "/admin/kvalitet",
+   "description": "Dokumentregister över alla 197 filer, 55 produktbeskrivningar, HACCP-planer A–H med 24 CCP, dubbletter/versioner och 18 granskningspunkter att markera.",
+   "status": "ready",
+   "permission": "manage_users",
+   "tasks": [
+    "q-inventory"
+   ],
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "Gränsvärden är förslag. Jämförelse mot Fortnox artikelregister görs hos er.",
+   "ready_to_test": true,
+   "test": {
+    "changed": "Hela HACCP-pärmen är genomgången och strukturerad.",
+    "why": "Underlag för att ersätta pärmen med digital kvalitetsledning.",
+    "steps": [
+     "Öppna /admin/kvalitet.",
+     "Gå igenom Granskning – markera varje punkt (åtgärdas/åtgärdat/ej relevant) med kommentar.",
+     "Titta på Kritiska styrpunkter och Produktbeskrivningar och notera fel i tolkningen."
+    ],
+    "expected": "Innehållet stämmer med pärmen. Fel i tolkningen rapporteras som 'Fungerar inte' så rättar jag analysen.",
+    "minutes": 20,
+    "priority": "high",
+    "auto_tests": "Alla 180 dokument lästa; API 401 utloggad",
+    "changed_at": "2026-12-04"
+   }
+  },
+  {
    "id": "workspace",
    "name": "Min arbetsyta",
    "category": "Utveckling",
@@ -862,7 +893,7 @@
    "name": "Digital HACCP och egenkontroll",
    "category": "Planerat",
    "url": null,
-   "description": "Bygger på er HACCP-pärm 2021 – dokumentregister, planer A–H, kontroller, avvikelser.",
+   "description": "Bygger på inventeringen av er HACCP-pärm (se /admin/kvalitet): dokumentregister, planer A–H, kontroller, avvikelser.",
    "status": "planned",
    "permission": "–",
    "tasks": [],

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kvalitet – HACCP-pärmen – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;position:sticky;top:0;background:var(--ps-bg);z-index:5;padding:6px 0}
+.tabs button{background:var(--ps-card);border:0;color:var(--ps-sec);border-radius:99px;padding:7px 13px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}.tabs button.on{background:var(--ps-neu);color:#fff}
+.hidden{display:none!important}
+.kp{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.rv{border-left:4px solid var(--ps-track);margin-bottom:10px}.rv.hög{border-left-color:var(--ps-neg)}.rv.medel{border-left-color:var(--ps-warn)}.rv.låg{border-left-color:var(--ps-neu)}.rv.info{border-left-color:#5b6b80}
+.rv h3{margin:0 0 4px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--ps-line);vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;position:sticky;top:44px;background:var(--ps-bg)}
+.fl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.files{font-size:12px;color:var(--ps-sec)}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Kvalitet – HACCP-pärmen 2021</h1><div class="s" id="sub">Laddar…</div></div><span class="ps-env dev">Förslag för granskning – inget är aktiverat</span>
+    <div class="ps-grow"></div><a class="ps-btn" href="/admin/my-workspace">Min arbetsyta</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="body"></div>
+</div>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 2500); };
+  const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "X-Requested-With": "lagerapp", "Content-Type": "application/json" }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) throw Object.assign(new Error("login"), { login: true }); if (!r.ok) throw new Error(d.error || r.status); return d; };
+  let D, T = location.hash.slice(1) || "granskning", Q = "";
+  const SEV = { "hög": "red", "medel": "yellow", "låg": "blue", "info": "grey" };
+  async function load() {
+    try { D = await api("/api/kvalitet/inventering"); } catch (e) { $("#body").innerHTML = e.login ? `<div class="ps-err">Logga in som administratör. <a href="/?app=1">Till inloggningen</a></div>` : `<div class="ps-err">${esc(e.message)}</div>`; return; }
+    const s = D.summary;
+    $("#sub").textContent = `${D.source} · inventerad ${D.generated.replace("T", " ")} · originalen är oförändrade`;
+    render();
+  }
+  function render() {
+    const s = D.summary;
+    $("#tabs").innerHTML = [["granskning", `Granskning (${D.review.filter(r => (r.status || "att granska") === "att granska").length})`], ["ccp", "HACCP-planer (CCP / CP)"], ["produkter", `Produktbeskrivningar (${s.products})`], ["dokument", `Dokumentregister (${s.files})`], ["dubbletter", "Dubbletter och versioner"]]
+      .map(([k, n]) => `<button type="button" class="${T === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("");
+    const kp = `<div class="kp">${[["Dokument", s.documents], ["Lästa", s.readable], ["Produktbeskrivningar", s.products], ["HACCP-planer", s.plans], ["CCP", s.ccp], ["CP", s.cp], ["Granskningspunkter", s.review_points]].map(([n, v]) => `<div class="ps-card"><div class="ps-lbl">${n}</div><div class="ps-big">${v}</div></div>`).join("")}</div>`;
+    const q = Q.toLowerCase(), hit = t => !q || t.toLowerCase().includes(q);
+    const search = `<div class="fl"><input class="ps-in" id="q" placeholder="Sök…" value="${esc(Q)}" style="min-width:280px"></div>`;
+    let h = "";
+    if (T === "granskning") h = kp + `<div class="ps-sub" style="margin-bottom:10px">Punkterna är framtagna ur dokumentens innehåll och sidhuvuden. Inget dokument ändras. Markera vad som ska göras – det sparas med historik och följer med till Quality-modulen.</div>` +
+      D.review.map(r => `<div class="ps-card rv ${esc(r.severity)}" data-r="${esc(r.id)}"><h3><span class="ps-pill ${SEV[r.severity]}">${esc(r.severity)}</span><span class="ps-pill grey">${esc(r.area)}</span>${esc(r.title)}<span class="ps-grow"></span><span class="ps-pill ${r.status === "åtgärdat" ? "green" : r.status === "ej relevant" ? "grey" : r.status === "åtgärdas" ? "blue" : "yellow"}">${esc(D.statuses[r.status || "att granska"])}</span></h3>
+        <div>${esc(r.detail)}</div>${r.suggestion ? `<div class="ps-sub" style="margin-top:4px">💡 ${esc(r.suggestion)}</div>` : ""}
+        ${r.files.length ? `<details class="files"><summary>${r.files.length} dokument</summary>${r.files.map(f => `<div>${esc(f)}</div>`).join("")}</details>` : ""}
+        <div class="fl" style="margin-top:8px"><input class="ps-in" data-cm placeholder="Kommentar" value="${esc(r.comment || "")}" style="flex:1;min-width:220px">${Object.entries(D.statuses).map(([k, n]) => `<button type="button" class="ps-btn sm ${r.status === k ? "primary" : ""}" data-s="${esc(k)}">${esc(n)}</button>`).join("")}</div>
+        ${r.by ? `<div class="ps-sub" style="font-size:12px">${esc(r.by)} ${esc((r.at || "").slice(0, 16))}</div>` : ""}</div>`).join("");
+    if (T === "ccp") h = `<div class="ps-sub" style="margin-bottom:8px">Kontrollpunkter ur HACCP-planerna (Word-versionen med sidhuvudsdatum). Gränsvärden är importerade som <b>förslag</b> och aktiveras först efter verifiering och godkännande.</div>` + search +
+      D.plans.map(p => `<h3>${esc(p.group)} – ${esc(p.group_name)} <span class="ps-sub" style="font-weight:400">${esc(p.date || "odaterad")} · utgåva ${esc(p.edition || "–")}</span></h3><table class="t"><tr><th>Steg</th><th>Fara</th><th>Förebyggande</th><th>Gräns</th><th>Övervakning</th><th>Dokumentation</th><th>Korrigerande</th><th>Typ</th></tr>
+        ${p.rows.filter(r => hit(Object.values(r).join(" "))).map(r => `<tr style="${r.class === "CCP" ? "background:rgba(255,122,122,.08)" : ""}"><td>${esc(r.step_nr)} ${esc(r.step !== r.step_nr ? r.step : "")}</td><td>${esc(r.hazard)}</td><td>${esc(r.prevent)}</td><td><b>${esc(r.limit)}</b></td><td>${esc(r.monitor_freq)}</td><td>${esc(r.doc_freq)}</td><td>${esc(r.corrective)}</td><td><span class="ps-pill ${r.class === "CCP" ? "red" : "grey"}">${esc(r.class || "–")}</span></td></tr>`).join("")}</table>`).join("");
+    if (T === "produkter") h = search + `<table class="t"><tr><th>Produkt</th><th>Grupp</th><th>Artikel / EAN</th><th>Kött</th><th>Fett</th><th>kJ/kcal</th><th>Hållbarhet</th><th>Förvaring</th><th>Allergener</th><th>Ingredienser</th><th>Recept</th><th>Att kontrollera</th></tr>
+      ${D.products.filter(p => hit(JSON.stringify(p))).map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.group || "")} ${esc(p.group_name)}</td><td>${p.articles.map(a => `${esc(a.article)} ${esc(a.size)}<div class="ps-sub" style="font-size:11px">${esc(a.ean)}</div>`).join("") || "–"}</td><td>${esc(p.meat_pct || "–")}</td><td>${esc(p.fat_pct || "–")}</td><td>${esc(p.kj || "–")}/${esc(p.kcal || "–")}</td><td>${esc(p.shelf_life || "–")}</td><td>${esc(p.storage || "–")}</td><td>${esc(p.allergens || "–")}</td><td style="max-width:320px">${esc(p.ingredients || "–")}</td><td>${p.recipe_match.map(x => esc(x.recipe)).slice(0, 2).join("<br>") || "–"}</td><td class="ps-warn">${p.issues.map(esc).join("<br>")}</td></tr>`).join("")}</table>`;
+    if (T === "dokument") h = search + `<table class="t"><tr><th>Kategori</th><th>Nr</th><th>Dokument</th><th>Typ</th><th>Datum (sidhuvud)</th><th>Utgåva</th><th>Fastställd</th><th>Maskiner</th><th>Frekvenser</th><th>Status</th></tr>
+      ${D.files.filter(f => hit(f.path + " " + (f.notes || []).join(" "))).map(f => `<tr style="${f.kind !== "dokument" ? "opacity:.5" : ""}"><td>${esc(f.category)}</td><td>${esc(f.doc_number || "")}</td><td>${esc(f.name)}<div class="ps-sub" style="font-size:11px">${esc(f.path)}</div></td><td>${esc(f.ext)}</td><td>${esc(f.header_date || "–")}</td><td>${esc(f.edition || "")}</td><td>${esc(f.approved_by || "")}${f.approved_sign ? " (" + esc(f.approved_sign) + ")" : ""}</td>
+        <td>${esc((f.machines || []).join(", "))}</td><td>${esc((f.frequencies || []).slice(0, 4).join(", "))}</td><td>${f.duplicate_group ? `<span class="ps-pill yellow">flera versioner</span>` : `<span class="ps-pill grey">${esc(f.kind === "dokument" ? "Importerat original" : f.kind)}</span>`}${(f.notes || []).map(n => `<div class="ps-sub" style="font-size:11px">${esc(n)}</div>`).join("")}</td></tr>`).join("")}</table>`;
+    if (T === "dubbletter") h = D.duplicates.map(x => `<div class="ps-card" style="margin-bottom:10px"><b>${esc(x.key)}</b>${x.pairs.map(p => `<div class="ps-sub" style="margin-top:6px">${esc(p.a.split("/").pop())} ↔ ${esc(p.b.split("/").pop())}: <b>${p.similarity != null ? Math.round(p.similarity * 100) + " %" : "–"}</b> lika (${esc(p.method)})${p.a_date || p.b_date ? ` · datum ${esc(p.a_date || "–")} / ${esc(p.b_date || "–")}` : ""}</div>
+        ${p.diff && p.diff.length ? `<details><summary class="ps-sub">Skillnader (${p.diff.length})</summary><pre style="white-space:pre-wrap;font-size:11.5px;color:var(--ps-sec)">${p.diff.map(esc).join("\n")}</pre></details>` : ""}`).join("")}</div>`).join("");
+    $("#body").innerHTML = h;
+    const qi = $("#q"); if (qi) { qi.focus(); qi.setSelectionRange(Q.length, Q.length); }
+  }
+  document.addEventListener("click", async e => {
+    const t = e.target.closest("[data-t]"); if (t) { T = t.dataset.t; location.hash = T; Q = ""; return render(); }
+    const s = e.target.closest("[data-s]"); if (s) { const c = s.closest("[data-r]");
+      try { await api("/api/kvalitet/granskning/" + c.dataset.r, { method: "PUT", body: { status: s.dataset.s, comment: c.querySelector("[data-cm]").value } }); toast("Sparat"); await load(); } catch (err) { toast(err.message); } }
+  });
+  document.addEventListener("input", e => { if (e.target.id === "q") { Q = e.target.value; render(); } });
+  load();
+})();
+</script>
+</body>
+</html>

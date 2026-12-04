@@ -33,6 +33,7 @@ import notify
 import workspace
 import delivery
 import ringlista
+import quality
 import mgmt
 import sales
 import devcenter
@@ -414,6 +415,7 @@ def init_db():
         workspace.init(sys.modules[__name__], c)
         delivery.init(sys.modules[__name__], c)
         ringlista.init(sys.modules[__name__], c)
+        quality.init(sys.modules[__name__], c)
         mgmt.init(sys.modules[__name__], c)
         sales.init(sys.modules[__name__], c)
         devcenter.init(sys.modules[__name__], c)
@@ -784,6 +786,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/ledning.html"
         if path == "/admin/development":
             path = "/development.html"
+        if path in ("/admin/kvalitet", "/admin/quality"):
+            path = "/quality.html"
         if path in ("/ringlista", "/salj/ringlista"):
             path = "/ringlista.html"
         if path in ("/admin/my-workspace", "/admin/arbetsyta"):
@@ -1908,7 +1912,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
 
 
 def reset_admin_password():

@@ -1,15 +1,15 @@
 {
- "updated": "2026-12-04 02:04",
- "implemented_pct": 45,
- "tested_pct": 39,
+ "updated": "2026-12-04 02:20",
+ "implemented_pct": 43,
+ "tested_pct": 38,
  "production_ready_pct": 0,
- "remaining_days": 170,
+ "remaining_days": 188,
  "counts": {
-  "not_started": 52,
+  "not_started": 55,
   "in_progress": 5,
   "implemented": 8,
   "testing": 3,
-  "tested": 68,
+  "tested": 69,
   "blocked": 1,
   "needs_approval": 3
  },
@@ -1203,6 +1203,51 @@
    ]
   },
   {
+   "id": "quality",
+   "name": "Kvalitet (HACCP)",
+   "weight": 21,
+   "implemented_pct": 14,
+   "tested_pct": 14,
+   "tasks": [
+    {
+     "id": "q-inventory",
+     "title": "Inventering och granskning av HACCP-pärmen 2021 (dokumentregister, produktbeskrivningar, planer, CCP, dubbletter, granskningspunkter)",
+     "weight": 3,
+     "status": "tested",
+     "note": "",
+     "test": "180/180 dokument lästa",
+     "version": "V1"
+    },
+    {
+     "id": "q-docreg",
+     "title": "Dokumentregister med versioner, status och godkännande",
+     "weight": 4,
+     "status": "not_started",
+     "note": "",
+     "test": "",
+     "version": "V4"
+    },
+    {
+     "id": "q-plans",
+     "title": "Digitala HACCP-planer och faroanalyser (förslag → godkännande)",
+     "weight": 6,
+     "status": "not_started",
+     "note": "",
+     "test": "",
+     "version": "V4"
+    },
+    {
+     "id": "q-controls",
+     "title": "Kontrolluppgifter från plan + produktion, registrering på mobil",
+     "weight": 8,
+     "status": "not_started",
+     "note": "",
+     "test": "",
+     "version": "V4"
+    }
+   ]
+  },
+  {
    "id": "platform",
    "name": "Plattform och utvecklingskontor",
    "weight": 12,
@@ -1554,15 +1599,15 @@
    ]
   }
  ],
- "git_last_commit": "fe6b7dd 2026-12-04 01:40:47 +0100 Status: pausad, nästa pass 04:00",
+ "git_last_commit": "e114fab 2026-12-04 02:04:59 +0100 Ringlista & defektering, leveransplanering, defekteringsskärm, startfix, plan för effektivisering/Planning/Quality",
  "versions": [
   {
    "id": "V1",
    "name": "Version 1 – grund, statistik, skärmar, ledning, arbetslistor",
-   "tasks": 85,
-   "weight": 151,
+   "tasks": 86,
+   "weight": 154,
    "implemented_pct": 91,
-   "tested_pct": 80,
+   "tested_pct": 81,
    "remaining_human_days": 14
   },
   {
@@ -1586,14 +1631,14 @@
   {
    "id": "V4",
    "name": "Version 4 – avancerat",
-   "tasks": 14,
-   "weight": 43,
+   "tasks": 17,
+   "weight": 61,
    "implemented_pct": 0,
    "tested_pct": 0,
-   "remaining_human_days": 43
+   "remaining_human_days": 61
   }
  ],
- "current": "Ringlista, leveransplanering och defekteringsskärm klara för test.",
+ "current": "HACCP-inventering klar för granskning.",
  "last_done": [
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
@@ -1601,10 +1646,10 @@
   "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
-  "Analysera HACCP-pärmen 2021 (dokumentinventering + granskningspunkter i beslutskön)",
-  "Ringlista: AI-sammanfattning inför samtal, stopptider-guide, test mot verkliga data när du importerat",
   "V1 driftförberedelser: dev/prod-läge med Fortnox-skrivspärr, nattlig backup, autostart, loggfil",
-  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)"
+  "Ringlista: AI-sammanfattning inför samtal + guide för stopptider",
+  "Quality steg 1 om du väljer det (dokumentregister + plangranskning)",
+  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)"
  ],
  "issues": [
   "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
@@ -1696,10 +1741,10 @@
   }
  },
  "queue": [
-  "Analysera HACCP-pärmen 2021 (dokumentinventering + granskningspunkter i beslutskön)",
-  "Ringlista: AI-sammanfattning inför samtal, stopptider-guide, test mot verkliga data när du importerat",
   "V1 driftförberedelser: dev/prod-läge med Fortnox-skrivspärr, nattlig backup, autostart, loggfil",
-  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)"
+  "Ringlista: AI-sammanfattning inför samtal + guide för stopptider",
+  "Quality steg 1 om du väljer det (dokumentregister + plangranskning)",
+  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)"
  ],
  "future_modules": [
   {

@@ -260,6 +260,70 @@
    "recommended": "quality",
    "recommendation_why": "Pärmen finns redan – att digitalisera den ger störst kvalitets- och revisionsnytta och dokumentregistret behövs av alla andra moduler.",
    "blocks": []
+  },
+  {
+   "id": "d-haccp-plans",
+   "priority": "high",
+   "module": "Quality",
+   "created": "2026-12-04",
+   "question": "Hur ska HACCP-planerna B–H (2008–2013) uppdateras mot faroanalyserna från 2021?",
+   "background": "Inventeringen visar att planerna B5–H5 är daterade 2013-10-23 och C5 2008-07-30, medan faroanalyserna och A5 är från 2021-05-03. Produktgruppernas bokstäver skiljer dessutom mellan 1.6 Dokumentstyrning och pärmen. Detaljer under /admin/kvalitet.",
+   "options": [
+    {
+     "id": "digital",
+     "label": "Granska och uppdatera direkt i Quality-modulen",
+     "consequence": "Planerna importeras som förslag, du och kvalitetsansvarig går igenom punkt för punkt och fastställer nya utgåvor digitalt.",
+     "impact": "Quality steg 1 (dokumentregister + plangranskning) ca 5–8 utvecklardagar"
+    },
+    {
+     "id": "word",
+     "label": "Uppdatera i Word först, importera sedan",
+     "consequence": "Nuvarande arbetssätt; digitaliseringen väntar tills dokumenten är uppdaterade.",
+     "impact": "Ingen utvecklingstid nu"
+    },
+    {
+     "id": "later",
+     "label": "Vänta",
+     "consequence": "Inventeringen finns kvar som underlag.",
+     "impact": "–"
+    }
+   ],
+   "recommended": "digital",
+   "recommendation_why": "Granskningen görs ändå – att göra den i systemet ger versionshistorik, godkännande och kontrolluppgifter direkt i stället för ett nytt pärmdokument.",
+   "blocks": [
+    "Quality: aktivera kontrollpunkter"
+   ]
+  },
+  {
+   "id": "d-haccp-groups",
+   "priority": "normal",
+   "module": "Quality",
+   "created": "2026-12-04",
+   "question": "Vilken produktgruppsindelning ska gälla?",
+   "background": "1.6 Dokumentstyrning: A Varmrökta, B Saltade och varmrökta, C Färska beredda, D Saltade, E Sylta, F Kokta, G Färska, H Ej anläggningstillverkade, I Frysta. Pärmens planer: A Varmrökta, B Saltade varmrökta, C Saltade grillade, D Saltade, E Sylta, F Blodpudding, G Köttfärs, H Rå korv.",
+   "options": [
+    {
+     "id": "folders",
+     "label": "Pärmens indelning (A–H som planerna)",
+     "consequence": "Dokumentstyrningen skrivs om.",
+     "impact": "–"
+    },
+    {
+     "id": "docstyr",
+     "label": "Dokumentstyrningens indelning (A–I)",
+     "consequence": "Planerna organiseras om, plan för frysta behövs.",
+     "impact": "–"
+    },
+    {
+     "id": "new",
+     "label": "Ny indelning efter dagens sortiment",
+     "consequence": "Görs i samband med uppdateringen.",
+     "impact": "–"
+    }
+   ],
+   "recommended": "folders",
+   "recommendation_why": "Planerna och faroanalyserna – det som faktiskt styr kontrollerna – använder redan den indelningen.",
+   "blocks": []
   }
  ]
 }

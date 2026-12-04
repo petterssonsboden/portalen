@@ -1,5 +1,5 @@
 {
- "current": "Ringlista, leveransplanering och defekteringsskärm klara för test.",
+ "current": "HACCP-inventering klar för granskning.",
  "last_done": [
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
@@ -7,10 +7,10 @@
   "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
-  "Analysera HACCP-pärmen 2021 (dokumentinventering + granskningspunkter i beslutskön)",
-  "Ringlista: AI-sammanfattning inför samtal, stopptider-guide, test mot verkliga data när du importerat",
   "V1 driftförberedelser: dev/prod-läge med Fortnox-skrivspärr, nattlig backup, autostart, loggfil",
-  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)"
+  "Ringlista: AI-sammanfattning inför samtal + guide för stopptider",
+  "Quality steg 1 om du väljer det (dokumentregister + plangranskning)",
+  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)"
  ],
  "issues": [
   "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
@@ -102,9 +102,9 @@
   }
  },
  "queue": [
-  "Analysera HACCP-pärmen 2021 (dokumentinventering + granskningspunkter i beslutskön)",
-  "Ringlista: AI-sammanfattning inför samtal, stopptider-guide, test mot verkliga data när du importerat",
   "V1 driftförberedelser: dev/prod-läge med Fortnox-skrivspärr, nattlig backup, autostart, loggfil",
-  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)"
+  "Ringlista: AI-sammanfattning inför samtal + guide för stopptider",
+  "Quality steg 1 om du väljer det (dokumentregister + plangranskning)",
+  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)"
  ]
 }

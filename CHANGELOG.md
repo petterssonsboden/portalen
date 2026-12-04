@@ -1,5 +1,14 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 5)
+- **Kvalitet – inventering av HACCP-pärmen 2021 (`/admin/kvalitet`):** alla 197 filer genomgångna (Word, PDF, Excel, Visio). Resultatet:
+  - dokumentregister med sidhuvudets datum, utgåva och fastställare;
+  - 55 produktbeskrivningar strukturerade (artikel, EAN, kött, fett, näring, ingredienser, hållbarhet, förvaring) och jämförda med receptregistret;
+  - HACCP-planer A–H med 107 kontrollpunkter, varav 24 CCP, som förslag;
+  - dubbletter och versioner med skillnader;
+  - 18 granskningspunkter som kan markeras med status och kommentar.
+- Originalen är oförändrade. Rapport: QUALITY_INVENTORY.md.
+
 ## 2026-12-04 (V1, del 4)
 - **Rättning:** appen startade inte på en databas utan återkopplingstabellen – nu skapas den först.
 - **Ringlista & defektering (`/ringlista`, Sälj → Ringlista):**

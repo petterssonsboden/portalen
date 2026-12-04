@@ -133,6 +133,13 @@
    "module": "Skärmar",
    "text": "Skärmen Defektering & orderstopp för orderkontoret",
    "tests": "3 upplösningar OK"
+  },
+  {
+   "at": "2026-12-04T02:30",
+   "kind": "new",
+   "module": "Kvalitet",
+   "text": "HACCP-pärmen genomgången: 197 filer, 55 produktbeskrivningar, 8 planer med 24 CCP, 18 granskningspunkter (/admin/kvalitet)",
+   "tests": "alla dokument lästa"
   }
  ]
 }

@@ -1,30 +1,30 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 02:04 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 02:20 (genererad av devtools/build_status.py)
 
-- **Implementerat:** 45 % (viktat efter arbetsinsats)
-- **Färdigtestat:** 39 %
+- **Implementerat:** 43 % (viktat efter arbetsinsats)
+- **Färdigtestat:** 38 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 170 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 188 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
-| Ej påbörjad | 52 |
+| Ej påbörjad | 55 |
 | Pågående | 5 |
 | Implementerad | 8 |
 | Under testning | 3 |
-| Färdigtestad | 68 |
+| Färdigtestad | 69 |
 | Blockerad | 1 |
 | Kräver godkännande | 3 |
 
 ## Just nu
-- Ringlista, leveransplanering och defekteringsskärm klara för test.
+- HACCP-inventering klar för granskning.
 
 ## Nästa steg
-- Analysera HACCP-pärmen 2021 (dokumentinventering + granskningspunkter i beslutskön)
-- Ringlista: AI-sammanfattning inför samtal, stopptider-guide, test mot verkliga data när du importerat
 - V1 driftförberedelser: dev/prod-läge med Fortnox-skrivspärr, nattlig backup, autostart, loggfil
-- Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)
+- Ringlista: AI-sammanfattning inför samtal + guide för stopptider
+- Quality steg 1 om du väljer det (dokumentregister + plangranskning)
+- Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)
 
 ## Problem / hinder
 - Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan
@@ -208,6 +208,13 @@ Senast uppdaterad: 2026-12-04 02:04 (genererad av devtools/build_status.py)
 - [ ] Kundkalender (semestrar, stängt) — *Ej påbörjad*
 - [ ] Röstanteckningar → strukturerade anteckningar — *Ej påbörjad*
 - [ ] Nyttodashboard (uppmätt vs uppskattat) — *Ej påbörjad*
+
+## Kvalitet (HACCP) – 14 % implementerat, 14 % testat
+
+- [x] Inventering och granskning av HACCP-pärmen 2021 (dokumentregister, produktbeskrivningar, planer, CCP, dubbletter, granskningspunkter) — *Färdigtestad*
+- [ ] Dokumentregister med versioner, status och godkännande — *Ej påbörjad*
+- [ ] Digitala HACCP-planer och faroanalyser (förslag → godkännande) — *Ej påbörjad*
+- [ ] Kontrolluppgifter från plan + produktion, registrering på mobil — *Ej påbörjad*
 
 ## Plattform och utvecklingskontor – 83 % implementerat, 83 % testat
 
