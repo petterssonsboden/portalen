@@ -8,6 +8,9 @@
   - Röd text på en rad med telefonnummer blir inte intern uppgift automatiskt utan markeras för kontroll.
 - **Tester:** testkörningen fungerar i utvecklingsmappen (standardmiljön testas i en kopia utan miljo.txt, arbetsytetestet läser testkopians inkorg).
 
+## 2026-12-04 (V1, del 13)
+- **Ringlista:** kunder som inte nåddes en arbetsdag följer med till nästa arbetsdag, märkta "Från torsdag" osv. Det gäller kunder som inte ringdes, som inte svarade eller vars återuppringning samma dag inte blev av. Kunder som är klara, har beställt, väntar eller har en återuppringning bokad en annan dag flyttas inte, och inte heller kunder som inte fanns i appen den dagen.
+
 ## 2026-12-04 (V1, del 12)
 - **Kunder:** ort, adress och postnummer tas från *leveransadressen* på kundkortet. Fakturaadressen sparas separat.
 - **Sälj:** förslaget på ansvarig säljare bygger nu på vem som har flest *korder* hos kunden, med vanliga ordrar som reserv. Mattias räknas aldrig som ansvarig säljare.

@@ -318,6 +318,13 @@
    "module": "Sälj",
    "text": "Förslag på ansvarig säljare = den som har flest korder hos kunden; Mattias och B2B räknas aldrig",
    "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T12:10",
+   "kind": "new",
+   "module": "Ringlista",
+   "text": "Kunder som inte nåddes en dag (inte ringda eller inget svar) följer med till nästa arbetsdag, märkta \"Från torsdag\" osv.",
+   "tests": "testat med er Excel"
   }
  ]
 }

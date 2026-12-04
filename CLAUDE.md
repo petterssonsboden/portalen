@@ -54,6 +54,7 @@ Svara användaren (Mattias, VD) på svenska, kort. Han vill fungerande, testade 
 - En ny behörighet måste först läggas till på integrationen i Fortnox Developer Portal, annars svarar Fortnox `invalid_scope` och kopplingen misslyckas. Säg alltid det när en ny behörighet föreslås.
 
 ## Ringlistan (fast regel, Mattias 2026-12-04)
+- Kund som inte nås en arbetsdag (inte ringd/inget svar) följer med till nästa arbetsdag (märkt "Från <dag>").
 - Samma kund kan ha flera rader samma dag i ringlistan: det är **olika ärenden** (t.ex. delidisken, packad chark, lägga in en order). Slå aldrig ihop dem. Visa i stället vad som skiljer dem (etikett, annars anteckning/Excel-rad).
 
 ## Nattpass (schemalagda, beslut d-unattended = upp till 3 pass/natt, d-dev-connection = A)
