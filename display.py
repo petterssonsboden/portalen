@@ -58,8 +58,9 @@ VIEWS = {
     "products": "Produkter",
     "management": "Ledning (privat)",
     "defekt": "Defektering & orderstopp",
+    "activity": "Säljaraktivitet (med namn)",
 }
-PUBLIC_VIEWS = {"sales", "team", "growth", "records", "products", "defekt"}
+PUBLIC_VIEWS = {"sales", "team", "growth", "records", "products", "defekt", "activity"}
 TEMPLATES = [
     ("Säljkontoret", [("sales", 30), ("team", 25), ("growth", 25), ("records", 20), ("products", 20)], {"names": False}, 0),
     ("VD-kontoret", [("sales", 25), ("management", 35), ("growth", 25), ("records", 20)], {"names": True}, 1),
@@ -163,6 +164,9 @@ def build(c, p):
                              "sellers": [{x: s.get(x) for x in ("seller", "month", "month_ly", "year", "year_ly", "month_goal", "month_pct")} for s in kpi.seller_overview(c)]}
     if "defekt" in types:
         out["defekt"] = defekt(c, o, st)
+    if "activity" in types and (st.get("names") or p["private"]):  # individuella resultat bara där namn är tillåtna (säljkontoret)
+        import saljaktivitet
+        out["activity"] = saljaktivitet.screen(c)
     _milestones(c, o)
     return out
 

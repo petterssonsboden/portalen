@@ -1,5 +1,10 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 21)
+- **Säljaraktivitet (ny flik i ringlistan, syns för alla säljare):** per säljare och dag – öppnade kunder, kontakter, svarade, inskrivna ordrar och ordervärde. Ordrarna delas i **Defektering (med Korder)** och **Övrig försäljning (utan Korder, t.ex. kampanj)**. En order räknas till den som står som Vår referens; B2B och Mattias räknas inte. Jämförelse mot eget snitt samma veckodag (8 veckor). Idag / veckan / månaden och dag för dag.
+- **Öppnade kunder loggas** från och med nu (tabellen `sa_opens`, en rad per säljare, kund och dag).
+- **Ny skärmvy "Säljaraktivitet (med namn)"** för informationsskärmar – visas bara på skärmprofiler där namn är tillåtna.
+
 ## 2026-12-04 (V1, del 20)
 - **Ordermejl → orderutkast (ny sida /ordermejl, länk under Sälj):** säljaren klistrar in kundens mejl och får ett orderförslag med kund, artiklar och antal. Tolkas med regler och kundens orderhistorik – ingen AI. Osäkra rader måste väljas, okända varor gissas aldrig, ovanliga antal varnas. Utkastet sparas och markeras "Registrerad i Fortnox" när säljaren lagt in ordern för hand. Inget skickas till Fortnox. Ny tabell `om_drafts`.
 

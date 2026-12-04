@@ -1157,9 +1157,13 @@ def claim(h, u, pid):
                                   owner=un[0] if un else None, link="/#calls", dedup_key=f"rl:handover:{pid}:{dkey}:{to}", c=c)
                 except Exception as e:
                     print("Notis kunde inte skapas:", e)
-        else:
+        elif act != "open":
             raise srv.ApiError(400, "Okänd åtgärd")
         c.commit()
+        if act in ("claim", "open"):  # säljaren öppnade kunden i dagens lista → säljaraktivitet (en rad per kund och dag)
+            import saljaktivitet
+            cn = c.execute("SELECT customer_number FROM rl_profiles WHERE id=?", (pid,)).fetchone()
+            saljaktivitet.log_open(c, u, pid, cn[0] if cn else "")
     h.send_json({"ok": True})
 
 
@@ -1175,6 +1179,8 @@ def take_next(h, u):
         _state(c, x["id"], x["dkey"])
         c.execute("UPDATE rl_state SET claimed_by=?, claimed_at=? WHERE profile_id=? AND dkey=?", (u["id"], srv.now(), x["id"], x["dkey"]))
         c.commit()
+        import saljaktivitet
+        saljaktivitet.log_open(c, u, x["id"], x.get("customer_number") or "")
     h.send_json({"item": x})
 
 
@@ -1495,7 +1501,7 @@ def stats(h, u):
     for x in cons:
         if x["at"] >= since:
             wd[x["weekday"]] += 1
-            if x["answered"] is not None:
+            if x["answered"] is not None and x["hhmm"]:
                 hours[x["hhmm"][:2]][0] += 1
                 hours[x["hhmm"][:2]][1] += x["answered"]
     cur.update({"missed": missed, "tasks_to_sellers": tasks})

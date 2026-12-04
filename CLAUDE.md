@@ -87,3 +87,6 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 ## Installation från chatten och ordermejl (Mattias 2026-12-04)
 - I chatten med Mattias: installera det som byggs i produktionen direkt när alla tester är gröna ("Ja, och alltid framöver"). Backup i kod-backup och mtime-vakt som vanligt. Gäller inte obevakade schemalagda pass.
 - Ordermejl (ordermejl.py): steg 1 = klistra in mejlet, regler + kundhistorik, ingen AI, inget till Fortnox. Steg 2 (läsa orderbrevlådan direkt) kräver Mattias godkännande av kopplingen.
+
+## Säljaraktivitet (Mattias 2026-12-04)
+- Synligt för säljarna. Defektering = ordrar med Korder, övrig försäljning = utan Korder (t.ex. kampanj). Order räknas till Vår referens; systemreferenser (B2B, Mattias) räknas aldrig. saljaktivitet.py, flik i ringlistan, skärmvy "activity" bara där namn är tillåtna.
