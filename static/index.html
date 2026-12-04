@@ -357,6 +357,19 @@ dialog::backdrop{background:rgba(20,28,24,.45)}
 .permrow select{width:auto;min-height:34px;padding:4px 8px;font-size:13px}
 .permrow .grow{flex:1}
 
+/* behörighetsöversikt */
+.pmwrap{overflow-x:auto;padding:0}
+.pm{border-collapse:collapse;width:100%;font-size:13px;min-width:640px}
+.pm th,.pm td{padding:7px 8px;border-bottom:1px solid var(--line2);text-align:center;vertical-align:middle}
+.pm th:first-child,.pm td:first-child{text-align:left;position:sticky;left:0;background:var(--panel);min-width:260px;max-width:420px}
+.pm thead th{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}
+.pm tr.sec td{background:var(--line2);font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:11.5px;color:var(--muted)}
+.pm input[type=checkbox]{width:19px;height:19px;margin:0;cursor:pointer}
+.pm select{min-height:30px;padding:2px 4px;font-size:12px;width:auto}
+.pm .imp{font-size:11px;color:var(--muted)}
+.pm td.saving{opacity:.4}
+.pmnote{padding:10px 12px;font-size:12.5px;color:var(--muted)}
+
 /* recept */
 .recwrap{display:grid;grid-template-columns:300px 1fr;gap:18px;align-items:start}
 .reclist{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);position:sticky;top:80px;max-height:calc(100vh - 100px);display:flex;flex-direction:column;overflow:hidden}
@@ -954,6 +967,10 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
         <button class="btn primary" id="newGroupBtn">+ Ny grupp</button>
       </div>
       <div class="pgrid" id="groupCards"></div>
+      <div class="sectionhead" style="margin-top:28px" id="permMatrixHead">
+        <div class="grow"><h2 class="title">Behörighetsöversikt</h2><div class="subtitle" style="margin:0">Alla behörigheter och alla grupper på ett ställe. Kryssa direkt i tabellen – det sparas och gäller på en gång.</div></div>
+      </div>
+      <div class="card pmwrap"><div id="permMatrix"></div></div>
     </div>
 
     <!-- KATEGORIER -->
@@ -2638,7 +2655,7 @@ function agoTxt(ts) {
 async function loadUsers() {
   loadResets();
   PG = await api("/api/permgroups");
-  renderGroups();
+  renderGroups(); renderPermMatrix();
   state.users = await api("/api/users");
   $("#userTable tbody").innerHTML = state.users.map(u => `<tr data-id="${u.id}" class="${u.active ? "" : "off"}">
     <td class="c-main"><b>${esc(u.username)}</b><span class="sub">${esc(u.display_name)}</span></td><td class="hide-m">${esc(u.display_name)}</td>
@@ -2668,6 +2685,34 @@ function renderGroups() {
       <ul>${g.locked ? `<li>All behörighet</li>` : list.length ? list.map(x => `<li>${esc(x)}</li>`).join("") : `<li class="none">Ingen behörighet</li>`}</ul></div>`;
   }).join("");
 }
+function renderPermMatrix() {
+  const G = PG.groups, imp = PG.implies || {};
+  const impBy = {}; Object.entries(imp).forEach(([k, v]) => v.forEach(x => (impBy[x] = impBy[x] || []).push(k)));
+  const label = k => { for (const s of PG.defs) for (const p of s.perms) if (p.key === k) return p.label.split(":")[0]; return k; };
+  const cell = (g, p) => {
+    if (g.locked) return `<td title="Admin har alltid allt">✓</td>`;
+    if (p.modes) {
+      const v = g.perms.includes(p.key + "_always") ? "always" : g.perms.includes(p.key + "_day") ? "day" : "";
+      return `<td><select data-pmg="${g.id}" data-pmm="${p.key}" aria-label="${esc(g.name)}: ${esc(p.label)}"><option value="">Nej</option><option value="day" ${v === "day" ? "selected" : ""}>Inv.dagen</option><option value="always" ${v === "always" ? "selected" : ""}>Alltid</option></select></td>`;
+    }
+    const via = (impBy[p.key] || []).filter(k => g.perms.includes(k));
+    return `<td><input type="checkbox" data-pmg="${g.id}" data-pmk="${p.key}" ${g.perms.includes(p.key) ? "checked" : ""} aria-label="${esc(g.name)}: ${esc(p.label)}">${via.length && !g.perms.includes(p.key) ? `<div class="imp" title="Ingår i ${esc(via.map(label).join(", "))}">ingår</div>` : ""}</td>`;
+  };
+  $("#permMatrix").innerHTML = `<table class="pm"><thead><tr><th>Behörighet</th>${G.map(g => `<th title="${g.users} användare">${esc(g.name)}<div class="imp">${g.users} pers.</div></th>`).join("")}</tr></thead><tbody>
+    ${PG.defs.map(sec => `<tr class="sec"><td colspan="${G.length + 1}">${esc(sec.section)}</td></tr>` + sec.perms.map(p => `<tr><td>${esc(p.label)}</td>${G.map(g => cell(g, p)).join("")}</tr>`).join("")).join("")}
+    <tr class="sec"><td colspan="${G.length + 1}">Bara Admin</td></tr><tr><td>${esc((PG.admin_only || []).join(" · "))}</td>${G.map(g => `<td>${g.locked ? "✓" : "–"}</td>`).join("")}</tr>
+    </tbody></table><div class="pmnote">"ingår" = gruppen har en bredare behörighet som redan omfattar den här (t.ex. Ringlista: administratör). En person i flera grupper får alla gruppernas behörigheter. Skapa en ny grupp med "+ Ny grupp" ovan.</div>`;
+}
+$("#permMatrix").addEventListener("change", async e => {
+  const el = e.target.closest("[data-pmg]"); if (!el) return;
+  const g = PG.groups.find(x => x.id === +el.dataset.pmg); if (!g || g.locked) return;
+  let perms = g.perms.slice();
+  if (el.dataset.pmk) { perms = perms.filter(x => x !== el.dataset.pmk); if (el.checked) perms.push(el.dataset.pmk); }
+  else { const k = el.dataset.pmm; perms = perms.filter(x => x !== k + "_day" && x !== k + "_always"); if (el.value) perms.push(k + "_" + el.value); }
+  const td = el.closest("td"); td.classList.add("saving");
+  try { await api(`/api/permgroups/${g.id}`, { method: "PUT", body: { name: g.name, perms } }); g.perms = perms; toast(`${g.name}: sparat – gäller direkt`); renderGroups(); renderPermMatrix(); }
+  catch (err) { toast(err.message); renderPermMatrix(); }
+});
 let editGroup = null;
 $("#groupCards").addEventListener("click", e => { const c = e.target.closest("[data-g]"); if (c) openGroup(PG.groups.find(g => g.id === +c.dataset.g)); });
 $("#newGroupBtn").onclick = () => openGroup(null);

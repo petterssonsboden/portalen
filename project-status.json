@@ -1,15 +1,15 @@
 {
- "updated": "2026-12-04 10:26",
+ "updated": "2026-12-04 12:51",
  "implemented_pct": 47,
- "tested_pct": 40,
+ "tested_pct": 41,
  "production_ready_pct": 0,
- "remaining_days": 195,
+ "remaining_days": 194,
  "counts": {
-  "not_started": 54,
+  "not_started": 53,
   "in_progress": 5,
   "implemented": 11,
   "testing": 3,
-  "tested": 81,
+  "tested": 83,
   "blocked": 1,
   "needs_approval": 3
  },
@@ -1215,8 +1215,8 @@
    "id": "profit",
    "name": "Lönsamhet (Profit Intelligence)",
    "weight": 29.5,
-   "implemented_pct": 32,
-   "tested_pct": 31,
+   "implemented_pct": 35,
+   "tested_pct": 34,
    "tasks": [
     {
      "id": "pf-core",
@@ -1303,9 +1303,9 @@
      "id": "pf-upsell",
      "title": "Lönsam merförsäljning i ringlistan (signal utan belopp)",
      "weight": 1,
-     "status": "not_started",
-     "note": "väntar på d-profit-access",
-     "test": "",
+     "status": "tested",
+     "note": "",
+     "test": "test_profit.py (4 kontroller) + skärmbild ringlistan 2026-12-04 nattpass",
      "version": "V4"
     },
     {
@@ -1484,9 +1484,9 @@
   {
    "id": "perms",
    "name": "Behörigheter",
-   "weight": 6,
-   "implemented_pct": 50,
-   "tested_pct": 50,
+   "weight": 7,
+   "implemented_pct": 57,
+   "tested_pct": 57,
    "tasks": [
     {
      "id": "pe-groups",
@@ -1496,6 +1496,15 @@
      "note": "",
      "test": "",
      "version": "V1"
+    },
+    {
+     "id": "pe-matrix",
+     "title": "Behörighetsöversikt (alla behörigheter × grupper, kryssa direkt), smalare ringlistebehörigheter, fel som säger vilken behörighet som saknas, låst läge i ringlistan",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "test_permissions.py (16 kontroller) 2026-12-04",
+     "version": "V4"
     },
     {
      "id": "pe-new",
@@ -1734,7 +1743,7 @@
    ]
   }
  ],
- "git_last_commit": "518eaaf 2026-12-04 10:20:11 +0100 Baslinje nattpass 2026-12-04",
+ "git_last_commit": "3d03961 2026-12-04 12:43:07 +0100 Status: aktivitetslogg sammanslagen med produktionens",
  "versions": [
   {
    "id": "V1",
@@ -1766,22 +1775,23 @@
   {
    "id": "V4",
    "name": "Version 4 – avancerat",
-   "tasks": 29,
-   "weight": 91.0,
-   "implemented_pct": 12,
-   "tested_pct": 10,
-   "remaining_human_days": 80
+   "tasks": 30,
+   "weight": 92.0,
+   "implemented_pct": 14,
+   "tested_pct": 12,
+   "remaining_human_days": 79
   }
  ],
- "current": "Nattpass 2026-12-04: Ringlistans Excel-färger klara och testade i utvecklingsmappen – väntar på installation (PENDING_DEPLOY.md).",
+ "current": "Behörighetsöversikt + smalare ringlistebehörigheter klara och testade (18/18) i utvecklingsmappen – väntar på installation tillsammans med lönsamhetssignalen (PENDING_DEPLOY.md).",
  "last_done": [
+  "Behörighetsöversikt och smalare ringlistebehörigheter (Mattias i chatten 2026-12-04)",
+  "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Ringlista: Excel-färgernas betydelse vid import + färgfilter (d-rl-colors)",
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
   "Fritt val av säljare per kund + Excel import/export"
  ],
  "next": [
-  "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
   "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)"
@@ -1789,7 +1799,8 @@
  "issues": [
   "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
   "AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)",
-  "Databasen ligger i OneDrive – se beslutet i Min arbetsyta"
+  "Databasen ligger i OneDrive – se beslutet i Min arbetsyta",
+  "Lönsamhetssignalen kräver att målmarginal är satt under Lönsamhet → Inställningar (annars visas bara röd)"
  ],
  "approvals": [
   "Aktivera budget (budgeten aktiveras aldrig automatiskt)",
@@ -1877,7 +1888,6 @@
   }
  },
  "queue": [
-  "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
   "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)"

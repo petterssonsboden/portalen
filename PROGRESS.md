@@ -1,27 +1,26 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 10:26 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 12:51 (genererad av devtools/build_status.py)
 
 - **Implementerat:** 47 % (viktat efter arbetsinsats)
-- **Färdigtestat:** 40 %
+- **Färdigtestat:** 41 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 195 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 194 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
-| Ej påbörjad | 54 |
+| Ej påbörjad | 53 |
 | Pågående | 5 |
 | Implementerad | 11 |
 | Under testning | 3 |
-| Färdigtestad | 81 |
+| Färdigtestad | 83 |
 | Blockerad | 1 |
 | Kräver godkännande | 3 |
 
 ## Just nu
-- Nattpass 2026-12-04: Ringlistans Excel-färger klara och testade i utvecklingsmappen – väntar på installation (PENDING_DEPLOY.md).
+- Behörighetsöversikt + smalare ringlistebehörigheter klara och testade (18/18) i utvecklingsmappen – väntar på installation tillsammans med lönsamhetssignalen (PENDING_DEPLOY.md).
 
 ## Nästa steg
-- Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)
 - Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)
 - Säljskärm med namn bara på säljkontorets skärm (d-screen-names)
 - Quality: HACCP-planer som förslag i Quality (d-haccp-plans)
@@ -30,6 +29,7 @@ Senast uppdaterad: 2026-12-04 10:26 (genererad av devtools/build_status.py)
 - Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan
 - AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)
 - Databasen ligger i OneDrive – se beslutet i Min arbetsyta
+- Lönsamhetssignalen kräver att målmarginal är satt under Lönsamhet → Inställningar (annars visas bara röd)
 
 ## Beslut som kräver godkännande
 - Aktivera budget (budgeten aktiveras aldrig automatiskt)
@@ -211,7 +211,7 @@ Senast uppdaterad: 2026-12-04 10:26 (genererad av devtools/build_status.py)
 - [ ] Röstanteckningar → strukturerade anteckningar — *Ej påbörjad*
 - [ ] Nyttodashboard (uppmätt vs uppskattat) — *Ej påbörjad*
 
-## Lönsamhet (Profit Intelligence) – 32 % implementerat, 31 % testat
+## Lönsamhet (Profit Intelligence) – 35 % implementerat, 34 % testat
 
 - [x] Kalkylerad bruttovinst per artikel och kund ur fakturor + receptkalkyl/lagerpris/Fortnox inköpspris, täckning, underlagsinventering — *Färdigtestad*
 - [x] Möjligheter: prisspridning mellan kunder, under målmarginal, kostnad stigit mer än pris – utan dubbelräkning — *Färdigtestad*
@@ -222,7 +222,7 @@ Senast uppdaterad: 2026-12-04 10:26 (genererad av devtools/build_status.py)
 - [ ] Bruttovinstbudget och avvikelseanalys (volym/pris/mix/råvara/rabatt) — *Ej påbörjad*
 - [ ] Kampanjanalys och break-even-volym — *Ej påbörjad*
 - [ ] Kundlönsamhet med frakt, orderhantering och reklamationer — *Ej påbörjad* (väntar på d-profit-costdata)
-- [ ] Lönsam merförsäljning i ringlistan (signal utan belopp) — *Ej påbörjad* (väntar på d-profit-access)
+- [x] Lönsam merförsäljning i ringlistan (signal utan belopp) — *Färdigtestad*
 - [ ] Batch-, maskin-, övervikts- och svinnanalys — *Ej påbörjad* (kräver Production och vågdata)
 
 ## Kvalitet (HACCP) – 14 % implementerat, 14 % testat
@@ -251,9 +251,10 @@ Senast uppdaterad: 2026-12-04 10:26 (genererad av devtools/build_status.py)
 
 - [ ] Potentiella kunder, import av externa listor, process — *Ej påbörjad*
 
-## Behörigheter – 50 % implementerat, 50 % testat
+## Behörigheter – 57 % implementerat, 57 % testat
 
 - [x] Grupper med behörighetsnycklar, serverkontroll per route — *Färdigtestad*
+- [x] Behörighetsöversikt (alla behörigheter × grupper, kryssa direkt), smalare ringlistebehörigheter, fel som säger vilken behörighet som saknas, låst läge i ringlistan — *Färdigtestad*
 - [x] Nya nycklar: kundfördelning, ledning, budget, skärmar — *Färdigtestad*
 - [ ] Kundroller (kundadmin, kundanvändare), deny-by-default för externa — *Ej påbörjad*
 

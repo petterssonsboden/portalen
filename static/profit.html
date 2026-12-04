@@ -80,7 +80,7 @@ table.nost th{position:static}
           <label>Prisspridning: flagga kunder mer än <input class="ps-in" id="cSp" type="number" value="${c.spread_pct}" style="width:70px"> % under mittenpriset</label>
           <label>Minst <input class="ps-in" id="cMq" type="number" value="${c.min_qty}" style="width:70px"> enheter/år</label>
           <button class="ps-btn primary" id="cSave" type="button">Spara</button></div>
-          <div class="muted">Målmarginalen sätter du – systemet hittar aldrig på ett mål. Utan mål visas inga "under mål"-förslag.</div></div>`;
+          <div class="muted">Målmarginalen sätter du – systemet hittar aldrig på ett mål. Utan mål visas inga "under mål"-förslag. Målet styr också säljarnas signal i ringlistan (grön = når målet, gul = under målet, röd = under kalkylerad kostnad) – säljarna ser bara färgen, aldrig belopp eller marginal.</div></div>`;
     }
     if (T === "mojligheter") h = `<div class="ps-sub" style="margin-bottom:10px">Beräknade ur fakturorna och kostnaderna. Effekten är per år vid oförändrad volym. Där flera förslag gäller samma artikel räknas bara det största in i potentialen (märkt "överlappar"). Inget ändras – lägg till i förbättringslistan för att följa upp.</div>` + search +
       (D.opportunities.filter(o => hit(o.title + o.target)).map(o => `<div class="ps-card op ${esc(o.priority)}"><h3><span class="ps-pill ${o.priority === "hög" ? "green" : o.priority === "medel" ? "blue" : "grey"}">${esc(o.priority)}</span>${esc(o.title)}<span class="ps-grow"></span><b class="pos">${kr(o.effect_year)}/år</b></h3>

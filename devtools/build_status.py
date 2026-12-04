@@ -173,7 +173,7 @@ MODULES = [
    T("pf-budget", "Bruttovinstbudget och avvikelseanalys (volym/pris/mix/råvara/rabatt)", 5, "not_started"),
    T("pf-campaign", "Kampanjanalys och break-even-volym", 3, "not_started"),
    T("pf-custfull", "Kundlönsamhet med frakt, orderhantering och reklamationer", 3, "not_started", "väntar på d-profit-costdata"),
-   T("pf-upsell", "Lönsam merförsäljning i ringlistan (signal utan belopp)", 1, "not_started", "väntar på d-profit-access"),
+   T("pf-upsell", "Lönsam merförsäljning i ringlistan (signal utan belopp)", 1, "tested", "", "test_profit.py (4 kontroller) + skärmbild ringlistan 2026-12-04 nattpass"),
    T("pf-prod", "Batch-, maskin-, övervikts- och svinnanalys", 8, "not_started", "kräver Production och vågdata"),
  ]),
  ("quality", "Kvalitet (HACCP)", [
@@ -200,6 +200,7 @@ MODULES = [
  ]),
  ("perms", "Behörigheter", [
    T("pe-groups", "Grupper med behörighetsnycklar, serverkontroll per route", 2, "tested"),
+   T("pe-matrix", "Behörighetsöversikt (alla behörigheter × grupper, kryssa direkt), smalare ringlistebehörigheter, fel som säger vilken behörighet som saknas, låst läge i ringlistan", 1, "tested", "", "test_permissions.py (16 kontroller) 2026-12-04"),
    T("pe-new", "Nya nycklar: kundfördelning, ledning, budget, skärmar", 1, "tested"),
    T("pe-customer", "Kundroller (kundadmin, kundanvändare), deny-by-default för externa", 3, "not_started"),
  ]),

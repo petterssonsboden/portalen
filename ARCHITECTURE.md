@@ -23,6 +23,7 @@
 | A10 | Budget: versioner utkast → godkänd → aktiv; bara aktiv version används av skärmar/kpi; aktivering kräver bekräftelse | Budget aktiveras aldrig utan Mattias godkännande |
 | A11 | Min arbetsyta = vy på utvecklingscentrets data. Frågor från Claude i `devtools/decisions.json` (repo), svar/beställningar/testresultat i databasen, inkorgsfil `claude-inbox.md` i appens mapp | Koppling till Claude utan nätverksexponering, nycklar eller terminal via webben |
 | A12 | Utvecklingsstatus endast från livstecken (`devtools/heartbeat.json`, < 20 min) – annars "Inte aktiv" | Status får inte påstå aktivitet som inte finns |
+| A13 | Behörigheter: smala nycklar per funktion (`PERM_DEFS`) + `PERM_IMPLIES` (bred nyckel ger de smala, t.ex. `calls_admin` → `calls_profiles/calls_delivery/calls_import`). 403 byggs av `perm_denied()` och namnger behörigheten. Det som bara Admin får listas i `ADMIN_ONLY` | Mattias sätter allt i Behörighetsöversikten utan kodändring; befintliga grupper fungerar som förut |
 
 ## Målarkitektur (förslag, kräver godkännande innan drift)
 ```

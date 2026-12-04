@@ -346,10 +346,10 @@ def plan(ctx, p, horizon_from=None):
 
 
 # ------------------------------------------------------------------ API
-def _need(u, perm="calls_admin"):
+def _need(u, perm="calls_delivery"):
     ps = srv.perms_of(u)
     if perm not in ps and "manage_users" not in ps:
-        raise srv.ApiError(403, "Du har inte behörighet att ändra leveransplaneringen")
+        raise srv.ApiError(403, srv.perm_denied((perm,)))
 
 
 def _days(v):

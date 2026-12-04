@@ -63,6 +63,6 @@ def review(h, u, rid):
 
 
 ROUTES = [
-    ("GET", r"/api/kvalitet/inventering", inventory, "manage_users"),
-    ("PUT", r"/api/kvalitet/granskning/(q\d+)", review, "manage_users"),
+    ("GET", r"/api/kvalitet/inventering", inventory, ("quality_admin", "manage_users")),
+    ("PUT", r"/api/kvalitet/granskning/(q\d+)", review, ("quality_admin", "manage_users")),
 ]

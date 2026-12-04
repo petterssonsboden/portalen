@@ -352,6 +352,46 @@ def inventory(c, a):
     ]
 
 
+# ------------------------------------------------------------------ signal för säljare (beslut d-profit-access = signal)
+SIGNAL_TEXT = {"green": "Lönsam – når målmarginalen", "yellow": "Under målmarginalen", "red": "Säljs under kalkylerad kostnad"}
+_sig_cache = {"t": 0.0, "by": {}, "target": None}
+
+
+def seller_signals(c, today=None, max_age=600):
+    """{artikel: "green"|"yellow"|"red"} – bara nivån, aldrig belopp, kostnad eller marginal.
+    Grön = kalkylerad marginal senaste 12 mån når målmarginalen (satt av Mattias under Lönsamhet → Inställningar).
+    Gul = positiv marginal men under målet. Röd = säljs under kalkylerad kostnad.
+    Ingen signal när kostnaden är okänd. Utan satt målmarginal visas bara röd – vi hittar aldrig på ett mål."""
+    import time
+    if today is None and time.time() - _sig_cache["t"] < max_age:
+        return _sig_cache["by"]
+    import sales
+    today = today or date.today()
+    lo, hi = _window(today)
+    tm = cfg().get("target_margin")
+    costs = unit_costs(c)
+    rev, cost = defaultdict(float), defaultdict(float)
+    for d, cn, art, qty, val, acc, doc in sales.article_lines(c):
+        if lo < d <= hi and art in costs:
+            rev[art] += val
+            cost[art] += costs[art]["cost"] * qty
+    out = {}
+    for art, r in rev.items():
+        if r <= 0:
+            continue
+        m = (r - cost[art]) / r
+        if m < 0:
+            out[art] = "red"
+        elif tm:
+            out[art] = "green" if m >= tm / 100 else "yellow"
+    _sig_cache.update(t=time.time(), by=out, target=tm)
+    return out
+
+
+def signal_clear():
+    _sig_cache["t"] = 0.0
+
+
 # ------------------------------------------------------------------ API
 def _analysis():
     with srv.db_lock:
@@ -485,6 +525,7 @@ def api_cfg(h, u):
         c = srv.db()
         c.execute("INSERT INTO settings(key, value) VALUES('profit_cfg', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(d),))
         c.commit()
+    signal_clear()
     return d
 
 

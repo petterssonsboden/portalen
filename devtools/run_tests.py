@@ -5,7 +5,7 @@ Varje test använder egna kopior i en tillfällig mapp – den riktiga databasen
 2. Miljöspärrar: utvecklingsmiljön skriver aldrig till Fortnox och skickar ingen e-post.
 3. Säkerhetskopior: kopia, kontroll, gallring, återställning.
 4. Budget (test_budget.py) och Ledning (test_mgmt.py) – hoppas över med --snabb.
-5. Min arbetsyta (test_workspace.py) och Ringlista (test_ringlista.py, kräver /tmp/ringx_test.xlsx) mot en testserver.
+5. Min arbetsyta (test_workspace.py), Behörigheter (test_permissions.py) och Ringlista (test_ringlista.py, kräver /tmp/ringx_test.xlsx) mot en testserver.
 Resultatet skrivs till devtools/last_test_run.json och visas sammanfattat.
 """
 import json
@@ -204,6 +204,7 @@ def t_live(tmp):
     os.environ["PS_TEST_DIR"] = d  # testerna läser testkopians filer (t.ex. claude-inbox.md) härifrån
     try:
         t_suite("Min arbetsyta (test_workspace.py)", "test_workspace.py")
+        t_suite("Behörigheter (test_permissions.py)", "test_permissions.py")
         if not os.path.exists("/tmp/ringx_test.xlsx") and os.environ.get("RINGX"):
             shutil.copy(os.environ["RINGX"], "/tmp/ringx_test.xlsx")
         if os.path.exists("/tmp/ringx_test.xlsx"):

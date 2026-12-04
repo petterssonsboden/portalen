@@ -1,13 +1,14 @@
 {
- "current": "Nattpass 2026-12-04: Ringlistans Excel-färger klara och testade i utvecklingsmappen – väntar på installation (PENDING_DEPLOY.md).",
+ "current": "Behörighetsöversikt + smalare ringlistebehörigheter klara och testade (18/18) i utvecklingsmappen – väntar på installation tillsammans med lönsamhetssignalen (PENDING_DEPLOY.md).",
  "last_done": [
+  "Behörighetsöversikt och smalare ringlistebehörigheter (Mattias i chatten 2026-12-04)",
+  "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Ringlista: Excel-färgernas betydelse vid import + färgfilter (d-rl-colors)",
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
   "Fritt val av säljare per kund + Excel import/export"
  ],
  "next": [
-  "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
   "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)"
@@ -15,7 +16,8 @@
  "issues": [
   "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
   "AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)",
-  "Databasen ligger i OneDrive – se beslutet i Min arbetsyta"
+  "Databasen ligger i OneDrive – se beslutet i Min arbetsyta",
+  "Lönsamhetssignalen kräver att målmarginal är satt under Lönsamhet → Inställningar (annars visas bara röd)"
  ],
  "approvals": [
   "Aktivera budget (budgeten aktiveras aldrig automatiskt)",
@@ -103,7 +105,6 @@
   }
  },
  "queue": [
-  "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
   "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)"

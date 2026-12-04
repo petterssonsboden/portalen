@@ -223,7 +223,13 @@ PERM_DEFS = [
         {"key": "sale", "label": "Sälj: erbjudanden till kunder och säljinsikter (inställningar för e-post och AI är bara för admin)"},
         {"key": "crm_assign", "label": "Fördela kunder mellan säljare, hantera säljare och kundklassificering"},
         {"key": "calls", "label": "Ringlista: arbeta med defektering (dagens lista, kö, registrera kontakter)"},
-        {"key": "calls_admin", "label": "Ringlista: administrera kundprofiler, leveransformer, stopptider, kalender och import"},
+        {"key": "calls_profiles", "label": "Ringlista: ändra kundprofiler (ringdagar, ringtid, kontakter, ansvarig, lägga till/ta bort, massändring)"},
+        {"key": "calls_delivery", "label": "Ringlista: leveransformer, orderstopp, terminaler och leveranskalender"},
+        {"key": "calls_import", "label": "Ringlista: importera Excel-ringlistan och ångra import"},
+        {"key": "calls_admin", "label": "Ringlista: administratör (allt ovan + förbättringsförslag och fördela kunder i dagens lista)"},
+    ]},
+    {"section": "Kvalitet", "perms": [
+        {"key": "quality_admin", "label": "Kvalitet: HACCP-inventering och granskningspunkter"},
     ]},
     {"section": "Ledning", "perms": [
         {"key": "mgmt_view", "label": "Ledningsvyer: individuella säljarresultat, lönsamhet, privata ledningsskärmar"},
@@ -246,6 +252,24 @@ for _sec in PERM_DEFS:
             ALL_PERMS.add(_p["key"])
 ADMIN_GROUP = 1
 ADMIN_PERMS = frozenset(ALL_PERMS | {"manage_users"})
+PERM_LABEL = {p["key"]: p["label"] for _sec in PERM_DEFS for p in _sec["perms"]}
+PERM_LABEL["manage_users"] = "Admin (användare och behörigheter)"
+# En bred behörighet ger automatiskt de smalare (befintliga grupper med "calls_admin" fungerar som förut).
+PERM_IMPLIES = {"calls_admin": {"calls_profiles", "calls_delivery", "calls_import"}}
+# Det här kan bara Admin-gruppen göra (visas i behörighetsöversikten).
+ADMIN_ONLY = ["Användare och behörighetsgrupper", "Moduler (slå på/av)", "Drift och säkerhetskopior", "Fortnox-anslutning och behörighetstest",
+              "Min arbetsyta och utvecklingscentret", "Temperaturskyltens inställningar", "Recept: dölja, original och återställning"]
+
+
+def perm_denied(allowed):
+    """Felmeddelande som säger vilken behörighet som saknas och var den sätts."""
+    allowed = [a for a in ((allowed,) if isinstance(allowed, str) else allowed) if a not in ("admin", "manage_users")]
+    if not allowed:
+        return "Det här kan bara Admin göra."
+    base = lambda a: a.rsplit("_", 1)[0] if a.endswith(("_day", "_always")) else a
+    names = list(dict.fromkeys(f"”{PERM_LABEL.get(base(a), a)}”" for a in allowed))
+    return (f"Du saknar behörigheten {' eller '.join(names[:2])}. "
+            "En administratör lägger till den under Användare → Behörighetsöversikt.")
 
 DEFAULT_GROUPS = [
     (1, "Admin", sorted(ADMIN_PERMS)),
@@ -289,6 +313,9 @@ def perms_of(u):
                 r = db().execute("SELECT perms FROM perm_groups WHERE id=?", (gid,)).fetchone()
             _perm_cache[gid] = frozenset(json.loads(r[0])) if r else frozenset()
         out |= _perm_cache[gid]
+    for k, more in PERM_IMPLIES.items():
+        if k in out:
+            out |= more
     return frozenset(out)
 
 
@@ -773,7 +800,7 @@ class Handler(BaseHTTPRequestHandler):
                         ps = perms_of(user)
                         if not any(a in ps or (a in MODE_PERMS and (a + "_day" in ps or a + "_always" in ps))
                                    for a in allowed):
-                            raise ApiError(403, "Du har inte behörighet till detta")
+                            raise ApiError(403, perm_denied(allowed))
                 res = fn(self, user, *[int(g) if g.isdigit() else g for g in mt.groups()])
                 if method != "GET":
                     try:  # färdigvarors lagerpris följer recepten (självkostnad med lagerpriser)
@@ -1671,7 +1698,7 @@ class Handler(BaseHTTPRequestHandler):
                                 "FROM perm_groups g ORDER BY g.sort, g.name").fetchall()
         groups = [{"id": r["id"], "name": r["name"], "users": r["users"], "locked": r["id"] == ADMIN_GROUP,
                    "perms": sorted(ADMIN_PERMS) if r["id"] == ADMIN_GROUP else json.loads(r["perms"])} for r in rows]
-        self.send_json({"groups": groups, "defs": PERM_DEFS})
+        self.send_json({"groups": groups, "defs": PERM_DEFS, "implies": {k: sorted(v) for k, v in PERM_IMPLIES.items()}, "admin_only": ADMIN_ONLY})
 
     def group_payload(self, d):
         name = txt(d, "name", 60)

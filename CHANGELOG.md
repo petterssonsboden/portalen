@@ -1,5 +1,19 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 18 – ej installerad)
+- **Behörighetsöversikt** under Användare: alla behörigheter och alla grupper i en tabell. Kryssa direkt – det sparas och gäller på en gång. Det som bara Admin får göra listas längst ner.
+- **Ringlistans administration uppdelad:** *ändra kundprofiler*, *leveransformer/orderstopp/kalender* och *import* kan ges var för sig. *Ringlista: administratör* ger alla tre, så befintliga grupper fungerar som förut.
+- **Kvalitet** (HACCP-inventering och granskning) kan nu ges till en grupp, inte bara Admin.
+- **Tydliga besked:** saknas en behörighet säger appen vilken och var den sätts. I ringlistan visas ett lås och Spara är avstängt i stället för att man sparar och får fel.
+- **Tester:** ny test_permissions.py (16 kontroller).
+
+## 2026-12-04 (V1, del 17 – nattpass, ej installerad)
+- **Ringlista – lönsamhetssignal för säljare** (beslut d-profit-access): förslagen i samtalet får en färg.
+  - Grön = når målmarginalen, gul = under målmarginalen, röd = säljs under kalkylerad kostnad.
+  - Säljaren ser bara färgen, aldrig kostnad, marginal eller belopp. Lönsamma förslag visas först.
+  - Målet är det du satt under Lönsamhet → Inställningar. Utan mål visas bara röd – appen hittar aldrig på ett mål.
+- **Tester:** test_profit.py kontrollerar signalen (utan mål, med mål, inga belopp i ringlistan).
+
 ## 2026-12-04 (V1, del 12 – nattpass, ej installerad)
 - **Ringlista – Excel-färgerna** (beslut d-rl-colors): blå = annan person ringer, gul = har inte svarat, orange = ring imorgon, röd text = pallista (intern order).
   - Importen visar betydelsen per rad och en sammanställning per färg.

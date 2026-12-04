@@ -53,6 +53,33 @@ def sie_file(accumulated=False):
     return ("\r\n".join(L) + "\r\n").encode("cp437")
 
 
+def signal_check(db_src):
+    """Lönsamhetssignal för säljare (d-profit-access): bara nivå, aldrig belopp. Körs i en egen kopia av testdatabasen."""
+    import types
+    db = "/tmp/fork-profit-signal.db"
+    con = sqlite3.connect(db_src); bk = sqlite3.connect(db); con.backup(bk); con.close()
+    bk.row_factory = sqlite3.Row
+    bk.execute("UPDATE fx_articles SET purchase_price=30 WHERE article_number='18001'")  # pölsa säljs för 24 kr -> röd
+    bk.commit()
+    sys.path.insert(0, DST)
+    import profit, sales
+    S = {}
+    fake = types.SimpleNamespace(get_setting=lambda k, d="": S.get(k, d))
+    profit.srv = sales.srv = fake
+    res = {}
+    S["profit_cfg"] = "{}"
+    no = profit.seller_signals(bk, today=date.today())
+    res["utan mål: bara röd (pölsa under kostnad)"] = no == {"18001": "red"}
+    S["profit_cfg"] = json.dumps({"target_margin": 35})
+    m35 = profit.seller_signals(bk, today=date.today())
+    res["mål 35 %: falukorv grön, parisare gul, pölsa röd"] = m35 == {"10011": "green", "10021": "yellow", "18001": "red"}
+    res["signalen innehåller inga belopp"] = all(v in ("green", "yellow", "red") for v in m35.values())
+    rl = open(os.path.join(DST, "ringlista.py"), encoding="utf-8").read()
+    res["ringlistan skickar bara nivå + text"] = 'o["sig"] = sigs.get' in rl and not any(k in rl.split("def offers")[1].split("# ===")[0] for k in ('["margin"]', '["cost', '["gp"]'))
+    bk.close()
+    return res
+
+
 def main():
     shutil.rmtree(DST, ignore_errors=True)
     shutil.copytree(SRC, DST, ignore=shutil.ignore_patterns("lager.db*", "lager_dev.db*", "__pycache__", ".git", "fortnox_filer", "backup", "logs"))
@@ -164,6 +191,7 @@ def main():
             pg.evaluate(J, ["/api/lonsamhet/bokforing/konton", "PUT", {"map": "default"}])
             chk["fel fil stoppas"] = pg.evaluate(J, ["/api/lonsamhet/bokforing/sie", "POST", {"text": "hej"}])[0] == 400
             chk["hämta utan Fortnox ger tydligt fel"] = pg.evaluate(J, ["/api/lonsamhet/bokforing/hamta", "POST"])[0] == 400
+            chk.update(signal_check(os.path.join(DST, "lager.db")))
             print("kontroller:"); [print(("  ✓ " if v else "  ✗ ") + k) for k, v in chk.items()]
             ok &= all(chk.values())
             pg.goto(B + "/admin/lonsamhet"); pg.wait_for_timeout(1200)

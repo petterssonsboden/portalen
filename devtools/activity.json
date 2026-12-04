@@ -79,6 +79,13 @@
    "tests": "–"
   },
   {
+   "at": "2026-12-04T01:58",
+   "kind": "fixed",
+   "module": "Plattform",
+   "text": "Appen startade inte hos Mattias (tabell saknades) – rättat och testat mot ny och gammal databas",
+   "tests": "starttest OK"
+  },
+  {
    "at": "2026-12-04T02:05",
    "kind": "new",
    "module": "Utveckling",
@@ -105,13 +112,6 @@
    "module": "Plattform",
    "text": "Avstängd modul spärras på servern; utloggad användare når inte arbetsytan",
    "tests": "OK"
-  },
-  {
-   "at": "2026-12-04T01:58",
-   "kind": "fixed",
-   "module": "Plattform",
-   "text": "Appen startade inte hos Mattias (tabell saknades) – rättat och testat mot ny och gammal databas",
-   "tests": "starttest OK"
   },
   {
    "at": "2026-12-04T02:15",
@@ -341,11 +341,25 @@
    "tests": "OK"
   },
   {
+   "at": "2026-12-04T12:43",
+   "kind": "new",
+   "module": "Ringlista",
+   "text": "Säljarna ser en lönsamhetssignal (grön/gul/röd) på förslagen i samtalet – utan belopp. Lönsamma förslag visas först. Väntar på installation.",
+   "tests": "run_tests.py 17/17 + skärmbild"
+  },
+  {
    "at": "2026-12-04T12:45",
    "kind": "new",
    "module": "Ringlista",
    "text": "Leveransformerna hämtas från leveranssätten i Fortnox, och varje kunds form från kundkortet – inte från Excel eller ordrarna",
    "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T12:51",
+   "kind": "new",
+   "module": "Användare",
+   "text": "Behörighetsöversikt: alla behörigheter och grupper i en tabell där du kryssar direkt. Ringlistans administration uppdelad (kundprofiler, leveransplanering, import). Appen säger vilken behörighet som saknas. Väntar på installation.",
+   "tests": "run_tests.py 18/18"
   },
   {
    "at": "2026-12-04T13:05",

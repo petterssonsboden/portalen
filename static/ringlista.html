@@ -83,10 +83,27 @@ const fmtMin = m => m == null ? "–" : m < 0 ? `passerat ${Math.abs(m)} min` : 
 const kr = v => v == null ? "–" : Math.round(v).toLocaleString("sv-SE") + " kr";
 const days = a => (a || []).map(d => WDS[d - 1]).join(" ") || "–";
 if (window.top !== window) $("#back").classList.add("hidden");
+// ---- behörigheter: visa tydligt vad man inte får ändra i stället för att spara och få fel
+let ME = null;
+const PL = { calls_profiles: "Ringlista: ändra kundprofiler", calls_delivery: "Ringlista: leveransformer, orderstopp och kalender", calls_import: "Ringlista: importera Excel-ringlistan" };
+const has = p => !ME || (ME.perms || []).includes(p) || (ME.perms || []).includes("manage_users");
+const noPerm = p => `Du kan se men inte ändra här – det kräver behörigheten ”${PL[p]}”. En administratör lägger till den under Användare → Behörighetsöversikt.`;
+function lockDlg(perm) {
+  const ok = has(perm); $("#pdSave").disabled = !ok; $("#pdCopy").disabled = !ok;
+  let n = $("#pdNo"); if (!n) { n = document.createElement("div"); n.id = "pdNo"; n.className = "ps-warn"; n.style.cssText = "flex-basis:100%;font-size:12.5px"; $("#pd .f").prepend(n); }
+  n.textContent = ok ? "" : noPerm(perm); n.classList.toggle("hidden", ok);
+}
+const LOCK = { kunder: ["calls_profiles", "#cadd, [data-ck], #call, [id^=bk_]"], leverans: ["calls_delivery", "#s_save, #fnew, [data-ssave], [data-addx], #t_save, #dlfx"],
+  kalender: ["calls_delivery", "#csave, [data-ca]"], import: ["calls_import", "#imf, #imgo, [data-imundo]"] };
+function lockView(t) {
+  const L = LOCK[t]; if (!L || has(L[0])) return;
+  const v = $("#v-" + t); v.querySelectorAll(L[1]).forEach(el => { el.disabled = true; el.title = noPerm(L[0]); });
+  if (!v.querySelector(".nolock")) v.insertAdjacentHTML("afterbegin", `<div class="box warn nolock" style="margin-bottom:10px">🔒 ${esc(noPerm(L[0]))}</div>`);
+}
 let T = "idag", D = null, sel = null, scope = localStorage.getItem("rl_scope") || "mine", P = null, F = null;
 const TABS = [["idag", "Idag"], ["vecka", "Veckoplanering"], ["kunder", "Kundadministration"], ["leverans", "Leveransformer & orderstopp"], ["kalender", "Leveranskalender"], ["import", "Import"], ["uppfoljning", "Uppföljningar"], ["forslag", "Förbättringsförslag"], ["statistik", "Statistik"]];
 function tabs() { $("#tabs").innerHTML = TABS.map(([k, n]) => `<button type="button" class="${T === k ? "on" : ""}" data-tab="${k}">${n}${k === "idag" && D ? `<b>${D.items.filter(x => !["done", "ordered", "internal"].includes(x.bucket)).length}</b>` : ""}</button>`).join(""); }
-async function show(t) { T = t; if (t !== "idag") $("#sub").textContent = (TABS.find(x => x[0] === t) || [])[1] || ""; location.hash = t; $$("[id^=v-]").forEach(e => e.classList.toggle("hidden", e.id !== "v-" + t)); tabs(); try { await ({ idag: loadDay, vecka: loadWeek, kunder: loadCust, leverans: loadForms, kalender: loadCal, import: showImport, uppfoljning: loadTasks, forslag: loadSug, statistik: loadStats })[t](); } catch (e) { toast(e.message); } }
+async function show(t) { T = t; if (t !== "idag") $("#sub").textContent = (TABS.find(x => x[0] === t) || [])[1] || ""; location.hash = t; $$("[id^=v-]").forEach(e => e.classList.toggle("hidden", e.id !== "v-" + t)); tabs(); try { await ({ idag: loadDay, vecka: loadWeek, kunder: loadCust, leverans: loadForms, kalender: loadCal, import: showImport, uppfoljning: loadTasks, forslag: loadSug, statistik: loadStats })[t](); lockView(t); } catch (e) { toast(e.message); } }
 
 // ============ IDAG
 async function loadDay(keep) {
@@ -150,7 +167,7 @@ function panel(x) {
         ${o.status === "ordered" ? `<div class="ps-sub" style="margin-top:4px">Finns det inget mer att ta upp? Tryck Färdig – inget samtal behövs.</div>` : ""}</div>
       <div class="k">Normalt mönster</div><div>${o.last ? `Senaste order ${esc(o.last.order_date)} (${kr(o.last.total)}) · ${o.days_since} dagar sedan` : "Ingen order senaste 180 dagarna"}${o.interval ? ` · beställer var ${o.interval}:e dag` : ""}${o.median_value ? ` · normalt ${kr(o.median_value)}` : ""}${o.overdue ? ` <span class="ps-warn">· avviker</span>` : ""}</div>
       <div class="k" style="display:flex;justify-content:space-between;align-items:center">Förbered samtalet <button type="button" class="ps-btn sm" data-prep="${x.id}">🤖 Förbered med AI</button></div><div id="prep"></div>
-      <div class="k">Förslag i samtalet (max 3)</div>${((x.offers || {}).offer || []).map(f => `<div class="box"><b>${esc(f.type)} ${esc(f.name)}</b> <span class="ps-sub">(${esc(f.article)})</span><div class="ps-sub" style="font-size:12px">Underlag: ${esc(f.arg)}</div></div>`).join("") || `<div class="ps-sub">Inga förslag just nu.</div>`}
+      <div class="k">Förslag i samtalet (max 3)</div>${((x.offers || {}).offer || []).map(f => `<div class="box"><b>${esc(f.type)} ${esc(f.name)}</b> <span class="ps-sub">(${esc(f.article)})</span>${f.sig ? ` <span class="ps-pill ${f.sig === "green" ? "green" : f.sig === "yellow" ? "yellow" : "red"}" title="Lönsamhetssignal – beräknad ur senaste 12 månaderna, utan belopp">${esc(f.sig_sv)}</span>` : ""}<div class="ps-sub" style="font-size:12px">Underlag: ${esc(f.arg)}</div></div>`).join("") || `<div class="ps-sub">Inga förslag just nu.</div>`}
       ${((x.offers || {}).signals || []).length ? `<div class="ps-sub" style="font-size:12px;margin-top:4px">${x.offers.signals.map(esc).join("<br>")}</div>` : ""}
     </div></div>`;
   $("#hand").onchange = async e => { const v = e.target.value; if (v === "") return; await api(`/api/ringlista/${x.id}/reservera`, { method: "POST", body: { action: "assign", dkey: x.dkey, to_user: +v || null } }); toast("Överlämnad"); loadDay(true); };
@@ -228,7 +245,7 @@ async function openProfile(id) {
     ${(p.audit || []).length ? `<details class="full"><summary class="ps-sub">Ändringshistorik (${p.audit.length})</summary>${p.audit.map(a => `<div class="ps-sub" style="font-size:12px">${esc(a.at.slice(0, 16))} ${esc(a.username)}: ${esc(a.field)} "${esc(a.old.slice(0, 60))}" → "${esc(a.new.slice(0, 60))}"</div>`).join("")}</details>` : ""}
     ${(p.contacts_log || []).length ? `<details class="full"><summary class="ps-sub">Kontakthistorik (${p.contacts_log.length})</summary>${p.contacts_log.map(a => `<div class="ps-sub" style="font-size:12px">${esc(a.at.slice(0, 16))} ${esc(a.user)}: ${esc(a.outcome_sv)}${a.note ? " – " + esc(a.note) : ""}</div>`).join("")}</details>` : ""}
   </div>`;
-  $("#pd").dataset.id = p.id || ""; $("#pdCopy").classList.toggle("hidden", !p.id); $("#pd").showModal();
+  $("#pd").dataset.id = p.id || ""; $("#pdCopy").classList.toggle("hidden", !p.id); $("#pd").showModal(); lockDlg("calls_profiles");
   let tm; $("#fx_q").oninput = e => { clearTimeout(tm); tm = setTimeout(async () => { const r = await api("/api/ringlista/kundsok?q=" + encodeURIComponent(e.target.value));
     $("#fx_res").innerHTML = r.customers.map(c => `<button type="button" class="ps-btn sm" data-fx="${esc(c.customer_number)}" data-nm="${esc(c.name)}" style="margin:3px">${esc(c.customer_number)} ${esc(c.name)} ${esc(c.city || "")}${c.active ? "" : " (inaktiv)"}</button>`).join("") || "<span class='ps-sub'>Ingen träff</span>"; }, 250); };
 }
@@ -342,7 +359,7 @@ async function formDialog(id) {
     <div><label>Utleveransdagar från fabriken</label>${dd("out_days", f.out_days)}</div><div><label>Möjliga leveransdagar hos kund</label>${dd("customer_days", f.customer_days)}</div><div><label>Transportdagar</label>${dd("transport_days", f.transport_days)}</div>
     <div><label>Transportledtid (arbetsdagar från utleverans till kund)</label><input class="ps-in" id="lf_lead_days" value="${f.lead_days ?? ""}"></div><div><label>Tid för plock/pack (min)</label><input class="ps-in" id="lf_pick_minutes" value="${f.pick_minutes ?? ""}"></div><div><label>Fortnox leveransdag (= avgång från fabrik) som räknas till ringningen</label><select class="ps-in" id="lf_fx_match"><option value="0" ${(f.fx_match || "0") === "0" ? "selected" : ""}>Samma dag som avgången</option><option value="0,1" ${f.fx_match === "0,1" ? "selected" : ""}>Samma dag eller dagen efter (t.ex. Tempcon/Mejeriet)</option><option value="1" ${f.fx_match === "1" ? "selected" : ""}>Dagen efter</option></select></div><div><label><input type="checkbox" id="lf_active" ${f.active ? "checked" : ""}> Aktiv</label></div>
     <div class="full"><label>Särskilda instruktioner</label><textarea class="ps-in" id="lf_notes" rows="2" style="width:100%">${esc(f.notes || "")}</textarea></div><div class="full"><label>Kontaktuppgifter</label><input class="ps-in" id="lf_contacts" value="${esc(f.contacts || "")}" style="width:100%"></div></div>`;
-  $("#pd").dataset.form = id || "new"; $("#pd").dataset.id = ""; $("#pdCopy").classList.add("hidden"); $("#pd").showModal();
+  $("#pd").dataset.form = id || "new"; $("#pd").dataset.id = ""; $("#pdCopy").classList.add("hidden"); $("#pd").showModal(); lockDlg("calls_delivery");
 }
 
 // ============ KALENDER
@@ -522,6 +539,7 @@ document.addEventListener("keydown", e => {
 });
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h && h !== T && TABS.some(([k]) => k === h)) show(h); });
 setInterval(() => { if (T === "idag" && !document.querySelector("dialog[open]") && !document.activeElement.matches("input,textarea,select")) loadDay(true).catch(() => {}); }, 60000);
+api("/api/me").then(m => { ME = m; if (LOCK[T]) lockView(T); }).catch(() => {});
 show((location.hash || "#idag").slice(1) in { idag: 1, vecka: 1, kunder: 1, leverans: 1, kalender: 1, import: 1, uppfoljning: 1, forslag: 1, statistik: 1 } ? location.hash.slice(1) || "idag" : "idag");
 })();
 </script>

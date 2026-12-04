@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04",
+ "updated": "2026-12-04T12:51",
  "features": [
   {
    "data": "real",
@@ -1045,6 +1045,70 @@
     "minutes": 10,
     "priority": "high",
     "auto_tests": "test_control.py (11 kontroller)",
+    "changed_at": "2026-12-04"
+   }
+  },
+  {
+   "id": "profit-signal",
+   "name": "Lönsamhetssignal i ringlistan (säljare, utan belopp)",
+   "category": "Säljverktyg",
+   "url": "/ringlista",
+   "description": "Förslagen i samtalet får en färg: grön = når målmarginalen, gul = under målmarginalen, röd = säljs under kalkylerad kostnad. Säljarna ser bara färgen – aldrig kostnad, marginal eller belopp. Lönsamma förslag visas först. Målet sätts under Lönsamhet → Inställningar; utan mål visas bara röd.",
+   "status": "ready",
+   "ready_to_test": true,
+   "permission": "calls/sale (samma som ringlistan) – signalen visar inga belopp",
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "Gäller bara artiklar med känd kostnad (receptkalkyl, lagerpris eller Fortnox inköpspris). Beräknas på senaste 12 månadernas fakturor och uppdateras var 10:e minut. Inte installerad i produktionen än (PENDING_DEPLOY.md).",
+   "tasks": [
+    "pf-upsell"
+   ],
+   "test": {
+    "changed": "Förslagen i ringlistans samtalspanel har fått en färgmarkering för lönsamhet. Lönsamhet → Inställningar förklarar att målmarginalen styr färgen.",
+    "why": "Ditt beslut d-profit-access: säljare får en signal utan belopp så att merförsäljningen styrs mot lönsamma artiklar.",
+    "steps": [
+     "Sätt målmarginal under Lönsamhet → Översikt → Inställningar (om den inte redan är satt).",
+     "Öppna Ringlista → Idag och klicka på en kund som har förslag i samtalet.",
+     "Kontrollera att förslagen har grön/gul/röd markering och att inga belopp eller procent syns.",
+     "Logga in som en säljare och kontrollera samma sak."
+    ],
+    "expected": "Grön = når målet, gul = under målet, röd = säljs under kostnad. Inga kostnader eller marginaler syns för säljaren.",
+    "minutes": 5,
+    "priority": "normal",
+    "auto_tests": "test_profit.py (signal utan mål, med mål 35 %, inga belopp i ringlistan)",
+    "changed_at": "2026-12-04"
+   }
+  },
+  {
+   "id": "permissions",
+   "name": "Behörighetsöversikt",
+   "category": "Administration",
+   "url": "/?app=1#users",
+   "description": "Under Användare: en tabell med alla behörigheter och alla grupper där du kryssar direkt (sparas och gäller på en gång). Ringlistans administration är uppdelad i kundprofiler, leveransplanering och import (Ringlista: administratör ger alla tre). Kvalitet (HACCP-inventering) kan ges till en grupp. Saknas en behörighet säger appen vilken och var den sätts, och ringlistan visar låst läge i stället för att spara och få fel.",
+   "status": "ready",
+   "ready_to_test": true,
+   "permission": "manage_users (Admin)",
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "Inte installerad i produktionen än (PENDING_DEPLOY.md). Användare, moduler, drift, Fortnox-anslutning och Min arbetsyta är fortfarande bara för Admin (listas i tabellen).",
+   "tasks": [
+    "pe-matrix"
+   ],
+   "test": {
+    "changed": "Ny tabell Behörighetsöversikt under Användare. Nya behörigheter: Ringlista – ändra kundprofiler, leveransplanering, import; Kvalitet. Tydligare felmeddelanden och låst läge i ringlistan.",
+    "why": "Du vill kunna sätta behörigheter enkelt (en säljare fick 'nekad' fyra gånger när hen försökte spara en kundprofil).",
+    "steps": [
+     "Öppna Användare och scrolla till Behörighetsöversikt.",
+     "Kryssa i 'Ringlista: ändra kundprofiler' för gruppen Sälj (om säljarna ska få ändra profiler).",
+     "Be en säljare ladda om ringlistan och ändra ringtid på en kund.",
+     "Logga in som en användare utan behörigheten och öppna Kundadministration – du ska se ett låst läge med förklaring."
+    ],
+    "expected": "Ikryssat gäller direkt. Utan behörighet syns ett lås med vilken behörighet som saknas – inga felrutor vid Spara.",
+    "minutes": 5,
+    "priority": "high",
+    "auto_tests": "test_permissions.py (16 kontroller)",
     "changed_at": "2026-12-04"
    }
   }

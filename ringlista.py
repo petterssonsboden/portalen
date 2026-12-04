@@ -90,10 +90,10 @@ def _perms(u):
     return srv.perms_of(u)
 
 
-def _admin(u):
+def _admin(u, perm="calls_admin"):
     ps = _perms(u)
-    if not ({"calls_admin", "manage_users"} & ps):
-        raise srv.ApiError(403, "Du har inte behörighet att administrera ringlistan")
+    if not ({perm, "manage_users"} & ps):
+        raise srv.ApiError(403, srv.perm_denied((perm,)))
 
 
 def _users(c):
@@ -404,7 +404,7 @@ def match(c, name, phones=(), custs=None, nmap=None):
 
 # ================================================================== import
 def import_preview(h, u):
-    _admin(u)
+    _admin(u, "calls_import")
     d = h.body()
     try:
         data = base64.b64decode(d.get("xlsx_b64") or "")
@@ -436,7 +436,7 @@ def import_preview(h, u):
 
 
 def import_commit(h, u, bid):
-    _admin(u)
+    _admin(u, "calls_import")
     d = h.body()
     dec = d.get("rows") or {}
     with srv.db_lock:
@@ -503,7 +503,7 @@ def import_commit(h, u, bid):
 
 
 def import_list(h, u):
-    _admin(u)
+    _admin(u, "calls_import")
     with srv.db_lock:
         c = srv.db()
         out = []
@@ -518,7 +518,7 @@ def import_list(h, u):
 def import_undo(h, u, bid):
     """Ångrar en import: profilerna avaktiveras (raderas inte) och importens öppna uppföljningar stängs.
     Profiler som redan har kontakter eller registreringar lämnas kvar och räknas upp."""
-    _admin(u)
+    _admin(u, "calls_import")
     with srv.db_lock:
         c = srv.db()
         b = c.execute("SELECT * FROM rl_import WHERE id=?", (bid,)).fetchone()
@@ -675,7 +675,7 @@ def get_profile(h, u, pid):
 
 
 def create_profile(h, u):
-    _admin(u)
+    _admin(u, "calls_profiles")
     d = h.body()
     with srv.db_lock:
         c = srv.db()
@@ -694,7 +694,7 @@ def create_profile(h, u):
 
 
 def update_profile(h, u, pid):
-    _admin(u)
+    _admin(u, "calls_profiles")
     d = h.body()
     with srv.db_lock:
         c = srv.db()
@@ -704,7 +704,7 @@ def update_profile(h, u, pid):
 
 
 def copy_profile(h, u, pid):
-    _admin(u)
+    _admin(u, "calls_profiles")
     with srv.db_lock:
         c = srv.db()
         r = c.execute("SELECT * FROM rl_profiles WHERE id=?", (pid,)).fetchone()
@@ -719,7 +719,7 @@ def copy_profile(h, u, pid):
 
 
 def bulk(h, u):
-    _admin(u)
+    _admin(u, "calls_profiles")
     d = h.body()
     ids = [int(x) for x in d.get("ids") or [] if str(x).isdigit()]
     ch = {k: v for k, v in (d.get("set") or {}).items() if k in PFIELDS}
@@ -838,6 +838,18 @@ def offers(c):
             print("Ringlista: förslag kunde inte beräknas:", e)
             _offer_cache["by"] = {}
         _offer_cache["t"] = time.time()
+    try:  # lönsamhetssignal utan belopp (beslut d-profit-access) – bara nivån följer med, aldrig kostnad eller marginal
+        import profit
+        sigs, texts = profit.seller_signals(c), profit.SIGNAL_TEXT
+    except Exception as e:
+        print("Ringlista: lönsamhetssignal kunde inte beräknas:", e)
+        sigs, texts = {}, {}
+    order = {"green": 0, "yellow": 1, None: 2, "red": 3}
+    for x in _offer_cache["by"].values():
+        for o in x["offer"]:
+            o["sig"] = sigs.get(o.get("article"))
+            o["sig_sv"] = texts.get(o["sig"], "")
+        x["offer"].sort(key=lambda o: order.get(o.get("sig"), 2))  # lönsamma förslag först
     return _offer_cache["by"]
 
 
@@ -1495,16 +1507,16 @@ def summary(c):
 
 
 ROUTES = [
-    ("POST", r"/api/ringlista/import", import_preview, ("calls_admin", "manage_users")),
-    ("POST", r"/api/ringlista/import/(\d+)/genomfor", import_commit, ("calls_admin", "manage_users")),
-    ("GET", r"/api/ringlista/importer", import_list, ("calls_admin", "manage_users")),
-    ("POST", r"/api/ringlista/import/(\d+)/angra", import_undo, ("calls_admin", "manage_users")),
+    ("POST", r"/api/ringlista/import", import_preview, ("calls_import", "manage_users")),
+    ("POST", r"/api/ringlista/import/(\d+)/genomfor", import_commit, ("calls_import", "manage_users")),
+    ("GET", r"/api/ringlista/importer", import_list, ("calls_import", "manage_users")),
+    ("POST", r"/api/ringlista/import/(\d+)/angra", import_undo, ("calls_import", "manage_users")),
     ("GET", r"/api/ringlista/profiler", list_profiles, ("calls", "calls_admin", "sale")),
-    ("POST", r"/api/ringlista/profiler", create_profile, ("calls_admin", "manage_users")),
-    ("POST", r"/api/ringlista/profiler/massandring", bulk, ("calls_admin", "manage_users")),
+    ("POST", r"/api/ringlista/profiler", create_profile, ("calls_profiles", "manage_users")),
+    ("POST", r"/api/ringlista/profiler/massandring", bulk, ("calls_profiles", "manage_users")),
     ("GET", r"/api/ringlista/profiler/(\d+)", get_profile, ("calls", "calls_admin", "sale")),
-    ("PUT", r"/api/ringlista/profiler/(\d+)", update_profile, ("calls_admin", "manage_users")),
-    ("POST", r"/api/ringlista/profiler/(\d+)/kopiera", copy_profile, ("calls_admin", "manage_users")),
+    ("PUT", r"/api/ringlista/profiler/(\d+)", update_profile, ("calls_profiles", "manage_users")),
+    ("POST", r"/api/ringlista/profiler/(\d+)/kopiera", copy_profile, ("calls_profiles", "manage_users")),
     ("GET", r"/api/ringlista/kundsok", customer_search, ("calls", "calls_admin", "sale")),
     ("GET", r"/api/ringlista/idag", today_view, ("calls", "calls_admin", "sale")),
     ("POST", r"/api/ringlista/nasta", take_next, ("calls", "calls_admin", "sale")),
