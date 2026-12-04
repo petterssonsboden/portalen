@@ -1275,7 +1275,7 @@
    ]
   }
  ],
- "git_last_commit": "97a66dc 2026-12-04 01:27:50 +0100 Budgetmotor (förslag, versioner, prognos), fritt säljarval, Excel import/export, kundfakturor, utvecklingscenter",
+ "git_last_commit": "b543bcf 2026-12-04 01:40:31 +0100 Min arbetsyta, utvecklingskontor, beslutskö, moduladministration, notiser, vision",
  "versions": [
   {
    "id": "V1",
