@@ -53,7 +53,74 @@ def init(server_module, c):
         # samma dag och dagen efter). Ändras per leveransform.
         c.execute("ALTER TABLE dl_forms ADD COLUMN fx_match TEXT NOT NULL DEFAULT '0'")
         c.execute("UPDATE dl_forms SET fx_match='0,1' WHERE lower(name) LIKE '%mejeri%' OR lower(name) LIKE '%tempcon%'")
+    if "fx_code" not in {r[1] for r in c.execute("PRAGMA table_info(dl_forms)")}:
+        c.execute("ALTER TABLE dl_forms ADD COLUMN fx_code TEXT NOT NULL DEFAULT ''")  # leveranssättets kod i Fortnox
     c.commit()
+
+
+def sync_forms_from_fortnox(c=None):
+    """Leveransformerna = leveranssätten i Fortnox register. Varje leveranssätt blir (eller uppdaterar) en leveransform med
+    samma kod; kundprofiler i ringlistan får sin form från kundkortets leveranssätt. Formens tider/stopp (ifyllda här) rörs inte.
+    Former som bara kom från Excel och som inte finns i Fortnox märks men raderas inte. Returnerar en sammanfattning."""
+    own = c is None
+    if own:
+        srv.db_lock.acquire()
+        c = srv.db()
+    try:
+        cols = {r[1] for r in c.execute("PRAGMA table_info(dl_forms)")}
+        if "fx_code" not in cols:
+            c.execute("ALTER TABLE dl_forms ADD COLUMN fx_code TEXT NOT NULL DEFAULT ''")
+        c.execute("CREATE TABLE IF NOT EXISTS fx_wayofdelivery (code TEXT PRIMARY KEY, description TEXT NOT NULL DEFAULT '', fetched_at TEXT)")
+        wod = {r[0]: r[1] or r[0] for r in c.execute("SELECT code, description FROM fx_wayofdelivery")}
+        # koder som används på kundkorten (finns även om registret inte kunnat läsas)
+        cust = {}
+        for cn, det in c.execute("SELECT customer_number, detail FROM fx_customers WHERE detail IS NOT NULL"):
+            try:
+                code = str((json.loads(det or "{}").get("WayOfDelivery") or "")).strip()
+            except ValueError:
+                code = ""
+            if code:
+                cust[cn] = code
+                wod.setdefault(code, code)
+        made = upd = 0
+        ids = {}
+        for code, desc in wod.items():
+            r = c.execute("SELECT id, name FROM dl_forms WHERE fx_code=?", (code,)).fetchone()
+            if not r:  # finns en form med samma namn (t.ex. från Excel) – koppla den i stället för att skapa en dubblett
+                r = c.execute("SELECT id, name FROM dl_forms WHERE fx_code='' AND (lower(name)=lower(?) OR lower(name)=lower(?))", (desc, code)).fetchone()
+            if r:
+                c.execute("UPDATE dl_forms SET fx_code=?, name=CASE WHEN ?<>'' AND NOT EXISTS(SELECT 1 FROM dl_forms x WHERE x.name=? AND x.id<>dl_forms.id) THEN ? ELSE name END, "
+                          "active=1, updated_at=? WHERE id=?", (code, desc, desc, desc, srv.now(), r[0]))
+                ids[code] = r[0]
+                upd += 1
+            else:
+                fm = "0,1" if any(w in desc.lower() for w in ("mejeri", "tempcon")) else "0"
+                ids[code] = c.execute("INSERT INTO dl_forms(name, fx_code, notes, fx_match, created_at, updated_at) VALUES(?,?,?,?,?,?)",
+                                      (desc if not c.execute("SELECT 1 FROM dl_forms WHERE name=?", (desc,)).fetchone() else f"{desc} ({code})", code,
+                                       "Hämtad från Fortnox leveranssätt – fyll i utleveransdagar, ledtid och stopptider.", fm, srv.now(), srv.now())).lastrowid
+                made += 1
+        # kundprofiler i ringlistan: formen från kundkortets leveranssätt
+        moved = 0
+        try:
+            for pid, cn, fid in c.execute("SELECT id, customer_number, form_id FROM rl_profiles WHERE active=1 AND customer_number IS NOT NULL").fetchall():
+                code = cust.get(cn)
+                if code and ids.get(code) and ids[code] != fid:
+                    c.execute("UPDATE rl_profiles SET form_id=?, updated_at=? WHERE id=?", (ids[code], srv.now(), pid))
+                    c.execute("INSERT INTO rl_audit(profile_id, at, username, field, old, new) VALUES(?,?,?,?,?,?)",
+                              (pid, srv.now(), "Fortnox", "form_id", str(fid), f"{ids[code]} (leveranssätt {code} på kundkortet)"))
+                    moved += 1
+        except Exception:
+            pass
+        not_fx = c.execute("SELECT COUNT(*) FROM dl_forms WHERE fx_code='' AND active=1").fetchone()[0]
+        c.commit()
+        out = {"from_register": len([1 for k in wod if k in dict(c.execute("SELECT code, 1 FROM fx_wayofdelivery").fetchall())]),
+               "codes": len(wod), "created": made, "linked": upd, "profiles_moved": moved, "customers_with_code": len(cust), "forms_not_in_fortnox": not_fx}
+        c.execute("INSERT INTO settings(key, value) VALUES('dl_fx_sync', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps({**out, "at": srv.now()}),))
+        c.commit()
+        return out
+    finally:
+        if own:
+            srv.db_lock.release()
 
 
 def fx_offsets(f):
@@ -289,6 +356,23 @@ def _days(v):
     return sorted({int(x) for x in (v or []) if str(x).isdigit() and 1 <= int(x) <= 7})
 
 
+def fortnox_forms(h, u):
+    """Hämtar leveranssätten från Fortnox (om behörigheten Inställningar finns) och bygger om leveransformerna och
+    kundprofilernas form från dem. Utan behörigheten används koderna på de kundkort som redan är hämtade."""
+    _need(u)
+    note = ""
+    try:
+        import fortnox
+        if fortnox.connected() and "settings" in fortnox.scopes():
+            fortnox._sync_wod()
+        else:
+            note = "Behörigheten Inställningar saknas – bara koderna på kundkorten användes (utan namn)."
+    except Exception as e:
+        note = f"Kunde inte läsa leveranssätten från Fortnox: {e}"
+    out = sync_forms_from_fortnox()
+    h.send_json({**out, "note": note})
+
+
 def get_all(h, u):
     with srv.db_lock:
         c = srv.db()
@@ -304,8 +388,12 @@ def get_all(h, u):
     for f in fs:
         f["customers"] = use.get(f["id"], 0)
         f["missing"] = [WD[d - 1] for d in f["out_days"] if not any(s["out_weekday"] == d and s["kind"] in ("customer_last", "internal") for s in f["stops"])]
+    try:
+        fxs = json.loads(srv.get_setting("dl_fx_sync", "") or "null")
+    except ValueError:
+        fxs = None
     h.send_json({"forms": fs, "calendar": cal, "terminals": terms, "kinds": STOP_KINDS, "cal_kinds": CAL_KINDS, "weekdays": WD[:5],
-                 "settings": {k: setting(k) for k in DEFAULTS}})
+                 "settings": {k: setting(k) for k in DEFAULTS}, "fx_sync": fxs})
 
 
 def save_form(h, u, fid=None):
@@ -505,4 +593,5 @@ ROUTES = [
     ("PUT", r"/api/leverans/kalender/(\d+)", save_cal, "any"),
     ("POST", r"/api/leverans/kalender/(\d+)/atgard", cal_action, "any"),
     ("GET", r"/api/leverans/helgdagar", holidays_upcoming, ("calls", "sale", "calls_admin")),
+    ("POST", r"/api/leverans/fortnox", fortnox_forms, "any"),
 ]

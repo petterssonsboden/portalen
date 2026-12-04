@@ -18,10 +18,10 @@ import urllib.request
 
 AUTH_BASE = os.environ.get("FORTNOX_AUTH_BASE", "https://apps.fortnox.se/oauth-v1").rstrip("/")
 API_BASE = os.environ.get("FORTNOX_API_BASE", "https://api.fortnox.se/3").rstrip("/")
-ALL_SCOPES = ["article", "customer", "supplierinvoice", "connectfile", "archive", "bookkeeping", "order", "invoice", "price", "companyinformation"]
+ALL_SCOPES = ["article", "customer", "supplierinvoice", "connectfile", "archive", "bookkeeping", "order", "invoice", "price", "settings", "companyinformation"]
 DEFAULT_SCOPES = ["article", "customer", "supplierinvoice", "companyinformation"]
 PART_SCOPE = {"articles": "article", "customers": "customer", "invoices": "supplierinvoice", "files": "connectfile",
-              "accounts": "bookkeeping", "orders": "order", "prices": "price", "cinvoices": "invoice"}
+              "accounts": "bookkeeping", "orders": "order", "prices": "price", "cinvoices": "invoice", "wod": "settings"}
 
 
 FORBIDDEN_SCOPES = {"warehouse", "inbound-v1", "outbound-v1"}  # Fortnox Lager används inte (ingen licens) – får aldrig begäras
@@ -318,7 +318,7 @@ def handle_callback(params):
         return False, "Kopplingen hann gå ut eller startades inte härifrån. Försök igen."
     if params.get("error"):
         if params.get("error") == "invalid_scope":
-            names = {"article": "Artikel", "customer": "Kund", "supplierinvoice": "Leverantörsfaktura", "connectfile": "Filkoppling", "archive": "Arkivplats",
+            names = {"settings": "Inställningar", "article": "Artikel", "customer": "Kund", "supplierinvoice": "Leverantörsfaktura", "connectfile": "Filkoppling", "archive": "Arkivplats",
                      "bookkeeping": "Bokföring", "order": "Order", "invoice": "Faktura", "price": "Pris", "companyinformation": "Företagsinformation"}
             ok_before = set((_get("scopes_ok") or "").split())
             new = [names.get(x, x) for x in scopes() if ok_before and x not in ok_before]
@@ -1118,7 +1118,28 @@ def apply_sales():
     return out
 
 
-PARTS = [("articles", "artiklar", _sync_articles), ("customers", "kunder", _sync_customers),
+def _sync_wod():
+    """Leveranssätten i Fortnox register (Inställningar → Leveranssätt). Bara läsning. Ringlistans leveransformer
+    byggs från dem (delivery.sync_forms_from_fortnox) – inte från Excel och inte från ordrarna (Mattias 2026-12-04)."""
+    rows = _pages("/wayofdeliveries", "WayOfDeliveries", {})
+    with srv.db_lock:
+        c = srv.db()
+        c.execute("CREATE TABLE IF NOT EXISTS fx_wayofdelivery (code TEXT PRIMARY KEY, description TEXT NOT NULL DEFAULT '', fetched_at TEXT)")
+        for r in rows:
+            code = str(r.get("Code") or "").strip()
+            if code:
+                c.execute("INSERT INTO fx_wayofdelivery(code, description, fetched_at) VALUES(?,?,?) ON CONFLICT(code) DO UPDATE SET "
+                          "description=excluded.description, fetched_at=excluded.fetched_at", (code, r.get("Description") or "", srv.now()))
+        c.commit()
+    try:
+        import delivery
+        delivery.sync_forms_from_fortnox()
+    except Exception as e:
+        print("Leveransformer från Fortnox:", e)
+    return len(rows)
+
+
+PARTS = [("articles", "artiklar", _sync_articles), ("customers", "kunder", _sync_customers), ("wod", "leveranssätt", _sync_wod),
          ("invoices", "leverantörsfakturor", _sync_supplier_invoices), ("files", "fakturabilder", _sync_invoice_files),
          ("accounts", "kontoplan", _sync_accounts),
          ("prices", "prislistor", _sync_prices),

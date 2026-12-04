@@ -69,6 +69,7 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 8. Vid användningsgräns: spara det som är klart och testat, skriv vad som återstår i session.json.
 
 ## Fortnox-ordrar (fast regel, Mattias 2026-12-04)
+- **Leveransformer = leveranssätten i Fortnox** (register `/wayofdeliveries`, scope settings) och kundens form = kundkortets WayOfDelivery. Aldrig från Excel eller ordrarna.
 - **Leveransdag i Fortnox = dagen ordern lämnar fabriken** (avgång), inte kundens leveransdag. Egen utkörning: rings på ringdagen, avgår/levereras dagen efter. Tempcon/Mejeriet: kan ringas samma dag och levereras samma dag eller dagen efter (leveransformens inställning fx_match = "0,1"). Matcha ordrar mot planens avgång.
 - Automatisk avbockning i ringlistan: bara B2B-order (Vår referens B2B) utan artikeln Korder. Har kunden flera rader samma dag bockas inte raden för lösvikt/LV/artikelnummer av.
 - En order som är fakturerad i Fortnox kan inte ändras. Kontroller och förslag som innebär att rätta en order gäller bara ofakturerade ordrar (`fx_orders.invoice_ref` tom). Fel i fakturerade ordrar rättas med kreditfaktura – föreslå aldrig att ändra själva ordern.

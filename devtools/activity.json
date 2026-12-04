@@ -339,6 +339,13 @@
    "module": "Ringlista",
    "text": "Ordrar matchas mot avgångsdagen (Fortnox leveransdag = när ordern lämnar fabriken); Tempcon/Mejeriet räknar samma dag eller dagen efter (ändras per leveransform)",
    "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T12:45",
+   "kind": "new",
+   "module": "Ringlista",
+   "text": "Leveransformerna hämtas från leveranssätten i Fortnox, och varje kunds form från kundkortet – inte från Excel eller ordrarna",
+   "tests": "OK"
   }
  ]
 }
