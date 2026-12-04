@@ -24,10 +24,13 @@ PART_SCOPE = {"articles": "article", "customers": "customer", "invoices": "suppl
               "accounts": "bookkeeping", "orders": "order", "prices": "price", "cinvoices": "invoice"}
 
 
+FORBIDDEN_SCOPES = {"warehouse", "inbound-v1", "outbound-v1"}  # Fortnox Lager används inte (ingen licens) – får aldrig begäras
+
+
 def scopes():
     """Valda behörigheter (inställning fx_scopes), standard alla. Företagsinformation är valfri."""
     raw = _get("scopes")
-    sel = [x for x in raw.split() if x in ALL_SCOPES] if raw else list(DEFAULT_SCOPES)
+    sel = [x for x in raw.split() if x in ALL_SCOPES and x not in FORBIDDEN_SCOPES] if raw else list(DEFAULT_SCOPES)
     return sel or ["article"]
 INVOICE_DAYS = 365  # första hämtningen av leverantörsfakturor går så här långt bakåt
 SYNC_HOUR = 2  # automatisk hämtning varje natt efter kl. 02
@@ -307,6 +310,15 @@ def handle_callback(params):
     if not entry or entry[2] < time.time():
         return False, "Kopplingen hann gå ut eller startades inte härifrån. Försök igen."
     if params.get("error"):
+        if params.get("error") == "invalid_scope":
+            names = {"article": "Artikel", "customer": "Kund", "supplierinvoice": "Leverantörsfaktura", "connectfile": "Filkoppling", "archive": "Arkivplats",
+                     "bookkeeping": "Bokföring", "order": "Order", "invoice": "Faktura", "price": "Pris", "companyinformation": "Företagsinformation"}
+            ok_before = set((_get("scopes_ok") or "").split())
+            new = [names.get(x, x) for x in scopes() if ok_before and x not in ok_before]
+            hint = (f"Troligen gäller det: {', '.join(new)} (valdes efter senaste lyckade kopplingen). " if new else "")
+            return False, ("Fortnox godkände inte alla behörigheter som är valda. " + hint +
+                           "Antingen lägger du till samma behörighet på integrationen i Fortnox Developer Portal (Mina appar → appen → Behörigheter), "
+                           "eller bockar ur den under Fortnox → Anslutning och kopplar igen. Ingen data har försvunnit.")
         return False, "Fortnox: " + (params.get("error_description") or params.get("error"))
     code = params.get("code")
     if not code:
@@ -332,7 +344,7 @@ def handle_callback(params):
     except FortnoxError:
         pass
     _set(tenant_id=tenant or "", refresh_token=d.get("refresh_token", ""), company=company,
-         connected_at=srv.now(), connected_by=entry[0], last_error="")
+         connected_at=srv.now(), connected_by=entry[0], last_error="", scopes_ok=" ".join(scopes()))
     return True, f"Kopplad till Fortnox{(' (' + company + ')') if company else ''}."
 
 

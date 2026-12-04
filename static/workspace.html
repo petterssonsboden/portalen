@@ -217,5 +217,6 @@ textarea.ps-in,input.ps-in,select.ps-in{width:100%}
   setInterval(async () => { try { const s = await api("/api/dev/workspace"); if (JSON.stringify(s.status) !== JSON.stringify(D.status)) { D.status = s.status; const S = s.status; $("#devst").innerHTML = `<span class="dot ${S.state}"></span><b>${esc(S.label)}</b>${S.task ? ` – ${esc(S.task)}` : ""}<div class="ps-sub" style="font-size:12px">${esc(S.note)} · senast aktiv ${esc(S.last_active || "–")}</div>`; } } catch (e) {} }, 60000);
 })();
 </script>
+<script src="/ps-status.js"></script>
 </body>
 </html>

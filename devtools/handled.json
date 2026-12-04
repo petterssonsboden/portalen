@@ -1,4 +1,10 @@
 {
- "feedback": {},
+ "feedback": {
+  "1": {
+   "at": "2026-12-04T08:20",
+   "stage": "fixed",
+   "note": "Orsak: Fortnox svarade invalid_scope – behörigheten Faktura finns inte på integrationen i Fortnox Developer Portal. Appen är frånkopplad, ingen data förlorad. Bocka ur Faktura och koppla igen, eller lägg till Faktura i Developer Portal först. Felmeddelandet säger nu detta tydligt."
+  }
+ },
  "requests": {}
 }

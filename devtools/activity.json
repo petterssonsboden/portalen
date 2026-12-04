@@ -196,6 +196,27 @@
    "module": "Ledning",
    "text": "Fakturerad försäljning visas separat från orderingången i ledningsvyn och på VD-skärmen",
    "tests": "15/15"
+  },
+  {
+   "at": "2026-12-04T08:15",
+   "kind": "fixed",
+   "module": "Fortnox",
+   "text": "Tydligt felmeddelande när Fortnox nekar en behörighet (invalid_scope) – säger vilken och vad du ska göra",
+   "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T08:25",
+   "kind": "new",
+   "module": "Lönsamhet",
+   "text": "Profit Intelligence steg 1: bruttovinst per artikel och kund, möjligheter, förbättringslista, simulator, AI-frågor, underlag",
+   "tests": "19/19"
+  },
+  {
+   "at": "2026-12-04T08:35",
+   "kind": "new",
+   "module": "Plattform",
+   "text": "Statusrad 1–5 på alla sidor – Fortnox grön/röd syns alltid",
+   "tests": "OK"
   }
  ]
 }

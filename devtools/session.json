@@ -1,5 +1,5 @@
 {
- "current": "Morgonpass: AI-förberedelse, stopptidsguide och fakturerad försäljning i ledningen klara.",
+ "current": "Lönsamhet steg 1, statusrad 1–5 och Fortnox-felmeddelande klara.",
  "last_done": [
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
@@ -7,10 +7,10 @@
   "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
-  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)",
+  "Lönsamhet steg 2 – bokföringens bruttovinst och bruttovinstbudget (efter d-profit-bookkeeping)",
+  "Kontrollcenter + avvikelsekontroll (om du väljer det)",
   "Quality steg 1 (om du väljer det)",
-  "Budget/skärmar: välja mätning mot fakturerat eller orderingång",
-  "Ringlista: kopplingar efter att du importerat och fyllt i stopptider"
+  "Ringlista: lönsamhetssignal för merförsäljning (efter d-profit-access)"
  ],
  "issues": [
   "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
@@ -103,9 +103,9 @@
   }
  },
  "queue": [
-  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)",
+  "Lönsamhet steg 2 – bokföringens bruttovinst och bruttovinstbudget (efter d-profit-bookkeeping)",
+  "Kontrollcenter + avvikelsekontroll (om du väljer det)",
   "Quality steg 1 (om du väljer det)",
-  "Budget/skärmar: välja mätning mot fakturerat eller orderingång",
-  "Ringlista: kopplingar efter att du importerat och fyllt i stopptider"
+  "Ringlista: lönsamhetssignal för merförsäljning (efter d-profit-access)"
  ]
 }

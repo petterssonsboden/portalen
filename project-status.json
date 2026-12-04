@@ -1,15 +1,15 @@
 {
- "updated": "2026-12-04 07:33",
- "implemented_pct": 45,
- "tested_pct": 39,
+ "updated": "2026-12-04 08:10",
+ "implemented_pct": 43,
+ "tested_pct": 37,
  "production_ready_pct": 0,
- "remaining_days": 183,
+ "remaining_days": 206,
  "counts": {
-  "not_started": 52,
-  "in_progress": 4,
-  "implemented": 10,
+  "not_started": 57,
+  "in_progress": 5,
+  "implemented": 11,
   "testing": 3,
-  "tested": 72,
+  "tested": 77,
   "blocked": 1,
   "needs_approval": 3
  },
@@ -1080,7 +1080,7 @@
    "id": "efficiency",
    "name": "Effektivisering (förslag 2026-12-04)",
    "weight": 40,
-   "implemented_pct": 6,
+   "implemented_pct": 9,
    "tested_pct": 0,
    "tasks": [
     {
@@ -1168,8 +1168,8 @@
      "id": "ef-profit",
      "title": "Lönsamhet per kund och leverans",
      "weight": 4,
-     "status": "not_started",
-     "note": "",
+     "status": "in_progress",
+     "note": "steg 1 i Lönsamhet; frakt/leverans väntar på underlag",
      "test": "",
      "version": "V4"
     },
@@ -1199,6 +1199,114 @@
      "note": "",
      "test": "",
      "version": "V2"
+    }
+   ]
+  },
+  {
+   "id": "profit",
+   "name": "Lönsamhet (Profit Intelligence)",
+   "weight": 29.5,
+   "implemented_pct": 18,
+   "tested_pct": 17,
+   "tasks": [
+    {
+     "id": "pf-core",
+     "title": "Kalkylerad bruttovinst per artikel och kund ur fakturor + receptkalkyl/lagerpris/Fortnox inköpspris, täckning, underlagsinventering",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "test_profit.py 2026-12-04",
+     "version": "V4"
+    },
+    {
+     "id": "pf-opps",
+     "title": "Möjligheter: prisspridning mellan kunder, under målmarginal, kostnad stigit mer än pris – utan dubbelräkning",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "test_profit.py",
+     "version": "V4"
+    },
+    {
+     "id": "pf-list",
+     "title": "Förbättringslista med ansvarig, status, uppföljning (notis) och verkligt utfall",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "test_profit.py",
+     "version": "V4"
+    },
+    {
+     "id": "pf-sim",
+     "title": "Simulator: pris, volym, råvara, förpackning, utbyte, svinn, övervikt, mix, omsättningsmål – tre scenarier",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "test_profit.py",
+     "version": "V4"
+    },
+    {
+     "id": "pf-ai",
+     "title": "AI-frågor på verifierade beräkningar (underlaget visas)",
+     "weight": 0.5,
+     "status": "implemented",
+     "note": "AI-svaret verifieras hos er",
+     "test": "",
+     "version": "V4"
+    },
+    {
+     "id": "pf-books",
+     "title": "Redovisad bruttovinst ur bokföringen + avstämning mot kalkyl",
+     "weight": 4,
+     "status": "not_started",
+     "note": "väntar på d-profit-bookkeeping",
+     "test": "",
+     "version": "V4"
+    },
+    {
+     "id": "pf-budget",
+     "title": "Bruttovinstbudget och avvikelseanalys (volym/pris/mix/råvara/rabatt)",
+     "weight": 5,
+     "status": "not_started",
+     "note": "",
+     "test": "",
+     "version": "V4"
+    },
+    {
+     "id": "pf-campaign",
+     "title": "Kampanjanalys och break-even-volym",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": "",
+     "version": "V4"
+    },
+    {
+     "id": "pf-custfull",
+     "title": "Kundlönsamhet med frakt, orderhantering och reklamationer",
+     "weight": 3,
+     "status": "not_started",
+     "note": "väntar på d-profit-costdata",
+     "test": "",
+     "version": "V4"
+    },
+    {
+     "id": "pf-upsell",
+     "title": "Lönsam merförsäljning i ringlistan (signal utan belopp)",
+     "weight": 1,
+     "status": "not_started",
+     "note": "väntar på d-profit-access",
+     "test": "",
+     "version": "V4"
+    },
+    {
+     "id": "pf-prod",
+     "title": "Batch-, maskin-, övervikts- och svinnanalys",
+     "weight": 8,
+     "status": "not_started",
+     "note": "kräver Production och vågdata",
+     "test": "",
+     "version": "V4"
     }
    ]
   },
@@ -1250,10 +1358,19 @@
   {
    "id": "platform",
    "name": "Plattform och utvecklingskontor",
-   "weight": 12,
-   "implemented_pct": 83,
-   "tested_pct": 83,
+   "weight": 12.5,
+   "implemented_pct": 84,
+   "tested_pct": 84,
    "tasks": [
+    {
+     "id": "pl-status",
+     "title": "Statusrad 1–5 på alla sidor (Fortnox, hämtning, fakturor, säkerhetskopia, larm)",
+     "weight": 0.5,
+     "status": "tested",
+     "note": "",
+     "test": "test_profit.py 2026-12-04",
+     "version": "V4"
+    },
     {
      "id": "pl-modules",
      "title": "Moduladministration med serverspärr (modules.py) + framtida moduler i registret",
@@ -1608,7 +1725,7 @@
    ]
   }
  ],
- "git_last_commit": "62039fe 2026-12-04 04:09:18 +0100 CLAUDE.md: testa zip-paketet före leverans",
+ "git_last_commit": "5d30544 2026-12-04 07:33:49 +0100 Ringlista: AI-förberedelse och stopptidsguide; Ledning: fakturerad försäljning separat",
  "versions": [
   {
    "id": "V1",
@@ -1640,14 +1757,14 @@
   {
    "id": "V4",
    "name": "Version 4 – avancerat",
-   "tasks": 17,
-   "weight": 61,
-   "implemented_pct": 0,
-   "tested_pct": 0,
-   "remaining_human_days": 61
+   "tasks": 29,
+   "weight": 91.0,
+   "implemented_pct": 8,
+   "tested_pct": 6,
+   "remaining_human_days": 84
   }
  ],
- "current": "Morgonpass: AI-förberedelse, stopptidsguide och fakturerad försäljning i ledningen klara.",
+ "current": "Lönsamhet steg 1, statusrad 1–5 och Fortnox-felmeddelande klara.",
  "last_done": [
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
@@ -1655,10 +1772,10 @@
   "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
-  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)",
+  "Lönsamhet steg 2 – bokföringens bruttovinst och bruttovinstbudget (efter d-profit-bookkeeping)",
+  "Kontrollcenter + avvikelsekontroll (om du väljer det)",
   "Quality steg 1 (om du väljer det)",
-  "Budget/skärmar: välja mätning mot fakturerat eller orderingång",
-  "Ringlista: kopplingar efter att du importerat och fyllt i stopptider"
+  "Ringlista: lönsamhetssignal för merförsäljning (efter d-profit-access)"
  ],
  "issues": [
   "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
@@ -1751,10 +1868,10 @@
   }
  },
  "queue": [
-  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)",
+  "Lönsamhet steg 2 – bokföringens bruttovinst och bruttovinstbudget (efter d-profit-bookkeeping)",
+  "Kontrollcenter + avvikelsekontroll (om du väljer det)",
   "Quality steg 1 (om du väljer det)",
-  "Budget/skärmar: välja mätning mot fakturerat eller orderingång",
-  "Ringlista: kopplingar efter att du importerat och fyllt i stopptider"
+  "Ringlista: lönsamhetssignal för merförsäljning (efter d-profit-access)"
  ],
  "future_modules": [
   {
@@ -1940,17 +2057,20 @@
    "status": "planned"
   },
   {
-   "id": "cost",
-   "name": "Petterssons Cost",
-   "short": "Produktkalkyler och lönsamhet",
-   "purpose": "Kalkyl per sats, kg och förpackning; täckningsbidrag; varning när en produkt understiger beslutad lönsamhet.",
-   "estimate": "ca 15–20 dagar (grund finns: självkostnad i recept)",
-   "value": "Rätt priser och sortiment.",
+   "id": "profit",
+   "name": "Petterssons Profit Intelligence",
+   "short": "Bruttovinst, produktkalkyler och lönsamhet",
+   "purpose": "Identifierar, beräknar och prioriterar förbättringar av bruttovinst och täckningsbidrag. Deterministiska beräkningar; AI förklarar och föreslår.",
+   "estimate": "steg 1 klart; steg 2 ca 8–12 dagar efter beslut om bokföringsbehörighet",
+   "value": "Högre bruttovinst genom rätt priser, mix och kostnader – med verifierad effekt.",
    "deps": [
-    "Recipe",
-    "Purchasing"
+    "Sales (fakturor)",
+    "Recipe (receptkalkyl)",
+    "Purchasing",
+    "Production",
+    "Kontrollcenter"
    ],
-   "status": "planned"
+   "status": "active"
   },
   {
    "id": "label",

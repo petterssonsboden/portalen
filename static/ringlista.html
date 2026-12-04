@@ -496,5 +496,6 @@ setInterval(() => { if (T === "idag" && !document.querySelector("dialog[open]") 
 show((location.hash || "#idag").slice(1) in { idag: 1, vecka: 1, kunder: 1, leverans: 1, kalender: 1, import: 1, uppfoljning: 1, forslag: 1, statistik: 1 } ? location.hash.slice(1) || "idag" : "idag");
 })();
 </script>
+<script src="/ps-status.js"></script>
 </body>
 </html>

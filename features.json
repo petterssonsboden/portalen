@@ -431,7 +431,7 @@
    "data": "real",
    "affects_production": false,
    "published": "intern",
-   "known_issues": "Nytt: Testa behörigheterna och kundfakturor – testa mot er Fortnox",
+   "known_issues": "Nytt: Testa behörigheterna och kundfakturor – testa mot er Fortnox invalid_scope: behörigheten måste finnas på integrationen i Fortnox Developer Portal – appen säger nu det.",
    "ready_to_test": true,
    "test": {
     "changed": "Ny knapp 'Testa behörigheterna'. Fakturor och kreditfakturor hämtas nu.",
@@ -948,6 +948,74 @@
    "permission": "–",
    "tasks": [],
    "ready_to_test": false
+  },
+  {
+   "id": "profit",
+   "name": "Lönsamhet (Profit Intelligence)",
+   "category": "Ledning",
+   "url": "/admin/lonsamhet",
+   "description": "Kalkylerad bruttovinst och marginal per artikel och kund, prisspridning mellan kunder, kostnader som stigit mer än priset, förbättringslista med uppföljning och verkligt utfall, simulator med tre scenarier, AI-frågor på verifierade siffror och inventering av kostnadsunderlag.",
+   "status": "ready",
+   "ready_to_test": true,
+   "permission": "profit (känsligt – bara admin som standard)",
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "Bruttovinsten är kalkylerad (inte bokföringens). Bara artiklar med känd kostnad räknas – täckningen visas. Kräver fakturor från Fortnox (behörigheten Faktura).",
+   "tasks": [
+    "pf-core",
+    "pf-opps",
+    "pf-list",
+    "pf-sim",
+    "pf-ai"
+   ],
+   "test": {
+    "changed": "Ny sida /admin/lonsamhet.",
+    "why": "Hitta och följa upp förbättringar av bruttovinsten.",
+    "steps": [
+     "Koppla Fortnox med Faktura och hämta fakturor.",
+     "Öppna Lönsamhet → Underlag och se täckningen.",
+     "Kontrollera 3 artiklar du kan: stämmer kostnad och snittpris?",
+     "Sätt målmarginal och titta på Möjligheter.",
+     "Lägg en möjlighet i förbättringslistan och sätt ansvarig."
+    ],
+    "expected": "Siffrorna går att följa tillbaka till fakturor och kostnadskälla.",
+    "minutes": 15,
+    "priority": "high",
+    "auto_tests": "test_profit.py (19 kontroller)",
+    "changed_at": "2026-12-04"
+   }
+  },
+  {
+   "id": "statusbar",
+   "name": "Statusrad 1–5",
+   "category": "Plattform",
+   "url": "/",
+   "description": "Fem lampor nere till vänster på alla sidor: 1 Fortnox-anslutning, 2 senaste hämtning, 3 fakturor, 4 säkerhetskopia, 5 larm. Grön/gul/röd, klick visar detaljer.",
+   "status": "ready",
+   "ready_to_test": true,
+   "permission": "alla inloggade (detaljer för admin)",
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "Inte på informationsskärmarna.",
+   "tasks": [
+    "pl-status"
+   ],
+   "test": {
+    "changed": "Ny statusrad på alla sidor.",
+    "why": "Du ska alltid se om Fortnox är kopplat.",
+    "steps": [
+     "Öppna appen – titta nere till vänster.",
+     "Klicka på lamporna och läs detaljerna.",
+     "Koppla Fortnox – lampa 1 ska bli grön inom en minut."
+    ],
+    "expected": "1 är röd när Fortnox inte är kopplat och grön när det är kopplat.",
+    "minutes": 3,
+    "priority": "high",
+    "auto_tests": "test_profit.py",
+    "changed_at": "2026-12-04"
+   }
   }
  ]
 }

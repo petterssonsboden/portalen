@@ -1,30 +1,30 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 07:33 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 08:10 (genererad av devtools/build_status.py)
 
-- **Implementerat:** 45 % (viktat efter arbetsinsats)
-- **Färdigtestat:** 39 %
+- **Implementerat:** 43 % (viktat efter arbetsinsats)
+- **Färdigtestat:** 37 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 183 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 206 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
-| Ej påbörjad | 52 |
-| Pågående | 4 |
-| Implementerad | 10 |
+| Ej påbörjad | 57 |
+| Pågående | 5 |
+| Implementerad | 11 |
 | Under testning | 3 |
-| Färdigtestad | 72 |
+| Färdigtestad | 77 |
 | Blockerad | 1 |
 | Kräver godkännande | 3 |
 
 ## Just nu
-- Morgonpass: AI-förberedelse, stopptidsguide och fakturerad försäljning i ledningen klara.
+- Lönsamhet steg 1, statusrad 1–5 och Fortnox-felmeddelande klara.
 
 ## Nästa steg
-- Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det i beslutskön)
+- Lönsamhet steg 2 – bokföringens bruttovinst och bruttovinstbudget (efter d-profit-bookkeeping)
+- Kontrollcenter + avvikelsekontroll (om du väljer det)
 - Quality steg 1 (om du väljer det)
-- Budget/skärmar: välja mätning mot fakturerat eller orderingång
-- Ringlista: kopplingar efter att du importerat och fyllt i stopptider
+- Ringlista: lönsamhetssignal för merförsäljning (efter d-profit-access)
 
 ## Problem / hinder
 - Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan
@@ -194,7 +194,7 @@ Senast uppdaterad: 2026-12-04 07:33 (genererad av devtools/build_status.py)
 - [x] Leveranskalender: helgdagar, stängt, flyttad/extra utleverans – godkänns innan den gäller — *Färdigtestad*
 - [x] Skärm Defektering & orderstopp med nedräkning, meddelanden, ljud (av som standard) — *Färdigtestad*
 
-## Effektivisering (förslag 2026-12-04) – 6 % implementerat, 0 % testat
+## Effektivisering (förslag 2026-12-04) – 9 % implementerat, 0 % testat
 
 - [ ] Kontrollcenter – samlade händelser per roll (bygger på notiscentret) — *Ej påbörjad*
 - [ ] Bevakning av uteblivna beställningar före orderstopp — *Implementerad* (finns i ringlistan (risk/redan beställt))
@@ -205,10 +205,24 @@ Senast uppdaterad: 2026-12-04 07:33 (genererad av devtools/build_status.py)
 - [ ] Ordermejl → orderutkast med godkännande — *Ej påbörjad*
 - [ ] Telefonintegration (klickbara nummer klara) — *Pågående*
 - [ ] Reklamationsregister — *Ej påbörjad*
-- [ ] Lönsamhet per kund och leverans — *Ej påbörjad*
+- [ ] Lönsamhet per kund och leverans — *Pågående* (steg 1 i Lönsamhet; frakt/leverans väntar på underlag)
 - [ ] Kundkalender (semestrar, stängt) — *Ej påbörjad*
 - [ ] Röstanteckningar → strukturerade anteckningar — *Ej påbörjad*
 - [ ] Nyttodashboard (uppmätt vs uppskattat) — *Ej påbörjad*
+
+## Lönsamhet (Profit Intelligence) – 18 % implementerat, 17 % testat
+
+- [x] Kalkylerad bruttovinst per artikel och kund ur fakturor + receptkalkyl/lagerpris/Fortnox inköpspris, täckning, underlagsinventering — *Färdigtestad*
+- [x] Möjligheter: prisspridning mellan kunder, under målmarginal, kostnad stigit mer än pris – utan dubbelräkning — *Färdigtestad*
+- [x] Förbättringslista med ansvarig, status, uppföljning (notis) och verkligt utfall — *Färdigtestad*
+- [x] Simulator: pris, volym, råvara, förpackning, utbyte, svinn, övervikt, mix, omsättningsmål – tre scenarier — *Färdigtestad*
+- [ ] AI-frågor på verifierade beräkningar (underlaget visas) — *Implementerad* (AI-svaret verifieras hos er)
+- [ ] Redovisad bruttovinst ur bokföringen + avstämning mot kalkyl — *Ej påbörjad* (väntar på d-profit-bookkeeping)
+- [ ] Bruttovinstbudget och avvikelseanalys (volym/pris/mix/råvara/rabatt) — *Ej påbörjad*
+- [ ] Kampanjanalys och break-even-volym — *Ej påbörjad*
+- [ ] Kundlönsamhet med frakt, orderhantering och reklamationer — *Ej påbörjad* (väntar på d-profit-costdata)
+- [ ] Lönsam merförsäljning i ringlistan (signal utan belopp) — *Ej påbörjad* (väntar på d-profit-access)
+- [ ] Batch-, maskin-, övervikts- och svinnanalys — *Ej påbörjad* (kräver Production och vågdata)
 
 ## Kvalitet (HACCP) – 14 % implementerat, 14 % testat
 
@@ -217,8 +231,9 @@ Senast uppdaterad: 2026-12-04 07:33 (genererad av devtools/build_status.py)
 - [ ] Digitala HACCP-planer och faroanalyser (förslag → godkännande) — *Ej påbörjad*
 - [ ] Kontrolluppgifter från plan + produktion, registrering på mobil — *Ej påbörjad*
 
-## Plattform och utvecklingskontor – 83 % implementerat, 83 % testat
+## Plattform och utvecklingskontor – 84 % implementerat, 84 % testat
 
+- [x] Statusrad 1–5 på alla sidor (Fortnox, hämtning, fakturor, säkerhetskopia, larm) — *Färdigtestad*
 - [x] Moduladministration med serverspärr (modules.py) + framtida moduler i registret — *Färdigtestad*
 - [x] Gemensamt notifieringscenter (klocka, dedup, autostängning) — *Färdigtestad*
 - [x] Min arbetsyta: nyckeltal, Sedan sist, testlista, moduler, tidslinje, startsida — *Färdigtestad*
@@ -293,7 +308,7 @@ Senast uppdaterad: 2026-12-04 07:33 (genererad av devtools/build_status.py)
 | Petterssons Purchasing – Inköp och leverantörer | Framtida | ca 15–25 dagar |
 | Petterssons Traceability – Spårbarhet och återkallelse | Framtida | ca 15–20 dagar (när batch finns i lager och produktion) |
 | Petterssons Maintenance – Maskiner och underhåll | Framtida | ca 10–15 dagar |
-| Petterssons Cost – Produktkalkyler och lönsamhet | Framtida | ca 15–20 dagar (grund finns: självkostnad i recept) |
+| Petterssons Profit Intelligence – Bruttovinst, produktkalkyler och lönsamhet | Aktiv | steg 1 klart; steg 2 ca 8–12 dagar efter beslut om bokföringsbehörighet |
 | Petterssons Label – Etiketter och märkningskontroll | Framtida | ca 10–15 dagar |
 | Petterssons Academy – Personalutbildning och kompetens | Framtida | grund (register, krav, matris, intyg) ca 15–20 dagar; kursmotor + prov ca 15–20; AI-generering och assistent ca 10–15 |
 | Petterssons Documents – Dokument och versioner | Framtida | ca 8–12 dagar (gemensam grund för Quality, Purchasing, Maintenance) |

@@ -217,6 +217,7 @@ def main():
             print("4. Budget och Ledning")
             t_suite("Budget (test_budget.py)", "test_budget.py")
             t_suite("Ledning (test_mgmt.py)", "test_mgmt.py")
+            t_suite("Lönsamhet + statusrad (test_profit.py)", "test_profit.py")
         t_live(tmp)
     n_ok = sum(1 for r in RES if r["ok"])
     out = {"at": datetime.now().isoformat(timespec="minutes"), "seconds": round(time.time() - t0), "passed": n_ok, "failed": len(RES) - n_ok, "results": RES}

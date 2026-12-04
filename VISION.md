@@ -166,3 +166,14 @@ Mattias planerar normalt nästa veckas produktion på torsdag eller fredag. Plan
 - **Deterministisk kod** används för materialåtgång, lagersaldon, enhetsomräkning och inköpsbehov. AI förklarar beräkningarna men hittar aldrig på saldon, priser eller ledtider.
 - **Inga verkliga inköp eller lagertransaktioner** görs utan godkännande. Spärrat eller utgånget material räknas aldrig som tillgängligt.
 - **Fortnox.** Leverantörer och leverantörsfakturor hämtas redan; artikelregistret finns. Inköpsordrar i Fortnox kräver behörighet och beslut.
+
+
+## Petterssons Profit Intelligence (beslutad 2026-12-04)
+Mål: öka bruttovinst och täckningsbidrag med verifierad effekt.
+- **Princip:** deterministiska beräkningar för alla nyckeltal; AI för analys och förslag. Varje siffra har en källa. Inget ändrar priser, recept eller planer automatiskt.
+- **Steg 1 (klart):** kalkylerad bruttovinst per artikel och kund, möjligheter, förbättringslista, simulator, AI-frågor och underlag.
+- **Steg 2:** redovisad bruttovinst ur bokföringen, bruttovinstbudget, avvikelseanalys per volym, pris, mix, råvara och rabatt.
+- **Steg 3:** kampanjer, full kundlönsamhet och lönsam merförsäljning i ringlistan.
+- **Steg 4:** batch, maskin, övervikt och svinn. Kräver Production, Warehouse och vågdata.
+
+Saknat underlag ligger i beslutskön (d-profit-*).

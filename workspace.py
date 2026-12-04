@@ -117,6 +117,8 @@ def _decisions(c):
     for q in qs:
         a = ans.get(q["id"])
         x = dict(q)
+        if not isinstance(x.get("blocks"), list):  # tål en felskriven beslutsfil
+            x["blocks"] = [x["blocks"]] if x.get("blocks") else []
         x["answer"] = a
         x["waiting"] = not q.get("closed") and (not a or a["status"] == "later")
         out.append(x)

@@ -1,5 +1,16 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 8)
+- **Lönsamhet (Profit Intelligence) steg 1** på /admin/lonsamhet med ny behörighet *Lönsamhet*. Sidan räknar fram:
+  - kalkylerad bruttovinst och marginal per artikel och kund, med kostnad i ordningen receptkalkyl → lagerpris → Fortnox inköpspris (täckningen visas);
+  - möjligheter: kunder med låga priser, artiklar under målmarginal och kostnad som stigit mer än priset, utan dubbelräkning;
+  - förbättringslista med ansvarig, status, uppföljning och verkligt utfall;
+  - simulator med tre scenarier, AI-frågor på verifierade siffror och en inventering av underlaget.
+
+  Inget ändrar priser, recept eller planer.
+- **Statusrad 1–5** på alla sidor: Fortnox, hämtning, fakturor, säkerhetskopia, larm (grön/gul/röd).
+- **Fortnox:** begriplig förklaring när Fortnox nekar en behörighet (invalid_scope).
+
 ## 2026-12-04 (V1, del 7)
 - **Ringlista:**
   - "🤖 Förbered med AI" ger de tre bästa förslagen inför samtalet, med underlaget ur Fortnox-ordrarna (brukar köpa, inte köpt på länge, slutat köpa, säsong, köps av liknande butiker). Kontaktuppgifter skickas aldrig till AI:n.

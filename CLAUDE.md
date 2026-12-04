@@ -48,3 +48,7 @@ Svara användaren (Mattias, VD) på svenska, kort. Han vill fungerande, testade 
 - Svenska i UI, kommentarer och felmeddelanden. Korta funktioner, inga nya beroenden utan skäl.
 - Frontend: helpers `$`, `$$`, `api()`, `esc()`, `toast()`, `can()` i index.html. Ny vy = knapp i `#tabs` (data-view, data-mod, data-perm) + `<div id="view-x">` + listan i `showView` + `window.openX`.
 - Skärmar/ledning/projektstatus: fristående mörka sidor (#101722, #1C2736, #55DC96, #5E9FE8, #A6B5C8).
+
+## Fortnox-licenser (fast regel, Mattias 2026-12-04)
+- Petterssons har **inte** Fortnox lagerhantering. Begär, anropa eller föreslå aldrig behörigheterna/API:erna `warehouse`, `inbound-v1` eller `outbound-v1`. Lagret hanteras i Lagersaldo.
+- En ny behörighet måste först läggas till på integrationen i Fortnox Developer Portal, annars svarar Fortnox `invalid_scope` och kopplingen misslyckas. Säg alltid det när en ny behörighet föreslås.

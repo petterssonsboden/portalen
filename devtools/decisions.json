@@ -357,6 +357,159 @@
    "recommended": "folders",
    "recommendation_why": "Planerna och faroanalyserna – det som faktiskt styr kontrollerna – använder redan den indelningen.",
    "blocks": []
+  },
+  {
+   "id": "d-profit-cost",
+   "priority": "high",
+   "module": "Profit Intelligence",
+   "created": "2026-12-04",
+   "question": "Vilken kostnad ska gälla per artikel när det finns flera källor?",
+   "background": "Lönsamhet räknar kostnad per såld enhet i ordningen receptkalkyl → lagerpris → Fortnox inköpspris. Receptkalkylen bygger på lagerpriser och receptets schabloner för arbete och förpackning. Fortnox inköpspris uppdateras bara om någon gör det.",
+   "options": [
+    {
+     "id": "order",
+     "label": "Behåll ordningen receptkalkyl → lagerpris → Fortnox",
+     "consequence": "Störst täckning direkt.",
+     "impact": "Inget att göra"
+    },
+    {
+     "id": "recipe_only",
+     "label": "Bara receptkalkyl",
+     "consequence": "Säkrast men lägre täckning tills recepten är kopplade.",
+     "impact": "Recepten behöver kopplas till Fortnox-artiklar"
+    },
+    {
+     "id": "review",
+     "label": "Jag vill gå igenom kostnaderna artikel för artikel först",
+     "consequence": "Jag bygger en granskningsvy.",
+     "impact": "ca 1 dag"
+    }
+   ],
+   "recommended": "order",
+   "recommendation_why": "Varje siffra visar redan vilken källa den kommer från, och täckningen syns hela tiden.",
+   "blocks": [
+    "Inget – analysen fungerar redan"
+   ]
+  },
+  {
+   "id": "d-profit-target",
+   "priority": "normal",
+   "module": "Profit Intelligence",
+   "created": "2026-12-04",
+   "question": "Vilken målmarginal (bruttomarginal) ska gälla – totalt och per produktgrupp?",
+   "background": "Utan mål visar systemet bara vilka artiklar som har lägst marginal. Med mål föreslås pris för målmarginal per artikel. Systemet hittar aldrig på ett mål.",
+   "options": [
+    {
+     "id": "set",
+     "label": "Jag sätter målet i Lönsamhet → Översikt",
+     "consequence": "Förslag under mål visas direkt.",
+     "impact": "1 minut"
+    },
+    {
+     "id": "groups",
+     "label": "Olika mål per produktgrupp",
+     "consequence": "Jag bygger mål per grupp.",
+     "impact": "ca 0,5 dag"
+    },
+    {
+     "id": "later",
+     "label": "Vänta tills bokföringens bruttovinst finns",
+     "consequence": "Mål sätts mot redovisad bruttovinst.",
+     "impact": "–"
+    }
+   ],
+   "recommended": "set",
+   "recommendation_why": "Snabbast att få nytta; kan förfinas per grupp senare.",
+   "blocks": [
+    "Förslag 'under målmarginal'"
+   ]
+  },
+  {
+   "id": "d-profit-bookkeeping",
+   "priority": "normal",
+   "module": "Profit Intelligence",
+   "created": "2026-12-04",
+   "question": "Får Lagersaldo läsa bokföringen i Fortnox (behörigheten Bokföring) för redovisad bruttovinst?",
+   "background": "Redovisad varukostnad och bruttovinst finns bara i bokföringen (kontoklass 3 och 4). Behörigheten måste först läggas till på integrationen i Fortnox Developer Portal – annars blir det samma invalid_scope-fel som med Faktura. Endast läsning.",
+   "options": [
+    {
+     "id": "yes",
+     "label": "Ja, lägg till Bokföring (läsning)",
+     "consequence": "Jag bygger redovisad bruttovinst per månad och avstämning mot kalkylerad.",
+     "impact": "ca 3–5 dagar"
+    },
+    {
+     "id": "no",
+     "label": "Nej, kalkylerad bruttovinst räcker",
+     "consequence": "Bruttovinsten bygger bara på kalkyler.",
+     "impact": "–"
+    }
+   ],
+   "recommended": "yes",
+   "recommendation_why": "Då kan kalkylerna stämmas av mot verkligheten och bruttovinstbudgeten mätas mot redovisningen.",
+   "blocks": [
+    "Bruttovinstbudget, avstämning"
+   ]
+  },
+  {
+   "id": "d-profit-costdata",
+   "priority": "normal",
+   "module": "Profit Intelligence",
+   "created": "2026-12-04",
+   "question": "Varifrån ska maskin-, energi-, frakt- och personalkostnad hämtas?",
+   "background": "Saknas idag: maskin- och energikostnad, faktisk fraktkostnad (transportörernas fakturor), faktisk personaltid per batch, övervikt (vågdata), svinn och kampanjer. Recepten har bara schabloner för arbete.",
+   "options": [
+    {
+     "id": "schablon",
+     "label": "Börja med schabloner per kg som jag anger",
+     "consequence": "Snabbt; märks som schablon.",
+     "impact": "Du anger ca 5 tal"
+    },
+    {
+     "id": "suppliers",
+     "label": "Peka ut leverantörer för el och frakt i leverantörsfakturorna",
+     "consequence": "Faktisk månadskostnad fördelas per kg.",
+     "impact": "ca 1–2 dagar"
+    },
+    {
+     "id": "production",
+     "label": "Vänta på produktionsmodulen (faktisk tid och vikt per batch)",
+     "consequence": "Mest exakt.",
+     "impact": "Del av Production"
+    }
+   ],
+   "recommended": "suppliers",
+   "recommendation_why": "Fakturorna finns redan i Lagersaldo – ger verkliga belopp utan manuell inmatning.",
+   "blocks": [
+    "Täckningsbidrag efter frakt, energi och maskin"
+   ]
+  },
+  {
+   "id": "d-profit-access",
+   "priority": "normal",
+   "module": "Profit Intelligence",
+   "created": "2026-12-04",
+   "question": "Vilka ska se marginaler och kalkyler?",
+   "background": "Ny behörighet 'Lönsamhet' (profit). Bara Admin har den nu. Säljare ser den inte. Ska säljarna få se en förenklad lönsamhetssignal (t.ex. grön/gul/röd per artikel) i ringlistan utan kostnader?",
+   "options": [
+    {
+     "id": "admin",
+     "label": "Bara admin/ledning",
+     "consequence": "Som nu.",
+     "impact": "–"
+    },
+    {
+     "id": "signal",
+     "label": "Säljare får en signal utan belopp i ringlistan",
+     "consequence": "Merförsäljning kan prioritera lönsamma artiklar.",
+     "impact": "ca 1 dag"
+    }
+   ],
+   "recommended": "signal",
+   "recommendation_why": "Merförsäljning ska styra mot täckningsbidrag utan att visa kostnader.",
+   "blocks": [
+    "Lönsam merförsäljning i ringlistan"
+   ]
   }
  ]
 }

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lönsamhet – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;position:sticky;top:0;background:var(--ps-bg);z-index:5;padding:6px 0}
+.tabs button{background:var(--ps-card);border:0;color:var(--ps-sec);border-radius:99px;padding:7px 13px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}.tabs button.on{background:var(--ps-neu);color:#fff}
+.kp{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:14px}
+table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--ps-line);vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;position:sticky;top:44px;background:var(--ps-bg)}
+table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
+.fl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.op{border-left:4px solid var(--ps-track);margin-bottom:10px}.op.hög{border-left-color:var(--ps-pos)}.op.medel{border-left-color:var(--ps-neu)}
+.op h3{margin:0 0 4px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.sim label{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:6px 0;font-size:14px}.sim input{width:90px}
+.neg{color:var(--ps-neg)}.pos{color:var(--ps-pos)}.muted{color:var(--ps-sec);font-size:12px}
+.bar{height:8px;border-radius:9px;background:var(--ps-track);overflow:hidden}.bar i{display:block;height:100%;background:var(--ps-neu)}
+.st-finns{color:var(--ps-pos)}.st-delvis{color:var(--ps-warn)}.st-saknas{color:var(--ps-neg)}
+.ans{white-space:pre-wrap;line-height:1.5}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Lönsamhet</h1><div class="s" id="sub">Laddar…</div></div><span class="ps-env dev">Känsligt – endast behöriga</span>
+    <div class="ps-grow"></div><a class="ps-btn" href="/admin/ledning">Ledning</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="body"></div>
+</div>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 2500); };
+  const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "X-Requested-With": "lagerapp", "Content-Type": "application/json" }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) throw Object.assign(new Error("login"), { login: true }); if (!r.ok) throw new Error(d.error || r.status); return d; };
+  const kr = v => v == null ? "–" : Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString("sv-SE", { maximumFractionDigits: 2 }) + " Mkr" : Math.round(v).toLocaleString("sv-SE") + " kr";
+  const pc = v => v == null ? "–" : (v * 100).toLocaleString("sv-SE", { maximumFractionDigits: 1 }) + " %";
+  const SRC = { recipe: "Receptkalkyl", stock: "Lagerpris", fortnox: "Fortnox inköpspris" };
+  let D, L, T = location.hash.slice(1) || "oversikt", Q = "", SIM = { price_pct: 2, volume_pct: 0, raw_pct: 0, pack_pct: 0, yield_pct: 0, waste_pct: 0, overweight_pct: 0, mix_pct: 0, target_rev: "" }, SR = null, ASK = null;
+  window.addEventListener("hashchange", () => { T = location.hash.slice(1) || "oversikt"; render(); });
+
+  async function load() {
+    try { [D, L] = await Promise.all([api("/api/lonsamhet"), api("/api/lonsamhet/lista")]); }
+    catch (e) { $("#body").innerHTML = e.login ? `<div class="ps-err">Logga in. <a href="/?app=1">Till inloggningen</a></div>` : `<div class="ps-err">${esc(e.message)}</div>`; return; }
+    const t = D.total;
+    $("#sub").textContent = `Fakturerat ${t.from} – ${t.to}${t.annualized ? " (uppräknat till helår)" : ""} · kalkylerad bruttovinst, inte bokföringens · ändrar aldrig priser`;
+    render();
+  }
+  const tabs = () => [["oversikt", "Översikt"], ["mojligheter", `Möjligheter (${D.opportunities.length})`], ["lista", `Förbättringslista (${L.items.length})`], ["artiklar", "Artiklar"], ["kunder", "Kunder"], ["simulering", "Simulering"], ["fraga", "Fråga AI"], ["underlag", "Underlag"]];
+
+  function render() {
+    if (!D) return;
+    $("#tabs").innerHTML = tabs().map(([k, n]) => `<button type="button" class="${T === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("");
+    const t = D.total, c = D.cfg;
+    const q = Q.toLowerCase(), hit = s => !q || s.toLowerCase().includes(q);
+    const search = `<div class="fl"><input class="ps-in" id="q" placeholder="Sök artikel eller kund…" value="${esc(Q)}" style="min-width:280px"></div>`;
+    let h = "";
+    if (T === "oversikt") {
+      const known = D.articles.filter(x => x.margin != null);
+      const top = [...known].sort((a, b) => b.gp - a.gp).slice(0, 10), low = [...known].sort((a, b) => a.margin - b.margin).slice(0, 10);
+      h = `<div class="kp">
+        <div class="ps-card"><div class="ps-lbl">Fakturerat 12 mån</div><div class="ps-big">${kr(t.rev)}</div><div class="muted">${t.articles} artiklar</div></div>
+        <div class="ps-card"><div class="ps-lbl">Känd kostnad</div><div class="ps-big">${pc(t.coverage)}</div><div class="bar"><i style="width:${Math.round(t.coverage * 100)}%"></i></div><div class="muted">av omsättningen · ${t.articles_known} artiklar</div></div>
+        <div class="ps-card"><div class="ps-lbl">Bruttovinst (kända)</div><div class="ps-big">${kr(t.gp_known)}</div><div class="muted">på ${kr(t.rev_known)} försäljning</div></div>
+        <div class="ps-card"><div class="ps-lbl">Bruttomarginal (kända)</div><div class="ps-big">${pc(t.margin_known)}</div><div class="muted">${c.target_margin ? "mål " + c.target_margin + " %" : "målmarginal ej satt"}</div></div>
+        <div class="ps-card"><div class="ps-lbl">Identifierad potential</div><div class="ps-big pos">${kr(D.potential)}</div><div class="muted">per år, utan dubbelräkning</div></div>
+        <div class="ps-card"><div class="ps-lbl">Genomfört</div><div class="ps-big">${kr(L.sum.verified)}</div><div class="muted">verifierat · ${kr(L.sum.done_estimated)} beräknat</div></div></div>
+        ${t.coverage < .8 ? `<div class="ps-card" style="margin-bottom:12px">⚠️ Bara ${pc(t.coverage)} av omsättningen har en känd kostnad. Marginalerna gäller de artiklarna – de övriga räknas inte in. Koppla artiklar till recept eller lagerartiklar med pris för att öka täckningen (se <a href="#underlag">Underlag</a>).</div>` : ""}
+        <div class="g2"><div class="ps-card"><h3 style="margin-top:0">Mest bruttovinst</h3>${artTable(top, true)}</div><div class="ps-card"><h3 style="margin-top:0">Lägst marginal</h3>${artTable(low, true)}</div></div>
+        <div class="ps-card" style="margin-top:12px"><h3 style="margin-top:0">Inställningar för analysen</h3><div class="fl">
+          <label>Målmarginal (%) <input class="ps-in" id="cTm" type="number" step="0.5" value="${c.target_margin ?? ""}" placeholder="ej satt" style="width:90px"></label>
+          <label>Prisspridning: flagga kunder mer än <input class="ps-in" id="cSp" type="number" value="${c.spread_pct}" style="width:70px"> % under mittenpriset</label>
+          <label>Minst <input class="ps-in" id="cMq" type="number" value="${c.min_qty}" style="width:70px"> enheter/år</label>
+          <button class="ps-btn primary" id="cSave" type="button">Spara</button></div>
+          <div class="muted">Målmarginalen sätter du – systemet hittar aldrig på ett mål. Utan mål visas inga "under mål"-förslag.</div></div>`;
+    }
+    if (T === "mojligheter") h = `<div class="ps-sub" style="margin-bottom:10px">Beräknade ur fakturorna och kostnaderna. Effekten är per år vid oförändrad volym. Där flera förslag gäller samma artikel räknas bara det största in i potentialen (märkt "överlappar"). Inget ändras – lägg till i förbättringslistan för att följa upp.</div>` + search +
+      (D.opportunities.filter(o => hit(o.title + o.target)).map(o => `<div class="ps-card op ${esc(o.priority)}"><h3><span class="ps-pill ${o.priority === "hög" ? "green" : o.priority === "medel" ? "blue" : "grey"}">${esc(o.priority)}</span>${esc(o.title)}<span class="ps-grow"></span><b class="pos">${kr(o.effect_year)}/år</b></h3>
+        <div>${esc(o.current)}</div><div>➜ ${esc(o.action)}</div>
+        <div class="muted">Underlag: ${esc(o.basis)} · Osäkerhet: ${esc(o.uncertainty)} · Risk: ${esc(o.risk)}${o.owner ? " · Säljare: " + esc(o.owner) : ""}${o.overlap ? ' · <span class="ps-pill yellow">överlappar</span>' : ""}</div>
+        <div class="fl" style="margin-top:6px">${o.saved ? `<span class="ps-pill blue">I listan – ${esc(L.statuses[o.saved.status])}</span>` : `<button class="ps-btn sm" type="button" data-adopt="${esc(o.key)}">+ Till förbättringslistan</button>`}</div></div>`).join("") || `<div class="ps-card">Inga möjligheter hittades med nuvarande underlag.${t.coverage === 0 ? " Ingen artikel har en känd kostnad än." : ""}</div>`);
+    if (T === "lista") h = `<div class="kp"><div class="ps-card"><div class="ps-lbl">Öppna förbättringar</div><div class="ps-big">${kr(L.sum.open_year)}</div><div class="muted">beräknat per år</div></div><div class="ps-card"><div class="ps-lbl">Genomförda (beräknat)</div><div class="ps-big">${kr(L.sum.done_estimated)}</div></div><div class="ps-card"><div class="ps-lbl">Verifierat utfall</div><div class="ps-big pos">${kr(L.sum.verified)}</div></div></div>
+      <details class="ps-card" style="margin-bottom:10px"><summary>+ Egen förbättring</summary><div class="fl" style="margin-top:8px"><input class="ps-in" id="nT" placeholder="Beskrivning" style="flex:1;min-width:240px"><input class="ps-in" id="nA" placeholder="Åtgärd" style="flex:1;min-width:200px"><input class="ps-in" id="nE" type="number" placeholder="Effekt kr/år" style="width:130px"><input class="ps-in" id="nO" placeholder="Ansvarig" style="width:130px"><button class="ps-btn primary" id="nSave" type="button">Lägg till</button></div></details>` +
+      (L.items.map(r => `<div class="ps-card op ${esc(r.priority)}" data-id="${r.id}"><h3>${esc(r.title)}<span class="ps-grow"></span><b>${kr(r.effect_year)}/år</b></h3>
+        <div class="muted">${esc(r.target)} · ${esc(r.current)}</div><div>➜ ${esc(r.action)}</div><div class="muted">Underlag: ${esc(r.basis)}${r.uncertainty ? " · Osäkerhet: " + esc(r.uncertainty) : ""}${r.risk ? " · Risk: " + esc(r.risk) : ""}${r.effort ? " · Insats: " + esc(r.effort) : ""}</div>
+        <div class="fl" style="margin-top:8px"><select class="ps-in" data-f="status">${Object.entries(L.statuses).map(([k, n]) => `<option value="${k}" ${r.status === k ? "selected" : ""}>${n}</option>`).join("")}</select>
+          <select class="ps-in" data-f="priority">${["hög", "medel", "låg"].map(p => `<option ${r.priority === p ? "selected" : ""}>${p}</option>`).join("")}</select>
+          <input class="ps-in" data-f="owner" placeholder="Ansvarig" value="${esc(r.owner)}" style="width:140px">
+          <label class="muted">Uppföljning <input class="ps-in" data-f="follow_up" type="date" value="${esc(r.follow_up)}"></label>
+          <input class="ps-in" data-f="actual_year" type="number" placeholder="Verkligt utfall kr/år" value="${r.actual_year ?? ""}" style="width:170px">
+          <input class="ps-in" data-f="note" placeholder="Anteckning" value="${esc(r.note)}" style="flex:1;min-width:160px"></div>
+        <div class="muted">Skapad ${esc((r.created_at || "").slice(0, 10))} av ${esc(r.created_by)} · ändrad ${esc((r.updated_at || "").slice(0, 16).replace("T", " "))} av ${esc(r.updated_by)}</div></div>`).join("") || `<div class="ps-card">Listan är tom. Lägg till från <a href="#mojligheter">Möjligheter</a>.</div>`);
+    if (T === "artiklar") h = search + `<div class="ps-card">${artTable(D.articles.filter(x => hit(x.article + " " + x.name + " " + x.group)), false)}</div>`;
+    if (T === "kunder") h = search + `<div class="ps-card"><table class="t"><thead><tr><th>Kund</th><th class="n">Fakturerat/år</th><th class="n">Känd kostnad</th><th class="n">Bruttovinst (kända)</th><th class="n">Marginal</th><th class="n">Fakturor</th><th class="n">Snitt/faktura</th><th class="n">Artiklar</th></tr></thead><tbody>` +
+      D.customers.filter(x => hit(x.customer + " " + x.name)).map(x => `<tr><td>${esc(x.name)} <span class="muted">${esc(x.customer)}</span></td><td class="n">${kr(x.rev)}</td><td class="n">${pc(x.coverage)}</td><td class="n">${kr(x.gp_known)}</td><td class="n ${x.margin != null && t.margin_known != null && x.margin < t.margin_known - .05 ? "neg" : ""}">${pc(x.margin)}</td><td class="n">${x.invoices}</td><td class="n">${kr(x.avg_invoice)}</td><td class="n">${x.articles}</td></tr>`).join("") +
+      `</tbody></table><div class="muted" style="margin-top:6px">Rött = mer än 5 procentenheter under företagets snitt. Frakt-, orderhanterings- och reklamationskostnad per kund ingår inte än (underlag saknas).</div></div>`;
+    if (T === "simulering") h = `<div class="g2"><div class="ps-card sim"><h3 style="margin-top:0">Antaganden (realistiskt scenario)</h3>${Object.entries(D.sim_keys).map(([k, n]) => `<label>${esc(n)} <input class="ps-in" type="number" step="0.5" data-s="${k}" value="${esc(SIM[k])}"></label>`).join("")}
+        <label>Eller: mål för omsättning (kr) <input class="ps-in" type="number" data-s="target_rev" value="${esc(SIM.target_rev)}" placeholder="t.ex. 50000000" style="width:130px"></label>
+        <button class="ps-btn primary" id="sRun" type="button">Räkna</button><div class="muted" style="margin-top:6px">Konservativ = halva förändringarna, offensiv = 1,5 gånger. Simuleringen sparas inte och påverkar inga priser, recept eller planer.</div></div>
+        <div class="ps-card" id="sOut">${simOut()}</div></div>`;
+    if (T === "fraga") h = `<div class="ps-card"><div class="fl">${["Hur kan vi öka bruttovinsten med en miljon kronor?", "Vilka tio artiklar bör vi se över priset på?", "Vilka kunder har sämst lönsamhet?", "Vilka åtgärder ger störst effekt med minst arbete?", "Vad saknas för att räkna rätt bruttovinst?"].map(x => `<button class="ps-btn sm" type="button" data-qq="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+      <div class="fl"><input class="ps-in" id="aq" placeholder="Ställ en fråga om lönsamheten…" style="flex:1;min-width:280px"><button class="ps-btn primary" id="aGo" type="button">Fråga</button></div>
+      <div class="muted">AI:n får bara de beräknade siffrorna nedan (inga kontaktuppgifter) och ska ange underlag och osäkerhet. Beslut tar du.</div></div><div id="aOut">${askOut()}</div>`;
+    if (T === "underlag") h = `<div class="ps-card"><table class="t"><thead><tr><th>Kostnad / uppgift</th><th>Status</th><th>Källa</th><th>Detalj</th></tr></thead><tbody>${D.inventory.map(i => `<tr><td>${esc(i.what)}</td><td class="st-${esc(i.status)}"><b>${esc(i.status)}</b></td><td>${esc(i.source)}</td><td class="muted">${esc(i.detail)}</td></tr>`).join("")}</tbody></table>
+      <div class="muted" style="margin-top:8px">Kostnad per artikel tas i ordningen receptkalkyl → lagerpris → Fortnox inköpspris. Receptkalkyl = standardkostnad; lagerpris och inköpspris = uppskattad kostnad. Faktisk kostnad per batch kräver produktionsmodulen. Frågor om saknat underlag ligger i din beslutskö.</div></div>`;
+    $("#body").innerHTML = h;
+  }
+  function artTable(rows, short) {
+    return `<table class="t"><thead><tr><th>Artikel</th>${short ? "" : "<th>Grupp</th>"}<th class="n">Fakturerat/år</th>${short ? "" : '<th class="n">Antal/år</th><th class="n">Snittpris</th><th class="n">Kostnad/enhet</th>'}<th class="n">Bruttovinst</th><th class="n">Marginal</th>${short ? "" : "<th>Kostnadskälla</th>"}</tr></thead><tbody>` +
+      rows.map(x => `<tr><td>${esc(x.name)} <span class="muted">${esc(x.article)}</span></td>${short ? "" : `<td class="muted">${esc(x.group)}</td>`}<td class="n">${kr(x.rev)}</td>${short ? "" : `<td class="n">${Math.round(x.qty).toLocaleString("sv-SE")}</td><td class="n">${x.price == null ? "–" : x.price.toFixed(2)}</td><td class="n">${x.cost_unit == null ? "–" : x.cost_unit.toFixed(2)}</td>`}<td class="n">${x.gp == null ? "–" : kr(x.gp)}</td><td class="n ${x.margin != null && x.margin < (D.cfg.target_margin || 0) / 100 ? "neg" : ""}">${pc(x.margin)}</td>${short ? "" : `<td class="muted" title="${esc(x.cost_label || "")}">${x.cost_source ? esc(SRC[x.cost_source]) : '<span class="st-saknas">saknas</span>'}</td>`}</tr>`).join("") + `</tbody></table>`;
+  }
+  function simOut() {
+    if (!SR) return `<div class="muted">Ange antaganden och tryck Räkna.</div>`;
+    const b = SR.base, S = SR.scenarios, row = (n, f) => `<tr><td>${n}</td><td class="n">${f(b)}</td>${["konservativ", "realistisk", "offensiv"].map(k => `<td class="n">${f(S[k])}</td>`).join("")}</tr>`;
+    return `<h3 style="margin-top:0">Effekt per år</h3><table class="t"><thead><tr><th></th><th class="n">Idag</th><th class="n">Konservativ</th><th class="n">Realistisk</th><th class="n">Offensiv</th></tr></thead><tbody>
+      ${row("Omsättning", x => kr(x.rev))}${row("Varukostnad", x => kr(x.cost))}${row("Bruttovinst", x => kr(x.gp))}${row("Bruttomarginal", x => pc(x.margin))}
+      <tr><td><b>Förändring bruttovinst</b></td><td></td>${["konservativ", "realistisk", "offensiv"].map(k => `<td class="n ${S[k].d_gp >= 0 ? "pos" : "neg"}"><b>${S[k].d_gp >= 0 ? "+" : ""}${kr(S[k].d_gp)}</b></td>`).join("")}</tr></tbody></table>
+      <div class="muted" style="margin-top:8px">Omfattar ${SR.scope.articles} artiklar med känd kostnad (${pc(SR.scope.coverage)} av omsättningen).</div><ul class="muted">${SR.assumptions.map(a => `<li>${esc(a)}</li>`).join("")}</ul>`;
+  }
+  function askOut() {
+    if (!ASK) return "";
+    if (ASK.loading) return `<div class="ps-card">Tänker…</div>`;
+    return `<div class="ps-card">${ASK.error ? `<div class="ps-err">${esc(ASK.error)}</div>` : `<div class="ans">${esc(ASK.answer)}</div>`}
+      <details style="margin-top:8px"><summary class="muted">Underlaget AI:n fick</summary><pre style="white-space:pre-wrap;font-size:11px">${esc(JSON.stringify(ASK.facts, null, 1))}</pre></details></div>`;
+  }
+  async function ask(qn) { ASK = { loading: true }; $("#aOut").innerHTML = askOut(); try { ASK = await api("/api/lonsamhet/fraga", { method: "POST", body: { question: qn } }); } catch (e) { ASK = { error: e.message }; } $("#aOut").innerHTML = askOut(); }
+
+  document.addEventListener("click", async e => {
+    const tb = e.target.closest("[data-t]"); if (tb) { location.hash = tb.dataset.t; return; }
+    const ad = e.target.closest("[data-adopt]");
+    if (ad) { try { await api("/api/lonsamhet/lista", { method: "POST", body: { key: ad.dataset.adopt } }); toast("Tillagd i förbättringslistan"); await load(); } catch (er) { toast(er.message); } return; }
+    if (e.target.id === "cSave") { try { await api("/api/lonsamhet/installningar", { method: "PUT", body: { target_margin: $("#cTm").value, spread_pct: $("#cSp").value, min_qty: $("#cMq").value } }); toast("Sparat"); await load(); } catch (er) { toast(er.message); } }
+    if (e.target.id === "nSave") { try { await api("/api/lonsamhet/lista/egen", { method: "POST", body: { title: $("#nT").value, action: $("#nA").value, effect_year: $("#nE").value, owner: $("#nO").value } }); toast("Tillagd"); await load(); } catch (er) { toast(er.message); } }
+    if (e.target.id === "sRun") { document.querySelectorAll("[data-s]").forEach(i => SIM[i.dataset.s] = i.value); try { SR = await api("/api/lonsamhet/simulera", { method: "POST", body: SIM }); $("#sOut").innerHTML = simOut(); } catch (er) { toast(er.message); } }
+    if (e.target.dataset.qq) { $("#aq").value = e.target.dataset.qq; ask(e.target.dataset.qq); }
+    if (e.target.id === "aGo") ask($("#aq").value);
+  });
+  document.addEventListener("change", async e => {
+    const f = e.target.dataset.f, card = e.target.closest("[data-id]"); if (!f || !card) return;
+    try { await api("/api/lonsamhet/lista/" + card.dataset.id, { method: "PUT", body: { [f]: e.target.value } }); toast("Sparat"); L = await api("/api/lonsamhet/lista"); } catch (er) { toast(er.message); }
+  });
+  document.addEventListener("input", e => { if (e.target.id === "q") { Q = e.target.value; const p = e.target.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p, p); } });
+  document.addEventListener("keydown", e => { if (e.target.id === "aq" && e.key === "Enter") ask(e.target.value); });
+  load();
+})();
+</script>
+<script src="/ps-status.js"></script>
+</body>
+</html>
