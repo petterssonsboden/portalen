@@ -259,6 +259,13 @@
    "module": "Kontrollcenter",
    "text": "Kontrollcenter med avvikelsekontroll av kommande ordrar (mängd, pris, ny artikel, saknad vana, dubbel leverans, ordervärde, leveransdag)",
    "tests": "11/11"
+  },
+  {
+   "at": "2026-12-04T10:15",
+   "kind": "fixed",
+   "module": "Kontrollcenter",
+   "text": "Fakturerade ordrar visas inte längre i kontrollen – de kan inte ändras i Fortnox",
+   "tests": "12/12"
   }
  ]
 }

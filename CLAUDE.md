@@ -66,3 +66,6 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 6. Skriv tillbaka ändrade filer till utvecklingsmappen (stage först för mtime, expectedMtimeMs vid skrivning). Uppdatera statusfilerna i produktionsmappen enligt punkt 2.
 7. Produktionen uppdateras bara när Mattias säger till i chatten. Allt i listan "aldrig utan godkännande" gäller: inga Fortnox-skrivningar, inga mejl, inga destruktiva databasändringar, ingen extern publicering, inga nya schemalagda pass.
 8. Vid användningsgräns: spara det som är klart och testat, skriv vad som återstår i session.json.
+
+## Fortnox-ordrar (fast regel, Mattias 2026-12-04)
+- En order som är fakturerad i Fortnox kan inte ändras. Kontroller och förslag som innebär att rätta en order gäller bara ofakturerade ordrar (`fx_orders.invoice_ref` tom). Fel i fakturerade ordrar rättas med kreditfaktura – föreslå aldrig att ändra själva ordern.

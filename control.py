@@ -4,7 +4,7 @@ Avvikelsekontrollen (beslut d-efficiency A) jämför varje kommande order i Fort
 det som ser ut som fel innan plock. Allt är deterministiskt och visar sitt underlag. Ordrarna ändras aldrig – Lagersaldo
 läser bara från Fortnox. Den som kontrollerat en order markerar den som kontrollerad (sparas med namn och tid).
 
-Kontroller per order (bara ordrar som inte är makulerade och har leveransdatum från igår och framåt):
+Kontroller per order (bara ordrar som inte är makulerade, inte är fakturerade – de kan inte ändras i Fortnox – och har leveransdatum från igår och framåt):
   * Ovanligt stor mängd: antal > 3 × kundens median för artikeln (minst 3 tidigare ordrar senaste 180 dagarna). 10 × = hög.
   * Ovanligt liten mängd: antal < 25 % av medianen.
   * Pris 0 kr på en rad som brukar ha pris.
@@ -58,7 +58,7 @@ def check_orders(c, today=None):
     h365 = (today - timedelta(days=365)).isoformat()
     orders = [dict(r) for r in c.execute(
         "SELECT doc, customer_number, customer_name, order_date, delivery_date, total, our_ref FROM fx_orders "
-        "WHERE cancelled=0 AND rows_fetched=1 AND delivery_date>=? ORDER BY delivery_date, customer_name", (lo,))]
+        "WHERE cancelled=0 AND rows_fetched=1 AND delivery_date>=? AND COALESCE(invoice_ref,'')='' ORDER BY delivery_date, customer_name", (lo,))]
     if not orders:
         return []
     custs = {o["customer_number"] for o in orders}

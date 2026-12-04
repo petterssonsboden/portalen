@@ -32,6 +32,8 @@ def seed(db):
     y = order("1", "Butik Ett", t.isoformat(), tm, [("B", 5, 20.0)])                     # dubbel leveransdag
     z = order("2", "Butik Två", t.isoformat(), tm, [("A", 10, 40.0), ("B", 5, 20.0)])    # pris +33 %
     w = order("3", "Butik Tre", t.isoformat(), tm, [("A", 10, 30.0), ("B", 5, 20.0)])    # normal
+    v = order("3", "Butik Tre", t.isoformat(), (t + timedelta(days=2)).isoformat(), [("A", 200, 30.0)])  # avvikande men fakturerad
+    c.execute("UPDATE fx_orders SET invoice_ref='5001' WHERE doc=?", (v,))
     c.commit(); c.close()
     return x, y, z, w
 
@@ -71,6 +73,7 @@ def main():
                 "dubbel leveransdag": "duplicate" in kinds(x) and "duplicate" in kinds(y),
                 "pris +33 % = medel": kinds(z).get("price_diff", {}).get("sev") == "medel",
                 "normal order flaggas inte": w not in by,
+                "fakturerad order visas inte": not any(o["customer_number"] == "3" for o in d["orders"]),
                 "högst prioritet först": d["orders"][0]["max"] == "hög",
                 "räknare": d["sections"]["orders"]["high"] == 2,
             }
