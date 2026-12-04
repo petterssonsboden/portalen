@@ -61,12 +61,12 @@ MODULES = [
  ]),
  ("mgmt", "Ledningsdashboard", [
    T("mg-screen", "Privat ledningsskärm (R12, prognos, tapp, portföljer)", 2, "tested", "", "disptest preview=2"),
-   T("mg-dash", "Ledningsdashboard i appen (topp 20-listor, kanaler, potential)", 4, "not_started"),
-   T("mg-calc", "Merförsäljningskalkylator med scenarier", 2, "not_started"),
+   T("mg-dash", "Ledningsdashboard i appen (topp 20-listor, kanaler, potential)", 4, "tested", "", "test_mgmt.py + skärmbild"),
+   T("mg-calc", "Merförsäljningskalkylator med scenarier", 2, "tested", "", "test_mgmt.py: förslag från verklig data"),
  ]),
  ("sellerdash", "Säljardashboard", [
    T("sd-analysis", "Säljaranalys: kundstock, tappar, artiklar, ringlista", 2, "tested"),
-   T("sd-today", "'Det här bör du göra idag' – prioriterad arbetslista", 3, "not_started"),
+   T("sd-today", "'Det här bör du göra idag' – prioriterad arbetslista", 3, "tested", "", "arbetslista: egen säljare via användarkoppling, markera kontaktad döljer"),
    T("sd-personal", "Personlig dashboard per inloggad säljare", 3, "not_started"),
  ]),
  ("ai", "AI-säljcoach", [
@@ -114,14 +114,14 @@ MODULES = [
    T("ds-pair", "Säker koppling med engångskod, HttpOnly-enhetsnyckel, återkallning", 2, "tested", "", "disptest: fel kod, återanvänd kod, återkallning, ingen adminåtkomst"),
    T("ds-views", "Vyer: försäljning live, team, tillväxt, rekord, produkter, ledning", 3, "tested", "", "skärmbilder 1366/1920/3840"),
    T("ds-milestones", "Milstolpar/rekord, firande en gång", 1, "tested"),
-   T("ds-admin", "Admin: skärmar & profiler i appen", 2, "in_progress"),
+   T("ds-admin", "Admin: skärmar & profiler i appen", 2, "tested", "", "UI: ny skärm + kod, profiler, återkalla (2026-12-04)"),
    T("ds-campaign", "Kampanjvy", 1, "blocked", "Kräver kampanjdata"),
    T("ds-builder", "Dashboardbyggare (block, storlek, tema)", 4, "not_started"),
    T("ds-kiosk-doc", "Dokumentation kiosk-PC (Windows)", 1, "implemented"),
  ]),
  ("budget", "Budget och prognoser", [
    T("bu-model", "Budget per månad/säljare, fördelning på arbetsdagar och helgdagar", 2, "testing", "", "kpi-test: veckomål från månadsbudget"),
-   T("bu-ui", "Budgetredigering med säsongsförslag + CSV-import", 2, "in_progress"),
+   T("bu-ui", "Budgetredigering med säsongsförslag + CSV-import", 2, "tested", "", "UI: fördela årsbelopp, spara, 12 månader i DB"),
    T("bu-forecast", "Prognos med tre scenarier", 1, "testing"),
    T("bu-growth", "Total tillväxtpotential", 3, "not_started"),
  ]),
@@ -148,7 +148,7 @@ MODULES = [
  ]),
  ("testing", "Testning", [
    T("te-api", "Regressionstest hela API:t (apitest)", 1, "tested"),
-   T("te-modules", "Modultester (CRM, skärmar, KPI) inbyggda i repo", 2, "in_progress"),
+   T("te-modules", "Modultester (CRM, skärmar, KPI, ledning) inbyggda i repo", 2, "in_progress", "devtools/tests/test_mgmt.py finns; övriga tester ligger utanför repo än"),
    T("te-backtest", "Backtest av analysmodeller mot historik", 3, "not_started"),
  ]),
  ("docs", "Dokumentation", [
@@ -164,6 +164,22 @@ MODULES = [
    T("op-docker", "Utvärdera Docker", 1, "not_started"),
  ]),
 ]
+# Version per uppgift (V1 grund + ledning, V2 CRM/order, V3 kampanj/klipp/portal, V4 avancerat)
+VERSION = {
+ "V1": ["b2b-scan", "fx-auth", "fx-articles", "fx-orders", "fx-custdetail", "fx-prices", "fx-autocontinue", "db-sqlite", "db-docs",
+        "cu-list", "cu-class", "as-sellers", "as-assign", "as-bulk", "as-import", "as-analysis", "st-insights", "st-trends", "st-discounts",
+        "st-comp", "st-kpi", "st-kg", "mg-screen", "mg-dash", "mg-calc", "sd-analysis", "sd-today", "ai-calls", "ai-coach-seller", "up-cf",
+        "ow-due", "rk-lists", "cl-offers", "ds-platform", "ds-pair", "ds-views", "ds-milestones", "ds-admin", "ds-kiosk-doc", "bu-model",
+        "bu-ui", "bu-forecast", "ge-county", "pe-groups", "pe-new", "se-basics", "te-api", "te-modules", "do-readme", "do-plan",
+        "op-backup", "op-git", "op-config", "op-service"],
+ "V2": ["fx-invoices", "crm-card", "crm-activities", "crm-opps", "sd-personal", "ai-chat", "ai-prep", "ai-log", "up-peer", "up-measure",
+        "ow-expected", "rk-score", "or-ui", "or-upsell", "or-transfer", "fx-write", "st-unitmap", "cu-segment", "db-migr", "se-mfa"],
+ "V3": ["b2b-code", "b2b-channel", "b2b-migrate", "ca-model", "ca-follow", "cl-reserve", "cl-target", "po-auth", "po-shop", "po-preview",
+        "fl-core", "fl-admin", "pe-customer", "se-tests", "ds-campaign", "op-https"],
+ "V4": ["as-ai", "crm-visits", "up-matrix", "ds-builder", "bu-growth", "ge-analysis", "pr-list", "te-backtest", "op-docker"],
+}
+VNAME = {"V1": "Version 1 – grund, statistik, skärmar, ledning, arbetslistor", "V2": "Version 2 – CRM, orderbevakning, risk, AI-coach, orderregistrering",
+         "V3": "Version 3 – kampanjer, klipp, kundportal, extern publicering", "V4": "Version 4 – avancerat"}
 FACT = {"tested": 1, "testing": .9, "implemented": .8, "in_progress": .35}
 SV = {"not_started": "Ej påbörjad", "in_progress": "Pågående", "implemented": "Implementerad", "testing": "Under testning",
       "tested": "Färdigtestad", "blocked": "Blockerad", "needs_approval": "Kräver godkännande"}
@@ -182,6 +198,18 @@ def main():
             counts[t["status"]] += 1
         mods.append({"id": mid, "name": name, "weight": w, "implemented_pct": round(i / w * 100), "tested_pct": round(v / w * 100), "tasks": tasks})
         tw += w; iw += i; vw += v
+    vmap = {tid: v for v, ids in VERSION.items() for tid in ids}
+    for m in mods:
+        for t in m["tasks"]:
+            t["version"] = vmap.get(t["id"], "V4")
+    vers = []
+    for v in VERSION:
+        ts = [t for m in mods for t in m["tasks"] if t["version"] == v]
+        w = sum(t["weight"] for t in ts) or 1
+        vers.append({"id": v, "name": VNAME[v], "tasks": len(ts), "weight": w,
+                     "implemented_pct": round(sum(t["weight"] * FACT.get(t["status"], 0) for t in ts) / w * 100),
+                     "tested_pct": round(sum(t["weight"] for t in ts if t["status"] == "tested") / w * 100),
+                     "remaining_human_days": round(sum(t["weight"] * (1 - FACT.get(t["status"], 0)) for t in ts))})
     remaining = sum(t["weight"] * (1 - FACT.get(t["status"], 0)) for _, _, ts in MODULES for t in ts)
     try:
         git = subprocess.run(["git", "-C", base, "log", "-1", "--format=%h %ci %s"], capture_output=True, text=True, timeout=5).stdout.strip()
@@ -189,7 +217,7 @@ def main():
         git = ""
     st = {"updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "implemented_pct": round(iw / tw * 100), "tested_pct": round(vw / tw * 100),
           "production_ready_pct": 0, "remaining_days": round(remaining), "counts": counts, "status_names": SV, "modules": mods,
-          "git_last_commit": git or "Git är inte initierat än", **cur}
+          "git_last_commit": git or "Git är inte initierat än", "versions": vers, **cur}
     json.dump(st, open(os.path.join(base, "project-status.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     L = [f"# PROGRESS – Petterssons 4.0\n", f"Senast uppdaterad: {st['updated']} (genererad av devtools/build_status.py)\n",
          f"- **Implementerat:** {st['implemented_pct']} % (viktat efter arbetsinsats)", f"- **Färdigtestat:** {st['tested_pct']} %",

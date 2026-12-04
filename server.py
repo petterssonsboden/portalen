@@ -27,6 +27,8 @@ import skylt
 import salj
 import insikter
 import crm
+import mgmt
+import worklist
 import kpi
 import display
 import time
@@ -396,6 +398,8 @@ def init_db():
         salj.init(sys.modules[__name__], c)
         insikter.init(sys.modules[__name__], c)
         crm.init(sys.modules[__name__], c)
+        mgmt.init(sys.modules[__name__], c)
+        worklist.init(sys.modules[__name__], c)
         kpi.init(sys.modules[__name__], c)
         display.init(sys.modules[__name__], c)
         if not c.execute("SELECT 1 FROM settings WHERE key='perm_v2'").fetchone():
@@ -757,6 +761,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/index.html"
         if path == "/display" or path.startswith("/display/"):  # informationsskärmar (kiosk-PC)
             path = "/display.html"
+        if path == "/admin/ledning":
+            path = "/ledning.html"
         if path == "/admin/project-status":  # projektdashboard (data skyddas av /api/project-status)
             path = "/project-status.html"
         full = os.path.normpath(os.path.join(STATIC, path.lstrip("/")))
@@ -1875,7 +1881,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + kpi.ROUTES + display.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + mgmt.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
 
 
 def reset_admin_password():

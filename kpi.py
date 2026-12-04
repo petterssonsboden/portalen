@@ -215,9 +215,11 @@ def budget_get(h, u):
     ly2 = [act.get(f"{y - 2}-{m:02d}", 0) for m in range(1, 13)]
     base = [a + b for a, b in zip(ly, ly2)]
     tot = sum(base) or 0
+    wds = [workdays(date(y, m, 1), month_end(date(y, m, 1))) for m in range(1, 13)]
     h.send_json({"year": y, "metric": metric, "metrics": METRICS, "budget": rows, "scopes": scopes, "sellers": sellers,
                  "actual": [act.get(f"{y}-{m:02d}", 0) for m in range(1, 13)], "last_year": ly,
-                 "season_share": [b / tot for b in base] if tot else [1 / 12] * 12,
+                 "season_share": [b / tot for b in base] if tot and all(base) else [wd / sum(wds) for wd in wds],
+                 "season_basis": "säsong (två senaste åren)" if tot and all(base) else "arbetsdagar (historik saknas för vissa månader)",
                  "workdays": [workdays(date(y, m, 1), month_end(date(y, m, 1))) for m in range(1, 13)]})
 
 

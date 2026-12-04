@@ -1,16 +1,17 @@
 {
- "current": "Ingen aktiv utveckling just nu – sessionen avslutad 2026-12-04 ~01:10. Nästa: skärm- och budgetadmin i appen.",
+ "current": "Ingen aktiv utveckling – session pausad 2026-12-04 ~01:30. Nästa: V1-avslut (driftförberedelser: konfig, backup, autostart) och testsvit i repo.",
  "last_done": [
-  "Projektdashboard /admin/project-status + dokumentation och Git",
-  "Informationsskärmar med säker kiosk-koppling (testade)",
-  "Digital kundfördelning + klassificering (testad)"
+  "Arbetslista 'Det här bör du göra idag' (Sälj → Idag)",
+  "Skärmar & mål: kiosk-PC, profiler, budget",
+  "Ledningsdashboard /admin/ledning med merförsäljningskalkylator (parallell agent)",
+  "CLAUDE.md för snabbare sessioner"
  ],
  "next": [
-  "Skärm- och budgetadmin i appen",
-  "Feature flags + rollmodell för externa kunder",
-  "Driftförberedelser: konfig per miljö, backup, autostart, Git",
-  "Orderbevakning med förväntat orderdatum + riskvärde",
-  "Daglig arbetslista för säljare"
+  "V1: driftförberedelser – config per miljö (dev får aldrig skriva till Fortnox), nattlig backup + återställning, autostart (Windows-tjänst), loggfil",
+  "V1: samla alla tester i devtools/tests + en körning",
+  "V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan",
+  "V2: orderbevakning med förväntat orderdatum + riskvärde 0–100",
+  "V2: faktura-synk (kräver behörigheten Faktura)"
  ],
  "issues": [
   "B2B-källkod saknas – kanal/registrerare för B2B-ordrar kan inte identifieras",
@@ -24,5 +25,84 @@
   "Visa individuella säljarresultat på gemensam skärm? (standard: nej)",
   "Serverflytt/HTTPS/extern publicering – görs inte utan ditt OK"
  ],
- "tests_failed": []
+ "tests_failed": [],
+ "estimates": {
+  "unit_note": "Vikterna i uppgiftslistan (dagar) är TRADITIONELL MÄNSKLIG utvecklingstid inkl. test för samtliga versioner V1–V4 – inte Claude-tid och inte kalendertid.",
+  "original_human_days": 144,
+  "measured": [
+   {
+    "what": "Fas 0–2 + projektuppföljning (kundfördelning, nyckeltalsmotor, skärmar, dashboard)",
+    "human_days_estimate": 24,
+    "claude_wallclock_min": 25,
+    "date": "2026-12-04"
+   },
+   {
+    "what": "V1: arbetslista, skärm-/budgetadmin, ledningsdashboard + kalkylator (parallellt), CLAUDE.md, versionsplan",
+    "human_days_estimate": 11,
+    "claude_wallclock_min": 22,
+    "date": "2026-12-04"
+   }
+  ],
+  "revised": {
+   "V1": {
+    "claude_active_hours": "1–2",
+    "calendar": "denna vecka",
+    "blockers": "Din test med riktig data + budget/kundfördelning"
+   },
+   "V2": {
+    "claude_active_hours": "10–15",
+    "calendar": "3–5 veckor",
+    "blockers": "Fortnox Faktura + Order-skrivbehörighet, testkonto, ditt godkännande av orderflödet"
+   },
+   "V3": {
+    "claude_active_hours": "15–25",
+    "calendar": "6–10 veckor",
+    "blockers": "B2B-källkod, beslut om drift/HTTPS, säkerhetstest, pilotkunder"
+   },
+   "V4": {
+    "claude_active_hours": "10–15",
+    "calendar": "efter behov",
+    "blockers": "Prioritering"
+   }
+  },
+  "explanation": "Kodskrivning med Claude går ca 20–50 ggr snabbare än vikterna anger (uppmätt: ~24 mänskliga dagar på ~25 min). Det som styr kalendertiden är i stället: test mot riktig Fortnox-data, dina beslut/behörigheter, B2B-källkoden och användartester med säljarna."
+ },
+ "dependencies": [
+  "Fortnox-behörighet Faktura (fakturerad försäljning, V2)",
+  "Fortnox-behörighet Pris (prislistor, V1 rabatter)",
+  "Fortnox Order-skrivning + testkonto (orderregistrering, V2)",
+  "B2B-källkod (kanal, kampanjer, portal, V3)",
+  "Driftbeslut: server/VM, HTTPS, VPN (V3)"
+ ],
+ "parallel": [
+  "Klart: ledningsdashboard byggd av parallell agent i egna filer (mgmt.py, ledning.html) medan huvudagenten byggde arbetslista och skärmadmin"
+ ],
+ "reused": [
+  "Fortnox-synk, behörigheter, säljinsikter och AI-anrop från tidigare Lagersaldo-utveckling återanvänds av alla nya moduler",
+  "kpi.py används av skärmar, ledning och arbetslistor",
+  "B2B: endast känd funktionalitet (UI) – kod ej åtkomlig"
+ ],
+ "next_delivery": "V1 i drift internt: arbetslista, skärmar, ledning – återstår driftförberedelser (backup/autostart)",
+ "revised": {
+  "V1": {
+   "claude_active_hours": "1–2",
+   "calendar": "denna vecka",
+   "blockers": "Din test med riktig data + budget/kundfördelning"
+  },
+  "V2": {
+   "claude_active_hours": "10–15",
+   "calendar": "3–5 veckor",
+   "blockers": "Fortnox Faktura + Order-skrivbehörighet, testkonto, ditt godkännande av orderflödet"
+  },
+  "V3": {
+   "claude_active_hours": "15–25",
+   "calendar": "6–10 veckor",
+   "blockers": "B2B-källkod, beslut om drift/HTTPS, säkerhetstest, pilotkunder"
+  },
+  "V4": {
+   "claude_active_hours": "10–15",
+   "calendar": "efter behov",
+   "blockers": "Prioritering"
+  }
+ }
 }

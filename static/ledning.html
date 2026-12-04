@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ledning – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<style>
+:root{--bg:#101722;--card:#1C2736;--card2:#223044;--pos:#55DC96;--neu:#5E9FE8;--sec:#A6B5C8;--neg:#FF7A7A;--warn:#F5B85A;--line:#2A3A50}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font-family:Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1360px;margin:0 auto;padding:26px 24px 60px}
+header{display:flex;align-items:center;gap:16px;margin-bottom:20px}header img{height:48px}header h1{font-size:24px;margin:0}header .s{color:var(--sec);font-size:13px}
+.grow{flex:1}a{color:var(--neu)}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:14px}@media(max-width:1000px){.kpis{grid-template-columns:1fr 1fr}}
+.card{background:var(--card);border-radius:14px;padding:16px 18px;min-width:0}
+.lbl{font-size:11.5px;color:var(--sec);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.big{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;margin:4px 0;white-space:nowrap}
+.sub{font-size:13px;color:var(--sec)}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.neu{color:var(--neu)}.warn{color:var(--warn)}
+.bar{height:8px;background:#2B3A4F;border-radius:99px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--pos);border-radius:99px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+@media(max-width:1000px){.g2,.g3{grid-template-columns:1fr}}
+h2{font-size:17px;margin:26px 0 10px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--sec);padding:6px 6px;border-bottom:1px solid var(--line);font-weight:600}
+td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td small{display:block;color:var(--sec);font-size:12px}
+.tw{max-height:520px;overflow:auto}
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.p-Vinn{background:rgba(255,122,122,.15);color:var(--neg)}.p-Säsong{background:rgba(245,184,90,.16);color:var(--warn)}.p-Merförsäljning{background:rgba(85,220,150,.15);color:var(--pos)}
+.p-Har{background:rgba(255,122,122,.15);color:var(--neg)}.p-Minskar{background:rgba(245,184,90,.16);color:var(--warn)}.p-Dags{background:rgba(94,159,232,.16);color:var(--neu)}
+.err{background:rgba(255,122,122,.12);color:var(--neg);padding:14px;border-radius:10px}
+.note{font-size:12.5px;color:var(--sec);margin-top:6px}
+/* kalkylator */
+.calc{display:grid;grid-template-columns:1.15fr 1fr;gap:18px}@media(max-width:1000px){.calc{grid-template-columns:1fr}}
+.slider{margin-bottom:14px}.slider .row{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:6px}
+.slider input[type=number]{width:110px;background:#0c121b;color:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;text-align:right}
+input[type=range]{width:100%;accent-color:var(--neu)}
+.res .r{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.res .r b{font-size:18px;font-variant-numeric:tabular-nums}
+.res .hero b{font-size:30px;color:var(--pos)}
+.btn{background:var(--card2);color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}.btn.p{background:var(--neu);border-color:var(--neu)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.scen td input{width:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Ledning</h1><div class="s" id="upd">Laddar…</div></div><div class="grow"></div><a href="/">← Till Lagersaldo</a></header>
+  <div id="body"></div>
+</div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nf = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 1 });
+  const kr = v => nf.format(Math.round(v || 0)) + " kr", mkr = v => Math.abs(v) >= 1e6 ? nf1.format(v / 1e6) + " Mkr" : kr(v);
+  const B = document.getElementById("body");
+  let r, d;
+  try { r = await fetch("/api/ledning", { credentials: "same-origin", headers: { "X-Requested-With": "lagerapp" } }); d = await r.json(); }
+  catch (e) { B.innerHTML = `<div class="err">Kunde inte hämta data: ${esc(e.message)}</div>`; return; }
+  if (r.status === 401) { B.innerHTML = `<div class="err">Logga in först. <a href="/">Till inloggningen</a></div>`; return; }
+  if (!r.ok) { B.innerHTML = `<div class="err">${esc(d.error || r.status)}</div>`; return; }
+  document.getElementById("upd").textContent = `Data till och med ${d.today} · historik från ${d.history_from || "–"} · ${d.notes.basis}`;
+  const k = d.k, g = d.goals || {};
+  const vs = (a, b, ok) => !ok || !b ? `<div class="sub">Jämförelse saknas</div>` : (() => { const p = (a - b) / b * 100; return `<div class="sub"><span class="${p >= 0 ? "pos" : "neg"}">${p >= 0 ? "▲ +" : "▼ "}${nf1.format(p)} %</span> mot förra året (${mkr(b)})</div>`; })();
+  const kc = (l, x, goal) => `<div class="card"><div class="lbl">${l}</div><div class="big">${mkr(x.value)}</div>${vs(x.value, x.ly, x.ly_ok)}
+    ${goal ? `<div class="sub">${goal.pct} % av mål ${mkr(goal.goal)}</div><div class="bar"><i style="width:${Math.min(100, goal.pct)}%"></i></div>` : `<div class="sub">${x.orders} ordrar · snitt ${kr(x.avg)}</div>`}</div>`;
+  const f = d.forecast, lg = d.long_goal;
+  const tbl = (head, rows, empty = "Inga.") => rows.length ? `<div class="tw"><table><thead><tr>${head.map(h => `<th class="${h.endsWith("#") ? "n" : ""}">${esc(h.replace("#", ""))}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : `<div class="sub" style="margin-top:8px">${empty}</div>`;
+  B.innerHTML = `
+    <div class="kpis">${kc("Idag", k.today, g.today)}${kc("Veckan", k.week, g.week)}${kc("Månaden", k.month, g.month)}${kc("Hittills i år", k.year, g.year)}${kc("Rullande 12 mån", k.r12)}</div>
+    <div class="g3">
+      <div class="card"><div class="lbl">Prognos helår</div>${f ? `<div class="big neu">${mkr(f.realistic)}</div><div class="sub">Försiktig ${mkr(f.cautious)} · Offensiv ${mkr(f.offensive)} · tillväxt hittills ${nf1.format(f.growth_pct)} %</div><div class="note">${esc(f.assumption)}</div>` : `<div class="sub" style="margin-top:8px">Kräver minst ett års historik.</div>`}</div>
+      <div class="card"><div class="lbl">Mot ${mkr(lg.amount)} år ${lg.year}</div><div class="big">${nf1.format(k.r12.value / lg.amount * 100)} %</div><div class="bar"><i style="width:${Math.min(100, k.r12.value / lg.amount * 100)}%"></i></div><div class="sub" style="margin-top:6px">${mkr(lg.amount - k.r12.value)} kvar (rullande 12 mån)</div></div>
+      <div class="card"><div class="lbl">Kunder</div><div class="big">${nf.format(d.customers.active)} aktiva</div><div class="sub">${d.customers.new_year} nya i år · ${d.customers.reactivated_year} återaktiverade · ${d.placements.year} nya artikelplaceringar i år</div>
+        <div class="sub" style="margin-top:6px"><span class="${d.unassigned_count ? "warn" : "pos"}">${d.unassigned_count} kunder utan ansvarig säljare</span>${d.unassigned_count ? ` (${mkr(d.unassigned_value)}/år)` : ""}</div></div>
+    </div>
+    <h2>Kundportföljer per ansvarig säljare</h2>
+    <div class="card">${tbl(["Säljare", "Veckan#", "Månaden#", "Mot förra året#", "Månadsmål#", "Hittills i år#", "Mot förra året#"], d.sellers.map(s => {
+      const p = (a, b) => b ? `<span class="${a >= b ? "pos" : "neg"}">${a >= b ? "+" : ""}${nf.format((a - b) / b * 100)} %</span>` : "–";
+      return `<tr><td><b>${esc(s.seller)}</b></td><td class="n">${kr(s.week)}</td><td class="n">${kr(s.month)}</td><td class="n">${p(s.month || 0, s.month_ly)}</td><td class="n">${s.month_goal ? `${s.month_pct} % av ${mkr(s.month_goal)}` : "–"}</td><td class="n">${kr(s.year)}</td><td class="n">${p(s.year || 0, s.year_ly)}</td></tr>`; }), "Ingen försäljning.")}</div>
+    <div class="g2">
+      <div><h2>20 största försäljningsmöjligheterna <span class="sub">(uppskattat årsvärde, totalt ${mkr(d.opportunities_total)})</span></h2><div class="card">${tbl(["Typ", "Kund / säljare", "Produkt", "Kr/år#"], d.opportunities.map(x => `<tr><td><span class="pill p-${esc(x.type.split(" ")[0])}">${esc(x.type)}</span></td><td>${esc(x.customer)}<small>${esc(x.seller || "saknar säljare")}</small></td><td>${esc(x.name)}<small>${esc(x.why)}</small></td><td class="n">${kr(x.value_year)}</td></tr>`))}</div></div>
+      <div><h2>20 viktigaste kunderna att kontakta</h2><div class="card">${tbl(["Varför", "Kund / säljare", "Detalj", "Värde#"], d.contact.map(x => `<tr><td><span class="pill p-${esc(x.reason.split(" ")[0])}">${esc(x.reason)}</span></td><td>${esc(x.customer)}<small>${esc(x.seller || "saknar säljare")}</small></td><td><small style="margin:0">${esc(x.detail)}</small></td><td class="n">${kr(x.value)}${x.reason === "Minskar" ? "<small>tapp 90 d</small>" : "<small>per år</small>"}</td></tr>`))}</div></div>
+    </div>
+    <div class="g2">
+      <div><h2>20 kunder där vi tappar mest <span class="sub">(90 d mot 90 d innan)</span></h2><div class="card">${tbl(["Kund / säljare", "Före#", "Nu#", "Tapp#"], d.losing.map(x => `<tr><td>${esc(x.customer)}<small>${esc(x.seller || "saknar säljare")}</small></td><td class="n">${kr(x.prev)}</td><td class="n">${kr(x.recent)}</td><td class="n neg">−${kr(Math.abs(x.diff))}<small>${x.change_pct == null ? "" : x.change_pct + " %"}</small></td></tr>`), "Ingen kund minskar.")}</div></div>
+      <div><h2>20 artiklar med störst tillväxtpotential <span class="sub">(uppskattning)</span></h2><div class="card">${tbl(["Artikel", "Köps av#", "Förslag hos#", "Snitt/köpare#", "Potential/år#"], d.growth_articles.map(x => `<tr><td>${esc(x.name)}<small>${esc(x.article)}</small></td><td class="n">${x.buyers} kunder</td><td class="n">${x.customers} kunder</td><td class="n">${kr(x.avg_buyer_year)}</td><td class="n pos">${kr(x.potential_year)}</td></tr>`))}
+        <div class="note">Potential = antal kunder med förslaget × snittköp per befintlig köpare och år. Teoretiskt tak – inte en prognos.</div></div></div>
+    </div>
+    ${d.unassigned_count ? `<h2>Kunder utan ansvarig säljare <span class="sub">(${d.unassigned_count} st – tilldela under Sälj → Kunder)</span></h2><div class="card">${tbl(["Kund", "Senaste 12 mån#"], d.unassigned.slice(0, 20).map(x => `<tr><td>${esc(x.customer)}<small>${esc(x.customer_number)}</small></td><td class="n">${kr(x.year)}</td></tr>`))}</div>` : ""}
+    <h2>Merförsäljningskalkylator</h2>
+    <div class="card"><div class="note" style="margin:0 0 12px">Siffrorna här är <b>antaganden</b> som du ställer in – inte utfall. "Föreslå från verklig data" fyller i värden från era ordrar senaste 12 månaderna.</div>
+      <div class="btns"><button class="btn p" id="cSug">Föreslå från verklig data</button><button class="btn" id="cSave">Spara scenario</button></div>
+      <div class="calc"><div id="cIn"></div><div class="res" id="cOut"></div></div>
+      <div id="cScen"></div></div>
+    <div class="note" style="margin-top:14px">${esc(d.notes.estimates)}</div>`;
+
+  // ---- kalkylator
+  const F = [["customers", "Antal kunder att bearbeta", 0, 1000, 1, ""], ["arts", "Nya artiklar per kund", 0, 10, .5, ""], ["month", "Försäljning per ny artikel och månad", 0, 5000, 50, "kr"],
+             ["real", "Andel som realiseras", 0, 100, 5, "%"], ["tb", "Täckningsbidrag", 0, 80, 1, "%"], ["months", "Antal månader med försäljning", 1, 24, 1, ""], ["sellers", "Antal ansvariga säljare", 1, 20, 1, ""]];
+  const C = { customers: 100, arts: 2, month: 500, real: 50, tb: 30, months: 12, sellers: d.calc.sellers || 1 };
+  document.getElementById("cIn").innerHTML = F.map(([k, l, mi, ma, st, u]) => `<div class="slider"><div class="row"><span>${l}</span><span><input type="number" data-k="${k}" min="${mi}" max="${ma}" step="${st}"> ${u}</span></div><input type="range" data-r="${k}" min="${mi}" max="${ma}" step="${st}"></div>`).join("");
+  function sync() { F.forEach(([k]) => { document.querySelector(`[data-k="${k}"]`).value = C[k]; document.querySelector(`[data-r="${k}"]`).value = C[k]; }); calc(); }
+  function calc() {
+    const th = C.customers * C.arts * C.month * C.months, re = th * C.real / 100, pm = re / Math.max(1, C.months), r12 = d.calc.r12 || 0;
+    const left = Math.max(0, lg.amount - r12);
+    document.getElementById("cOut").innerHTML = `
+      <div class="r"><span>Teoretisk potential</span><b>${kr(th)}</b></div>
+      <div class="r hero"><span>Realistisk merförsäljning</span><b>${kr(re)}</b></div>
+      <div class="r"><span>Per månad</span><b>${kr(pm)}</b></div>
+      <div class="r"><span>Per säljare</span><b>${kr(re / Math.max(1, C.sellers))}</b></div>
+      <div class="r"><span>Ökat täckningsbidrag</span><b>${kr(re * C.tb / 100)}</b></div>
+      <div class="r"><span>Påverkan på årsomsättningen</span><b>${r12 ? "+" + nf1.format(pm * 12 / r12 * 100) + " %" : "–"}</b></div>
+      <div class="r"><span>Andel av vägen till ${mkr(lg.amount)}</span><b>${left ? nf1.format(Math.min(100, pm * 12 / left * 100)) + " %" : "målet nått"}</b></div>
+      <div class="note">Teoretisk = kunder × artiklar × kr/mån × månader. Realistisk = teoretisk × realiseringsgrad. Förutsätter att försäljningen är ny och inte ersätter befintlig.</div>`;
+  }
+  document.getElementById("cIn").addEventListener("input", e => { const k = e.target.dataset.k || e.target.dataset.r; if (!k) return; C[k] = +e.target.value || 0; sync(); });
+  document.getElementById("cSug").onclick = () => { const x = d.calc; C.customers = x.customers; C.arts = 1; C.month = x.median_month_per_article; C.sellers = x.sellers; C.months = 12; sync();
+    document.getElementById("cOut").insertAdjacentHTML("beforeend", `<div class="note">Från era data: ${x.customers} aktiva kunder, median ${nf1.format(x.median_articles_per_customer)} artiklar per kund, median ${kr(x.median_month_per_article)} per artikel och månad hos en kund.</div>`); };
+  const SK = "ledning_scenarier";
+  const load = () => { try { return JSON.parse(localStorage.getItem(SK) || "[]"); } catch (e) { return []; } };
+  function scen() {
+    const L = load(); if (!L.length) { document.getElementById("cScen").innerHTML = ""; return; }
+    document.getElementById("cScen").innerHTML = `<h2 style="margin-top:18px">Sparade scenarier</h2><table class="scen"><thead><tr><th>Namn</th><th class="n">Kunder</th><th class="n">Artiklar</th><th class="n">Kr/mån</th><th class="n">Real.</th><th class="n">Realistisk/år</th><th></th></tr></thead><tbody>${L.map((s, i) => {
+      const re = s.customers * s.arts * s.month * s.months * s.real / 100; return `<tr><td><b>${esc(s.name)}</b><small>${esc(s.at)}</small></td><td class="n">${nf.format(s.customers)}</td><td class="n">${s.arts}</td><td class="n">${kr(s.month)}</td><td class="n">${s.real} %</td><td class="n pos">${kr(re)}</td><td class="n"><button class="btn" data-use="${i}">Använd</button> <button class="btn" data-del="${i}">✕</button></td></tr>`; }).join("")}</tbody></table>`;
+  }
+  document.getElementById("cSave").onclick = () => { const n = prompt("Namn på scenariot", "Scenario " + (load().length + 1)); if (!n) return; const L = load(); L.push({ ...C, name: n, at: new Date().toLocaleString("sv-SE").slice(0, 16) }); try { localStorage.setItem(SK, JSON.stringify(L)); } catch (e) {} scen(); };
+  document.getElementById("cScen").addEventListener("click", e => { const u = e.target.dataset.use, x = e.target.dataset.del, L = load();
+    if (u != null) { Object.assign(C, L[+u]); sync(); } if (x != null) { L.splice(+x, 1); try { localStorage.setItem(SK, JSON.stringify(L)); } catch (er) {} scen(); } });
+  sync(); scen();
+})();
+</script>
+</body>
+</html>

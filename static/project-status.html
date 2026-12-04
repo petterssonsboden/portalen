@@ -65,6 +65,14 @@ pre{white-space:pre-wrap;font-size:12.5px;color:#cfd8e3;max-height:420px;overflo
       <div class="card"><div class="lbl">Återstående insats</div><div class="big">~${s.remaining_days} d</div><div class="lbl" style="text-transform:none">uppskattade utvecklingsdagar</div></div>
     </div>
     <div class="kpis">${Object.entries(c).map(([k, v]) => `<div class="card"><span class="pill s-${k}">${esc(SV[k] || k)}</span><div class="big" style="font-size:26px">${v}</div></div>`).join("")}</div>
+    <div class="card" style="margin-bottom:14px"><div class="lbl">Versioner – självständigt användbara leveranser</div>
+      <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:14px"><tr style="color:var(--sec);font-size:12px"><td>Version</td><td style="width:260px">Implementerat / testat</td><td>Kvar (mänskliga dagar)</td><td>Claude aktiv tid kvar</td><td>Kalendertid</td><td>Beroenden</td></tr>
+      ${(s.versions || []).map(v => { const r = (s.estimates && s.estimates.revised && s.estimates.revised[v.id]) || {}; return `<tr style="border-top:1px solid var(--line)"><td style="padding:8px 0"><b>${esc(v.name)}</b></td><td>${pbar(v.implemented_pct, v.tested_pct)}<span style="font-size:12px;color:var(--sec)">${v.implemented_pct} % / ${v.tested_pct} %</span></td><td>${v.remaining_human_days} d</td><td>${esc(r.claude_active_hours || "–")} h</td><td>${esc(r.calendar || "–")}</td><td style="font-size:12.5px;color:var(--sec)">${esc(r.blockers || "")}</td></tr>`; }).join("")}</table>
+      ${s.estimates ? `<div style="margin-top:12px;font-size:13.5px;line-height:1.5"><b>Tidsuppskattning.</b> ${esc(s.estimates.unit_note)} Ursprunglig uppskattning: <b>${s.estimates.original_human_days} mänskliga dagar</b>. ${esc(s.estimates.explanation)}</div>
+        <div class="lbl" style="margin-top:12px">Uppmätt (faktiskt)</div><ul>${(s.estimates.measured || []).map(m => `<li>${esc(m.date)}: ${esc(m.what)} – uppskattat ${m.human_days_estimate} mänskliga dagar, faktiskt ca ${m.claude_wallclock_min} min med Claude</li>`).join("")}</ul>` : ""}
+      ${s.next_delivery ? `<div class="lbl" style="margin-top:12px">Nästa användbara leverans</div><div style="margin-top:6px">${esc(s.next_delivery)}</div>` : ""}
+    </div>
+    <div class="grid2"><div class="card"><div class="lbl">Kritiska beroenden</div>${li(s.dependencies)}</div><div class="card"><div class="lbl">Parallella arbetsuppgifter</div>${li(s.parallel)}<div class="lbl" style="margin-top:14px">Återanvänd funktionalitet</div>${li(s.reused)}</div></div>
     <div class="grid2">
       <div class="card"><div class="lbl">Arbetar med just nu (enligt senaste statusuppdatering)</div><div style="margin-top:8px;font-size:15px">${esc(s.current || "–")}</div>
         <div class="lbl" style="margin-top:14px">Senast färdigställt</div>${li(s.last_done)}<div class="lbl" style="margin-top:14px">Nästa planerade moment</div>${li(s.next)}</div>

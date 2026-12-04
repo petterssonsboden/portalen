@@ -1,15 +1,15 @@
 {
- "updated": "2026-12-04 01:06",
- "implemented_pct": 33,
- "tested_pct": 27,
+ "updated": "2026-12-04 01:11",
+ "implemented_pct": 38,
+ "tested_pct": 33,
  "production_ready_pct": 0,
- "remaining_days": 143,
+ "remaining_days": 132,
  "counts": {
-  "not_started": 43,
-  "in_progress": 4,
+  "not_started": 40,
+  "in_progress": 2,
   "implemented": 4,
   "testing": 4,
-  "tested": 37,
+  "tested": 42,
   "blocked": 3,
   "needs_approval": 4
  },
@@ -36,7 +36,8 @@
      "weight": 1,
      "status": "tested",
      "note": "2026-12-03, bara UI – ingen kod",
-     "test": "manuell genomgång dokumenterad i ARCHITECTURE.md"
+     "test": "manuell genomgång dokumenterad i ARCHITECTURE.md",
+     "version": "V1"
     },
     {
      "id": "b2b-code",
@@ -44,7 +45,8 @@
      "weight": 2,
      "status": "blocked",
      "note": "Källkod/åtkomst saknas – fråga till ledningen",
-     "test": ""
+     "test": "",
+     "version": "V3"
     },
     {
      "id": "b2b-channel",
@@ -52,7 +54,8 @@
      "weight": 2,
      "status": "blocked",
      "note": "Kräver B2B-kod eller märkning i Fortnox",
-     "test": ""
+     "test": "",
+     "version": "V3"
     },
     {
      "id": "b2b-migrate",
@@ -60,7 +63,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V3"
     }
    ]
   },
@@ -77,7 +81,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": "apitest + mock_fortnox"
+     "test": "apitest + mock_fortnox",
+     "version": "V1"
     },
     {
      "id": "fx-articles",
@@ -85,7 +90,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": "apitest + mock"
+     "test": "apitest + mock",
+     "version": "V1"
     },
     {
      "id": "fx-orders",
@@ -93,7 +99,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": "unit-test fake API 2026-12-04"
+     "test": "unit-test fake API 2026-12-04",
+     "version": "V1"
     },
     {
      "id": "fx-custdetail",
@@ -101,7 +108,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": "unit-test fake API"
+     "test": "unit-test fake API",
+     "version": "V1"
     },
     {
      "id": "fx-prices",
@@ -109,7 +117,8 @@
      "weight": 1,
      "status": "testing",
      "note": "Kräver behörigheten Pris i Fortnox",
-     "test": "unit-test fake API; ej mot riktig Fortnox"
+     "test": "unit-test fake API; ej mot riktig Fortnox",
+     "version": "V1"
     },
     {
      "id": "fx-autocontinue",
@@ -117,7 +126,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": "unit-test continue_orders"
+     "test": "unit-test continue_orders",
+     "version": "V1"
     },
     {
      "id": "fx-invoices",
@@ -125,7 +135,8 @@
      "weight": 3,
      "status": "needs_approval",
      "note": "Kräver behörigheten Faktura i Fortnox",
-     "test": ""
+     "test": "",
+     "version": "V2"
     },
     {
      "id": "fx-write",
@@ -133,7 +144,8 @@
      "weight": 4,
      "status": "needs_approval",
      "note": "Kräver testkonto/godkännande – inga riktiga ordrar utan OK",
-     "test": ""
+     "test": "",
+     "version": "V2"
     }
    ]
   },
@@ -150,7 +162,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": "apitest"
+     "test": "apitest",
+     "version": "V1"
     },
     {
      "id": "db-docs",
@@ -158,7 +171,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "db-migr",
@@ -166,7 +180,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     }
    ]
   },
@@ -183,7 +198,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": "crmtest 2026-12-04"
+     "test": "crmtest 2026-12-04",
+     "version": "V1"
     },
     {
      "id": "cu-class",
@@ -191,7 +207,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": "crmtest: 7 kundtyper rätt"
+     "test": "crmtest: 7 kundtyper rätt",
+     "version": "V1"
     },
     {
      "id": "cu-segment",
@@ -199,7 +216,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     }
    ]
   },
@@ -216,7 +234,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": "crmtest"
+     "test": "crmtest",
+     "version": "V1"
     },
     {
      "id": "as-assign",
@@ -224,7 +243,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": "crmtest: tilldela, flytta, historik"
+     "test": "crmtest: tilldela, flytta, historik",
+     "version": "V1"
     },
     {
      "id": "as-bulk",
@@ -232,7 +252,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": "crmtest UI"
+     "test": "crmtest UI",
+     "version": "V1"
     },
     {
      "id": "as-import",
@@ -240,7 +261,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": "crmtest: exakt/osäker/ingen träff"
+     "test": "crmtest: exakt/osäker/ingen träff",
+     "version": "V1"
     },
     {
      "id": "as-analysis",
@@ -248,7 +270,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": "crmtest trend owner/ref"
+     "test": "crmtest trend owner/ref",
+     "version": "V1"
     },
     {
      "id": "as-ai",
@@ -256,7 +279,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V4"
     }
    ]
   },
@@ -273,7 +297,8 @@
      "weight": 3,
      "status": "implemented",
      "note": "Kundkort med köp, slutat köpa, förslag, AI-analys finns; kontakter/anteckningar saknas",
-     "test": ""
+     "test": "",
+     "version": "V2"
     },
     {
      "id": "crm-activities",
@@ -281,7 +306,8 @@
      "weight": 4,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     },
     {
      "id": "crm-opps",
@@ -289,7 +315,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     },
     {
      "id": "crm-visits",
@@ -297,7 +324,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V4"
     }
    ]
   },
@@ -314,7 +342,8 @@
      "weight": 3,
      "status": "tested",
      "note": "",
-     "test": "apitest + skärmbilder"
+     "test": "apitest + skärmbilder",
+     "version": "V1"
     },
     {
      "id": "st-trends",
@@ -322,7 +351,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "st-discounts",
@@ -330,7 +360,8 @@
      "weight": 2,
      "status": "testing",
      "note": "Väntar på prislistor från riktig Fortnox",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "st-comp",
@@ -338,7 +369,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "st-kpi",
@@ -346,7 +378,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": "disptest 2026-12-04"
+     "test": "disptest 2026-12-04",
+     "version": "V1"
     },
     {
      "id": "st-kg",
@@ -354,7 +387,8 @@
      "weight": 1,
      "status": "implemented",
      "note": "Vikt från Fortnox/lager; mappning för kartong/kolli saknas",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "st-unitmap",
@@ -362,7 +396,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     }
    ]
   },
@@ -370,8 +405,8 @@
    "id": "mgmt",
    "name": "Ledningsdashboard",
    "weight": 8,
-   "implemented_pct": 25,
-   "tested_pct": 25,
+   "implemented_pct": 100,
+   "tested_pct": 100,
    "tasks": [
     {
      "id": "mg-screen",
@@ -379,23 +414,26 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": "disptest preview=2"
+     "test": "disptest preview=2",
+     "version": "V1"
     },
     {
      "id": "mg-dash",
      "title": "Ledningsdashboard i appen (topp 20-listor, kanaler, potential)",
      "weight": 4,
-     "status": "not_started",
+     "status": "tested",
      "note": "",
-     "test": ""
+     "test": "test_mgmt.py + skärmbild",
+     "version": "V1"
     },
     {
      "id": "mg-calc",
      "title": "Merförsäljningskalkylator med scenarier",
      "weight": 2,
-     "status": "not_started",
+     "status": "tested",
      "note": "",
-     "test": ""
+     "test": "test_mgmt.py: förslag från verklig data",
+     "version": "V1"
     }
    ]
   },
@@ -403,8 +441,8 @@
    "id": "sellerdash",
    "name": "Säljardashboard",
    "weight": 8,
-   "implemented_pct": 25,
-   "tested_pct": 25,
+   "implemented_pct": 62,
+   "tested_pct": 62,
    "tasks": [
     {
      "id": "sd-analysis",
@@ -412,15 +450,17 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "sd-today",
      "title": "'Det här bör du göra idag' – prioriterad arbetslista",
      "weight": 3,
-     "status": "not_started",
+     "status": "tested",
      "note": "",
-     "test": ""
+     "test": "arbetslista: egen säljare via användarkoppling, markera kontaktad döljer",
+     "version": "V1"
     },
     {
      "id": "sd-personal",
@@ -428,7 +468,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     }
    ]
   },
@@ -445,7 +486,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "ai-coach-seller",
@@ -453,7 +495,8 @@
      "weight": 1,
      "status": "implemented",
      "note": "Ej testad mot riktig AI-nyckel",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "ai-chat",
@@ -461,7 +504,8 @@
      "weight": 4,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     },
     {
      "id": "ai-prep",
@@ -469,7 +513,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     },
     {
      "id": "ai-log",
@@ -477,7 +522,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     }
    ]
   },
@@ -494,7 +540,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "up-peer",
@@ -502,7 +549,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     },
     {
      "id": "up-matrix",
@@ -510,7 +558,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V4"
     },
     {
      "id": "up-measure",
@@ -518,7 +567,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     }
    ]
   },
@@ -535,7 +585,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "ow-expected",
@@ -543,7 +594,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     }
    ]
   },
@@ -560,7 +612,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "rk-score",
@@ -568,7 +621,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     }
    ]
   },
@@ -585,7 +639,8 @@
      "weight": 5,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     },
     {
      "id": "or-upsell",
@@ -593,7 +648,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     },
     {
      "id": "or-transfer",
@@ -601,7 +657,8 @@
      "weight": 3,
      "status": "needs_approval",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     }
    ]
   },
@@ -618,7 +675,8 @@
      "weight": 4,
      "status": "not_started",
      "note": "Vänta på B2B-granskning",
-     "test": ""
+     "test": "",
+     "version": "V3"
     },
     {
      "id": "ca-follow",
@@ -626,7 +684,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V3"
     }
    ]
   },
@@ -643,7 +702,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "cl-reserve",
@@ -651,7 +711,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V3"
     },
     {
      "id": "cl-target",
@@ -659,7 +720,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V3"
     }
    ]
   },
@@ -676,7 +738,8 @@
      "weight": 4,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V3"
     },
     {
      "id": "po-shop",
@@ -684,7 +747,8 @@
      "weight": 6,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V3"
     },
     {
      "id": "po-preview",
@@ -692,7 +756,8 @@
      "weight": 1,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V3"
     }
    ]
   },
@@ -700,8 +765,8 @@
    "id": "display",
    "name": "Informationsskärmar och kiosk-PC",
    "weight": 16,
-   "implemented_pct": 59,
-   "tested_pct": 50,
+   "implemented_pct": 68,
+   "tested_pct": 62,
    "tasks": [
     {
      "id": "ds-platform",
@@ -709,7 +774,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": "disptest 2026-12-04"
+     "test": "disptest 2026-12-04",
+     "version": "V1"
     },
     {
      "id": "ds-pair",
@@ -717,7 +783,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": "disptest: fel kod, återanvänd kod, återkallning, ingen adminåtkomst"
+     "test": "disptest: fel kod, återanvänd kod, återkallning, ingen adminåtkomst",
+     "version": "V1"
     },
     {
      "id": "ds-views",
@@ -725,7 +792,8 @@
      "weight": 3,
      "status": "tested",
      "note": "",
-     "test": "skärmbilder 1366/1920/3840"
+     "test": "skärmbilder 1366/1920/3840",
+     "version": "V1"
     },
     {
      "id": "ds-milestones",
@@ -733,15 +801,17 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "ds-admin",
      "title": "Admin: skärmar & profiler i appen",
      "weight": 2,
-     "status": "in_progress",
+     "status": "tested",
      "note": "",
-     "test": ""
+     "test": "UI: ny skärm + kod, profiler, återkalla (2026-12-04)",
+     "version": "V1"
     },
     {
      "id": "ds-campaign",
@@ -749,7 +819,8 @@
      "weight": 1,
      "status": "blocked",
      "note": "Kräver kampanjdata",
-     "test": ""
+     "test": "",
+     "version": "V3"
     },
     {
      "id": "ds-builder",
@@ -757,7 +828,8 @@
      "weight": 4,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V4"
     },
     {
      "id": "ds-kiosk-doc",
@@ -765,7 +837,8 @@
      "weight": 1,
      "status": "implemented",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     }
    ]
   },
@@ -773,8 +846,8 @@
    "id": "budget",
    "name": "Budget och prognoser",
    "weight": 8,
-   "implemented_pct": 42,
-   "tested_pct": 0,
+   "implemented_pct": 59,
+   "tested_pct": 25,
    "tasks": [
     {
      "id": "bu-model",
@@ -782,15 +855,17 @@
      "weight": 2,
      "status": "testing",
      "note": "",
-     "test": "kpi-test: veckomål från månadsbudget"
+     "test": "kpi-test: veckomål från månadsbudget",
+     "version": "V1"
     },
     {
      "id": "bu-ui",
      "title": "Budgetredigering med säsongsförslag + CSV-import",
      "weight": 2,
-     "status": "in_progress",
+     "status": "tested",
      "note": "",
-     "test": ""
+     "test": "UI: fördela årsbelopp, spara, 12 månader i DB",
+     "version": "V1"
     },
     {
      "id": "bu-forecast",
@@ -798,7 +873,8 @@
      "weight": 1,
      "status": "testing",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "bu-growth",
@@ -806,7 +882,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V4"
     }
    ]
   },
@@ -823,7 +900,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "ge-analysis",
@@ -831,7 +909,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V4"
     }
    ]
   },
@@ -848,7 +927,8 @@
      "weight": 4,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V4"
     }
    ]
   },
@@ -865,7 +945,8 @@
      "weight": 2,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "pe-new",
@@ -873,7 +954,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "pe-customer",
@@ -881,7 +963,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V3"
     }
    ]
   },
@@ -898,7 +981,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "se-mfa",
@@ -906,7 +990,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V2"
     },
     {
      "id": "se-tests",
@@ -914,7 +999,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V3"
     }
    ]
   },
@@ -931,7 +1017,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V3"
     },
     {
      "id": "fl-admin",
@@ -939,7 +1026,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V3"
     }
    ]
   },
@@ -956,15 +1044,17 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "te-modules",
-     "title": "Modultester (CRM, skärmar, KPI) inbyggda i repo",
+     "title": "Modultester (CRM, skärmar, KPI, ledning) inbyggda i repo",
      "weight": 2,
      "status": "in_progress",
-     "note": "",
-     "test": ""
+     "note": "devtools/tests/test_mgmt.py finns; övriga tester ligger utanför repo än",
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "te-backtest",
@@ -972,7 +1062,8 @@
      "weight": 3,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V4"
     }
    ]
   },
@@ -989,7 +1080,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "do-plan",
@@ -997,7 +1089,8 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": "dashboard: admin ser allt, utloggad nekas"
+     "test": "dashboard: admin ser allt, utloggad nekas",
+     "version": "V1"
     }
    ]
   },
@@ -1014,7 +1107,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "op-backup",
@@ -1022,7 +1116,8 @@
      "weight": 1,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "op-service",
@@ -1030,7 +1125,8 @@
      "weight": 2,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "op-https",
@@ -1038,7 +1134,8 @@
      "weight": 2,
      "status": "needs_approval",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V3"
     },
     {
      "id": "op-git",
@@ -1046,7 +1143,8 @@
      "weight": 1,
      "status": "in_progress",
      "note": "Git-repo skapat lokalt; releaserutin saknas",
-     "test": ""
+     "test": "",
+     "version": "V1"
     },
     {
      "id": "op-docker",
@@ -1054,24 +1152,64 @@
      "weight": 1,
      "status": "not_started",
      "note": "",
-     "test": ""
+     "test": "",
+     "version": "V4"
     }
    ]
   }
  ],
- "git_last_commit": "0a412e3 2026-12-04 01:06:03 +0100 Uppdatera projektstatus",
- "current": "Ingen aktiv utveckling just nu – sessionen avslutad 2026-12-04 ~01:10. Nästa: skärm- och budgetadmin i appen.",
+ "git_last_commit": "04705e2 2026-12-04 01:06:32 +0100 Projektstatus och README",
+ "versions": [
+  {
+   "id": "V1",
+   "name": "Version 1 – grund, statistik, skärmar, ledning, arbetslistor",
+   "tasks": 54,
+   "weight": 88,
+   "implemented_pct": 91,
+   "tested_pct": 81,
+   "remaining_human_days": 8
+  },
+  {
+   "id": "V2",
+   "name": "Version 2 – CRM, orderbevakning, risk, AI-coach, orderregistrering",
+   "tasks": 20,
+   "weight": 57,
+   "implemented_pct": 4,
+   "tested_pct": 0,
+   "remaining_human_days": 55
+  },
+  {
+   "id": "V3",
+   "name": "Version 3 – kampanjer, klipp, kundportal, extern publicering",
+   "tasks": 16,
+   "weight": 43,
+   "implemented_pct": 0,
+   "tested_pct": 0,
+   "remaining_human_days": 43
+  },
+  {
+   "id": "V4",
+   "name": "Version 4 – avancerat",
+   "tasks": 9,
+   "weight": 26,
+   "implemented_pct": 0,
+   "tested_pct": 0,
+   "remaining_human_days": 26
+  }
+ ],
+ "current": "Ingen aktiv utveckling – session pausad 2026-12-04 ~01:30. Nästa: V1-avslut (driftförberedelser: konfig, backup, autostart) och testsvit i repo.",
  "last_done": [
-  "Projektdashboard /admin/project-status + dokumentation och Git",
-  "Informationsskärmar med säker kiosk-koppling (testade)",
-  "Digital kundfördelning + klassificering (testad)"
+  "Arbetslista 'Det här bör du göra idag' (Sälj → Idag)",
+  "Skärmar & mål: kiosk-PC, profiler, budget",
+  "Ledningsdashboard /admin/ledning med merförsäljningskalkylator (parallell agent)",
+  "CLAUDE.md för snabbare sessioner"
  ],
  "next": [
-  "Skärm- och budgetadmin i appen",
-  "Feature flags + rollmodell för externa kunder",
-  "Driftförberedelser: konfig per miljö, backup, autostart, Git",
-  "Orderbevakning med förväntat orderdatum + riskvärde",
-  "Daglig arbetslista för säljare"
+  "V1: driftförberedelser – config per miljö (dev får aldrig skriva till Fortnox), nattlig backup + återställning, autostart (Windows-tjänst), loggfil",
+  "V1: samla alla tester i devtools/tests + en körning",
+  "V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan",
+  "V2: orderbevakning med förväntat orderdatum + riskvärde 0–100",
+  "V2: faktura-synk (kräver behörigheten Faktura)"
  ],
  "issues": [
   "B2B-källkod saknas – kanal/registrerare för B2B-ordrar kan inte identifieras",
@@ -1085,5 +1223,84 @@
   "Visa individuella säljarresultat på gemensam skärm? (standard: nej)",
   "Serverflytt/HTTPS/extern publicering – görs inte utan ditt OK"
  ],
- "tests_failed": []
+ "tests_failed": [],
+ "estimates": {
+  "unit_note": "Vikterna i uppgiftslistan (dagar) är TRADITIONELL MÄNSKLIG utvecklingstid inkl. test för samtliga versioner V1–V4 – inte Claude-tid och inte kalendertid.",
+  "original_human_days": 144,
+  "measured": [
+   {
+    "what": "Fas 0–2 + projektuppföljning (kundfördelning, nyckeltalsmotor, skärmar, dashboard)",
+    "human_days_estimate": 24,
+    "claude_wallclock_min": 25,
+    "date": "2026-12-04"
+   },
+   {
+    "what": "V1: arbetslista, skärm-/budgetadmin, ledningsdashboard + kalkylator (parallellt), CLAUDE.md, versionsplan",
+    "human_days_estimate": 11,
+    "claude_wallclock_min": 22,
+    "date": "2026-12-04"
+   }
+  ],
+  "revised": {
+   "V1": {
+    "claude_active_hours": "1–2",
+    "calendar": "denna vecka",
+    "blockers": "Din test med riktig data + budget/kundfördelning"
+   },
+   "V2": {
+    "claude_active_hours": "10–15",
+    "calendar": "3–5 veckor",
+    "blockers": "Fortnox Faktura + Order-skrivbehörighet, testkonto, ditt godkännande av orderflödet"
+   },
+   "V3": {
+    "claude_active_hours": "15–25",
+    "calendar": "6–10 veckor",
+    "blockers": "B2B-källkod, beslut om drift/HTTPS, säkerhetstest, pilotkunder"
+   },
+   "V4": {
+    "claude_active_hours": "10–15",
+    "calendar": "efter behov",
+    "blockers": "Prioritering"
+   }
+  },
+  "explanation": "Kodskrivning med Claude går ca 20–50 ggr snabbare än vikterna anger (uppmätt: ~24 mänskliga dagar på ~25 min). Det som styr kalendertiden är i stället: test mot riktig Fortnox-data, dina beslut/behörigheter, B2B-källkoden och användartester med säljarna."
+ },
+ "dependencies": [
+  "Fortnox-behörighet Faktura (fakturerad försäljning, V2)",
+  "Fortnox-behörighet Pris (prislistor, V1 rabatter)",
+  "Fortnox Order-skrivning + testkonto (orderregistrering, V2)",
+  "B2B-källkod (kanal, kampanjer, portal, V3)",
+  "Driftbeslut: server/VM, HTTPS, VPN (V3)"
+ ],
+ "parallel": [
+  "Klart: ledningsdashboard byggd av parallell agent i egna filer (mgmt.py, ledning.html) medan huvudagenten byggde arbetslista och skärmadmin"
+ ],
+ "reused": [
+  "Fortnox-synk, behörigheter, säljinsikter och AI-anrop från tidigare Lagersaldo-utveckling återanvänds av alla nya moduler",
+  "kpi.py används av skärmar, ledning och arbetslistor",
+  "B2B: endast känd funktionalitet (UI) – kod ej åtkomlig"
+ ],
+ "next_delivery": "V1 i drift internt: arbetslista, skärmar, ledning – återstår driftförberedelser (backup/autostart)",
+ "revised": {
+  "V1": {
+   "claude_active_hours": "1–2",
+   "calendar": "denna vecka",
+   "blockers": "Din test med riktig data + budget/kundfördelning"
+  },
+  "V2": {
+   "claude_active_hours": "10–15",
+   "calendar": "3–5 veckor",
+   "blockers": "Fortnox Faktura + Order-skrivbehörighet, testkonto, ditt godkännande av orderflödet"
+  },
+  "V3": {
+   "claude_active_hours": "15–25",
+   "calendar": "6–10 veckor",
+   "blockers": "B2B-källkod, beslut om drift/HTTPS, säkerhetstest, pilotkunder"
+  },
+  "V4": {
+   "claude_active_hours": "10–15",
+   "calendar": "efter behov",
+   "blockers": "Prioritering"
+  }
+ }
 }

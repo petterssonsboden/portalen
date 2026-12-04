@@ -1,31 +1,31 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 01:06 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 01:11 (genererad av devtools/build_status.py)
 
-- **Implementerat:** 33 % (viktat efter arbetsinsats)
-- **Färdigtestat:** 27 %
+- **Implementerat:** 38 % (viktat efter arbetsinsats)
+- **Färdigtestat:** 33 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 143 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 132 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
-| Ej påbörjad | 43 |
-| Pågående | 4 |
+| Ej påbörjad | 40 |
+| Pågående | 2 |
 | Implementerad | 4 |
 | Under testning | 4 |
-| Färdigtestad | 37 |
+| Färdigtestad | 42 |
 | Blockerad | 3 |
 | Kräver godkännande | 4 |
 
 ## Just nu
-- Ingen aktiv utveckling just nu – sessionen avslutad 2026-12-04 ~01:10. Nästa: skärm- och budgetadmin i appen.
+- Ingen aktiv utveckling – session pausad 2026-12-04 ~01:30. Nästa: V1-avslut (driftförberedelser: konfig, backup, autostart) och testsvit i repo.
 
 ## Nästa steg
-- Skärm- och budgetadmin i appen
-- Feature flags + rollmodell för externa kunder
-- Driftförberedelser: konfig per miljö, backup, autostart, Git
-- Orderbevakning med förväntat orderdatum + riskvärde
-- Daglig arbetslista för säljare
+- V1: driftförberedelser – config per miljö (dev får aldrig skriva till Fortnox), nattlig backup + återställning, autostart (Windows-tjänst), loggfil
+- V1: samla alla tester i devtools/tests + en körning
+- V2: CRM-aktiviteter (samtal/besök/anteckningar) kopplade till arbetslistan
+- V2: orderbevakning med förväntat orderdatum + riskvärde 0–100
+- V2: faktura-synk (kräver behörigheten Faktura)
 
 ## Problem / hinder
 - B2B-källkod saknas – kanal/registrerare för B2B-ordrar kan inte identifieras
@@ -95,16 +95,16 @@ Senast uppdaterad: 2026-12-04 01:06 (genererad av devtools/build_status.py)
 - [ ] Kg per artikel (vikter) med täckningsgrad — *Implementerad* (Vikt från Fortnox/lager; mappning för kartong/kolli saknas)
 - [ ] Administrerbar enhetsmappning (st/förp/kartong/kg) — *Ej påbörjad*
 
-## Ledningsdashboard – 25 % implementerat, 25 % testat
+## Ledningsdashboard – 100 % implementerat, 100 % testat
 
 - [x] Privat ledningsskärm (R12, prognos, tapp, portföljer) — *Färdigtestad*
-- [ ] Ledningsdashboard i appen (topp 20-listor, kanaler, potential) — *Ej påbörjad*
-- [ ] Merförsäljningskalkylator med scenarier — *Ej påbörjad*
+- [x] Ledningsdashboard i appen (topp 20-listor, kanaler, potential) — *Färdigtestad*
+- [x] Merförsäljningskalkylator med scenarier — *Färdigtestad*
 
-## Säljardashboard – 25 % implementerat, 25 % testat
+## Säljardashboard – 62 % implementerat, 62 % testat
 
 - [x] Säljaranalys: kundstock, tappar, artiklar, ringlista — *Färdigtestad*
-- [ ] 'Det här bör du göra idag' – prioriterad arbetslista — *Ej påbörjad*
+- [x] 'Det här bör du göra idag' – prioriterad arbetslista — *Färdigtestad*
 - [ ] Personlig dashboard per inloggad säljare — *Ej påbörjad*
 
 ## AI-säljcoach – 18 % implementerat, 10 % testat
@@ -155,21 +155,21 @@ Senast uppdaterad: 2026-12-04 01:06 (genererad av devtools/build_status.py)
 - [ ] Sortiment, kundpriser, varukorg, beställning, historik — *Ej påbörjad*
 - [ ] Förhandsgranska portalen som vald kund — *Ej påbörjad*
 
-## Informationsskärmar och kiosk-PC – 59 % implementerat, 50 % testat
+## Informationsskärmar och kiosk-PC – 68 % implementerat, 62 % testat
 
 - [x] Skärmprofiler, vyer, rotation, förhandsgranskning — *Färdigtestad*
 - [x] Säker koppling med engångskod, HttpOnly-enhetsnyckel, återkallning — *Färdigtestad*
 - [x] Vyer: försäljning live, team, tillväxt, rekord, produkter, ledning — *Färdigtestad*
 - [x] Milstolpar/rekord, firande en gång — *Färdigtestad*
-- [ ] Admin: skärmar & profiler i appen — *Pågående*
+- [x] Admin: skärmar & profiler i appen — *Färdigtestad*
 - [ ] Kampanjvy — *Blockerad* (Kräver kampanjdata)
 - [ ] Dashboardbyggare (block, storlek, tema) — *Ej påbörjad*
 - [ ] Dokumentation kiosk-PC (Windows) — *Implementerad*
 
-## Budget och prognoser – 42 % implementerat, 0 % testat
+## Budget och prognoser – 59 % implementerat, 25 % testat
 
 - [ ] Budget per månad/säljare, fördelning på arbetsdagar och helgdagar — *Under testning*
-- [ ] Budgetredigering med säsongsförslag + CSV-import — *Pågående*
+- [x] Budgetredigering med säsongsförslag + CSV-import — *Färdigtestad*
 - [ ] Prognos med tre scenarier — *Under testning*
 - [ ] Total tillväxtpotential — *Ej påbörjad*
 
@@ -202,7 +202,7 @@ Senast uppdaterad: 2026-12-04 01:06 (genererad av devtools/build_status.py)
 ## Testning – 28 % implementerat, 17 % testat
 
 - [x] Regressionstest hela API:t (apitest) — *Färdigtestad*
-- [ ] Modultester (CRM, skärmar, KPI) inbyggda i repo — *Pågående*
+- [ ] Modultester (CRM, skärmar, KPI, ledning) inbyggda i repo — *Pågående* (devtools/tests/test_mgmt.py finns; övriga tester ligger utanför repo än)
 - [ ] Backtest av analysmodeller mot historik — *Ej påbörjad*
 
 ## Dokumentation – 100 % implementerat, 100 % testat

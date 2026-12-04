@@ -14,6 +14,11 @@ Alla tester körs mot en tom testdatabas med syntetiska data (inga riktiga Fortn
 | 2026-12-04 | Milstolpe "Veckans försäljningsmål är uppnått!" sparas en gång och firas en gång per skärm | ✅ |
 | 2026-12-04 | Fortnox (fake API): hela ordern + Vår referens sparas, kundkort med prislista, prislistor A/B med kvantitetspris, continue_orders kör tills inget återstår | ✅ |
 
+| 2026-12-04 | Arbetslista: säljare kopplad till användare ser sin lista (8 kunder), prio 92→52 sorterad, "Kontaktad" döljer kunden, Idag är startvy i Sälj | ✅ |
+| 2026-12-04 | Skärmar & mål UI: ny skärm visar kod, profiler sparas, budget fördelas och sparas (12 månader) | ✅ (fel hittat: säsongsfördelning gav 0 kr för månader utan historik – rättat, fördelar då på arbetsdagar) |
+| 2026-12-04 | Ledning: /api/ledning 401 utan inloggning, 0,11 s, alla sektioner, kalkylator med verklig data (devtools/tests/test_mgmt.py) | ✅ |
+| 2026-12-04 | apitest regression efter V1-tillägg | ✅ ALLT OK |
+
 ## Ej testat än
 - Mot riktig Fortnox (kräver dina inloggningsuppgifter/behörigheter) och riktig Anthropic-nyckel.
 - Långtidsdrift av skärm (> 24 h), nätverksavbrott på riktig kiosk-PC.

@@ -258,6 +258,18 @@ dialog::backdrop{background:rgba(20,28,24,.45)}
 .crtbl td{padding:7px 6px;border-top:1px solid var(--line2);vertical-align:top}.crtbl .sub{display:block;font-size:12px;color:var(--muted)}.crtbl tr.sel td{background:#fdf3f1}.crtbl .num,.crtbl th.num{text-align:right}
 .crtbl input[type=text]{padding:5px 7px}
 .crsug{display:inline-block;font-size:12px;background:#eef4fb;color:#2f5f8f;border-radius:10px;padding:1px 8px}
+.scprof{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.scviews{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.scv{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;font-size:13px;cursor:pointer}
+.scv.on{background:#eef4fb;border-color:#bcd3ec}.scv span{color:var(--muted)}.scv input[type=number]{width:52px;padding:2px 4px}
+.sccode{margin-top:12px;background:#101722;color:#fff;border-radius:12px;padding:14px 18px}.sccode b{display:block;font-size:44px;letter-spacing:.12em;color:#55DC96;margin:4px 0}.sccode code{color:#5E9FE8}
+.kpis-l{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.kpis-l>div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px}.kpis-l b{display:block;font-size:20px}.kpis-l span{font-size:12px;color:var(--muted)}
+.wlfilt{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.wlfilt button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 11px;cursor:pointer;font:inherit;font-size:13px}.wlfilt button.on{background:var(--ink,#1c2736);color:#fff;border-color:transparent}.wlfilt button span{color:var(--muted);margin-left:3px}.wlfilt button.on span{color:#cfd8e3}
+.wlrow{display:flex;gap:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.wlscore{flex:none;width:58px;height:58px;border-radius:14px;background:#101722;color:#55DC96;display:flex;flex-direction:column;align-items:center;justify-content:center}.wlscore b{font-size:22px;line-height:1}.wlscore span{font-size:10px;color:#A6B5C8;text-transform:uppercase}
+.wlmain{flex:1;min-width:0}.wltop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.wltag{font-size:12px;background:#fdf3f1;color:var(--out);border-radius:20px;padding:2px 9px;font-weight:600}.wlval{font-variant-numeric:tabular-nums}
+.wlwhy{margin:6px 0 0;padding-left:0;list-style:none;font-size:13.5px}.wlwhy li{margin:2px 0}.wloffer{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.wlo{font-size:12.5px;background:#eef4fb;color:#2f5f8f;border-radius:20px;padding:2px 9px}.wlact{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+#tabs{overflow-x:auto;scrollbar-width:none}#tabs::-webkit-scrollbar{display:none}
 .seg.small button{padding:6px 4px;font-size:12px;line-height:1.2}
 .seg button.on[data-m=out]{color:var(--out)}
 .seg button.on[data-m=in]{color:var(--in)}
@@ -579,10 +591,12 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
         <button data-view="recipes" data-mod="rec" data-perm="rec_view rec_edit rec_ingredients">Recept</button>
         <button data-view="ingredients" data-mod="rec" data-perm="rec_ingredients">Ingredienser</button>
         <button data-view="ingmissing" data-mod="rec" data-perm="rec_ingredients">Att komplettera<span class="tabbadge hidden" id="imBadge" style="background:#e8a33d"></span></button>
+        <button data-view="today" data-mod="sale" data-perm="sale">Idag</button>
         <button data-view="insights" data-mod="sale" data-perm="sale">Säljinsikter</button>
         <button data-view="customers" data-mod="sale" data-perm="sale">Kunder</button>
         <button data-view="sellers" data-mod="sale" data-perm="sale">Säljare</button>
         <button data-view="discounts" data-mod="sale" data-perm="sale">Rabatter</button>
+        <button data-view="screens" data-mod="sale" data-perm="display_admin budget_admin">Skärmar & mål</button>
         <button data-view="offers" data-mod="sale" data-perm="sale">Erbjudanden<span class="tabbadge hidden" id="offerBadge"></span></button>
         <button data-view="fortnox" data-mod="stock rec sale" data-perm="manage_users manage_stock rec_ingredients fx_invoices fx_customers">Fortnox</button>
         <button data-view="users" data-mod="stock rec sale" data-perm="manage_users">Användare<span class="tabbadge hidden" id="resetBadge"></span></button>
@@ -698,6 +712,19 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
     </div>
 
     <!-- INSATSVAROR SOM SAKNAR PRIS/NÄRINGSVÄRDE -->
+    <!-- SÄLJ: dagens arbetslista -->
+    <div id="view-today" class="hidden">
+      <div class="sectionhead"><div class="grow"><h2 class="title">Det här bör du göra idag</h2><div class="subtitle" style="margin:0">Kunderna att kontakta först – varför, vad du ska erbjuda och hur mycket det kan vara värt. Räknat från ordrarna i Fortnox.</div></div>
+        <select id="wlSeller" style="width:auto;max-width:220px"></select>
+        <a class="btn" href="/admin/ledning" target="_blank" rel="noopener" data-perm="mgmt_view">Ledning ↗</a>
+        <a class="btn" href="/admin/project-status" target="_blank" rel="noopener" data-perm="manage_users">Projektstatus ↗</a></div>
+      <div id="wlHead"></div><div id="wlList"></div>
+    </div>
+    <!-- SÄLJ: skärmar och budget -->
+    <div id="view-screens" class="hidden">
+      <div class="sectionhead"><div class="grow"><h2 class="title">Skärmar & mål</h2><div class="subtitle" style="margin:0">Informationsskärmar på kontoret och budget som skärmarna mäter mot.</div></div></div>
+      <div class="ingrid" style="grid-template-columns:repeat(auto-fit,minmax(560px,1fr))"><div id="scScreens"></div><div id="scBudget"></div></div>
+    </div>
     <!-- SÄLJ: kunder och kundfördelning -->
     <div id="view-customers" class="hidden">
       <div class="sectionhead">
@@ -1587,7 +1614,7 @@ function showView(v, force) {
   if (prev === "prices" && v !== "prices" && pDirty() && !confirm("Du har osparade prisändringar. Lämna ändå?")) { state.view = prev; return; }
   if (prev === "prices" && v !== "prices") P.edits = {};
   $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
-  ["stock", "prices", "report", "log", "users", "cats", "recipes", "ingredients", "ingmissing", "fortnox", "offers", "insights", "sellers", "discounts", "customers"].forEach(x => $("#view-" + x).classList.toggle("hidden", x !== v));
+  ["stock", "prices", "report", "log", "users", "cats", "recipes", "ingredients", "ingmissing", "fortnox", "offers", "insights", "sellers", "discounts", "customers", "screens", "today"].forEach(x => $("#view-" + x).classList.toggle("hidden", x !== v));
   const tab = $(`#tabs button[data-view="${v}"]`);
   if (tab && !tab.dataset.mod.split(" ").includes(state.module)) { state.module = tab.dataset.mod.split(" ")[0]; syncModule(); }
   window.scrollTo(0, 0);
@@ -1601,6 +1628,8 @@ function showView(v, force) {
   if (v === "sellers") window.openSellers();
   if (v === "discounts") window.openDiscounts();
   if (v === "customers") window.openCustomers();
+  if (v === "screens") window.openScreens();
+  if (v === "today") window.openToday();
   if (v === "log") loadLog(true);
   if (v === "users") loadUsers();
   if (v === "cats") loadCats().then(renderCatTable);
@@ -2767,6 +2796,8 @@ document.head.appendChild(st);
 <div id="fxPill" class="fxpill hidden" title="Hämtning från Fortnox – klicka för detaljer"></div>
 <script src="/insikter.js"></script>
 <script src="/crm.js"></script>
+<script src="/screens.js"></script>
+<script src="/worklist.js"></script>
 <script>
 // indikator i sidhuvudet: visar när appen hämtar från Fortnox (t.ex. direkt efter start), på alla sidor
 (function () {

@@ -1,5 +1,11 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 2)
+- **Sälj → Idag – "Det här bör du göra idag":** prioriterad arbetslista per säljare (egen lista via användarkoppling), förklarbart prioriteringsvärde 0–100 (värde/brådska/säkerhet), varför, vad som ska erbjudas, argument, uppskattat värde/mån, följ upp-datum, markera kontaktad (med anteckning) / skjut upp.
+- **Sälj → Skärmar & mål:** skapa skärm + engångskod, byt profil, återkalla, ändringslogg; redigera skärmprofiler (vyer, ordning, sekunder, rotation, namn, animationer); budget per månad/säljare med fördelning efter säsong eller arbetsdagar och "förra året + %".
+- **Ledningsdashboard `/admin/ledning`** (byggd av parallell agent): nyckeltal, prognos, portföljer, topp 20-listor, merförsäljningskalkylator med scenarier.
+- **CLAUDE.md**, versionsplan V1–V4 och reviderade tidsuppskattningar i projektdashboarden.
+
 ## 2026-12-04
 - **Projektuppföljning:** PROJECT_PLAN.md, ARCHITECTURE.md, PROGRESS.md, CHANGELOG.md, TEST_REPORT.md, project-status.json (genereras av devtools/build_status.py), projektdashboard `/admin/project-status` (bara admin).
 - **Informationsskärmar (display.py, static/display.html):** skärmprofiler (mallar Säljkontoret, VD-kontoret), vyer försäljning live/säljteam/tillväxt/rekord/produkter/ledning, rotation, fast topprad, offline-läge som visar senast verifierade data, milstolpar med firande en gång, säker kiosk-koppling med engångskod och HttpOnly-cookie, återkallning, förhandsgranskning för admin, logg över ändringar.
