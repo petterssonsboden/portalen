@@ -52,3 +52,6 @@ Svara användaren (Mattias, VD) på svenska, kort. Han vill fungerande, testade 
 ## Fortnox-licenser (fast regel, Mattias 2026-12-04)
 - Petterssons har **inte** Fortnox lagerhantering. Begär, anropa eller föreslå aldrig behörigheterna/API:erna `warehouse`, `inbound-v1` eller `outbound-v1`. Lagret hanteras i Lagersaldo.
 - En ny behörighet måste först läggas till på integrationen i Fortnox Developer Portal, annars svarar Fortnox `invalid_scope` och kopplingen misslyckas. Säg alltid det när en ny behörighet föreslås.
+
+## Ringlistan (fast regel, Mattias 2026-12-04)
+- Samma kund kan ha flera rader samma dag i ringlistan: det är **olika ärenden** (t.ex. delidisken, packad chark, lägga in en order). Slå aldrig ihop dem. Visa i stället vad som skiljer dem (etikett, annars anteckning/Excel-rad).

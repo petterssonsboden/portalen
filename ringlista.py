@@ -880,6 +880,7 @@ def build_day(c, u=None, day=None, now=None):
         ass = st.get("assignee_user_id") or own
         claimed = st.get("claimed_by") if st.get("claimed_at") and st["claimed_at"] >= claims_exp else None
         items.append({"id": p["id"], "dkey": dkey, "customer_number": p["customer_number"], "customer": p["customer_name"], "label": p["label"],
+                      "row": (p.get("source") or {}).get("row"),
                       "internal": bool(p["internal"]), "phones": p["phones"], "emails": p["emails"], "contacts": p["contacts"], "method": p["method"],
                       "method_sv": METHODS.get(p["method"]), "method_fallback": p["method_fallback"], "call_time": p["call_time"], "alt_times": p["alt_times"],
                       "avoid": p["avoid"], "instructions": p["instructions"], "recurring": p["recurring"], "form": p["form"], "terminal": p["terminal"],
@@ -897,6 +898,12 @@ def build_day(c, u=None, day=None, now=None):
             it["reasons"] = [f"{len(same)} kunder i {it['form'] or 'samma distribution'} återstår" if same else "Alla kunder klara – dags nu"]
             if not same and it["bucket"] != "done":
                 it["bucket"] = "now"
+    # samma kund flera gånger samma dag = olika ärenden (t.ex. delidisk, packad chark, lägga in order) – visa vad som skiljer dem
+    cnt = Counter((x["customer"] or "").lower() for x in items)
+    for it in items:
+        if cnt[(it["customer"] or "").lower()] > 1 and not it["label"]:
+            note = re.sub(r"\s+", " ", (it.get("instructions") or it.get("recurring") or "")).strip()
+            it["hint"] = (note[:48] + "…" if len(note) > 48 else note) or (f"Excel-rad {it['row']}" if it.get("row") else "")
     return items, ctx
 
 
