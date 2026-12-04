@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recept</title>
+<link rel="icon" type="image/png" href="/brand/favicon.png">
+<style>
+.algbox{margin:0 0 10px;padding:7px 12px;border:2.5px solid #d4380d;border-radius:8px;font-size:12pt;color:#7a1e00;-webkit-print-color-adjust:exact;print-color-adjust:exact}.algbox span{font-size:9.5pt;color:#555}
+.algp{display:inline-block;padding:0 5px;border-radius:7px;background:#d4380d;color:#fff;font-size:8pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+tr.algrow td{background:#fff1eb;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.basis{margin:0 0 10px;padding:8px 12px;border:2px solid #e41021;border-radius:8px;font-size:15px}
+@page{size:A4;margin:12mm 12mm 14mm}
+:root{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1d1d1b;font-size:10.5pt}
+body{margin:0;background:#f4f2ec}
+.page{max-width:860px;margin:0 auto;background:#fff;padding:30px 34px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+.bar{max-width:860px;margin:0 auto;display:flex;gap:10px;justify-content:flex-end;padding:14px 0}
+.bar button{font:inherit;font-size:14px;border:1px solid #e41021;background:#e41021;color:#fff;border-radius:8px;padding:8px 16px;cursor:pointer}
+.bar button.sec{background:#fff;color:#1d1d1b;border-color:#cfcac0}
+.head{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;border-bottom:3px solid #e41021;padding-bottom:10px;margin-bottom:14px}
+.head img{width:78px;height:78px}
+.kind{font-size:9pt;text-transform:uppercase;letter-spacing:.08em;color:#e41021;font-weight:700}
+h1{font-family:Georgia,"Palatino Linotype",serif;font-size:21pt;margin:2px 0 4px}
+.meta{color:#6b716c;font-size:9.5pt}
+.big{display:flex;gap:26px;flex-wrap:wrap;margin:10px 0 14px}
+.big div{font-size:9pt;color:#6b716c}
+.big b{display:block;font-size:16pt;color:#1d1d1b;font-variant-numeric:tabular-nums}
+h2{font-family:Georgia,"Palatino Linotype",serif;font-size:13pt;margin:16px 0 6px}
+h2::before{content:"";display:inline-block;width:4px;height:.9em;background:#e41021;margin-right:7px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:10pt}
+th{text-align:left;font-size:8.5pt;text-transform:uppercase;letter-spacing:.03em;color:#4a504c;padding:5px 6px;border-bottom:1px solid #cfcac0}
+td{padding:6px;border-bottom:1px solid #efece5;vertical-align:top}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kg{font-size:12.5pt;font-weight:700}
+.box{width:16px;height:16px;border:1.5px solid #1d1d1b;border-radius:3px;display:inline-block}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+tfoot td{font-weight:700;border-top:1px solid #1d1d1b;border-bottom:0}
+.sub{color:#6b716c;font-size:8.5pt}
+.info{white-space:pre-wrap;font-size:10pt;background:#f8f6f1;border-radius:6px;padding:8px 10px}
+.fields{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:26px}
+.fields div{border-top:1px solid #1d1d1b;padding-top:4px;font-size:8.5pt;color:#6b716c}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 14px;font-size:10pt}
+.kv span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:24px;padding-top:8px;border-top:1px solid #e3e0d7;color:#6b716c;font-size:8.5pt}
+.foot img{height:28px}
+.warn{color:#b4462f;font-size:9pt;margin-top:6px}
+.err{padding:40px;text-align:center;color:#b4462f}
+tr{break-inside:avoid}
+.pg + .pg{margin-top:40px;padding-top:30px;border-top:2px dashed #cfcac0}
+@media print{.pg + .pg{break-before:page;margin-top:0;padding-top:0;border-top:0}}
+@media print{body{background:#fff}.bar{display:none}.page{box-shadow:none;padding:0;max-width:none}}
+@media (max-width:700px){.page{padding:16px 14px}.cols{grid-template-columns:1fr}.fields{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="bar"><button class="sec" onclick="window.close()">Stäng</button><button onclick="window.print()">Skriv ut / spara som PDF</button></div>
+<div class="page" id="out"><div class="err" style="color:#6b716c">Laddar…</div></div>
+<script src="/recipecalc.js"></script>
+<script>
+"use strict";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f1 = new Intl.NumberFormat("sv-SE", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const f2 = new Intl.NumberFormat("sv-SE", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const f3 = new Intl.NumberFormat("sv-SE", {minimumFractionDigits: 3, maximumFractionDigits: 3});
+const get = u => fetch(u, {credentials: "same-origin"}).then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; });
+
+function buildPage(meta, rec, q) {
+    const ing = new Map(meta.ingredients.map(i => [i.id, i])), grp = new Map(meta.ingredient_groups.map(g => [g.id, g]));
+    // flera recept: full=recipe -> receptets vikter som de står (en full sats), full=std -> receptets standardsatsvikt
+    const full = q.get("full") === "1" || q.get("full") === "std" ? "std" : q.get("full") === "recipe" ? "recipe" : null;
+    const recTotal = (rec.lines || []).reduce((a, l) => a + (+l.weight || 0), 0);
+    const batch = full === "recipe" ? { weight: recTotal, mode: "raw" } : full === "std" ? { weight: rec.batch_weight || recTotal, mode: "raw" }
+      : { weight: +q.get("batch") || rec.batch_weight || 100, mode: q.get("mode") === "finished" ? "finished" : "raw" };
+    const c = RecipeCalc.compute(rec, ing, grp, batch);
+    const groups = rec.groups.map(id => (meta.groups.find(g => g.id === id) || {}).name).filter(Boolean).join(", ");
+    const alg = c.allergens.length ? `<div class="algbox">⚠ INNEHÅLLER ALLERGENER: ${c.allergens.map(a => `<b>${esc(a.name.toUpperCase())}</b> <span>(${esc(a.from.join(", "))})</span>`).join(", ")}</div>` : "";
+    const nm = l => l.allergens && l.allergens.length ? `<b>${esc(l.name)}</b> <span class="algp">⚠ ${esc(l.allergens.join(", "))}</span>` : esc(l.name);
+    const head = kind => `<div class="head"><div><div class="kind">${kind}</div><h1>${esc(rec.name)}</h1>
+      <div class="meta">${esc([rec.customer && "Kund: " + rec.customer, rec.date && "Receptdatum: " + rec.date, rec.signature && "Sign: " + rec.signature, groups].filter(Boolean).join(" · "))}</div></div>
+      <img src="/brand/petterssons.png" alt="Petterssons Charkuteri"></div>`;
+    const foot = `<div class="foot"><span>Petterssons Charkuteri · utskriven ${new Date().toLocaleString("sv-SE").slice(0, 16)}</span><img src="/brand/mathantverk.svg" alt="Mathantverk från Norrbotten"></div>`;
+    let h;
+    if (q.get("type") === "batch") {
+      document.title = "Satsningslista – " + rec.name;
+      const raw = c.lines.filter(l => l.raw && l.weight), dry = c.lines.filter(l => !l.raw && l.weight);
+      const tbl = (list, title) => `<div><h2>${title}</h2><table><thead><tr><th>Ingrediens</th><th class="n">kg</th><th class="n">✓</th></tr></thead><tbody>
+        ${list.map(l => `<tr${l.allergens.length ? ' class="algrow"' : ""}><td>${nm(l)}</td><td class="n kg">${f3.format(l.batch_kg)}</td><td class="n"><span class="box"></span></td></tr>`).join("") || `<tr><td colspan="3" class="sub">–</td></tr>`}
+        </tbody><tfoot><tr><td>Summa</td><td class="n">${f3.format(list.reduce((a, l) => a + l.batch_kg, 0))}</td><td></td></tr></tfoot></table></div>`;
+      const by = q.get("ing") ? ing.get(+q.get("ing")) : null;
+      h = head("Satsningslista") + alg + `
+        ${full ? `<div class="basis">Full sats: väg upp <b>${f2.format(c.batch.raw)} kg</b>, ger <b>${f2.format(c.batch.finished)} kg</b> färdig vara <span class="sub">(${full === "recipe" || !rec.batch_weight ? "receptets vikter" : "receptets standardsatsvikt"})</span></div>` : ""}
+        ${by ? `<div class="basis">Satsen utgår från <b>${f3.format(+q.get("ingkg") || 0)} kg ${esc(by.name)}</b></div>` : ""}
+        <div class="big"><div>Väg upp totalt<b>${f2.format(c.batch.raw)} kg</b></div><div>Ger färdig vara<b>${f2.format(c.batch.finished)} kg</b></div>
+          <div>Tillverkningslättnad<b>${f1.format(c.reduction)} %</b></div><div>Teknologisk salthalt<b>${f2.format(c.tech_salt)} %</b></div></div>
+        <div class="cols">${tbl(raw, "Råvaror")}${tbl(dry, "Torra ingredienser")}</div>
+        ${rec.smoke ? `<h2>Rökprogram ${esc((rec.smoke.number ? rec.smoke.number + " – " : "") + rec.smoke.name)}</h2>
+          ${(rec.smoke.steps || []).length ? `<table class="smk"><thead><tr><th>Steg</th><th>Typ</th><th class="n">Temp °C</th><th class="n">Kärntemp °C</th><th class="n">LFH %</th><th>Till</th><th>Tid</th></tr></thead><tbody>
+          ${rec.smoke.steps.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.type)}</td><td class="n">${esc(x.temp)}</td><td class="n">${esc(x.core)}</td><td class="n">${esc(x.rh)}</td><td>${esc(x.until)}</td><td>${esc(x.time)}</td></tr>`).join("")}</tbody></table>` : ""}
+          ${rec.smoke.note ? `<div class="sub" style="margin-top:3px">${esc(rec.smoke.note)}</div>` : ""}` : ""}
+        ${rec.info ? `<h2>Receptinformation</h2><div class="info">${esc(rec.info)}</div>` : ""}
+        <div class="fields"><div>Datum</div><div>Satsnummer</div><div>Invägt av</div><div>Kontrollerat av</div></div>` + foot;
+    } else {
+      document.title = "Recept – " + rec.name;
+      const N = c.nutrition, C = c.cost, cost = "work_cost" in rec;  // kostnader skickas bara till admin
+      h = head("Recept") + alg + `
+        <table><thead><tr><th>#</th><th>Ingrediens</th><th class="n">Vikt kg</th><th class="n">%</th>${cost ? `<th class="n">kr/kg</th><th class="n">Kostnad</th>` : ""}<th class="n">Sats kg</th></tr></thead><tbody>
+        ${c.lines.map((l, i) => `<tr><td class="sub">${i + 1}</td><td>${nm(l)}</td><td class="n">${f3.format(l.weight)}</td><td class="n">${f1.format(l.pct)}</td>${cost ? `<td class="n">${l.price ? f2.format(l.price) : "–"}</td><td class="n">${f2.format(l.cost)}</td>` : ""}<td class="n">${f3.format(l.batch_kg)}</td></tr>`).join("")}
+        </tbody><tfoot><tr><td></td><td>Summa</td><td class="n">${f3.format(c.total)}</td><td class="n">100</td>${cost ? `<td></td><td class="n">${f2.format(c.lines.reduce((a, l) => a + l.cost, 0))}</td>` : ""}<td class="n">${f3.format(c.batch.raw)}</td></tr></tfoot></table>
+        <div class="cols" style="margin-top:8px">
+          <div><h2>Receptdata</h2><div class="kv">
+            <span>Summa råvaror</span><span>${f2.format(c.total)} kg</span><span>Tillverkningslättnad</span><span>${f1.format(c.reduction)} % (${f2.format(c.reduction_kg)} kg)</span>
+            <span>Färdig vara</span><span>${f2.format(c.final)} kg</span><span>Sats (råvaror)</span><span>${f2.format(c.batch.raw)} kg</span><span>Sats, färdig vara</span><span>${f2.format(c.batch.finished)} kg</span></div>
+            <h2>Kött- och salthalt</h2><div class="kv">
+            <span>Köttråvaror</span><span>${f1.format(c.meat.raw_pct)} %</span><span>Kötthalt enligt EU</span><span>${f1.format(c.meat.meat_pct)} %</span>
+            <span>Teknologisk salthalt</span><span>${f2.format(c.tech_salt)} %</span></div>
+            ${cost ? `<h2>Kostnad per kg</h2><div class="kv"><span>Råvaror</span><span>${f2.format(C.raw_per_kg)} kr</span><span>Tarm</span><span>${f2.format(C.casing)} kr</span>
+              <span>Arbete</span><span>${f2.format(C.work)} kr</span><span>Förpackning</span><span>${f2.format(C.pack)} kr</span>${C.other ? `<span>Övrigt material</span><span>${f2.format(C.other)} kr</span>` : ""}<span>Självkostnad</span><span>${f2.format(C.cost_per_kg)} kr</span>
+              <span>Marginal</span><span>${f2.format(C.margin)} kr</span><span>Pris</span><span>${f2.format(C.price_per_kg)} kr</span></div>
+              ${C.missing.length ? `<div class="warn">Pris saknas: ${C.missing.map(esc).join(", ")}</div>` : ""}` : ""}
+          </div>
+          <div><h2>Näringsvärde per 100 g</h2><div class="kv">
+            <span>Energi</span><span>${Math.round(N.kj)} kJ / ${Math.round(N.kcal)} kcal</span><span>Fett</span><span>${f1.format(N.fat)} g</span>
+            <span>– varav mättat fett</span><span>${f1.format(N.fat_sat)} g</span><span>Kolhydrat</span><span>${f1.format(N.carbs)} g</span>
+            <span>– varav sockerarter</span><span>${f1.format(N.sugar)} g</span><span>Protein</span><span>${f1.format(N.protein)} g</span>
+            <span>Salt</span><span>${f2.format(N.salt)} g</span></div>
+            <h2>Ingrediensförteckning (förslag)</h2><div style="font-size:9.5pt">${RecipeCalc.orderDecl(c, rec.decl_order).items.map(it => it.t === "main" ? `${it.d.allergen ? `<b>${esc(it.d.name)}</b>` : esc(it.d.name)} (${f1.format(it.d.pct)} %)` : esc(it.x)).join(", ")}</div>
+          </div>
+        </div>
+        ${rec.info ? `<h2>Receptinformation</h2><div class="info">${esc(rec.info)}</div>` : ""}` + foot;
+    }
+    return h;
+}
+(async () => {
+  const q = new URLSearchParams(location.search);
+  try {
+    const ids = (q.get("ids") || q.get("id") || "").split(",").filter(Boolean);
+    const meta = await get("/api/rec/meta");
+    const recs = await Promise.all(ids.map(id => get("/api/rec/recipes/" + id)));
+    const out = document.getElementById("out");
+    out.innerHTML = recs.map(rec => `<section class="pg">${buildPage(meta, rec, q)}</section>`).join("");
+    if (recs.length > 1) document.title = `Satsningslistor (${recs.length})`;
+  } catch (err) { document.getElementById("out").innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+})();
+</script>
+</body>
+</html>

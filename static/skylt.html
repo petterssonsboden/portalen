@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temperaturer – Petterssons Charkuteri</title>
+<style>
+:root{--bg:#121413;--card:#1d201e;--ink:#f4f1ea;--muted:#9aa29c;--ok:#2f9e5b;--bad:#e5484d;--warn:#e8a33d;--line:#2b2f2c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
+.top{display:flex;align-items:center;gap:2vw;padding:1.6vh 2.4vw;border-bottom:3px solid #e41021}
+.top img{height:6.5vh;background:#fff;border-radius:50%;padding:.3vh}
+.top h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:4.4vh;font-weight:700;flex:1;letter-spacing:.01em}
+.clock{font-size:5vh;font-weight:700;font-variant-numeric:tabular-nums}
+.date{font-size:2vh;color:var(--muted);text-align:right}
+.grid{display:grid;gap:1.6vh 1.4vw;padding:2vh 2.4vw;height:calc(100% - 10.5vh - 5vh);align-content:stretch}
+.t{background:var(--card);border-radius:1.6vh;padding:1.6vh 1.4vw;display:flex;flex-direction:column;justify-content:space-between;border-left:1vh solid var(--ok);min-height:0;overflow:hidden}
+.t .n{font-size:var(--fn);font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t .v{font-size:var(--fv);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.t .v small{font-size:.4em;font-weight:600;color:var(--muted);margin-left:.15em}
+.t .s{font-size:var(--fs);color:var(--muted);display:flex;justify-content:space-between;gap:1vw;white-space:nowrap}
+.t.bad{border-left-color:var(--bad);background:#3a1416;animation:pulse 2s ease-in-out infinite}
+.t.bad .v{color:#ff8a8d}
+.t.warn{border-left-color:var(--warn);background:#33280f}.t.warn .v{color:#ffc56b}.warn .tag{background:var(--warn);color:#1d1d1b}
+.t.lost{border-left-color:#5b625d;opacity:.75}
+.t.lost .v{color:var(--muted)}
+.tag{font-weight:700;padding:0 .5em;border-radius:.4em}
+.bad .tag{background:var(--bad);color:#fff}.lost .tag{background:#5b625d;color:#fff}
+@keyframes pulse{50%{background:#521a1d}}
+.foot{position:fixed;left:0;right:0;bottom:0;height:5vh;display:flex;align-items:center;justify-content:space-between;padding:0 2.4vw;color:var(--muted);font-size:1.8vh}
+.err{color:#fff;background:#8a2a12;padding:.3vh 1vw;border-radius:.6vh}
+.msg{display:flex;height:80vh;align-items:center;justify-content:center;font-size:3vh;color:var(--muted);text-align:center;padding:0 10vw}
+</style>
+</head>
+<body>
+<div class="top"><img src="/brand/petterssons.png" alt=""><h1 id="title">Temperaturer</h1><div><div class="clock" id="clock"></div><div class="date" id="date"></div></div></div>
+<div class="grid" id="grid"><div class="msg">Laddar…</div></div>
+<div class="foot"><span id="status"></span><span>Klicka för helskärm · uppdateras automatiskt</span></div>
+<script>
+const k = new URLSearchParams(location.search).get("k") || "";
+const $ = s => document.querySelector(s);
+const nf = d => new Intl.NumberFormat("sv-SE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function tick() {
+  const d = new Date();
+  $("#clock").textContent = d.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+  $("#date").textContent = d.toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" });
+}
+setInterval(tick, 1000); tick();
+const ago = (now, t) => { const m = Math.round((now - t) / 60); return m < 1 ? "nyss" : m < 60 ? `${m} min sedan` : m < 48 * 60 ? `${Math.floor(m / 60)} h ${m % 60} min sedan` : `${Math.round(m / 1440)} dygn sedan`; };
+const hm = t => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+function layout(n, cols) {
+  const W = innerWidth, H = innerHeight * 0.8;
+  let best = { c: 1, r: n, s: 0 };
+  for (let c = 1; c <= Math.max(1, n); c++) {
+    if (cols && c !== cols) continue;
+    const r = Math.ceil(n / c), s = Math.min(W / c / 1.6, H / r);  // brickor ca 1,6:1
+    if (s > best.s) best = { c, r, s };
+  }
+  const g = $("#grid"); g.style.gridTemplateColumns = `repeat(${best.c}, 1fr)`; g.style.gridTemplateRows = `repeat(${best.r}, 1fr)`;
+  const h = H / best.r;
+  g.style.setProperty("--fv", Math.max(18, h * 0.42) + "px"); g.style.setProperty("--fn", Math.max(12, h * 0.14) + "px"); g.style.setProperty("--fs", Math.max(10, h * 0.09) + "px");
+}
+async function load() {
+  let d;
+  try {
+    const r = await fetch("/api/skylt/data?k=" + encodeURIComponent(k), { cache: "no-store" });
+    d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+  } catch (e) { $("#status").innerHTML = `<span class="err">Ingen kontakt med servern (${esc(e.message)}) – försöker igen</span>`; return; }
+  $("#title").textContent = d.title; document.title = d.title + " – Petterssons Charkuteri";
+  const L = d.locations || [];
+  if (!L.length) { $("#grid").innerHTML = `<div class="msg">${esc(d.error || "Inga mätplatser att visa")}</div>`; $("#status").textContent = ""; return; }
+  layout(L.length, d.cols);
+  $("#grid").innerHTML = L.map(l => {
+    const lost = l.f_lost || !l.time || (d.now - l.time) > d.stale_min * 60 || l.value == null;
+    const lim = l.min != null && l.max != null && l.min < l.max;
+    const out = lim && (l.value < l.min || l.value > l.max), cold = l.f_min > 0 || (lim && l.value < l.min);
+    const bad = !lost && (l.f_min === 2 || l.f_max === 2);                                 // larm i Celsiview
+    const warn = !lost && !bad && (l.f_min > 0 || l.f_max > 0 || out);                     // utanför gränsen, larm inte utlöst (fördröjning)
+    const dec = Math.abs(l.value) >= 100 ? 0 : 1;
+    return `<div class="t ${bad ? "bad" : warn ? "warn" : lost ? "lost" : ""}">
+      <div class="n">${esc(l.name.replace(/\s*°C\s*$/, ""))}</div>
+      <div class="v">${l.value == null ? "–" : nf(dec).format(l.value)}<small>${esc(l.unit || "")}</small></div>
+      <div class="s"><span>${bad || warn ? `<span class="tag">${cold ? "FÖR KALLT" : "FÖR VARMT"}${warn ? " – bevakas" : ""}</span>` : lost ? `<span class="tag">INGEN KONTAKT</span>` : lim ? `${nf(0).format(l.min)} – ${nf(0).format(l.max)} ${esc(l.unit || "")}` : ""}</span>
+        <span>${l.time ? (lost ? ago(d.now, l.time) : hm(l.time)) : ""}</span></div></div>`;
+  }).join("");
+  $("#status").innerHTML = (d.error ? `<span class="err">${esc(d.error)}</span> ` : "") + (d.demo ? "TESTLÄGE – exempelvärden · " : "") + (d.ok_at ? `Hämtat från Celsiview ${hm(d.ok_at)}` : "");
+}
+load(); setInterval(load, 30000);
+addEventListener("resize", load);
+document.addEventListener("click", () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); });
+// håll skärmen vaken där det går
+(async () => { try { await navigator.wakeLock?.request("screen"); } catch {} })();
+document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible") try { await navigator.wakeLock?.request("screen"); } catch {} });
+// ladda om sidan en gång per natt så att nya versioner kommer med
+setTimeout(() => location.reload(), (() => { const n = new Date(), t = new Date(n); t.setHours(24, 5, 0, 0); return t - n; })());
+</script>
+</body>
+</html>

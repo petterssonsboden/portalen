@@ -1,0 +1,221 @@
+# PROGRESS – Petterssons 4.0
+
+Senast uppdaterad: 2026-12-04 01:05 (genererad av devtools/build_status.py)
+
+- **Implementerat:** 33 % (viktat efter arbetsinsats)
+- **Färdigtestat:** 27 %
+- **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
+- **Uppskattad återstående insats:** ca 144 utvecklingsdagar
+
+| Status | Antal uppgifter |
+|---|---|
+| Ej påbörjad | 44 |
+| Pågående | 4 |
+| Implementerad | 4 |
+| Under testning | 4 |
+| Färdigtestad | 36 |
+| Blockerad | 3 |
+| Kräver godkännande | 4 |
+
+## Just nu
+- Fas 2: administrationsvy för skärmar och budget (ds-admin, bu-ui)
+
+## Nästa steg
+- Skärm- och budgetadmin i appen
+- Projektdashboard /admin/project-status
+- Feature flags + rollmodell för externa kunder
+- Driftförberedelser: konfig per miljö, backup, autostart, Git
+- Orderbevakning med förväntat orderdatum + riskvärde
+- Daglig arbetslista för säljare
+
+## Problem / hinder
+- B2B-källkod saknas – kanal/registrerare för B2B-ordrar kan inte identifieras
+- Fakturerad försäljning saknas tills Fortnox-behörigheten Faktura finns – all statistik är orderbaserad
+- Prislistor kräver behörigheten Pris
+- Inget testat mot riktig Fortnox/AI-nyckel i denna session
+
+## Beslut som kräver godkännande
+- Fortnox-behörigheter: Faktura, Pris (och senare Order-skrivning)
+- Testkonto/sandlåda i Fortnox för orderöverföring
+- Visa individuella säljarresultat på gemensam skärm? (standard: nej)
+- Serverflytt/HTTPS/extern publicering – görs inte utan ditt OK
+
+## Befintligt B2B-system – 14 % implementerat, 14 % testat
+
+- [x] Genomgång av b2b.petterssonscharkuteri.se (utifrån, inloggad) — *Färdigtestad* (2026-12-03, bara UI – ingen kod)
+- [ ] Granska B2B-källkod, databas, Fortnox-koppling — *Blockerad* (Källkod/åtkomst saknas – fråga till ledningen)
+- [ ] Identifiera orderkanal/registrerare för B2B-ordrar — *Blockerad* (Kräver B2B-kod eller märkning i Fortnox)
+- [ ] Plan för successiv migrering (kampanjer, kundportal) — *Ej påbörjad*
+
+## Fortnoxintegration – 56 % implementerat, 50 % testat
+
+- [x] OAuth service-konto, token, rate limit, paginering, återförsök — *Färdigtestad*
+- [x] Artiklar, kunder, leverantörsfakturor, kontoplan — *Färdigtestad*
+- [x] Kundordrar inkl. rader, pris, Vår referens, hela ordern (raw) — *Färdigtestad*
+- [x] Hela kundkortet (prislista m.m.) — *Färdigtestad*
+- [ ] Prislistor och priser — *Under testning* (Kräver behörigheten Pris i Fortnox)
+- [x] Automatisk fortsättning av orderhämtning + hämtning vid start — *Färdigtestad*
+- [ ] Kundfakturor + krediteringar (fakturerad nettoförsäljning) — *Kräver godkännande* (Kräver behörigheten Faktura i Fortnox)
+- [ ] Skrivning av ordrar till Fortnox (idempotent, avstämning) — *Kräver godkännande* (Kräver testkonto/godkännande – inga riktiga ordrar utan OK)
+
+## Databas och arkitektur – 50 % implementerat, 50 % testat
+
+- [x] SQLite med WAL, migreringar vid start (additiva) — *Färdigtestad*
+- [x] Central dokumentation (PROJECT_PLAN, ARCHITECTURE, PROGRESS …) — *Färdigtestad*
+- [ ] Versionsnumrerade, reversibla migreringar — *Ej påbörjad*
+
+## Kundregister – 60 % implementerat, 60 % testat
+
+- [x] Kundlista från Fortnox + kunder som bara finns på ordrar — *Färdigtestad*
+- [x] Klassificering: auto-förslag (kedja/butikstyp/län) + manuell — *Färdigtestad*
+- [ ] Segment (storkund, tillväxt, risk …) automatiskt beräknade — *Ej påbörjad*
+
+## Säljarfördelning – 80 % implementerat, 80 % testat
+
+- [x] Säljarregister med alias för Fortnox Vår referens — *Färdigtestad*
+- [x] Primär/sekundär/ersättare, distrikt, team, historik — *Färdigtestad*
+- [x] Massfördelning med förhandsgranskning, filter, otilldelade — *Färdigtestad*
+- [x] CSV-import med matchning (kundnr/orgnr/namn) + manuell bekräftelse, export — *Färdigtestad*
+- [x] Analyser räknar på ansvarig säljare (Vår referens som reserv) — *Färdigtestad*
+- [ ] AI-förslag på kundfördelning — *Ej påbörjad*
+
+## CRM – 18 % implementerat, 0 % testat
+
+- [ ] Intelligent kundkort (säljinsikter-kort finns) — *Implementerad* (Kundkort med köp, slutat köpa, förslag, AI-analys finns; kontakter/anteckningar saknas)
+- [ ] Aktiviteter: samtal, besök, anteckningar, uppföljning, påminnelser — *Ej påbörjad*
+- [ ] Försäljningsmöjligheter med status och ansvarig — *Ej påbörjad*
+- [ ] Kundbesöksplanering och säljrutter — *Ej påbörjad*
+
+## Försäljningsstatistik – 83 % implementerat, 64 % testat
+
+- [x] Säljinsikter: slutat köpa, säsong, tappade, dags att beställa, merförsäljning — *Färdigtestad*
+- [x] Trender per kund och säljare (90 d/30 d, mot förra året) — *Färdigtestad*
+- [ ] Rabatt mot kundens prislista, per säljare/kund/artikel — *Under testning* (Väntar på prislistor från riktig Fortnox)
+- [x] Kundersättningar och korder per säljare — *Färdigtestad*
+- [x] Gemensam nyckeltalsmotor (dag/vecka/månad/år/R12 mot förra året) — *Färdigtestad*
+- [ ] Kg per artikel (vikter) med täckningsgrad — *Implementerad* (Vikt från Fortnox/lager; mappning för kartong/kolli saknas)
+- [ ] Administrerbar enhetsmappning (st/förp/kartong/kg) — *Ej påbörjad*
+
+## Ledningsdashboard – 25 % implementerat, 25 % testat
+
+- [x] Privat ledningsskärm (R12, prognos, tapp, portföljer) — *Färdigtestad*
+- [ ] Ledningsdashboard i appen (topp 20-listor, kanaler, potential) — *Ej påbörjad*
+- [ ] Merförsäljningskalkylator med scenarier — *Ej påbörjad*
+
+## Säljardashboard – 25 % implementerat, 25 % testat
+
+- [x] Säljaranalys: kundstock, tappar, artiklar, ringlista — *Färdigtestad*
+- [ ] 'Det här bör du göra idag' – prioriterad arbetslista — *Ej påbörjad*
+- [ ] Personlig dashboard per inloggad säljare — *Ej påbörjad*
+
+## AI-säljcoach – 18 % implementerat, 10 % testat
+
+- [x] Anthropic-integration (nyckel på servern, modellval) — *Färdigtestad*
+- [ ] AI: vad kan säljaren göra bättre — *Implementerad* (Ej testad mot riktig AI-nyckel)
+- [ ] Chatt med kontrollerade datafunktioner — *Ej påbörjad*
+- [ ] Förbered besök/samtal, skapa erbjudande — *Ej påbörjad*
+- [ ] Loggning av AI-anrop, tokens, kostnadsgränser, versionerade instruktioner — *Ej påbörjad*
+
+## Merförsäljningsanalys – 18 % implementerat, 18 % testat
+
+- [x] Artikelbaserad likhet med sortimentsregler — *Färdigtestad*
+- [ ] Jämförelse med likvärdiga kunder (median/percentiler per butikstyp) — *Ej påbörjad*
+- [ ] Interaktiv sortimentsmatris — *Ej påbörjad*
+- [ ] Mätning av realiserad merförsäljning mot baslinje — *Ej påbörjad*
+
+## Orderbevakning – 25 % implementerat, 25 % testat
+
+- [x] Dags att beställa (eget intervall) — *Färdigtestad*
+- [ ] Förväntad nästa order idag/imorgon/vecka, saknade vanliga artiklar, liten order — *Ej påbörjad*
+
+## Kundriskanalys – 33 % implementerat, 33 % testat
+
+- [x] Slutat beställa / minskar (listor) — *Färdigtestad*
+- [ ] Förklarbart riskvärde 0–100 och prioritering — *Ej påbörjad*
+
+## Orderregistrering till Fortnox – 0 % implementerat, 0 % testat
+
+- [ ] Ordergränssnitt, snabborder, kopiera order, utkast — *Ej påbörjad*
+- [ ] AI föreslår merförsäljning i ordern — *Ej påbörjad*
+- [ ] Validering + idempotent överföring + avstämning — *Kräver godkännande*
+
+## Kampanjhantering – 0 % implementerat, 0 % testat
+
+- [ ] Kampanjer (period, artiklar, priser, berättigade kunder, mål) — *Ej påbörjad* (Vänta på B2B-granskning)
+- [ ] Kampanjuppföljning och AI-kampanjplanerare — *Ej påbörjad*
+
+## Klippförsäljning – 29 % implementerat, 29 % testat
+
+- [x] Erbjudanden via e-post med beställknapp (överskott/bäst före) — *Färdigtestad*
+- [ ] Klipp med reservation, utgång, ingen överförsäljning — *Ej påbörjad*
+- [ ] AI-riktad klippförsäljning (vilka kunder) — *Ej påbörjad*
+
+## Extern kundportal – 0 % implementerat, 0 % testat
+
+- [ ] Kundinloggning, flera användare per kund — *Ej påbörjad*
+- [ ] Sortiment, kundpriser, varukorg, beställning, historik — *Ej påbörjad*
+- [ ] Förhandsgranska portalen som vald kund — *Ej påbörjad*
+
+## Informationsskärmar och kiosk-PC – 59 % implementerat, 50 % testat
+
+- [x] Skärmprofiler, vyer, rotation, förhandsgranskning — *Färdigtestad*
+- [x] Säker koppling med engångskod, HttpOnly-enhetsnyckel, återkallning — *Färdigtestad*
+- [x] Vyer: försäljning live, team, tillväxt, rekord, produkter, ledning — *Färdigtestad*
+- [x] Milstolpar/rekord, firande en gång — *Färdigtestad*
+- [ ] Admin: skärmar & profiler i appen — *Pågående*
+- [ ] Kampanjvy — *Blockerad* (Kräver kampanjdata)
+- [ ] Dashboardbyggare (block, storlek, tema) — *Ej påbörjad*
+- [ ] Dokumentation kiosk-PC (Windows) — *Implementerad*
+
+## Budget och prognoser – 42 % implementerat, 0 % testat
+
+- [ ] Budget per månad/säljare, fördelning på arbetsdagar och helgdagar — *Under testning*
+- [ ] Budgetredigering med säsongsförslag + CSV-import — *Pågående*
+- [ ] Prognos med tre scenarier — *Under testning*
+- [ ] Total tillväxtpotential — *Ej påbörjad*
+
+## Geografisk försäljningsanalys – 25 % implementerat, 25 % testat
+
+- [x] Län från postnummer (ungefärligt) — *Färdigtestad*
+- [ ] Försäljning per län/ort/kedja + karta — *Ej påbörjad*
+
+## Nykundsbearbetning – 0 % implementerat, 0 % testat
+
+- [ ] Potentiella kunder, import av externa listor, process — *Ej påbörjad*
+
+## Behörigheter – 50 % implementerat, 50 % testat
+
+- [x] Grupper med behörighetsnycklar, serverkontroll per route — *Färdigtestad*
+- [x] Nya nycklar: kundfördelning, ledning, budget, skärmar — *Färdigtestad*
+- [ ] Kundroller (kundadmin, kundanvändare), deny-by-default för externa — *Ej påbörjad*
+
+## Säkerhet – 17 % implementerat, 17 % testat
+
+- [x] CSRF-huvud, sessionscookies, inloggningsbroms, lösenordshash — *Färdigtestad*
+- [ ] MFA för administratörer — *Ej påbörjad*
+- [ ] Säkerhetstester kundportal (andra kunders data, priser, flaggor) — *Ej påbörjad*
+
+## Extern publicering och funktionsstyrning – 0 % implementerat, 0 % testat
+
+- [ ] Feature flags (server) på nivå kund/kedja/grupp/användare — *Ej påbörjad*
+- [ ] Sidan Extern åtkomst och publicering + huvudbrytare — *Ej påbörjad*
+
+## Testning – 28 % implementerat, 17 % testat
+
+- [x] Regressionstest hela API:t (apitest) — *Färdigtestad*
+- [ ] Modultester (CRM, skärmar, KPI) inbyggda i repo — *Pågående*
+- [ ] Backtest av analysmodeller mot historik — *Ej påbörjad*
+
+## Dokumentation – 68 % implementerat, 50 % testat
+
+- [x] README per funktion — *Färdigtestad*
+- [ ] PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard — *Pågående*
+
+## Framtida produktionsdrift – 0 % implementerat, 0 % testat
+
+- [ ] Konfig per miljö (dev/test/prod), portar, adresser, dev får aldrig skriva till Fortnox — *Ej påbörjad*
+- [ ] Automatiska säkerhetskopior + återställningsrutin — *Ej påbörjad*
+- [ ] Autostart (Windows-tjänst/systemd), loggning, övervakning — *Ej påbörjad*
+- [ ] HTTPS (reverse proxy), fjärråtkomst via VPN — *Kräver godkännande*
+- [ ] Git, releaser, återgång till föregående version — *Ej påbörjad*
+- [ ] Utvärdera Docker — *Ej påbörjad*

@@ -1,0 +1,210 @@
+"""Bygger project-status.json + PROGRESS.md från uppgiftslistan nedan.
+Kör: python devtools/build_status.py   (efter varje arbetsmoment; uppdatera status/tester här först)
+
+Status: not_started, in_progress, implemented, testing, tested, blocked, needs_approval
+Vikt = uppskattad arbetsinsats i dagar (1 = ca en arbetsdag). Färdiggrad räknas viktat:
+  implementerad-grad: tested=1, testing=.9, implemented=.8, in_progress=.35
+  testad-grad: bara tested räknas.
+"""
+import json, os, subprocess, datetime
+
+T = lambda id, title, w, st, note="", test="": {"id": id, "title": title, "weight": w, "status": st, "note": note, "test": test}
+MODULES = [
+ ("b2b", "Befintligt B2B-system", [
+   T("b2b-scan", "Genomgång av b2b.petterssonscharkuteri.se (utifrån, inloggad)", 1, "tested", "2026-12-03, bara UI – ingen kod", "manuell genomgång dokumenterad i ARCHITECTURE.md"),
+   T("b2b-code", "Granska B2B-källkod, databas, Fortnox-koppling", 2, "blocked", "Källkod/åtkomst saknas – fråga till ledningen"),
+   T("b2b-channel", "Identifiera orderkanal/registrerare för B2B-ordrar", 2, "blocked", "Kräver B2B-kod eller märkning i Fortnox"),
+   T("b2b-migrate", "Plan för successiv migrering (kampanjer, kundportal)", 2, "not_started"),
+ ]),
+ ("fortnox", "Fortnoxintegration", [
+   T("fx-auth", "OAuth service-konto, token, rate limit, paginering, återförsök", 2, "tested", "", "apitest + mock_fortnox"),
+   T("fx-articles", "Artiklar, kunder, leverantörsfakturor, kontoplan", 2, "tested", "", "apitest + mock"),
+   T("fx-orders", "Kundordrar inkl. rader, pris, Vår referens, hela ordern (raw)", 2, "tested", "", "unit-test fake API 2026-12-04"),
+   T("fx-custdetail", "Hela kundkortet (prislista m.m.)", 1, "tested", "", "unit-test fake API"),
+   T("fx-prices", "Prislistor och priser", 1, "testing", "Kräver behörigheten Pris i Fortnox", "unit-test fake API; ej mot riktig Fortnox"),
+   T("fx-autocontinue", "Automatisk fortsättning av orderhämtning + hämtning vid start", 1, "tested", "", "unit-test continue_orders"),
+   T("fx-invoices", "Kundfakturor + krediteringar (fakturerad nettoförsäljning)", 3, "needs_approval", "Kräver behörigheten Faktura i Fortnox"),
+   T("fx-write", "Skrivning av ordrar till Fortnox (idempotent, avstämning)", 4, "needs_approval", "Kräver testkonto/godkännande – inga riktiga ordrar utan OK"),
+ ]),
+ ("db", "Databas och arkitektur", [
+   T("db-sqlite", "SQLite med WAL, migreringar vid start (additiva)", 1, "tested", "", "apitest"),
+   T("db-docs", "Central dokumentation (PROJECT_PLAN, ARCHITECTURE, PROGRESS …)", 1, "tested"),
+   T("db-migr", "Versionsnumrerade, reversibla migreringar", 2, "not_started"),
+ ]),
+ ("customers", "Kundregister", [
+   T("cu-list", "Kundlista från Fortnox + kunder som bara finns på ordrar", 1, "tested", "", "crmtest 2026-12-04"),
+   T("cu-class", "Klassificering: auto-förslag (kedja/butikstyp/län) + manuell", 2, "tested", "", "crmtest: 7 kundtyper rätt"),
+   T("cu-segment", "Segment (storkund, tillväxt, risk …) automatiskt beräknade", 2, "not_started"),
+ ]),
+ ("assign", "Säljarfördelning", [
+   T("as-sellers", "Säljarregister med alias för Fortnox Vår referens", 1, "tested", "", "crmtest"),
+   T("as-assign", "Primär/sekundär/ersättare, distrikt, team, historik", 2, "tested", "", "crmtest: tilldela, flytta, historik"),
+   T("as-bulk", "Massfördelning med förhandsgranskning, filter, otilldelade", 2, "tested", "", "crmtest UI"),
+   T("as-import", "CSV-import med matchning (kundnr/orgnr/namn) + manuell bekräftelse, export", 2, "tested", "", "crmtest: exakt/osäker/ingen träff"),
+   T("as-analysis", "Analyser räknar på ansvarig säljare (Vår referens som reserv)", 1, "tested", "", "crmtest trend owner/ref"),
+   T("as-ai", "AI-förslag på kundfördelning", 2, "not_started"),
+ ]),
+ ("crm", "CRM", [
+   T("crm-card", "Intelligent kundkort (säljinsikter-kort finns)", 3, "implemented", "Kundkort med köp, slutat köpa, förslag, AI-analys finns; kontakter/anteckningar saknas"),
+   T("crm-activities", "Aktiviteter: samtal, besök, anteckningar, uppföljning, påminnelser", 4, "not_started"),
+   T("crm-opps", "Försäljningsmöjligheter med status och ansvarig", 3, "not_started"),
+   T("crm-visits", "Kundbesöksplanering och säljrutter", 3, "not_started"),
+ ]),
+ ("stats", "Försäljningsstatistik", [
+   T("st-insights", "Säljinsikter: slutat köpa, säsong, tappade, dags att beställa, merförsäljning", 3, "tested", "", "apitest + skärmbilder"),
+   T("st-trends", "Trender per kund och säljare (90 d/30 d, mot förra året)", 2, "tested"),
+   T("st-discounts", "Rabatt mot kundens prislista, per säljare/kund/artikel", 2, "testing", "Väntar på prislistor från riktig Fortnox"),
+   T("st-comp", "Kundersättningar och korder per säljare", 2, "tested"),
+   T("st-kpi", "Gemensam nyckeltalsmotor (dag/vecka/månad/år/R12 mot förra året)", 2, "tested", "", "disptest 2026-12-04"),
+   T("st-kg", "Kg per artikel (vikter) med täckningsgrad", 1, "implemented", "Vikt från Fortnox/lager; mappning för kartong/kolli saknas"),
+   T("st-unitmap", "Administrerbar enhetsmappning (st/förp/kartong/kg)", 2, "not_started"),
+ ]),
+ ("mgmt", "Ledningsdashboard", [
+   T("mg-screen", "Privat ledningsskärm (R12, prognos, tapp, portföljer)", 2, "tested", "", "disptest preview=2"),
+   T("mg-dash", "Ledningsdashboard i appen (topp 20-listor, kanaler, potential)", 4, "not_started"),
+   T("mg-calc", "Merförsäljningskalkylator med scenarier", 2, "not_started"),
+ ]),
+ ("sellerdash", "Säljardashboard", [
+   T("sd-analysis", "Säljaranalys: kundstock, tappar, artiklar, ringlista", 2, "tested"),
+   T("sd-today", "'Det här bör du göra idag' – prioriterad arbetslista", 3, "not_started"),
+   T("sd-personal", "Personlig dashboard per inloggad säljare", 3, "not_started"),
+ ]),
+ ("ai", "AI-säljcoach", [
+   T("ai-calls", "Anthropic-integration (nyckel på servern, modellval)", 1, "tested"),
+   T("ai-coach-seller", "AI: vad kan säljaren göra bättre", 1, "implemented", "Ej testad mot riktig AI-nyckel"),
+   T("ai-chat", "Chatt med kontrollerade datafunktioner", 4, "not_started"),
+   T("ai-prep", "Förbered besök/samtal, skapa erbjudande", 2, "not_started"),
+   T("ai-log", "Loggning av AI-anrop, tokens, kostnadsgränser, versionerade instruktioner", 2, "not_started"),
+ ]),
+ ("upsell", "Merförsäljningsanalys", [
+   T("up-cf", "Artikelbaserad likhet med sortimentsregler", 2, "tested"),
+   T("up-peer", "Jämförelse med likvärdiga kunder (median/percentiler per butikstyp)", 3, "not_started"),
+   T("up-matrix", "Interaktiv sortimentsmatris", 3, "not_started"),
+   T("up-measure", "Mätning av realiserad merförsäljning mot baslinje", 3, "not_started"),
+ ]),
+ ("watch", "Orderbevakning", [
+   T("ow-due", "Dags att beställa (eget intervall)", 1, "tested"),
+   T("ow-expected", "Förväntad nästa order idag/imorgon/vecka, saknade vanliga artiklar, liten order", 3, "not_started"),
+ ]),
+ ("risk", "Kundriskanalys", [
+   T("rk-lists", "Slutat beställa / minskar (listor)", 1, "tested"),
+   T("rk-score", "Förklarbart riskvärde 0–100 och prioritering", 2, "not_started"),
+ ]),
+ ("order", "Orderregistrering till Fortnox", [
+   T("or-ui", "Ordergränssnitt, snabborder, kopiera order, utkast", 5, "not_started"),
+   T("or-upsell", "AI föreslår merförsäljning i ordern", 2, "not_started"),
+   T("or-transfer", "Validering + idempotent överföring + avstämning", 3, "needs_approval"),
+ ]),
+ ("campaign", "Kampanjhantering", [
+   T("ca-model", "Kampanjer (period, artiklar, priser, berättigade kunder, mål)", 4, "not_started", "Vänta på B2B-granskning"),
+   T("ca-follow", "Kampanjuppföljning och AI-kampanjplanerare", 3, "not_started"),
+ ]),
+ ("clip", "Klippförsäljning", [
+   T("cl-offers", "Erbjudanden via e-post med beställknapp (överskott/bäst före)", 2, "tested"),
+   T("cl-reserve", "Klipp med reservation, utgång, ingen överförsäljning", 3, "not_started"),
+   T("cl-target", "AI-riktad klippförsäljning (vilka kunder)", 2, "not_started"),
+ ]),
+ ("portal", "Extern kundportal", [
+   T("po-auth", "Kundinloggning, flera användare per kund", 4, "not_started"),
+   T("po-shop", "Sortiment, kundpriser, varukorg, beställning, historik", 6, "not_started"),
+   T("po-preview", "Förhandsgranska portalen som vald kund", 1, "not_started"),
+ ]),
+ ("display", "Informationsskärmar och kiosk-PC", [
+   T("ds-platform", "Skärmprofiler, vyer, rotation, förhandsgranskning", 2, "tested", "", "disptest 2026-12-04"),
+   T("ds-pair", "Säker koppling med engångskod, HttpOnly-enhetsnyckel, återkallning", 2, "tested", "", "disptest: fel kod, återanvänd kod, återkallning, ingen adminåtkomst"),
+   T("ds-views", "Vyer: försäljning live, team, tillväxt, rekord, produkter, ledning", 3, "tested", "", "skärmbilder 1366/1920/3840"),
+   T("ds-milestones", "Milstolpar/rekord, firande en gång", 1, "tested"),
+   T("ds-admin", "Admin: skärmar & profiler i appen", 2, "in_progress"),
+   T("ds-campaign", "Kampanjvy", 1, "blocked", "Kräver kampanjdata"),
+   T("ds-builder", "Dashboardbyggare (block, storlek, tema)", 4, "not_started"),
+   T("ds-kiosk-doc", "Dokumentation kiosk-PC (Windows)", 1, "implemented"),
+ ]),
+ ("budget", "Budget och prognoser", [
+   T("bu-model", "Budget per månad/säljare, fördelning på arbetsdagar och helgdagar", 2, "testing", "", "kpi-test: veckomål från månadsbudget"),
+   T("bu-ui", "Budgetredigering med säsongsförslag + CSV-import", 2, "in_progress"),
+   T("bu-forecast", "Prognos med tre scenarier", 1, "testing"),
+   T("bu-growth", "Total tillväxtpotential", 3, "not_started"),
+ ]),
+ ("geo", "Geografisk försäljningsanalys", [
+   T("ge-county", "Län från postnummer (ungefärligt)", 1, "tested"),
+   T("ge-analysis", "Försäljning per län/ort/kedja + karta", 3, "not_started"),
+ ]),
+ ("prospects", "Nykundsbearbetning", [
+   T("pr-list", "Potentiella kunder, import av externa listor, process", 4, "not_started"),
+ ]),
+ ("perms", "Behörigheter", [
+   T("pe-groups", "Grupper med behörighetsnycklar, serverkontroll per route", 2, "tested"),
+   T("pe-new", "Nya nycklar: kundfördelning, ledning, budget, skärmar", 1, "tested"),
+   T("pe-customer", "Kundroller (kundadmin, kundanvändare), deny-by-default för externa", 3, "not_started"),
+ ]),
+ ("security", "Säkerhet", [
+   T("se-basics", "CSRF-huvud, sessionscookies, inloggningsbroms, lösenordshash", 1, "tested"),
+   T("se-mfa", "MFA för administratörer", 2, "not_started"),
+   T("se-tests", "Säkerhetstester kundportal (andra kunders data, priser, flaggor)", 3, "not_started"),
+ ]),
+ ("flags", "Extern publicering och funktionsstyrning", [
+   T("fl-core", "Feature flags (server) på nivå kund/kedja/grupp/användare", 3, "not_started"),
+   T("fl-admin", "Sidan Extern åtkomst och publicering + huvudbrytare", 2, "not_started"),
+ ]),
+ ("testing", "Testning", [
+   T("te-api", "Regressionstest hela API:t (apitest)", 1, "tested"),
+   T("te-modules", "Modultester (CRM, skärmar, KPI) inbyggda i repo", 2, "in_progress"),
+   T("te-backtest", "Backtest av analysmodeller mot historik", 3, "not_started"),
+ ]),
+ ("docs", "Dokumentation", [
+   T("do-readme", "README per funktion", 1, "tested"),
+   T("do-plan", "PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard", 1, "in_progress"),
+ ]),
+ ("ops", "Framtida produktionsdrift", [
+   T("op-config", "Konfig per miljö (dev/test/prod), portar, adresser, dev får aldrig skriva till Fortnox", 2, "not_started"),
+   T("op-backup", "Automatiska säkerhetskopior + återställningsrutin", 1, "not_started"),
+   T("op-service", "Autostart (Windows-tjänst/systemd), loggning, övervakning", 2, "not_started"),
+   T("op-https", "HTTPS (reverse proxy), fjärråtkomst via VPN", 2, "needs_approval"),
+   T("op-git", "Git, releaser, återgång till föregående version", 1, "not_started"),
+   T("op-docker", "Utvärdera Docker", 1, "not_started"),
+ ]),
+]
+FACT = {"tested": 1, "testing": .9, "implemented": .8, "in_progress": .35}
+SV = {"not_started": "Ej påbörjad", "in_progress": "Pågående", "implemented": "Implementerad", "testing": "Under testning",
+      "tested": "Färdigtestad", "blocked": "Blockerad", "needs_approval": "Kräver godkännande"}
+
+
+def main():
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    cur = json.load(open(os.path.join(base, "devtools", "session.json"), encoding="utf-8")) if os.path.exists(os.path.join(base, "devtools", "session.json")) else {}
+    mods, tw, iw, vw = [], 0, 0, 0
+    counts = {k: 0 for k in SV}
+    for mid, name, tasks in MODULES:
+        w = sum(t["weight"] for t in tasks)
+        i = sum(t["weight"] * FACT.get(t["status"], 0) for t in tasks)
+        v = sum(t["weight"] for t in tasks if t["status"] == "tested")
+        for t in tasks:
+            counts[t["status"]] += 1
+        mods.append({"id": mid, "name": name, "weight": w, "implemented_pct": round(i / w * 100), "tested_pct": round(v / w * 100), "tasks": tasks})
+        tw += w; iw += i; vw += v
+    remaining = sum(t["weight"] * (1 - FACT.get(t["status"], 0)) for _, _, ts in MODULES for t in ts)
+    try:
+        git = subprocess.run(["git", "-C", base, "log", "-1", "--format=%h %ci %s"], capture_output=True, text=True, timeout=5).stdout.strip()
+    except Exception:
+        git = ""
+    st = {"updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "implemented_pct": round(iw / tw * 100), "tested_pct": round(vw / tw * 100),
+          "production_ready_pct": 0, "remaining_days": round(remaining), "counts": counts, "status_names": SV, "modules": mods,
+          "git_last_commit": git or "Git är inte initierat än", **cur}
+    json.dump(st, open(os.path.join(base, "project-status.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    L = [f"# PROGRESS – Petterssons 4.0\n", f"Senast uppdaterad: {st['updated']} (genererad av devtools/build_status.py)\n",
+         f"- **Implementerat:** {st['implemented_pct']} % (viktat efter arbetsinsats)", f"- **Färdigtestat:** {st['tested_pct']} %",
+         f"- **Produktionsklart:** {st['production_ready_pct']} % (ingen funktion är driftsatt i produktionsmiljö än)",
+         f"- **Uppskattad återstående insats:** ca {st['remaining_days']} utvecklingsdagar", "",
+         "| Status | Antal uppgifter |", "|---|---|"] + [f"| {SV[k]} | {v} |" for k, v in counts.items()] + [""]
+    if cur:
+        L += ["## Just nu", f"- {cur.get('current', '–')}", "", "## Nästa steg"] + [f"- {x}" for x in cur.get("next", [])] + ["", "## Problem / hinder"] + \
+             [f"- {x}" for x in cur.get("issues", [])] + ["", "## Beslut som kräver godkännande"] + [f"- {x}" for x in cur.get("approvals", [])] + [""]
+    for m in mods:
+        L += [f"## {m['name']} – {m['implemented_pct']} % implementerat, {m['tested_pct']} % testat", ""]
+        L += [f"- [{'x' if t['status'] == 'tested' else ' '}] {t['title']} — *{SV[t['status']]}*" + (f" ({t['note']})" if t["note"] else "") for t in m["tasks"]] + [""]
+    open(os.path.join(base, "PROGRESS.md"), "w", encoding="utf-8").write("\n".join(L))
+    print(st["implemented_pct"], st["tested_pct"], st["remaining_days"], counts)
+
+
+if __name__ == "__main__":
+    main()

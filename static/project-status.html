@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Projektstatus – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<style>
+:root{--bg:#101722;--card:#1C2736;--card2:#223044;--pos:#55DC96;--neu:#5E9FE8;--sec:#A6B5C8;--neg:#FF7A7A;--warn:#F5B85A;--line:#2A3A50}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font-family:Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1280px;margin:0 auto;padding:28px 24px 60px}
+header{display:flex;align-items:center;gap:16px;margin-bottom:22px}header img{height:48px}header h1{font-size:24px;margin:0}header .s{color:var(--sec);font-size:13px}
+.grow{flex:1}a{color:var(--neu)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}@media(max-width:900px){.kpis{grid-template-columns:1fr 1fr}}
+.card{background:var(--card);border-radius:14px;padding:16px 18px}
+.lbl{font-size:11.5px;color:var(--sec);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.big{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;margin:4px 0}
+.bar{height:10px;background:#2B3A4F;border-radius:99px;overflow:hidden;position:relative}.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.bar .im{background:#3E7FD0}.bar .te{background:var(--pos)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+ul{margin:8px 0 0;padding-left:18px}li{margin:4px 0;font-size:14px;line-height:1.4}
+.mod{background:var(--card);border-radius:12px;margin-bottom:8px;overflow:hidden}
+.mod summary{display:grid;grid-template-columns:1fr 240px 110px;gap:14px;align-items:center;padding:12px 16px;cursor:pointer;list-style:none}
+.mod summary::-webkit-details-marker{display:none}.mod summary b{font-size:15px}.mod summary .n{font-size:12px;color:var(--sec)}
+.mod[open] summary{background:var(--card2)}
+.tasks{padding:4px 16px 12px}.task{display:grid;grid-template-columns:150px 1fr 60px;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;align-items:start}
+.task .t small{display:block;color:var(--sec);font-size:12px;margin-top:2px}
+.pill{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.s-tested{background:rgba(85,220,150,.16);color:var(--pos)}.s-testing{background:rgba(94,159,232,.18);color:var(--neu)}.s-implemented{background:rgba(94,159,232,.12);color:#9cc3f0}
+.s-in_progress{background:rgba(245,184,90,.16);color:var(--warn)}.s-not_started{background:#2B3A4F;color:var(--sec)}.s-blocked{background:rgba(255,122,122,.16);color:var(--neg)}.s-needs_approval{background:rgba(245,184,90,.22);color:#ffd27a}
+.w{color:var(--sec);font-size:12px;text-align:right}
+pre{white-space:pre-wrap;font-size:12.5px;color:#cfd8e3;max-height:420px;overflow:auto;background:#0c121b;border-radius:10px;padding:12px;margin:8px 0 0}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--sec);margin:6px 0 12px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.err{background:rgba(255,122,122,.12);color:var(--neg);padding:14px;border-radius:10px}
+.filt{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.filt button{background:var(--card);color:var(--sec);border:1px solid var(--line);border-radius:99px;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer}.filt button.on{background:var(--neu);color:#fff;border-color:var(--neu)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Projektstatus – Petterssons 4.0</h1><div class="s" id="upd">Laddar…</div></div><div class="grow"></div><a href="/">← Till Lagersaldo</a></header>
+  <div id="body"></div>
+</div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let r, d;
+  try { r = await fetch("/api/project-status", { credentials: "same-origin", headers: { "X-Requested-With": "lagerapp" } }); d = await r.json(); }
+  catch (e) { document.getElementById("body").innerHTML = `<div class="err">Kunde inte läsa projektstatus: ${esc(e.message)}</div>`; return; }
+  if (r.status === 401) { document.getElementById("body").innerHTML = `<div class="err">Logga in som administratör först. <a href="/">Till inloggningen</a></div>`; return; }
+  if (!r.ok) { document.getElementById("body").innerHTML = `<div class="err">${esc(d.error || r.status)}</div>`; return; }
+  const s = d.status, SV = s.status_names || {};
+  const age = d.file_updated ? Math.round((Date.now() - new Date(d.file_updated.replace(" ", "T"))) / 36e5) : null;
+  document.getElementById("upd").textContent = `Statusen uppdaterades senast ${s.updated || d.file_updated || "–"}` + (age != null && age > 2 ? ` (för ${age} timmar sedan – ingen aktiv utveckling kan verifieras just nu)` : "");
+  const c = s.counts || {}, total = Object.values(c).reduce((a, b) => a + b, 0), done = c.tested || 0;
+  const pbar = (im, te) => `<div class="bar"><i class="im" style="width:${im}%"></i><i class="te" style="width:${te}%"></i></div>`;
+  const li = a => (a && a.length ? `<ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="lbl" style="margin-top:8px;text-transform:none">Inget</div>`);
+  const allTasks = s.modules.flatMap(m => m.tasks);
+  const body = document.getElementById("body");
+  body.innerHTML = `
+    <div class="kpis">
+      <div class="card"><div class="lbl">Implementerat</div><div class="big">${s.implemented_pct} %</div>${pbar(s.implemented_pct, s.tested_pct)}</div>
+      <div class="card"><div class="lbl">Färdigtestat</div><div class="big" style="color:var(--pos)">${s.tested_pct} %</div><div class="lbl" style="text-transform:none">${done} av ${total} uppgifter färdigtestade</div></div>
+      <div class="card"><div class="lbl">Produktionsklart</div><div class="big">${s.production_ready_pct} %</div><div class="lbl" style="text-transform:none">ingenting driftsatt i produktion än</div></div>
+      <div class="card"><div class="lbl">Återstående insats</div><div class="big">~${s.remaining_days} d</div><div class="lbl" style="text-transform:none">uppskattade utvecklingsdagar</div></div>
+    </div>
+    <div class="kpis">${Object.entries(c).map(([k, v]) => `<div class="card"><span class="pill s-${k}">${esc(SV[k] || k)}</span><div class="big" style="font-size:26px">${v}</div></div>`).join("")}</div>
+    <div class="grid2">
+      <div class="card"><div class="lbl">Arbetar med just nu (enligt senaste statusuppdatering)</div><div style="margin-top:8px;font-size:15px">${esc(s.current || "–")}</div>
+        <div class="lbl" style="margin-top:14px">Senast färdigställt</div>${li(s.last_done)}<div class="lbl" style="margin-top:14px">Nästa planerade moment</div>${li(s.next)}</div>
+      <div class="card"><div class="lbl">Problem och tekniska hinder</div>${li(s.issues)}<div class="lbl" style="margin-top:14px">Beslut som kräver ditt godkännande</div>${li(s.approvals)}
+        <div class="lbl" style="margin-top:14px">Misslyckade tester</div>${li(s.tests_failed)}<div class="lbl" style="margin-top:14px">Senaste Git-commit</div><div style="margin-top:6px;font-size:13px">${esc(s.git_last_commit || "–")}</div></div>
+    </div>
+    <div class="legend"><span><i style="background:#3E7FD0"></i>implementerat</span><span><i style="background:var(--pos)"></i>färdigtestat</span><span>Färdiggrad viktas efter uppgifternas omfattning.</span></div>
+    <div class="filt" id="filt"><button class="on" data-f="">Alla</button>${Object.keys(SV).map(k => `<button data-f="${k}">${esc(SV[k])}</button>`).join("")}</div>
+    <div id="mods"></div>
+    <div class="grid2" style="margin-top:14px"><div class="card"><div class="lbl">Senaste ändringar (CHANGELOG.md)</div><pre>${esc(d.changelog || "–")}</pre></div><div class="card"><div class="lbl">Genomförda tester (TEST_REPORT.md)</div><pre>${esc(d.tests || "–")}</pre></div></div>`;
+  function mods(f) {
+    document.getElementById("mods").innerHTML = s.modules.map(m => {
+      const ts = m.tasks.filter(t => !f || t.status === f); if (f && !ts.length) return "";
+      return `<details class="mod" ${f ? "open" : ""}><summary><div><b>${esc(m.name)}</b><div class="n">${m.tasks.length} uppgifter · ${m.tasks.filter(t => t.status === "tested").length} färdigtestade</div></div>${pbar(m.implemented_pct, m.tested_pct)}<div class="w">${m.implemented_pct} % / <span style="color:var(--pos)">${m.tested_pct} %</span></div></summary>
+        <div class="tasks">${ts.map(t => `<div class="task"><span><span class="pill s-${t.status}">${esc(SV[t.status] || t.status)}</span></span><div class="t">${esc(t.title)}${t.note ? `<small>${esc(t.note)}</small>` : ""}${t.test ? `<small>Test: ${esc(t.test)}</small>` : ""}</div><div class="w">${t.weight} d</div></div>`).join("")}</div></details>`;
+    }).join("");
+  }
+  mods("");
+  document.getElementById("filt").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; document.querySelectorAll("#filt button").forEach(x => x.classList.toggle("on", x === b)); mods(b.dataset.f); });
+})();
+</script>
+</body>
+</html>

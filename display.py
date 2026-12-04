@@ -1,0 +1,331 @@
+"""Informationsskärmar / live-dashboard (Petterssons 4.0, Fas 2).
+
+Generell skärmplattform:
+- Skärmprofiler (namn, vyer i ordning, sekunder per vy, inställningar, privat = ledningsskärm).
+- Skärmenheter (kiosk-PC): kopplas med en engångskod (giltig 15 min). Enheten får en egen slumpad
+  enhetsnyckel i en HttpOnly-cookie; i databasen sparas bara dess SHA-256. Ingen hemlighet i URL:en.
+- En enhet kan bara läsa data för sin egen profil. Data filtreras på servern efter profilens vyer och
+  inställningar (t.ex. visas inga säljarnamn om profilen inte tillåter det).
+- Inloggade användare med rätt behörighet kan förhandsgranska en profil.
+- Data kommer från den lokala nyckeltalsmotorn (kpi.py) – aldrig direkt från Fortnox. Inga AI-anrop.
+"""
+import hashlib
+import json
+import secrets
+import time
+from datetime import date
+
+srv = None
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS disp_profiles (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  views TEXT NOT NULL DEFAULT '[]',      -- [{"type": "sales", "seconds": 25}, ...]
+  settings TEXT NOT NULL DEFAULT '{}',   -- {"names": false, "animations": true, "refresh": 45, "pinned_top": true}
+  private INTEGER NOT NULL DEFAULT 0,    -- ledningsskärm: kräver behörigheten mgmt_view för att skapas/förhandsgranskas
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS disp_devices (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  profile_id INTEGER REFERENCES disp_profiles(id),
+  token_hash TEXT,
+  pair_code TEXT,
+  pair_expires REAL,
+  created_at TEXT,
+  last_seen TEXT,
+  last_ip TEXT,
+  last_ok TEXT,
+  revoked INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS disp_milestones (
+  key TEXT PRIMARY KEY,                  -- t.ex. record:day:2026-12-04, goal:week:2026-11-30
+  text TEXT NOT NULL,
+  at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS disp_log (
+  id INTEGER PRIMARY KEY,
+  at TEXT, user_id INTEGER, action TEXT, detail TEXT
+);
+"""
+
+VIEWS = {
+    "sales": "Försäljning live",
+    "team": "Säljteamet",
+    "growth": "Tillväxt",
+    "records": "Rekord & milstolpar",
+    "products": "Produkter",
+    "management": "Ledning (privat)",
+}
+PUBLIC_VIEWS = {"sales", "team", "growth", "records", "products"}
+TEMPLATES = [
+    ("Säljkontoret", [("sales", 30), ("team", 25), ("growth", 25), ("records", 20), ("products", 20)], {"names": False}, 0),
+    ("VD-kontoret", [("sales", 25), ("management", 35), ("growth", 25), ("records", 20)], {"names": True}, 1),
+]
+COOKIE = "lagerapp_display"
+
+
+def init(server_module, conn):
+    global srv
+    srv = server_module
+    conn.executescript(SCHEMA)
+    if not conn.execute("SELECT 1 FROM disp_profiles").fetchone():
+        for name, views, st, priv in TEMPLATES:
+            conn.execute("INSERT INTO disp_profiles(name,views,settings,private,updated_at) VALUES(?,?,?,?,?)",
+                         (name, json.dumps([{"type": t, "seconds": s} for t, s in views]),
+                          json.dumps({"animations": True, "refresh": 45, "pinned_top": True, **st}), priv, srv.now()))
+    conn.commit()
+
+
+def _h(tok):
+    return hashlib.sha256(tok.encode()).hexdigest()
+
+
+def _log(c, u, action, detail=""):
+    c.execute("INSERT INTO disp_log(at,user_id,action,detail) VALUES(?,?,?,?)", (srv.now(), u["id"] if u else None, action, detail[:500]))
+
+
+def _profile(c, pid):
+    r = c.execute("SELECT * FROM disp_profiles WHERE id=?", (pid,)).fetchone()
+    if not r:
+        return None
+    p = dict(r)
+    p["views"] = json.loads(p["views"] or "[]")
+    p["settings"] = json.loads(p["settings"] or "{}")
+    return p
+
+
+def _cookie(h):
+    raw = h.headers.get("Cookie") or ""
+    for part in raw.split(";"):
+        k, _, v = part.strip().partition("=")
+        if k == COOKIE:
+            return v
+    return ""
+
+
+def _device(c, h):
+    tok = _cookie(h)
+    if not tok:
+        return None
+    r = c.execute("SELECT * FROM disp_devices WHERE token_hash=? AND revoked=0", (_h(tok),)).fetchone()
+    return dict(r) if r else None
+
+
+# ------------------------------------------------------------------ data per vy (filtreras på servern)
+def build(c, p):
+    import kpi
+    o = kpi.overview(c)
+    types = {v["type"] for v in p["views"]}
+    st = p["settings"]
+    k = o["k"]
+    out = {"profile": {"name": p["name"], "views": p["views"], "settings": {x: st.get(x) for x in ("animations", "refresh", "pinned_top", "names")}},
+           "generated": srv.now(), "today": o["today"], "history_from": o["history_from"], "sync": o["sync"],
+           "top": {"today": k["today"]["value"], "today_goal": o["goals"].get("today"), "week_goal": o["goals"].get("week")}}
+    if "sales" in types:
+        out["sales"] = {"today": k["today"], "week": k["week"], "month": k["month"], "goals": o["goals"], "last30": o["last30"]}
+    if "growth" in types:
+        out["growth"] = {"r12": k["r12"], "year": k["year"], "years": o["years"], "months24": o["months24"], "forecast": o["forecast"],
+                         "budget_year": o["budget_year"], "long_goal": o["long_goal"]}
+    if "records" in types:
+        with_m = [dict(r) for r in c.execute("SELECT text, at FROM disp_milestones ORDER BY at DESC LIMIT 8")]
+        out["records"] = {"records": o["records"], "milestones": with_m, "history_from": o["history_from"]}
+    if "team" in types:
+        out["team"] = {"customers": o["customers"], "placements": o["placements"], "goals": o["goals"]}
+        if st.get("names") or p["private"]:
+            import kpi as _k
+            out["team"]["sellers"] = [{x: s.get(x) for x in ("seller", "month", "month_ly", "month_goal", "month_pct")} for s in _k.seller_overview(c)
+                                      if s["seller"] != "(saknar säljare)"]
+    if "products" in types:
+        out["products"] = {"top": o["top_articles"]}
+    if "management" in types and p["private"]:
+        import insikter
+        a = insikter.analyse(c)
+        out["management"] = {"r12": k["r12"], "year": k["year"], "forecast": o["forecast"], "customers": o["customers"],
+                             "lost": [{"customer": x["customer"], "value": x["year_value"], "last": x["last"]} for x in a["lost"][:8]],
+                             "declining": [{"customer": x["customer"], "diff": x["diff"]} for x in a["trends"]["q"]["down"][:8]],
+                             "stopped_value": round(sum(x["value_month"] for x in a["stopped"])),
+                             "sellers": [{x: s.get(x) for x in ("seller", "month", "month_ly", "year", "year_ly", "month_goal", "month_pct")} for s in kpi.seller_overview(c)]}
+    _milestones(c, o)
+    return out
+
+
+def _milestones(c, o):
+    """Spara uppnådda milstolpar en gång (visas inte igen vid omladdning)."""
+    rec, g = o["records"], o["goals"]
+    new = []
+    if rec["day"]["is_record"]:
+        new.append((f"record:day:{o['today']}", f"Nytt dagsrekord: {rec['day']['current']:,} kr".replace(",", " ")))
+    if rec["week"]["is_record"]:
+        new.append((f"record:week:{o['k']['week']['from']}", f"Nytt veckorekord: {rec['week']['current']:,} kr".replace(",", " ")))
+    if rec["month"]["is_record"]:
+        new.append((f"record:month:{o['today'][:7]}", f"Nytt månadsrekord: {rec['month']['current']:,} kr".replace(",", " ")))
+    for nm, sv in (("week", "Veckans"), ("month", "Månadens")):
+        if g.get(nm) and g[nm]["pct"] is not None and g[nm]["pct"] >= 100:
+            new.append((f"goal:{nm}:{o['k'][nm]['from']}", f"{sv} försäljningsmål är uppnått!"))
+    for key, text in new:
+        c.execute("INSERT OR IGNORE INTO disp_milestones(key,text,at) VALUES(?,?,?)", (key, text, srv.now()))
+    if new:
+        c.commit()
+
+
+# ------------------------------------------------------------------ publika (enhets-)anrop
+def pair(h, u):
+    """Kiosk-PC:n skickar engångskoden; får en enhetsnyckel i en HttpOnly-cookie."""
+    d = h.body()
+    code = str(d.get("code") or "").strip().replace(" ", "")
+    with srv.db_lock:
+        c = srv.db()
+        r = c.execute("SELECT * FROM disp_devices WHERE pair_code=? AND revoked=0", (code,)).fetchone() if code else None
+        if not r or (r["pair_expires"] or 0) < time.time():
+            time.sleep(1)  # bromsa gissningar
+            raise srv.ApiError(400, "Fel eller utgången kod. Skapa en ny kod under Sälj → Skärmar.")
+        tok = secrets.token_urlsafe(40)
+        c.execute("UPDATE disp_devices SET token_hash=?, pair_code=NULL, pair_expires=NULL, last_seen=?, last_ip=? WHERE id=?",
+                  (_h(tok), srv.now(), h.client_address[0], r["id"]))
+        _log(c, None, "pair", f"enhet {r['id']} {r['name']} kopplad från {h.client_address[0]}")
+        c.commit()
+    secure = "; Secure" if h.headers.get("X-Forwarded-Proto") == "https" or getattr(srv, "HTTPS", False) else ""
+    h.send_json({"ok": True, "name": r["name"]},
+                headers={"Set-Cookie": f"{COOKIE}={tok}; Path=/api/display; HttpOnly; SameSite=Strict; Max-Age=315360000{secure}"})
+
+
+def data(h, u):
+    """Skärmens data. Kiosk: enhetscookie. Förhandsgranskning: inloggad användare + ?preview=<profil>."""
+    qs = getattr(h, "query", {}) or {}
+    with srv.db_lock:
+        c = srv.db()
+        prof = None
+        if qs.get("preview"):
+            usr = h.current_user()
+            if not usr or not srv.can(usr, "display_admin"):
+                raise srv.ApiError(403, "Förhandsgranskning kräver behörigheten Skärmar")
+            prof = _profile(c, int(qs["preview"]) if str(qs["preview"]).isdigit() else 0)
+            if prof and prof["private"] and not srv.can(usr, "mgmt_view"):
+                raise srv.ApiError(403, "Ledningsskärmen kräver ledningsbehörighet")
+        else:
+            dev = _device(c, h)
+            if not dev:
+                raise srv.ApiError(401, "Skärmen är inte kopplad")
+            c.execute("UPDATE disp_devices SET last_seen=?, last_ip=? WHERE id=?", (srv.now(), h.client_address[0], dev["id"]))
+            prof = _profile(c, dev["profile_id"]) if dev["profile_id"] else None
+            if not prof:
+                c.commit()
+                h.send_json({"unassigned": True, "device": dev["name"]})
+                return
+        if not prof:
+            raise srv.ApiError(404, "Skärmprofilen finns inte")
+        out = build(c, prof)
+        if not qs.get("preview"):
+            c.execute("UPDATE disp_devices SET last_ok=? WHERE id=?", (srv.now(), dev["id"]))
+        c.commit()
+    h.send_json(out)
+
+
+# ------------------------------------------------------------------ administration
+def admin_list(h, u):
+    with srv.db_lock:
+        c = srv.db()
+        profs = [_profile(c, r[0]) for r in c.execute("SELECT id FROM disp_profiles ORDER BY id")]
+        devs = [{k: v for k, v in dict(r).items() if k not in ("token_hash",)} | {"paired": bool(r["token_hash"])}
+                for r in c.execute("SELECT * FROM disp_devices ORDER BY revoked, id")]
+        log = [dict(r) for r in c.execute("SELECT l.at, l.action, l.detail, u.username FROM disp_log l LEFT JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 30")]
+    if not srv.can(u, "mgmt_view"):
+        profs = [p for p in profs if not p["private"]]
+    for d in devs:
+        if d.get("pair_expires") and d["pair_expires"] < time.time():
+            d["pair_code"] = None
+    h.send_json({"profiles": profs, "devices": devs, "views": VIEWS, "log": log, "can_private": srv.can(u, "mgmt_view")})
+
+
+def _clean_profile(d, u):
+    name = srv.txt(d, "name", 80)
+    if not name:
+        raise srv.ApiError(400, "Ange ett namn")
+    priv = 1 if d.get("private") else 0
+    if priv and not srv.can(u, "mgmt_view"):
+        raise srv.ApiError(403, "Bara ledningen kan skapa privata ledningsskärmar")
+    views = []
+    for v in d.get("views") or []:
+        t = v.get("type")
+        if t in VIEWS and (t in PUBLIC_VIEWS or priv):
+            views.append({"type": t, "seconds": max(8, min(600, int(v.get("seconds") or 25)))})
+    if not views:
+        raise srv.ApiError(400, "Välj minst en vy")
+    s = d.get("settings") or {}
+    st = {"names": bool(s.get("names")), "animations": s.get("animations") is not False, "pinned_top": s.get("pinned_top") is not False,
+          "refresh": max(20, min(600, int(s.get("refresh") or 45))), "rotate": s.get("rotate") is not False}
+    return name, json.dumps(views), json.dumps(st), priv
+
+
+def profile_save(h, u, pid=None):
+    name, views, st, priv = _clean_profile(h.body(), u)
+    with srv.db_lock:
+        c = srv.db()
+        if pid:
+            old = c.execute("SELECT private FROM disp_profiles WHERE id=?", (pid,)).fetchone()
+            if not old:
+                raise srv.ApiError(404, "Profilen finns inte")
+            if old[0] and not srv.can(u, "mgmt_view"):
+                raise srv.ApiError(403, "Bara ledningen kan ändra ledningsskärmen")
+            c.execute("UPDATE disp_profiles SET name=?, views=?, settings=?, private=?, updated_at=? WHERE id=?", (name, views, st, priv, srv.now(), pid))
+        else:
+            pid = c.execute("INSERT INTO disp_profiles(name,views,settings,private,updated_at) VALUES(?,?,?,?,?)", (name, views, st, priv, srv.now())).lastrowid
+        _log(c, u, "profile", f"{name}: {views} {st}")
+        c.commit()
+        h.send_json(_profile(c, pid))
+
+
+def profile_update(h, u, pid):
+    profile_save(h, u, int(pid))
+
+
+def device_create(h, u):
+    d = h.body()
+    name = srv.txt(d, "name", 80) or "Skärm"
+    pid = d.get("profile_id")
+    with srv.db_lock:
+        c = srv.db()
+        if pid and not c.execute("SELECT 1 FROM disp_profiles WHERE id=?", (pid,)).fetchone():
+            raise srv.ApiError(400, "Profilen finns inte")
+        code = f"{secrets.randbelow(10**6):06d}"
+        did = c.execute("INSERT INTO disp_devices(name,profile_id,pair_code,pair_expires,created_at) VALUES(?,?,?,?,?)",
+                        (name, pid or None, code, time.time() + 900, srv.now())).lastrowid
+        _log(c, u, "device-create", f"{did} {name}")
+        c.commit()
+    h.send_json({"id": did, "pair_code": code, "expires_min": 15})
+
+
+def device_update(h, u, did):
+    d = h.body()
+    with srv.db_lock:
+        c = srv.db()
+        r = c.execute("SELECT * FROM disp_devices WHERE id=?", (did,)).fetchone()
+        if not r:
+            raise srv.ApiError(404, "Skärmen finns inte")
+        if "profile_id" in d:
+            c.execute("UPDATE disp_devices SET profile_id=? WHERE id=?", (d.get("profile_id") or None, did))
+        if "name" in d:
+            c.execute("UPDATE disp_devices SET name=? WHERE id=?", (srv.txt(d, "name", 80) or r["name"], did))
+        if d.get("revoke"):
+            c.execute("UPDATE disp_devices SET revoked=1, token_hash=NULL, pair_code=NULL WHERE id=?", (did,))
+        if d.get("new_code"):
+            code = f"{secrets.randbelow(10**6):06d}"
+            c.execute("UPDATE disp_devices SET pair_code=?, pair_expires=?, revoked=0 WHERE id=?", (code, time.time() + 900, did))
+        _log(c, u, "device-update", f"{did} {json.dumps(d, ensure_ascii=False)}")
+        c.commit()
+        r = dict(c.execute("SELECT * FROM disp_devices WHERE id=?", (did,)).fetchone())
+    r.pop("token_hash", None)
+    h.send_json(r)
+
+
+ROUTES = [
+    ("POST", r"/api/display/pair", pair, None),
+    ("GET", r"/api/display/data", data, None),
+    ("GET", r"/api/display/admin", admin_list, "display_admin"),
+    ("POST", r"/api/display/profiles", profile_save, "display_admin"),
+    ("PUT", r"/api/display/profiles/(\d+)", profile_update, "display_admin"),
+    ("POST", r"/api/display/devices", device_create, "display_admin"),
+    ("PUT", r"/api/display/devices/(\d+)", device_update, "display_admin"),
+]

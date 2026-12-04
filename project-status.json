@@ -1,0 +1,1090 @@
+{
+ "updated": "2026-12-04 01:05",
+ "implemented_pct": 33,
+ "tested_pct": 27,
+ "production_ready_pct": 0,
+ "remaining_days": 144,
+ "counts": {
+  "not_started": 44,
+  "in_progress": 4,
+  "implemented": 4,
+  "testing": 4,
+  "tested": 36,
+  "blocked": 3,
+  "needs_approval": 4
+ },
+ "status_names": {
+  "not_started": "Ej påbörjad",
+  "in_progress": "Pågående",
+  "implemented": "Implementerad",
+  "testing": "Under testning",
+  "tested": "Färdigtestad",
+  "blocked": "Blockerad",
+  "needs_approval": "Kräver godkännande"
+ },
+ "modules": [
+  {
+   "id": "b2b",
+   "name": "Befintligt B2B-system",
+   "weight": 7,
+   "implemented_pct": 14,
+   "tested_pct": 14,
+   "tasks": [
+    {
+     "id": "b2b-scan",
+     "title": "Genomgång av b2b.petterssonscharkuteri.se (utifrån, inloggad)",
+     "weight": 1,
+     "status": "tested",
+     "note": "2026-12-03, bara UI – ingen kod",
+     "test": "manuell genomgång dokumenterad i ARCHITECTURE.md"
+    },
+    {
+     "id": "b2b-code",
+     "title": "Granska B2B-källkod, databas, Fortnox-koppling",
+     "weight": 2,
+     "status": "blocked",
+     "note": "Källkod/åtkomst saknas – fråga till ledningen",
+     "test": ""
+    },
+    {
+     "id": "b2b-channel",
+     "title": "Identifiera orderkanal/registrerare för B2B-ordrar",
+     "weight": 2,
+     "status": "blocked",
+     "note": "Kräver B2B-kod eller märkning i Fortnox",
+     "test": ""
+    },
+    {
+     "id": "b2b-migrate",
+     "title": "Plan för successiv migrering (kampanjer, kundportal)",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "fortnox",
+   "name": "Fortnoxintegration",
+   "weight": 16,
+   "implemented_pct": 56,
+   "tested_pct": 50,
+   "tasks": [
+    {
+     "id": "fx-auth",
+     "title": "OAuth service-konto, token, rate limit, paginering, återförsök",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "apitest + mock_fortnox"
+    },
+    {
+     "id": "fx-articles",
+     "title": "Artiklar, kunder, leverantörsfakturor, kontoplan",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "apitest + mock"
+    },
+    {
+     "id": "fx-orders",
+     "title": "Kundordrar inkl. rader, pris, Vår referens, hela ordern (raw)",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "unit-test fake API 2026-12-04"
+    },
+    {
+     "id": "fx-custdetail",
+     "title": "Hela kundkortet (prislista m.m.)",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "unit-test fake API"
+    },
+    {
+     "id": "fx-prices",
+     "title": "Prislistor och priser",
+     "weight": 1,
+     "status": "testing",
+     "note": "Kräver behörigheten Pris i Fortnox",
+     "test": "unit-test fake API; ej mot riktig Fortnox"
+    },
+    {
+     "id": "fx-autocontinue",
+     "title": "Automatisk fortsättning av orderhämtning + hämtning vid start",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "unit-test continue_orders"
+    },
+    {
+     "id": "fx-invoices",
+     "title": "Kundfakturor + krediteringar (fakturerad nettoförsäljning)",
+     "weight": 3,
+     "status": "needs_approval",
+     "note": "Kräver behörigheten Faktura i Fortnox",
+     "test": ""
+    },
+    {
+     "id": "fx-write",
+     "title": "Skrivning av ordrar till Fortnox (idempotent, avstämning)",
+     "weight": 4,
+     "status": "needs_approval",
+     "note": "Kräver testkonto/godkännande – inga riktiga ordrar utan OK",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "db",
+   "name": "Databas och arkitektur",
+   "weight": 4,
+   "implemented_pct": 50,
+   "tested_pct": 50,
+   "tasks": [
+    {
+     "id": "db-sqlite",
+     "title": "SQLite med WAL, migreringar vid start (additiva)",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "apitest"
+    },
+    {
+     "id": "db-docs",
+     "title": "Central dokumentation (PROJECT_PLAN, ARCHITECTURE, PROGRESS …)",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "db-migr",
+     "title": "Versionsnumrerade, reversibla migreringar",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "customers",
+   "name": "Kundregister",
+   "weight": 5,
+   "implemented_pct": 60,
+   "tested_pct": 60,
+   "tasks": [
+    {
+     "id": "cu-list",
+     "title": "Kundlista från Fortnox + kunder som bara finns på ordrar",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "crmtest 2026-12-04"
+    },
+    {
+     "id": "cu-class",
+     "title": "Klassificering: auto-förslag (kedja/butikstyp/län) + manuell",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "crmtest: 7 kundtyper rätt"
+    },
+    {
+     "id": "cu-segment",
+     "title": "Segment (storkund, tillväxt, risk …) automatiskt beräknade",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "assign",
+   "name": "Säljarfördelning",
+   "weight": 10,
+   "implemented_pct": 80,
+   "tested_pct": 80,
+   "tasks": [
+    {
+     "id": "as-sellers",
+     "title": "Säljarregister med alias för Fortnox Vår referens",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "crmtest"
+    },
+    {
+     "id": "as-assign",
+     "title": "Primär/sekundär/ersättare, distrikt, team, historik",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "crmtest: tilldela, flytta, historik"
+    },
+    {
+     "id": "as-bulk",
+     "title": "Massfördelning med förhandsgranskning, filter, otilldelade",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "crmtest UI"
+    },
+    {
+     "id": "as-import",
+     "title": "CSV-import med matchning (kundnr/orgnr/namn) + manuell bekräftelse, export",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "crmtest: exakt/osäker/ingen träff"
+    },
+    {
+     "id": "as-analysis",
+     "title": "Analyser räknar på ansvarig säljare (Vår referens som reserv)",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "crmtest trend owner/ref"
+    },
+    {
+     "id": "as-ai",
+     "title": "AI-förslag på kundfördelning",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "crm",
+   "name": "CRM",
+   "weight": 13,
+   "implemented_pct": 18,
+   "tested_pct": 0,
+   "tasks": [
+    {
+     "id": "crm-card",
+     "title": "Intelligent kundkort (säljinsikter-kort finns)",
+     "weight": 3,
+     "status": "implemented",
+     "note": "Kundkort med köp, slutat köpa, förslag, AI-analys finns; kontakter/anteckningar saknas",
+     "test": ""
+    },
+    {
+     "id": "crm-activities",
+     "title": "Aktiviteter: samtal, besök, anteckningar, uppföljning, påminnelser",
+     "weight": 4,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "crm-opps",
+     "title": "Försäljningsmöjligheter med status och ansvarig",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "crm-visits",
+     "title": "Kundbesöksplanering och säljrutter",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "stats",
+   "name": "Försäljningsstatistik",
+   "weight": 14,
+   "implemented_pct": 83,
+   "tested_pct": 64,
+   "tasks": [
+    {
+     "id": "st-insights",
+     "title": "Säljinsikter: slutat köpa, säsong, tappade, dags att beställa, merförsäljning",
+     "weight": 3,
+     "status": "tested",
+     "note": "",
+     "test": "apitest + skärmbilder"
+    },
+    {
+     "id": "st-trends",
+     "title": "Trender per kund och säljare (90 d/30 d, mot förra året)",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "st-discounts",
+     "title": "Rabatt mot kundens prislista, per säljare/kund/artikel",
+     "weight": 2,
+     "status": "testing",
+     "note": "Väntar på prislistor från riktig Fortnox",
+     "test": ""
+    },
+    {
+     "id": "st-comp",
+     "title": "Kundersättningar och korder per säljare",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "st-kpi",
+     "title": "Gemensam nyckeltalsmotor (dag/vecka/månad/år/R12 mot förra året)",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "disptest 2026-12-04"
+    },
+    {
+     "id": "st-kg",
+     "title": "Kg per artikel (vikter) med täckningsgrad",
+     "weight": 1,
+     "status": "implemented",
+     "note": "Vikt från Fortnox/lager; mappning för kartong/kolli saknas",
+     "test": ""
+    },
+    {
+     "id": "st-unitmap",
+     "title": "Administrerbar enhetsmappning (st/förp/kartong/kg)",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "mgmt",
+   "name": "Ledningsdashboard",
+   "weight": 8,
+   "implemented_pct": 25,
+   "tested_pct": 25,
+   "tasks": [
+    {
+     "id": "mg-screen",
+     "title": "Privat ledningsskärm (R12, prognos, tapp, portföljer)",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "disptest preview=2"
+    },
+    {
+     "id": "mg-dash",
+     "title": "Ledningsdashboard i appen (topp 20-listor, kanaler, potential)",
+     "weight": 4,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "mg-calc",
+     "title": "Merförsäljningskalkylator med scenarier",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "sellerdash",
+   "name": "Säljardashboard",
+   "weight": 8,
+   "implemented_pct": 25,
+   "tested_pct": 25,
+   "tasks": [
+    {
+     "id": "sd-analysis",
+     "title": "Säljaranalys: kundstock, tappar, artiklar, ringlista",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "sd-today",
+     "title": "'Det här bör du göra idag' – prioriterad arbetslista",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "sd-personal",
+     "title": "Personlig dashboard per inloggad säljare",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "ai",
+   "name": "AI-säljcoach",
+   "weight": 10,
+   "implemented_pct": 18,
+   "tested_pct": 10,
+   "tasks": [
+    {
+     "id": "ai-calls",
+     "title": "Anthropic-integration (nyckel på servern, modellval)",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "ai-coach-seller",
+     "title": "AI: vad kan säljaren göra bättre",
+     "weight": 1,
+     "status": "implemented",
+     "note": "Ej testad mot riktig AI-nyckel",
+     "test": ""
+    },
+    {
+     "id": "ai-chat",
+     "title": "Chatt med kontrollerade datafunktioner",
+     "weight": 4,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "ai-prep",
+     "title": "Förbered besök/samtal, skapa erbjudande",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "ai-log",
+     "title": "Loggning av AI-anrop, tokens, kostnadsgränser, versionerade instruktioner",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "upsell",
+   "name": "Merförsäljningsanalys",
+   "weight": 11,
+   "implemented_pct": 18,
+   "tested_pct": 18,
+   "tasks": [
+    {
+     "id": "up-cf",
+     "title": "Artikelbaserad likhet med sortimentsregler",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "up-peer",
+     "title": "Jämförelse med likvärdiga kunder (median/percentiler per butikstyp)",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "up-matrix",
+     "title": "Interaktiv sortimentsmatris",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "up-measure",
+     "title": "Mätning av realiserad merförsäljning mot baslinje",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "watch",
+   "name": "Orderbevakning",
+   "weight": 4,
+   "implemented_pct": 25,
+   "tested_pct": 25,
+   "tasks": [
+    {
+     "id": "ow-due",
+     "title": "Dags att beställa (eget intervall)",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "ow-expected",
+     "title": "Förväntad nästa order idag/imorgon/vecka, saknade vanliga artiklar, liten order",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "risk",
+   "name": "Kundriskanalys",
+   "weight": 3,
+   "implemented_pct": 33,
+   "tested_pct": 33,
+   "tasks": [
+    {
+     "id": "rk-lists",
+     "title": "Slutat beställa / minskar (listor)",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "rk-score",
+     "title": "Förklarbart riskvärde 0–100 och prioritering",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "order",
+   "name": "Orderregistrering till Fortnox",
+   "weight": 10,
+   "implemented_pct": 0,
+   "tested_pct": 0,
+   "tasks": [
+    {
+     "id": "or-ui",
+     "title": "Ordergränssnitt, snabborder, kopiera order, utkast",
+     "weight": 5,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "or-upsell",
+     "title": "AI föreslår merförsäljning i ordern",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "or-transfer",
+     "title": "Validering + idempotent överföring + avstämning",
+     "weight": 3,
+     "status": "needs_approval",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "campaign",
+   "name": "Kampanjhantering",
+   "weight": 7,
+   "implemented_pct": 0,
+   "tested_pct": 0,
+   "tasks": [
+    {
+     "id": "ca-model",
+     "title": "Kampanjer (period, artiklar, priser, berättigade kunder, mål)",
+     "weight": 4,
+     "status": "not_started",
+     "note": "Vänta på B2B-granskning",
+     "test": ""
+    },
+    {
+     "id": "ca-follow",
+     "title": "Kampanjuppföljning och AI-kampanjplanerare",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "clip",
+   "name": "Klippförsäljning",
+   "weight": 7,
+   "implemented_pct": 29,
+   "tested_pct": 29,
+   "tasks": [
+    {
+     "id": "cl-offers",
+     "title": "Erbjudanden via e-post med beställknapp (överskott/bäst före)",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "cl-reserve",
+     "title": "Klipp med reservation, utgång, ingen överförsäljning",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "cl-target",
+     "title": "AI-riktad klippförsäljning (vilka kunder)",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "portal",
+   "name": "Extern kundportal",
+   "weight": 11,
+   "implemented_pct": 0,
+   "tested_pct": 0,
+   "tasks": [
+    {
+     "id": "po-auth",
+     "title": "Kundinloggning, flera användare per kund",
+     "weight": 4,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "po-shop",
+     "title": "Sortiment, kundpriser, varukorg, beställning, historik",
+     "weight": 6,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "po-preview",
+     "title": "Förhandsgranska portalen som vald kund",
+     "weight": 1,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "display",
+   "name": "Informationsskärmar och kiosk-PC",
+   "weight": 16,
+   "implemented_pct": 59,
+   "tested_pct": 50,
+   "tasks": [
+    {
+     "id": "ds-platform",
+     "title": "Skärmprofiler, vyer, rotation, förhandsgranskning",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "disptest 2026-12-04"
+    },
+    {
+     "id": "ds-pair",
+     "title": "Säker koppling med engångskod, HttpOnly-enhetsnyckel, återkallning",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": "disptest: fel kod, återanvänd kod, återkallning, ingen adminåtkomst"
+    },
+    {
+     "id": "ds-views",
+     "title": "Vyer: försäljning live, team, tillväxt, rekord, produkter, ledning",
+     "weight": 3,
+     "status": "tested",
+     "note": "",
+     "test": "skärmbilder 1366/1920/3840"
+    },
+    {
+     "id": "ds-milestones",
+     "title": "Milstolpar/rekord, firande en gång",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "ds-admin",
+     "title": "Admin: skärmar & profiler i appen",
+     "weight": 2,
+     "status": "in_progress",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "ds-campaign",
+     "title": "Kampanjvy",
+     "weight": 1,
+     "status": "blocked",
+     "note": "Kräver kampanjdata",
+     "test": ""
+    },
+    {
+     "id": "ds-builder",
+     "title": "Dashboardbyggare (block, storlek, tema)",
+     "weight": 4,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "ds-kiosk-doc",
+     "title": "Dokumentation kiosk-PC (Windows)",
+     "weight": 1,
+     "status": "implemented",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "budget",
+   "name": "Budget och prognoser",
+   "weight": 8,
+   "implemented_pct": 42,
+   "tested_pct": 0,
+   "tasks": [
+    {
+     "id": "bu-model",
+     "title": "Budget per månad/säljare, fördelning på arbetsdagar och helgdagar",
+     "weight": 2,
+     "status": "testing",
+     "note": "",
+     "test": "kpi-test: veckomål från månadsbudget"
+    },
+    {
+     "id": "bu-ui",
+     "title": "Budgetredigering med säsongsförslag + CSV-import",
+     "weight": 2,
+     "status": "in_progress",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "bu-forecast",
+     "title": "Prognos med tre scenarier",
+     "weight": 1,
+     "status": "testing",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "bu-growth",
+     "title": "Total tillväxtpotential",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "geo",
+   "name": "Geografisk försäljningsanalys",
+   "weight": 4,
+   "implemented_pct": 25,
+   "tested_pct": 25,
+   "tasks": [
+    {
+     "id": "ge-county",
+     "title": "Län från postnummer (ungefärligt)",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "ge-analysis",
+     "title": "Försäljning per län/ort/kedja + karta",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "prospects",
+   "name": "Nykundsbearbetning",
+   "weight": 4,
+   "implemented_pct": 0,
+   "tested_pct": 0,
+   "tasks": [
+    {
+     "id": "pr-list",
+     "title": "Potentiella kunder, import av externa listor, process",
+     "weight": 4,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "perms",
+   "name": "Behörigheter",
+   "weight": 6,
+   "implemented_pct": 50,
+   "tested_pct": 50,
+   "tasks": [
+    {
+     "id": "pe-groups",
+     "title": "Grupper med behörighetsnycklar, serverkontroll per route",
+     "weight": 2,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "pe-new",
+     "title": "Nya nycklar: kundfördelning, ledning, budget, skärmar",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "pe-customer",
+     "title": "Kundroller (kundadmin, kundanvändare), deny-by-default för externa",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "security",
+   "name": "Säkerhet",
+   "weight": 6,
+   "implemented_pct": 17,
+   "tested_pct": 17,
+   "tasks": [
+    {
+     "id": "se-basics",
+     "title": "CSRF-huvud, sessionscookies, inloggningsbroms, lösenordshash",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "se-mfa",
+     "title": "MFA för administratörer",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "se-tests",
+     "title": "Säkerhetstester kundportal (andra kunders data, priser, flaggor)",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "flags",
+   "name": "Extern publicering och funktionsstyrning",
+   "weight": 5,
+   "implemented_pct": 0,
+   "tested_pct": 0,
+   "tasks": [
+    {
+     "id": "fl-core",
+     "title": "Feature flags (server) på nivå kund/kedja/grupp/användare",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "fl-admin",
+     "title": "Sidan Extern åtkomst och publicering + huvudbrytare",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "testing",
+   "name": "Testning",
+   "weight": 6,
+   "implemented_pct": 28,
+   "tested_pct": 17,
+   "tasks": [
+    {
+     "id": "te-api",
+     "title": "Regressionstest hela API:t (apitest)",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "te-modules",
+     "title": "Modultester (CRM, skärmar, KPI) inbyggda i repo",
+     "weight": 2,
+     "status": "in_progress",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "te-backtest",
+     "title": "Backtest av analysmodeller mot historik",
+     "weight": 3,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "docs",
+   "name": "Dokumentation",
+   "weight": 2,
+   "implemented_pct": 68,
+   "tested_pct": 50,
+   "tasks": [
+    {
+     "id": "do-readme",
+     "title": "README per funktion",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "do-plan",
+     "title": "PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard",
+     "weight": 1,
+     "status": "in_progress",
+     "note": "",
+     "test": ""
+    }
+   ]
+  },
+  {
+   "id": "ops",
+   "name": "Framtida produktionsdrift",
+   "weight": 9,
+   "implemented_pct": 0,
+   "tested_pct": 0,
+   "tasks": [
+    {
+     "id": "op-config",
+     "title": "Konfig per miljö (dev/test/prod), portar, adresser, dev får aldrig skriva till Fortnox",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "op-backup",
+     "title": "Automatiska säkerhetskopior + återställningsrutin",
+     "weight": 1,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "op-service",
+     "title": "Autostart (Windows-tjänst/systemd), loggning, övervakning",
+     "weight": 2,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "op-https",
+     "title": "HTTPS (reverse proxy), fjärråtkomst via VPN",
+     "weight": 2,
+     "status": "needs_approval",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "op-git",
+     "title": "Git, releaser, återgång till föregående version",
+     "weight": 1,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    },
+    {
+     "id": "op-docker",
+     "title": "Utvärdera Docker",
+     "weight": 1,
+     "status": "not_started",
+     "note": "",
+     "test": ""
+    }
+   ]
+  }
+ ],
+ "git_last_commit": "Git är inte initierat än",
+ "current": "Fas 2: administrationsvy för skärmar och budget (ds-admin, bu-ui)",
+ "last_done": [
+  "Fas 1: digital kundfördelning + klassificering (testad)",
+  "Fas 2: nyckeltalsmotor (kpi.py) och informationsskärmar med säker kiosk-koppling (testade)",
+  "Analyser räknar nu på ansvarig säljare"
+ ],
+ "next": [
+  "Skärm- och budgetadmin i appen",
+  "Projektdashboard /admin/project-status",
+  "Feature flags + rollmodell för externa kunder",
+  "Driftförberedelser: konfig per miljö, backup, autostart, Git",
+  "Orderbevakning med förväntat orderdatum + riskvärde",
+  "Daglig arbetslista för säljare"
+ ],
+ "issues": [
+  "B2B-källkod saknas – kanal/registrerare för B2B-ordrar kan inte identifieras",
+  "Fakturerad försäljning saknas tills Fortnox-behörigheten Faktura finns – all statistik är orderbaserad",
+  "Prislistor kräver behörigheten Pris",
+  "Inget testat mot riktig Fortnox/AI-nyckel i denna session"
+ ],
+ "approvals": [
+  "Fortnox-behörigheter: Faktura, Pris (och senare Order-skrivning)",
+  "Testkonto/sandlåda i Fortnox för orderöverföring",
+  "Visa individuella säljarresultat på gemensam skärm? (standard: nej)",
+  "Serverflytt/HTTPS/extern publicering – görs inte utan ditt OK"
+ ],
+ "tests_failed": []
+}

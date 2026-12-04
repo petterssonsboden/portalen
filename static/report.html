@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventeringsrapport</title>
+<link rel="icon" type="image/png" href="/brand/favicon.png">
+<style>
+@page{size:A4;margin:14mm 12mm 16mm}
+:root{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1f2421;font-size:10.5pt}
+body{margin:0;background:#f4f2ec}
+.page{max-width:900px;margin:0 auto;background:#fff;padding:32px 36px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+.bar{max-width:900px;margin:0 auto;display:flex;gap:10px;justify-content:flex-end;padding:14px 0}
+.bar button{font:inherit;font-size:14px;border:1px solid #e41021;background:#e41021;color:#fff;border-radius:8px;padding:8px 16px;cursor:pointer}
+.bar button.sec{background:#fff;color:#1d1d1b;border-color:#cfcac0}
+.company{color:#6b716c;font-size:10pt;margin-bottom:2px}
+h1{font-size:19pt;margin:0 0 2px;font-family:Georgia,"Palatino Linotype",serif}
+.rhead{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
+.rhead img{width:84px;height:84px}
+.rfoot{display:flex;justify-content:space-between;align-items:center;margin-top:30px;padding-top:10px;border-top:1px solid #e3e0d7;color:#6b716c;font-size:8.5pt}
+.rfoot img{height:30px}
+h2{color:#1d1d1b}
+h2::before{content:"";display:inline-block;width:4px;height:.9em;background:#e41021;margin-right:7px;vertical-align:-1px}
+.meta{color:#6b716c;font-size:9.5pt;margin-bottom:18px}
+h2{font-size:12.5pt;margin:22px 0 6px;padding-bottom:4px;border-bottom:1.5px solid #1d1d1b;break-after:avoid}
+table{width:100%;border-collapse:collapse;font-size:9.5pt}
+thead{display:table-header-group}
+th{text-align:left;font-weight:600;color:#4a504c;font-size:8.5pt;text-transform:uppercase;letter-spacing:.03em;padding:5px 6px;border-bottom:1px solid #cfcabd}
+td{padding:4px 6px;border-bottom:1px solid #efece5;vertical-align:top}
+tr{break-inside:avoid}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{color:#6b716c;font-size:8.5pt}
+tfoot td,tr.tot td{font-weight:700;border-top:1px solid #1d1d1b;border-bottom:0;padding-top:6px}
+.summary td{font-size:10.5pt;padding:6px}
+.big{display:flex;gap:40px;margin:6px 0 4px}
+.big div{color:#6b716c;font-size:9pt}
+.big b{display:block;font-size:17pt;color:#1f2421;font-variant-numeric:tabular-nums}
+.pos{color:#2f7a4f}.neg{color:#b4462f}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:46px;break-inside:avoid}
+.sign div{border-top:1px solid #1f2421;padding-top:5px;font-size:9pt;color:#6b716c}
+.note{color:#6b716c;font-size:8.5pt;margin-top:8px}
+.cat{break-before:auto}
+.err{padding:40px;text-align:center;color:#b4462f}
+@media print{
+  body{background:#fff}
+  .bar{display:none}
+  .page{box-shadow:none;padding:0;max-width:none}
+  .newpage{break-before:page}
+}
+@media (max-width:700px){.page{padding:18px 14px}.big{gap:18px;flex-wrap:wrap}.bar{padding:10px}}
+</style>
+</head>
+<body>
+<div class="bar"><button class="sec" onclick="window.close()">Stäng</button><button onclick="window.print()">Skriv ut / spara som PDF</button></div>
+<div class="page" id="out"><div class="err" style="color:#6b716c">Laddar rapport…</div></div>
+<script>
+"use strict";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nf = new Intl.NumberFormat("sv-SE", {maximumFractionDigits: 3});
+const k2 = new Intl.NumberFormat("sv-SE", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const k0 = n => k2.format(n) + " kr";
+const sign = n => (n > 0 ? "+" : "") + k2.format(n);
+
+(async () => {
+  const qs = location.search;
+  const r = await fetch("/api/report" + qs, { credentials: "same-origin" });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { document.getElementById("out").innerHTML = `<div class="err">${esc(d.error || "Kunde inte hämta rapporten")}</div>`; return; }
+  const cmp = !!d.compare, diff = d.total - (d.total_compare || 0);
+  document.title = `Inventering ${d.date}${d.company ? " – " + d.company : ""}`;
+  let h = `<div class="rhead"><div>${d.company ? `<div class="company">${esc(d.company)}</div>` : ""}
+    <h1>Inventeringsrapport per ${esc(d.date)}</h1>
+    <div class="meta">Utskriven ${esc(d.made_at)} av ${esc(d.made_by)}${cmp ? ` · Jämförelse med ${esc(d.compare)}` : ""}</div></div>
+    <img src="/brand/petterssons.png" alt="Petterssons Charkuteri"></div>
+    <div class="big"><div>Lagervärde<b>${k0(d.total)}</b></div><div>Antal artiklar<b>${d.items}</b></div>
+    ${cmp ? `<div>Per ${esc(d.compare)}<b>${k0(d.total_compare)}</b></div><div>Förändring<b class="${diff >= 0 ? "pos" : "neg"}">${sign(diff)} kr</b></div>` : ""}</div>
+    <h2>Sammanställning</h2>
+    <table class="summary"><thead><tr><th>Kategori</th><th class="n">Artiklar</th><th class="n">Värde ${esc(d.date)}</th>${cmp ? `<th class="n">Värde ${esc(d.compare)}</th><th class="n">Förändring</th>` : ""}</tr></thead><tbody>`;
+  for (const c of d.categories) {
+    const cd = c.value - (c.value_compare || 0);
+    h += `<tr><td>${esc(c.name)}</td><td class="n">${c.count}</td><td class="n">${k2.format(c.value)}</td>${cmp ? `<td class="n">${k2.format(c.value_compare || 0)}</td><td class="n ${cd > 0 ? "pos" : cd < 0 ? "neg" : ""}">${cd ? sign(cd) : "–"}</td>` : ""}</tr>`;
+  }
+  h += `</tbody><tfoot><tr><td>Summa</td><td class="n">${d.items}</td><td class="n">${k2.format(d.total)}</td>${cmp ? `<td class="n">${k2.format(d.total_compare)}</td><td class="n">${sign(diff)}</td>` : ""}</tr></tfoot></table>
+    <div class="note">Värdering: antal × pris per artikel enligt registrerat pris vid rapportdatumet. Belopp i SEK.</div>
+    ${d.missing_price && d.missing_price.length ? `<div class="note" style="color:#b4462f;font-weight:600">OBS: ${d.missing_price.length} artiklar saknar pris och är värderade till 0 kr: ${d.missing_price.map(m => esc(m.name)).join(", ")}.</div>` : ""}
+    <div class="sign"><div>Inventerat av (namn, datum)</div><div>Attesterat av (namn, datum)</div></div>`;
+
+  const dv = d.deviations || {};
+  if (dv.counted) {
+    h += `<div class="newpage"><h2>Avvikelser mot föregående inventering</h2>
+      <div class="note" style="margin:0 0 8px">${dv.counted} artiklar räknades ${esc(d.date)}. ${dv.flagged} avviker med minst ${nf.format(dv.threshold)} % (eller från 0) jämfört med respektive artikels föregående inventering.</div>`;
+    if (dv.items.length) {
+      h += `<table><thead><tr><th>Artikel</th><th>Föreg. inv.</th><th class="n">Föreg. antal</th><th class="n">Räknat</th><th class="n">Skillnad</th><th class="n">Procent</th><th class="n">Värde</th><th>Räknat av</th></tr></thead><tbody>`;
+      for (const x of dv.items) h += `<tr><td>${esc(x.name)}<div class="sub">${esc(x.cat)}</div></td><td style="white-space:nowrap">${esc(x.prev_date)}</td><td class="n">${nf.format(x.prev)} ${esc(x.unit)}</td><td class="n">${nf.format(x.cur)}</td>
+        <td class="n">${x.diff > 0 ? "+" : ""}${nf.format(x.diff)}</td><td class="n">${x.pct == null ? "från 0" : (x.pct > 0 ? "+" : "") + nf.format(x.pct) + " %"}</td><td class="n">${sign(x.value_diff)}</td><td>${esc(x.who)}</td></tr>`;
+      h += `</tbody></table>`;
+    }
+    h += `</div>`;
+  }
+
+  d.categories.filter(c => c.items.length).forEach((c, i) => {
+    h += `<div class="${i === 0 ? "newpage" : ""}"><h2>${esc(c.name)}</h2><table><thead><tr>
+      <th>Produktbeskrivning</th><th>Art.nr</th><th>Leverantör</th><th>Plats</th><th class="n">Antal</th><th>Enhet</th><th class="n">Lagerpris</th><th class="n">Summa</th><th>Inventerad</th><th>Inventerad av</th></tr></thead><tbody>`;
+    for (const it of c.items) {
+      h += `<tr><td>${esc(it.name)}${it.usage ? `<div class="sub">${esc(it.usage)}</div>` : ""}</td><td>${esc(it.article_no)}</td><td>${esc(it.supplier)}</td><td>${esc(it.location)}</td>
+        <td class="n">${nf.format(it.qty)}</td><td>${esc(it.unit)}</td><td class="n">${k2.format(it.price)}</td><td class="n">${k2.format(it.value)}</td><td class="sub" style="white-space:nowrap">${esc(it.counted)}</td><td class="sub">${esc(it.counted_by)}</td></tr>`;
+    }
+    h += `<tr class="tot"><td colspan="7">Summa ${esc(c.name)}</td><td class="n">${k2.format(c.value)}</td><td colspan="2"></td></tr></tbody></table></div>`;
+  });
+
+  if (cmp && d.changes && d.changes.length) {
+    h += `<div class="newpage"><h2>Saldoändringar ${esc(d.compare)} – ${esc(d.date)}</h2><table><thead><tr>
+      <th>Tid</th><th>Användare</th><th>Artikel</th><th>Typ</th><th class="n">Före</th><th class="n">Efter</th><th class="n">Ändring</th><th class="n">Värde</th><th>Kommentar</th></tr></thead><tbody>`;
+    for (const x of d.changes) {
+      h += `<tr><td style="white-space:nowrap">${esc(x.ts)}</td><td>${esc(x.who)}</td><td>${esc(x.item)}<div class="sub">${esc(x.cat)}</div></td><td>${esc(x.kind)}</td>
+        <td class="n">${x.old == null ? "" : nf.format(x.old)}</td><td class="n">${x.new == null ? "–" : nf.format(x.new)}</td>
+        <td class="n">${x.delta == null ? "" : (x.delta > 0 ? "+" : "") + nf.format(x.delta)} ${esc(x.unit)}</td><td class="n">${sign(x.value)}</td><td>${esc(x.comment)}</td></tr>`;
+    }
+    h += `</tbody></table></div>`;
+  }
+  h += `<div class="rfoot"><span>${esc(d.company || "Petterssons Charkuteri")} · Inventeringsrapport ${esc(d.date)}</span><img src="/brand/mathantverk.svg" alt="Mathantverk från Norrbotten"></div>`;
+  document.getElementById("out").innerHTML = h;
+})();
+</script>
+</body>
+</html>

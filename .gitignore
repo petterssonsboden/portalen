@@ -1,0 +1,10 @@
+lager.db
+lager.db-*
+*.db-wal
+*.db-shm
+__pycache__/
+fortnox_filer/
+backup*/
+*.log
+.env
+secrets*

@@ -1,0 +1,42 @@
+[
+ {"number":"4","name":"Småkorv","note":"Lägg till mogning (anteckning på listan).","steps":[
+  ["50","0","1","Tork","Tid","1.25 tim"],["50","0","1","Rök","Tid","1.15"],["78","0","99","Kok","Tid","0.35 min"]]},
+ {"number":"6","name":"Parisare","steps":[
+  ["40","0","0","Mogning","Tid","40 min"],["65","0","0","Tork","Tid","1.40 tim"],["65","0","0","Rök","Tid","1.10 tim"],["78","72","99","Kok","Kärna","1.30"]]},
+ {"number":"7","name":"Skinka","note":"Steg 3 kärntemp svårläst (71?).","steps":[
+  ["60","0","0","Tork","Tid","2.20"],["60","0","0","Rök","Tid","3.30"],["78","71","99","Kok","Kärna","1.00 tim"]]},
+ {"number":"8","name":"Pirr","steps":[
+  ["60","0","0","Tork","Tid","2.00 tim"],["60","0","0","Rök","Tid","6.00 tim"]]},
+ {"number":"9","name":"Rökta ringen","steps":[
+  ["40","0","99","Mogning","Tid","0.30 tim"],["50","0","0","Tork","Tid","0.20"],["50","0","0","Rök","Tid","4.00 tim"],["70","66","99","Kok","Kärna","0.30"]]},
+ {"number":"10","name":"Prins","steps":[
+  ["50","0","0","Tork","Tid","1.00 tim"],["50","0","0","Rök","Tid","1.25"],["78","0","99","Kok","Tid","0.25"]]},
+ {"number":"13","name":"Kok m. kärna","note":"Temp, kärntemp och LFH olika beroende på produkt.","steps":[
+  ["Olika","Olika","Olika","Kok","Kärna",""]]},
+ {"number":"20","name":"Falu","note":"Steg 5 ändrat till Kärna enligt anteckning (\"ska vara kärna istället på steg 5\").","steps":[
+  ["20","0","65","Mogning","Tid","20 min"],["28","0","65","Mogning","Tid","20 min"],["65","0","0","Tork","Tid","0.25"],["65","0","0","Rök","Tid","1.10 tim"],["76","72","99","Kok","Kärna","1.05"]]},
+ {"number":"25","name":"Isterband","steps":[
+  ["20","0","0","Mogning","Tid","10 tim"],["0","0","40","Tork","Tid","20 min"],["15","0","0","Rök","Tid","1.30 tim"],["25","0","0","Rök","Tid","1.30 tim"],["35","0","0","Rök","Tid","1.30 tim"],["50","0","0","Rök","Tid","20 min"],["68","64","0","Rök","Kärna","1.00 tim"]]},
+ {"number":"35","name":"VK","steps":[
+  ["55","0","99","Mogning","Tid","0.15 min"],["60","0","1","Tork","Tid","0.55 min"],["62","0","1","Rök","Tid","0.50 min"],["78","0","99","Kok","Tid","30 min"]]},
+ {"number":"36","name":"Bastu","steps":[
+  ["40","0","99","Mogning","Tid","0.30 tim"],["50","0","0","Tork","Tid","0.25"],["50","0","20","Rök","Tid","0.40 min"],["50","0","50","Rök","Tid","0.20"],["78","0","99","Kok","Tid","1.15"]]},
+ {"number":"37","name":"Bacon","steps":[
+  ["35","0","0","Tork","Tid","0.50 tim"],["44","42","0","Rök","Tid","1.30 tim"]]},
+ {"number":"40","name":"Småkorv skaltarm","steps":[
+  ["55","0","60","Mogning","Tid","0.15 tim"],["55","0","0","Tork","Tid","10 min"],["60","0","0","Tork","Tid","10 min"],["55","0","1","Rök","Tid","10 min"],["60","0","50","Rök","Tid","15 min"],["60","0","1","Rök","Tid","10 min"],["78","0","99","Kok","Tid","10"],["","","","Dusch","Tid","20 min"]]},
+ {"number":"50","name":"Julskinka","steps":[
+  ["78","69","99","Kok m. kärna","Tid","3.20 tim"],["78","69","99","Kok","Kärna","3.20"]]},
+ {"number":"67","name":"Ny sida","note":"Steg 7 är ändrat för hand: temp 78 överstruket med 80 bredvid, typ Kok överstruket med \"DRY\" bredvid och en 2:a vid LFH. Kontrollera.","steps":[
+  ["60","0","99","Kok","Tid","0.50 tim"],["50","0","0","Tork","Tid","0.30 min"],["55","0","0","Rök","Tid","2.50 tim"],["60","0","0","Tork","Tid","0.20 min"],["65","0","30","Rök","Tid","2.30 tim"],["78","0","30","Rök","Tid","2.00 tim"],["80","76","99","Dry","Kärna","2.00 tim"]]},
+ {"number":"88","name":"Färskkorv","steps":[
+  ["20","0","1","Tork","Tid","1.30 tim"],["15","0","1","Rök","Tid","1.30 tim"],["1","0","0","Tork","Tid","0.03 min"]]},
+ {"number":"1","name":"Falu (gamla)","note":"Steg saknas i underlaget.","steps":[]},
+ {"number":"3","name":"VK (gamla)","note":"Steg saknas i underlaget.","steps":[]},
+ {"number":"12","name":"Kok u. kärna","note":"Steg saknas i underlaget.","steps":[]},
+ {"number":"60","name":"Dusch","note":"Steg saknas i underlaget.","steps":[]},
+ {"number":"69","name":"Ny sida fast torr kok","note":"Steg saknas i underlaget.","steps":[]},
+ {"number":"85","name":"Renlyx","note":"Steg saknas i underlaget.","steps":[]},
+ {"number":"89","name":"Svedjerökt","note":"Steg saknas i underlaget.","steps":[]},
+ {"number":"100","name":"Städ","note":"Steg saknas i underlaget.","steps":[]}
+]

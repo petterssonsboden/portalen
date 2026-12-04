@@ -1,0 +1,8 @@
+{
+ "current": "Fas 2: administrationsvy för skärmar och budget (ds-admin, bu-ui)",
+ "last_done": ["Fas 1: digital kundfördelning + klassificering (testad)", "Fas 2: nyckeltalsmotor (kpi.py) och informationsskärmar med säker kiosk-koppling (testade)", "Analyser räknar nu på ansvarig säljare"],
+ "next": ["Skärm- och budgetadmin i appen", "Projektdashboard /admin/project-status", "Feature flags + rollmodell för externa kunder", "Driftförberedelser: konfig per miljö, backup, autostart, Git", "Orderbevakning med förväntat orderdatum + riskvärde", "Daglig arbetslista för säljare"],
+ "issues": ["B2B-källkod saknas – kanal/registrerare för B2B-ordrar kan inte identifieras", "Fakturerad försäljning saknas tills Fortnox-behörigheten Faktura finns – all statistik är orderbaserad", "Prislistor kräver behörigheten Pris", "Inget testat mot riktig Fortnox/AI-nyckel i denna session"],
+ "approvals": ["Fortnox-behörigheter: Faktura, Pris (och senare Order-skrivning)", "Testkonto/sandlåda i Fortnox för orderöverföring", "Visa individuella säljarresultat på gemensam skärm? (standard: nej)", "Serverflytt/HTTPS/extern publicering – görs inte utan ditt OK"],
+ "tests_failed": []
+}
