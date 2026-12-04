@@ -8,6 +8,10 @@
   - Röd text på en rad med telefonnummer blir inte intern uppgift automatiskt utan markeras för kontroll.
 - **Tester:** testkörningen fungerar i utvecklingsmappen (standardmiljön testas i en kopia utan miljo.txt, arbetsytetestet läser testkopians inkorg).
 
+## 2026-12-04 (V1, del 16)
+- **Lönsamhet → Toppprodukter:** rangordning på bruttovinst, omsättning eller volym, med andel, ackumulerad andel och hur många artiklar som står för 80 %.
+- **Lönsamhet → Bokföring:** kontogruppen "Räknas inte", för backar och momsfri försäljning av backar. Jämförelse med er egen siffra (45,26 % vid inventeringen 2026-10-31, går att ändra) för räkenskapsåret fram till inventeringen.
+
 ## 2026-12-04 (V1, del 15)
 - **Leveransformer från Fortnox:** ringlistans leveransformer byggs från leveranssätten i Fortnox register, vilket kräver behörigheten Inställningar. Varje kundprofil får sin form från kundkortets leveranssätt.
   - Ändringar loggas i profilens historik.

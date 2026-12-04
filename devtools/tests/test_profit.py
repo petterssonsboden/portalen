@@ -153,18 +153,29 @@ def main():
             jun3 = next(m for m in pg.evaluate(J, ["/api/lonsamhet/bokforing"])[1]["months"] if m["period"] == "2026-06")
             chk["ändrad kontoindelning slår igenom"] = abs(jun3["material"] - 65000) < .01 and abs(jun3["stock_change"]) < .01 and abs(jun3["gp"] - 35000) < .01
             pg.evaluate(J, ["/api/lonsamhet/bokforing/konton", "PUT", {"map": "default"}])
+            M2 = [dict(g) for g in pg.evaluate(J, ["/api/lonsamhet/bokforing"])[1]["map"]]
+            for g in M2:
+                if g["key"] == "excluded": g["ranges"] = [[4990, 4990]]
+            pg.evaluate(J, ["/api/lonsamhet/bokforing/konton", "PUT", {"map": M2}])
+            bk4 = pg.evaluate(J, ["/api/lonsamhet/bokforing"])[1]
+            jun4 = next(m for m in bk4["months"] if m["period"] == "2026-06")
+            chk["'Räknas inte' (t.ex. backar) tas bort ur bruttovinsten"] = abs(jun4["gp"] - 40000) < .01 and abs(bk4["excluded_total"] - 5000) < .01
+            chk["referens 45,26 % 2026-10-31 jämförs"] = bk4["ref"]["margin"] == 45.26 and bk4["ref"]["model_to"] == "2026-10" and bk4["ref"]["model_margin"] is not None
+            pg.evaluate(J, ["/api/lonsamhet/bokforing/konton", "PUT", {"map": "default"}])
             chk["fel fil stoppas"] = pg.evaluate(J, ["/api/lonsamhet/bokforing/sie", "POST", {"text": "hej"}])[0] == 400
             chk["hämta utan Fortnox ger tydligt fel"] = pg.evaluate(J, ["/api/lonsamhet/bokforing/hamta", "POST"])[0] == 400
             print("kontroller:"); [print(("  ✓ " if v else "  ✗ ") + k) for k, v in chk.items()]
             ok &= all(chk.values())
             pg.goto(B + "/admin/lonsamhet"); pg.wait_for_timeout(1200)
-            for tab in ["mojligheter", "lista", "artiklar", "kunder", "simulering", "bokforing", "fraga", "underlag", "oversikt"]:
+            for tab in ["mojligheter", "lista", "topp", "artiklar", "kunder", "simulering", "bokforing", "fraga", "underlag", "oversikt"]:
                 pg.evaluate(f"location.hash='{tab}'"); pg.wait_for_timeout(250)
                 if tab == "simulering":
                     pg.click("#sRun"); pg.wait_for_timeout(400); pg.screenshot(path="/tmp/profit_sim.png", full_page=True)
                 if tab == "bokforing":
                     pg.wait_for_timeout(500); pg.click("[data-bk='stock_change|2026-06']"); pg.wait_for_timeout(500)
                     ok &= "4990" in pg.inner_text("#bkDet"); pg.screenshot(path="/tmp/profit_books.png", full_page=True)
+                if tab == "topp":
+                    pg.wait_for_timeout(200); ok &= "står för 80 %" in pg.inner_text("body"); pg.screenshot(path="/tmp/profit_top.png", full_page=True)
                 if tab == "mojligheter":
                     pg.screenshot(path="/tmp/profit_opps.png", full_page=True)
             pg.screenshot(path="/tmp/profit_overview.png", full_page=True)

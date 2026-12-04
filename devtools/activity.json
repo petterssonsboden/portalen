@@ -346,6 +346,20 @@
    "module": "Ringlista",
    "text": "Leveransformerna hämtas från leveranssätten i Fortnox, och varje kunds form från kundkortet – inte från Excel eller ordrarna",
    "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T13:05",
+   "kind": "new",
+   "module": "Lönsamhet",
+   "text": "Toppprodukter: vilka artiklar som står för mest bruttovinst, omsättning och volym (80 %-gränsen)",
+   "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T13:05",
+   "kind": "new",
+   "module": "Lönsamhet",
+   "text": "Bokföring: 'Räknas inte' för backar/momsfri försäljning, och jämförelse mot er siffra 45,26 % vid inventeringen 2026-10-31",
+   "tests": "OK"
   }
  ]
 }

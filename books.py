@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS books_accounts (account TEXT PRIMARY KEY, name TEXT);
 """
 
 DEFAULT_MAP = [
+    {"key": "excluded", "label": "Räknas inte (t.ex. backar, momsfri försäljning av backar)", "ranges": [], "sign": 1},
     {"key": "revenue", "label": "Nettoomsättning", "ranges": [[3000, 3799]], "sign": -1},
     {"key": "other_income", "label": "Övriga rörelseintäkter", "ranges": [[3800, 3999]], "sign": -1},
     {"key": "material", "label": "Material och varor (inköp)", "ranges": [[4000, 4899]], "sign": 1},
@@ -57,6 +58,28 @@ def init(server_module, c):
     c.commit()
 
 
+REF_DEFAULT = {"date": "2026-10-31", "margin": 45.26,
+               "note": "Mattias: bruttovinst vid inventeringen = försäljning minus råvarukostnad, utan två konton för backar och den momsfria försäljningen (backar)."}
+
+
+def get_ref():
+    try:
+        r = json.loads(srv.get_setting("books_ref", "") or "null")
+        return r if isinstance(r, dict) else dict(REF_DEFAULT)
+    except Exception:
+        return dict(REF_DEFAULT)
+
+
+def api_ref(h, u):
+    b = h.body() or {}
+    d = {"date": str(b.get("date") or "")[:10], "margin": float(b["margin"]) if b.get("margin") not in (None, "") else None, "note": str(b.get("note") or "")[:300]}
+    with srv.db_lock:
+        c = srv.db()
+        c.execute("INSERT INTO settings(key,value) VALUES('books_ref',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(d),))
+        c.commit()
+    return d
+
+
 def get_map():
     try:
         m = json.loads(srv.get_setting("books_map", "") or "null")
@@ -73,6 +96,9 @@ def group_of(acc, M):
         n = int(str(acc)[:4])
     except ValueError:
         return None
+    for g in M:  # undantagna konton gäller först, oavsett var de ligger i indelningen
+        if g["key"] == "excluded" and any(a <= n <= b for a, b in g["ranges"]):
+            return "excluded"
     for g in M:
         for a, b in g["ranges"]:
             if a <= n <= b:
@@ -247,8 +273,12 @@ def model(c, M=None):
     per = defaultdict(lambda: defaultdict(float))
     acc_per = defaultdict(lambda: defaultdict(lambda: defaultdict(float)))  # grupp -> månad -> konto
     unmapped = defaultdict(float)
+    excl = defaultdict(float)
     for r in c.execute("SELECT period, account, amount FROM books_period"):
         g = group_of(r[1], M)
+        if g == "excluded":
+            excl[r[0]] += r[2]
+            continue
         if g is None:
             if r[1][:1] in "345678":
                 unmapped[r[1]] += r[2]
@@ -275,7 +305,7 @@ def model(c, M=None):
             gp = rev - cogs
             op = rev + g.get("other_income", 0) - cogs - sum(g.get(k, 0) for k in ("external", "staff", "depr", "other_op"))
             cm = calc.get(p)
-            months.append({"period": p, "fy": f["fy_id"], **{k: round(g.get(k, 0), 2) for k in gm if k != "inventory"},
+            months.append({"period": p, "fy": f["fy_id"], **{k: round(g.get(k, 0), 2) for k in gm if k not in ("inventory", "excluded")},
                            "cogs": round(cogs, 2), "gp": round(gp, 2), "margin": gp / rev if rev else None,
                            "gp_before_stock": round(rev - g.get("material", 0), 2), "margin_before_stock": (rev - g.get("material", 0)) / rev if rev else None,
                            "operating": round(op, 2), "inventory_value": round(run, 2),
@@ -297,7 +327,16 @@ def model(c, M=None):
                           "jämför helår, eller titta på bruttovinst före lagerförändring. Ett löpande korrekt lager löser det.")
     else:
         signal = ("ok", f"Lagerförändring bokförd i {len(stock_months)} av {len(months)} månader.")
-    return {"fys": fys, "months": months, "years": {k: dict(v) for k, v in sorted(years.items())}, "map": M,
+    ref = get_ref()
+    if ref and ref.get("date"):
+        fy = next((f for f in fys if f["date_from"] <= ref["date"] <= f["date_to"]), None)
+        span = [m for m in months if fy and m["fy"] == fy["fy_id"] and m["period"] <= ref["date"][:7]]
+        rv = sum(m["revenue"] for m in span)
+        gp = sum(m["gp"] for m in span)
+        ref = {**ref, "model_margin": gp / rv if rv else None, "model_from": span[0]["period"] if span else None,
+               "model_to": span[-1]["period"] if span else None, "months": len(span)}
+    return {"fys": fys, "months": months, "years": {k: dict(v) for k, v in sorted(years.items())}, "map": M, "ref": ref,
+            "excluded_total": round(sum(excl.values()), 2),
             "unmapped": [{"account": a, "name": names.get(a, ""), "amount": round(v, 2)} for a, v in sorted(unmapped.items()) if abs(v) > 0.5],
             "signal": signal, "names": names, "_acc": acc_per}
 
@@ -417,4 +456,5 @@ ROUTES = [
     ("POST", r"/api/lonsamhet/bokforing/hamta", _send(api_fetch), "profit"),
     ("POST", r"/api/lonsamhet/bokforing/sie", _send(api_upload), "profit"),
     ("PUT", r"/api/lonsamhet/bokforing/konton", _send(api_map), "profit"),
+    ("PUT", r"/api/lonsamhet/bokforing/referens", _send(api_ref), "profit"),
 ]
