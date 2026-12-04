@@ -876,19 +876,26 @@ WDN = ["", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "sönd
 _carry_cache = {}
 
 
-def _carried(c, u, day):
+CARRY_MAX_DAYS = 5  # arbetsdagar en onådd kund som mest följer med (Mattias 2026-12-04: "max en vecka")
+
+
+def _carried(c, u, day, depth=0):
     """Kunder som inte nåddes föregående arbetsdag (inte ringda, inget svar, återuppringning som inte blev av) följer med
     till nästa arbetsdag (Mattias 2026-12-04: "inte rings eller svarar på torsdag → flyttas till fredag").
+    Nås kunden inte då heller följer den med dag för dag – som mest CARRY_MAX_DAYS arbetsdagar, och den släpps vid kundens
+    nästa ordinarie ringdag (då står den ändå på listan). Mattias 2026-12-04: "max en vecka".
     Inte: klara, beställda, väntande, interna eller de som fått en återuppringning en senare dag."""
     pd = day - timedelta(days=1)
     for _ in range(10):
         if pd.isoweekday() <= 5 and delivery.is_workday(pd):
             break
         pd -= timedelta(days=1)
-    key = (pd.isoformat(), day.isoformat(), int(time.time() // 300))
+    tb = int(time.time() // 300)
+    key = (pd.isoformat(), day.isoformat(), depth, tb)
     if key in _carry_cache:
         return _carry_cache[key], pd
-    y_items, _ = build_day(c, u, day=pd, now=datetime.combine(pd, datetime.min.time()).replace(hour=23, minute=59), carry=False)
+    y_items, _ = build_day(c, u, day=pd, now=datetime.combine(pd, datetime.min.time()).replace(hour=23, minute=59),
+                           carry=depth + 1 < CARRY_MAX_DAYS, _depth=depth + 1)
     out = {}
     for x in y_items:
         if x["internal"] or x["bucket"] in ("done", "ordered", "waiting"):
@@ -897,12 +904,13 @@ def _carried(c, u, day):
         if cb is not None and cb.date() > pd:
             continue  # återuppringning bokad en annan dag – den dagen gäller
         out[x["id"]] = x
-    _carry_cache.clear()
+    for k in [k for k in _carry_cache if k[3] != tb]:
+        del _carry_cache[k]
     _carry_cache[key] = out
     return out, pd
 
 
-def build_day(c, u=None, day=None, now=None, carry=True):
+def build_day(c, u=None, day=None, now=None, carry=True, _depth=0):
     ctx = delivery.Ctx(c, now)
     now = ctx.now
     day = day or ctx.today
@@ -917,7 +925,7 @@ def build_day(c, u=None, day=None, now=None, carry=True):
         if not r["until"] or r["until"] >= day.isoformat():
             instr[r["customer_number"] or f"p{r['profile_id']}"].append({"id": r["id"], "text": r["text"], "from": users.get(r["from_user_id"], "")})
     offs = offers(c)
-    carried, carried_day = _carried(c, u, day) if carry else ({}, None)
+    carried, carried_day = _carried(c, u, day, _depth) if carry else ({}, None)
     items = []
     for p in profs:
         if p["paused_until"] and p["paused_until"] >= day.isoformat():
@@ -940,7 +948,8 @@ def build_day(c, u=None, day=None, now=None, carry=True):
         if carried_today:
             y = carried[p["id"]]
             why = "inget svar" if (y.get("state") or {}).get("outcome") == "no_answer" or y["bucket"] == "callback" else "inte ringd"
-            reasons.append(f"Från {WDN[carried_day.isoweekday()]} – {why}")
+            c_from = y.get("carried") or WDN[carried_day.isoweekday()]  # ursprungliga ringdagen om kunden följt med flera dagar
+            reasons.append(f"Från {c_from} – {why}")
             score += 15
         oi = order_info(c, p["customer_number"], pl) if p["customer_number"] else {"status": "none", "status_sv": "Ingen Fortnox-kund kopplad", "for_delivery": [], "uncertain": [], "overdue": False}
         rem = pl.get("remaining_min")
@@ -1007,7 +1016,7 @@ def build_day(c, u=None, day=None, now=None, carry=True):
         ass = st.get("assignee_user_id") or own
         claimed = st.get("claimed_by") if st.get("claimed_at") and st["claimed_at"] >= claims_exp else None
         items.append({"id": p["id"], "dkey": dkey, "customer_number": p["customer_number"], "customer": p["customer_name"], "label": p["label"],
-                      "row": (p.get("source") or {}).get("row"), "_special": is_special(p), "carried": WDN[carried_day.isoweekday()] if carried_today else "",
+                      "row": (p.get("source") or {}).get("row"), "_special": is_special(p), "carried": c_from if carried_today else "",
                       "internal": bool(p["internal"]), "phones": p["phones"], "emails": p["emails"], "contacts": p["contacts"], "method": p["method"],
                       "method_sv": METHODS.get(p["method"]), "method_fallback": p["method_fallback"], "call_time": p["call_time"], "alt_times": p["alt_times"],
                       "avoid": p["avoid"], "instructions": p["instructions"], "recurring": p["recurring"], "form": p["form"], "terminal": p["terminal"],

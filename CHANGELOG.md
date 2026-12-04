@@ -1,5 +1,10 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 19)
+- **Egen behörighet "Godkänna ändringsförslag på artiklar"** (item_approve): kan ges t.ex. produktionschefen utan att den personen ser priser. "Administrera lagret" och Admin har den automatiskt. Man kan inte godkänna sitt eget förslag.
+- **Ringlista:** en onådd kund följer med dag för dag (max 5 arbetsdagar) och släpps vid kundens nästa ordinarie ringdag. Märket visar ursprungsdagen ("Från måndag").
+- **Genväg "👥 Behörigheter"** uppe till höger för admin, och knappen "Fler ›" när flikar är dolda till höger (flikraden rullar i sidled – Användare och Fortnox låg utanför skärmen).
+
 ## 2026-12-04 (V1, del 18)
 - **Lager → ändringsförslag på artiklar:** den som inventerar eller tar ut/lägger in kan föreslå nytt namn, art.nr, leverantör eller plats på en artikel. Inget ändras förrän någon med "Administrera lagret" godkänner (hela eller delar av förslaget) eller avslår med anledning. Filtret "Ändringsförslag" och en notis visar vad som väntar. Godkänd ändring loggas på artikeln med vem som föreslog. Ny tabell `item_proposals` (skapas automatiskt, inget befintligt ändras). Förslag om borttag fanns redan.
 

@@ -79,3 +79,7 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 - **Ansvarig säljare (förslag) = den som har flest korder hos kunden** (Vår referens på ordrar med artikeln Korder; senaste året väger 3×). Utan korder: flest ordrar. Den digitala kundfördelningen gäller alltid före förslaget.
 - **Mattias räknas aldrig som ansvarig säljare.**
 - **"B2B" i Vår referens är ordersystemet, inte en säljare.** Systemreferenser (inställningen `crm_system_refs`, standard "B2B, Mattias, Mattias Vestberg, John Mattias Vestberg, Matte, Mattias Westberg") används aldrig som säljare: ordern räknas till kundens ansvariga säljare, och de föreslås aldrig som kundansvarig.
+
+## Ändringsförslag och flytt i ringlistan (Mattias 2026-12-04)
+- Personalen föreslår ändring av artikelns namn, art.nr, leverantör, plats (itemprop.py). Godkänns med behörigheten `item_approve` (egen behörighet; `manage_stock` och Admin har den). Aldrig eget förslag.
+- Onådd kund i ringlistan följer med dag för dag, max 5 arbetsdagar ("max en vecka"), släpps vid nästa ordinarie ringdag.

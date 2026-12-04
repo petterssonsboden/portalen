@@ -212,7 +212,8 @@ PERM_DEFS = [
         {"key": "item_create", "label": "Lägga upp nya artiklar (utan pris)", "modes": True},
         {"key": "see_prices", "label": "Se priser och lagervärde"},
         {"key": "view_log", "label": "Se ändringsloggen"},
-        {"key": "manage_stock", "label": "Administrera lagret: priser, redigera/ta bort artiklar, godkänna personalens ändringsförslag, kategorier, export"},
+        {"key": "manage_stock", "label": "Administrera lagret: priser, redigera/ta bort artiklar, kategorier, export (godkänner också ändringsförslag)"},
+        {"key": "item_approve", "label": "Godkänna personalens ändringsförslag på artiklar (namn, art.nr, leverantör, plats) – ser inga priser"},
         {"key": "inventory_admin", "label": "Inventering och revisorsrapport: välja inventeringsdag, avvikelser, rapport"},
     ]},
     {"section": "Recept", "perms": [
@@ -256,7 +257,7 @@ ADMIN_PERMS = frozenset(ALL_PERMS | {"manage_users"})
 PERM_LABEL = {p["key"]: p["label"] for _sec in PERM_DEFS for p in _sec["perms"]}
 PERM_LABEL["manage_users"] = "Admin (användare och behörigheter)"
 # En bred behörighet ger automatiskt de smalare (befintliga grupper med "calls_admin" fungerar som förut).
-PERM_IMPLIES = {"calls_admin": {"calls_profiles", "calls_delivery", "calls_import"}}
+PERM_IMPLIES = {"calls_admin": {"calls_profiles", "calls_delivery", "calls_import"}, "manage_stock": {"item_approve"}}
 # Det här kan bara Admin-gruppen göra (visas i behörighetsöversikten).
 ADMIN_ONLY = ["Användare och behörighetsgrupper", "Moduler (slå på/av)", "Drift och säkerhetskopior", "Fortnox-anslutning och behörighetstest",
               "Min arbetsyta och utvecklingscentret", "Temperaturskyltens inställningar", "Recept: dölja, original och återställning"]
@@ -1074,7 +1075,7 @@ class Handler(BaseHTTPRequestHandler):
             sql += " AND i.needs_review=1"
         if q.get("remove") and can(u, "manage_stock"):
             sql += " AND i.remove_by IS NOT NULL"
-        if q.get("proposals") and can(u, "manage_stock"):
+        if q.get("proposals") and can(u, "item_approve"):
             ids = sorted(itemprop.pending_map()) or [0]
             sql += f" AND i.id IN ({','.join(str(int(x)) for x in ids)})"
         sql += " ORDER BY i.name COLLATE NOCASE"
@@ -1830,7 +1831,8 @@ class Handler(BaseHTTPRequestHandler):
                     "SELECT COUNT(*) FROM items WHERE active=1 AND needs_review=1").fetchone()[0]
                 out["remove_requests"] = db().execute(
                     "SELECT COUNT(*) FROM items WHERE active=1 AND remove_by IS NOT NULL").fetchone()[0]
-                out["item_proposals"] = itemprop.pending_count()
+        if can(u, "item_approve"):
+            out["item_proposals"] = itemprop.pending_count()
         if can(u, "manage_users"):
             with db_lock:
                 expire_resets(db())

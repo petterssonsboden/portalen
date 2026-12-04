@@ -621,7 +621,9 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
         <button data-view="users" data-mod="stock rec sale" data-perm="manage_users">Användare<span class="tabbadge hidden" id="resetBadge"></span></button>
       </nav>
       <div class="who">
+        <button class="btn ghost sm hidden" id="tabsMore" type="button" title="Fler flikar finns till höger – tryck för att bläddra">Fler ›</button>
         <a class="btn ghost sm hidden" id="wsLink" href="/admin/my-workspace" title="Min arbetsyta">🧭 Min arbetsyta</a>
+        <button class="btn ghost sm hidden" id="usersBtn" type="button" title="Användare, behörighetsgrupper och behörighetsöversikt">👥 Behörigheter</button>
         <button class="btn ghost sm nbell" id="nBell" title="Notiser" type="button">🔔<span class="tabbadge hidden" id="nBadge"></span></button>
         <span class="name" id="whoName"></span><span class="badge" id="whoRole"></span>
         <button class="btn ghost sm" id="pwBtn" title="Byt lösenord">Lösenord</button>
@@ -1609,6 +1611,7 @@ function start() {
   $("#whoName").textContent = state.me.display_name || state.me.username;
   $("#whoRole").textContent = state.me.group_name || "";
   { const w = document.getElementById("wsLink"); if (w) w.classList.toggle("hidden", !(state.me.perms || []).includes("manage_users")); }
+  $("#usersBtn").classList.toggle("hidden", !can("manage_users")); setTimeout(tabsOverflow, 300);
   if (state.me.env === "utveckling" && !document.getElementById("envBanner")) { const b = document.createElement("div"); b.id = "envBanner";
     b.textContent = "UTVECKLINGSMILJÖ – testdata · inga ordrar skickas till Fortnox · ingen e-post till kunder"; b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:80;background:#b3261e;color:#fff;text-align:center;font:700 13px system-ui;padding:5px";
     document.body.appendChild(b); document.title = "[UTV] " + document.title; }
@@ -1641,6 +1644,7 @@ function syncModule() {
   $$("#tabs button").forEach(b => { b.style.display = b.dataset.mod.split(" ").includes(state.module) ? "" : "none"; });
   $("#appName").textContent = state.module === "rec" ? "Recept" : state.module === "sale" ? "Sälj" : "Lagersaldo";
   $("#tabs").classList.toggle("hidden", $$("#tabs button").filter(b => !b.classList.contains("hidden") && b.style.display !== "none").length < 2);
+  setTimeout(tabsOverflow, 50);
 }
 $("#modSwitch").addEventListener("click", e => {
   const b = e.target.closest("button[data-mod]"); if (!b || b.dataset.mod === state.module) return;
@@ -1648,6 +1652,12 @@ $("#modSwitch").addEventListener("click", e => {
   state.module = b.dataset.mod; syncModule(); showView(defaultView(), true);
 });
 async function refreshAll(flashId) { await Promise.all([loadCats(), loadStatus()]); syncNewBtn(); await loadItems(flashId); }
+
+// flikraden rullar i sidled – visa "Fler ›" när flikar är dolda till höger, och en fast genväg till behörigheterna
+function tabsOverflow() { const t = $("#tabs"); $("#tabsMore").classList.toggle("hidden", t.classList.contains("hidden") || t.scrollWidth - t.clientWidth - t.scrollLeft < 12); }
+$("#tabsMore").onclick = () => { const t = $("#tabs"); t.scrollBy({ left: t.clientWidth * 0.7, behavior: "smooth" }); setTimeout(tabsOverflow, 450); };
+$("#tabs").addEventListener("scroll", tabsOverflow); addEventListener("resize", tabsOverflow);
+$("#usersBtn").onclick = () => { showView("users"); $("#tabs button[data-view=users]").scrollIntoView({ block: "nearest", inline: "nearest" }); setTimeout(() => { const h = $("#permMatrixHead"); if (h) h.scrollIntoView({ behavior: "smooth", block: "start" }); tabsOverflow(); }, 500); };
 
 // ---------- vyer
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("button[data-view]"); if (b) showView(b.dataset.view); });
@@ -1709,9 +1719,10 @@ function renderRemoveChip() {
   chip.classList.remove("hidden"); chip.classList.toggle("on", !!state.removal); chip.classList.toggle("alert", n > 0); $("#removeN").textContent = n;
 }
 $("#removeChip").onclick = () => { state.removal = !state.removal; if (state.removal) { state.missing = state.review = state.props = false; renderPropChip(); state.cat = null; renderCatList(); } renderRemoveChip(); renderReviewChip(); renderMissingChip(); loadItems(); };
+const canApprove = () => can("item_approve") || isStockAdmin();
 function renderPropChip() {
   const n = state.status.item_proposals || 0, chip = $("#propChip");
-  if (!isStockAdmin() || (!n && !state.props)) { chip.classList.add("hidden"); state.props = false; return; }
+  if (!canApprove() || (!n && !state.props)) { chip.classList.add("hidden"); state.props = false; return; }
   if (location.hash === "#forslag" && n && !state.propsHash) { state.propsHash = true; state.props = true; state.cat = null; loadItems(); }
   chip.classList.remove("hidden"); chip.classList.toggle("on", !!state.props); chip.classList.toggle("alert", n > 0); $("#propN").textContent = n;
 }
@@ -1843,7 +1854,7 @@ function renderItems(flashId) {
     const low = !countOnly() && i.min_qty != null && i.quantity <= i.min_qty;
     const np = isStockAdmin() && i.needs_price, nr = isStockAdmin() && i.needs_review;
     const sub = [i.usage, !state.cat ? catName(i.category_id) : "", i.places && i.places.length ? i.places.map(p => `${p.counted ? "✓ " : ""}${p.location || "–"}: ${fmt(p.quantity)}`).join(" · ") : i.location && innerWidth <= 860 ? "Plats " + i.location : "",
-                 i.props && i.props.length ? i.props.filter(p => isStockAdmin() || p.by_id === state.me.id).map(p => `Ändringsförslag${isStockAdmin() ? " av " + (p.by || "?") : " väntar på godkännande"}: ${propText(p)}`).join(" · ") : "",
+                 i.props && i.props.length ? i.props.filter(p => canApprove() || p.by_id === state.me.id).map(p => `Ändringsförslag${canApprove() ? " av " + (p.by || "?") : " väntar på godkännande"}: ${propText(p)}`).join(" · ") : "",
                  i.remove && (state.removal || isStockAdmin()) ? `Föreslagen bort av ${i.remove.by}${i.remove.reason ? ": " + i.remove.reason : ""}` : "",
                  (np || nr) && i.created_by ? `Upplagd av ${i.created_by} ${(i.created_at || "").slice(0, 16).replace("T", " ")}` : ""].filter(Boolean).join(" · ");
     return `<tr data-id="${i.id}" class="${low ? "low" : ""} ${i.counted ? "done" : ""} ${i.id === flashId && !i.counted ? "flash" : ""}">
@@ -2099,15 +2110,15 @@ $("#adjForm").addEventListener("submit", async e => {
 const PROP_F = { name: "Namn", article_no: "Art.nr", supplier: "Leverantör", location: "Plats" };
 const propText = p => Object.keys(PROP_F).filter(k => p.changes[k]).map(k => `${PROP_F[k]}: ${p.changes[k].old || "–"} → ${p.changes[k].new || "–"}`).join("; ");
 function renderProp(it) {
-  const box = $("#adjProp"), adm = isStockAdmin(), list = (it.props || []).filter(p => adm || p.by_id === state.me.id);
-  const mine = list.find(p => p.by_id === state.me.id), mayAsk = !adm && canAny(RM_PERMS.join(" "));
+  const box = $("#adjProp"), adm = canApprove(), list = (it.props || []).filter(p => adm || p.by_id === state.me.id);
+  const mine = list.find(p => p.by_id === state.me.id), mayAsk = !isStockAdmin() && canAny(RM_PERMS.join(" "));
   if (!list.length && !mayAsk) { box.className = "rmbox hidden"; box.innerHTML = ""; return; }
   box.className = "rmbox";
   const curLoc = state.place ? state.place.location || "" : it.location || "", multi = it.places && it.places.length > 1;
   box.innerHTML = list.map(p => `<div class="propbox" data-pid="${p.id}"><b>Ändringsförslag</b> av ${esc(p.by || "?")} ${esc(when16(p.at))} – ${adm ? "väntar på ditt beslut" : "väntar på godkännande"}
       ${Object.keys(PROP_F).filter(k => p.changes[k]).map(k => `<div class="chg">${adm && Object.keys(p.changes).length > 1 ? `<input type="checkbox" data-pf="${k}" checked aria-label="Godkänn ${PROP_F[k]}"> ` : ""}${PROP_F[k]}: <s>${esc(p.changes[k].old || "–")}</s> → <b>${esc(p.changes[k].new || "–")}</b></div>`).join("")}
       ${p.comment ? `<div class="small"><i>${esc(p.comment)}</i></div>` : ""}
-      <div class="rmact">${adm ? `<button type="button" class="btn sm primary" data-pok>Godkänn och ändra</button><button type="button" class="btn sm" data-pno>Avslå</button>` : `<button type="button" class="btn sm" data-pundo>Ångra förslaget</button>`}</div></div>`).join("")
+      <div class="rmact">${adm && (isStockAdmin() || p.by_id !== state.me.id) ? `<button type="button" class="btn sm primary" data-pok>Godkänn och ändra</button><button type="button" class="btn sm" data-pno>Avslå</button>` : `<button type="button" class="btn sm" data-pundo>Ångra förslaget</button>`}</div></div>`).join("")
     + (mayAsk ? `<button type="button" class="linkbtn" id="propAsk">${mine ? "Ändra mitt förslag" : "Föreslå ändring av namn, art.nr, leverantör eller plats"}</button>
       <div class="hidden" id="propForm"><div class="small muted">Ändra det som är fel. Inget ändras förrän det är godkänt.</div><div class="propform">
         <label class="f wide">Namn<input type="text" id="pfName" maxlength="200"></label>

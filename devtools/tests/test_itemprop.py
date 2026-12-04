@@ -64,7 +64,31 @@ with sync_playwright() as p:
     chk["den som föreslog ser besluten och anledningen"] = [x["status"] for x in mine["decided"]][:2] == ["rejected", "approved"] and mine["decided"][0]["decide_note"] == "fel nummer"
     p3 = I("POST", f"/api/items/{iid}/forslag", {"supplier": "Tredje AB"})[1]
     chk["ångra eget förslag"] = I("DELETE", f"/api/artikelforslag/{p3['id']}")[0] == 200 and A("GET", "/api/status")[1].get("item_proposals") == 0
+    # egen behörighet: godkänna utan att administrera lagret (och utan att se priser)
+    g2 = A("POST", "/api/permgroups", {"name": "Produktionschef (förslagstest)", "perms": ["stock_view", "count_always", "item_approve"]})[1]["id"]
+    A("POST", "/api/users", {"username": "chefptest", "display_name": "Pia Produktionschef", "password": "Chef12345", "group_ids": [g2]})
+    ch = b.new_context(viewport={"width": 1100, "height": 1000}).new_page(); ch.on("pageerror", lambda e: errs.append(str(e)))
+    ch.goto(B + "/?app=1")
+    C = lambda m, u, body=None: ch.evaluate(P, [m, u, body])
+    C("POST", "/api/login", {"username": "chefptest", "password": "Chef12345"}); C("POST", "/api/me/password", {"old": "Chef12345", "new": "Chef123456"})
+    p4 = I("POST", f"/api/items/{iid}/forslag", {"supplier": "Fjärde AB"})[1]
+    own = C("POST", f"/api/items/{iid}/forslag", {"article_no": "C-9"})[1]
+    chk["egen behörighet: kan inte godkänna sitt eget förslag"] = C("POST", f"/api/artikelforslag/{own['id']}/beslut", {"approve": True})[0] == 403
+    C("DELETE", f"/api/artikelforslag/{own['id']}")
+    chk["egen behörighet: ser antalet och får inte ändra artikeln direkt"] = C("GET", "/api/status")[1].get("item_proposals") == 1 and C("PUT", f"/api/items/{iid}", {"name": "Hack"})[0] == 403
+    ch.goto(B + "/?app=1"); ch.wait_for_timeout(1500)
+    chk["egen behörighet: filtret syns"] = ch.is_visible("#propChip")
+    chk["egen behörighet: godkänner andras förslag"] = C("POST", f"/api/artikelforslag/{p4['id']}/beslut", {"approve": True})[0] == 200 and \
+        [x for x in C("GET", "/api/items?q=Förslagstest")[1] if x["id"] == iid][0]["supplier"] == "Fjärde AB"
+    chk["egen behörighet: ser inga priser"] = "price" not in [x for x in C("GET", "/api/items?q=Förslagstest")[1] if x["id"] == iid][0]
+    chk["Administrera lagret ger godkännandet automatiskt"] = "item_approve" in A("GET", "/api/me")[1]["perms"]
     chk["borttagsförslag finns kvar som förut"] = I("POST", f"/api/items/{iid}/remove-request", {"reason": "test"})[0] == 200
+    # genväg till behörigheterna (flikraden rullar i sidled och gömde Användare)
+    adm.goto(B + "/?app=1"); adm.wait_for_timeout(1500)
+    chk["genvägen Behörigheter syns för admin"] = adm.is_visible("#usersBtn") and not inv.is_visible("#usersBtn")
+    adm.click("#usersBtn"); adm.wait_for_timeout(1300)
+    chk["genvägen öppnar behörighetsöversikten"] = adm.is_visible("#permMatrix table") and adm.locator("#permMatrix [data-pmk='item_approve']").count() >= 1
+    adm.screenshot(path="/tmp/users_shortcut.png")
     chk["inga JS-fel"] = not errs
     if errs: print("JS-fel:", errs[:3])
     b.close()

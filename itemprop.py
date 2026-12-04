@@ -1,7 +1,8 @@
-"""Ändringsförslag på artiklar – personalen föreslår, den som administrerar lagret godkänner.
+"""Ändringsförslag på artiklar – personalen föreslår, den som har behörigheten "Godkänna ändringsförslag" godkänner.
 
 Den som inventerar eller tar ut/lägger in får föreslå nytt namn, artikelnummer, leverantör eller plats på en artikel.
-Ingenting ändras förrän någon med behörigheten "Administrera lagret" har godkänt. Vid godkännande ändras artikeln och
+Ingenting ändras förrän någon med behörigheten "Godkänna ändringsförslag" (item_approve) har godkänt – "Administrera lagret"
+och Admin har den automatiskt. Den som bara har item_approve ser inga priser. Vid godkännande ändras artikeln och
 ändringen loggas på artikeln (vem som föreslog, vem som godkände, gammalt → nytt). Avslag sparas med anledning.
 Förslag raderas aldrig – de får status väntar / godkänd / avslagen / ångrad.
 
@@ -28,7 +29,7 @@ CREATE INDEX IF NOT EXISTS idx_itemprop_status ON item_proposals(status);
 CREATE INDEX IF NOT EXISTS idx_itemprop_item ON item_proposals(item_id);
 """
 FIELDS = {"name": ("Namn", 200), "article_no": ("Art.nr", 100), "supplier": ("Leverantör", 200), "location": ("Plats", 100)}
-PROPOSE_PERMS = ("stock_move", "count_day", "count_always", "item_create_day", "item_create_always", "manage_stock")
+PROPOSE_PERMS = ("stock_move", "count_day", "count_always", "item_create_day", "item_create_always", "manage_stock", "item_approve")
 STATUS_SV = {"pending": "Väntar", "approved": "Godkänd", "rejected": "Avslagen", "withdrawn": "Ångrad"}
 _cache = {"by": None}
 
@@ -74,7 +75,7 @@ def _changed(c):
         n = c.execute("SELECT COUNT(*) FROM item_proposals p JOIN items i ON i.id=p.item_id WHERE p.status='pending' AND i.active=1").fetchone()[0]
         if n:
             notify.notify("stock", f"{n} ändringsförslag på artiklar väntar på godkännande", "Personalen har föreslagit nytt namn, art.nr, leverantör eller plats.",
-                          "normal", "manage_stock", link="/#forslag", dedup_key="itemprop:pending", c=c)
+                          "normal", "item_approve", link="/#forslag", dedup_key="itemprop:pending", c=c)
         else:
             notify.resolve("itemprop:pending", c=c)
     except Exception as e:  # notiser får aldrig stoppa ett förslag
@@ -150,7 +151,7 @@ def withdraw(h, u, pid):
 
 
 def decide(h, u, pid):
-    """Body: {"approve": true, "fields": ["name", ...] (valfritt – annars alla), "note": "..."}. Bara manage_stock."""
+    """Body: {"approve": true, "fields": ["name", ...] (valfritt – annars alla), "note": "..."}. Kräver item_approve."""
     d = h.body()
     note = srv.txt(d, "note", 300)
     with srv.db_lock:
@@ -159,6 +160,8 @@ def decide(h, u, pid):
         if not r or r["status"] != "pending":
             raise srv.ApiError(409, "Förslaget är redan avgjort")
         ch = json.loads(r["changes"])
+        if r["user_id"] == u["id"] and not srv.can(u, "manage_stock"):
+            raise srv.ApiError(403, "Du kan inte besluta om ditt eget förslag – någon annan med behörigheten måste godkänna")
         if not d.get("approve"):
             c.execute("UPDATE item_proposals SET status='rejected', decided_by=?, decided_at=?, decide_note=? WHERE id=?", (u["id"], srv.now(), note, pid))
             _changed(c)
@@ -202,7 +205,7 @@ def decide(h, u, pid):
 
 def listing(h, u):
     """Admin: alla väntande + de 50 senast avgjorda. Övriga: sina egna förslag."""
-    admin = srv.can(u, "manage_stock")
+    admin = srv.can(u, "item_approve")
     with srv.db_lock:
         c = srv.db()
         sql = ("SELECT p.*, i.name AS item_name, i.active AS item_active FROM item_proposals p JOIN items i ON i.id=p.item_id "
@@ -223,5 +226,5 @@ ROUTES = [
     ("GET", r"/api/artikelforslag", listing, PROPOSE_PERMS),
     ("POST", r"/api/items/(\d+)/forslag", propose, PROPOSE_PERMS),
     ("DELETE", r"/api/artikelforslag/(\d+)", withdraw, PROPOSE_PERMS),
-    ("POST", r"/api/artikelforslag/(\d+)/beslut", decide, "manage_stock"),
+    ("POST", r"/api/artikelforslag/(\d+)/beslut", decide, "item_approve"),
 ]

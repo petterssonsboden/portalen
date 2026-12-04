@@ -1,6 +1,6 @@
 {
- "at": "2026-12-04T13:16",
- "seconds": 113,
+ "at": "2026-12-04T13:38",
+ "seconds": 118,
  "passed": 19,
  "failed": 0,
  "results": [
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1314.db\nVERIFY True OK – 87 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 87 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-9nlga4zl/bk/backup/pre_restore_2026-12-04_1314.db\nÅterställd från /tmp/ps-test-9nlga4zl/bk/backup/lager_2026-12-04_1314.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1337.db\nVERIFY True OK – 87 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 87 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-pyy57grv/bk/backup/pre_restore_2026-12-04_1337.db\nÅterställd från /tmp/ps-test-pyy57grv/bk/backup/lager_2026-12-04_1337.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 87 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-9nlga4zl/bk/backup/pre_restore_2026-12-04_1314.db\nÅterställd från /tmp/ps-test-9nlga4zl/bk/backup/lager_2026-12-04_1314.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 87 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-pyy57grv/bk/backup/pre_restore_2026-12-04_1337.db\nÅterställd från /tmp/ps-test-pyy57grv/bk/backup/lager_2026-12-04_1337.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1314.db\nVERIFY True OK – 87 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 87 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-9nlga4zl/bk/backup/pre_restore_2026-12-04_1314.db\nÅterställd från /tmp/ps-test-9nlga4zl/bk/backup/lager_2026-12-04_1314.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1337.db\nVERIFY True OK – 87 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 87 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-pyy57grv/bk/backup/pre_restore_2026-12-04_1337.db\nÅterställd från /tmp/ps-test-pyy57grv/bk/backup/lager_2026-12-04_1337.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -92,7 +92,7 @@
   {
    "test": "Ändringsförslag på artiklar (test_itemprop.py)",
    "ok": true,
-   "detail": "\nOK   admin: filtret Ändringsförslag visas\nOK   filtret visar bara artiklar med förslag\nOK   admin ser gammalt → nytt\nOK   godkänt: namn och plats ändrade, leverantören lämnad\nOK   ändringen loggas med vem som föreslog\nOK   redan avgjort förslag kan inte godkännas igen\nOK   nytt förslag från samma person ersätter det väntande\nOK   avslag ändrar inget\nOK   den som föreslog ser besluten och anledningen\nOK   ångra eget förslag\nOK   borttagsförslag finns kvar som förut\nOK   inga JS-fel\nRESULTAT: OK\n"
+   "detail": "n och anledningen\nOK   ångra eget förslag\nOK   egen behörighet: kan inte godkänna sitt eget förslag\nOK   egen behörighet: ser antalet och får inte ändra artikeln direkt\nOK   egen behörighet: filtret syns\nOK   egen behörighet: godkänner andras förslag\nOK   egen behörighet: ser inga priser\nOK   Administrera lagret ger godkännandet automatiskt\nOK   borttagsförslag finns kvar som förut\nOK   genvägen Behörigheter syns för admin\nOK   genvägen öppnar behörighetsöversikten\nOK   inga JS-fel\nRESULTAT: OK\n"
   },
   {
    "test": "Ringlista (test_ringlista.py)",
