@@ -742,22 +742,71 @@ def customer_search(h, u):
 
 
 # ================================================================== Fortnox: ordrar och mönster
+SPECIAL_RE = re.compile(r"l[öo]svikt|\bLV\b", re.I)
+PHONE_RE = re.compile(r"\+?\d[\d\s\-–/]{6,}\d")
+
+
+def is_special(p):
+    """Rad för ett särskilt ärende (lösvikt, LV eller ett artikelnummer på raden) – bockas aldrig av automatiskt
+    när kunden har en vanlig rad samma dag (Mattias 2026-12-04)."""
+    txt = " ".join(str(p.get(k) or "") for k in ("label", "instructions", "recurring"))
+    if SPECIAL_RE.search(txt):
+        return True
+    for m in re.finditer(r"(?<![\d:.-])\d{4,6}(?![\d:.-])", PHONE_RE.sub(" ", txt)):
+        v = m.group(0)
+        if len(v) == 4 and 500 <= int(v) <= 2100 and int(v[2:]) in (0, 15, 30, 45):
+            continue  # ser ut som ett klockslag (1200, 0930) – inte ett artikelnummer
+        return True
+    return False
+
+
+def _korder_docs(c, docs):
+    if not docs:
+        return set()
+    try:
+        import insikter
+        marks = insikter._mark_articles(c, "korder", "korder")
+    except Exception:
+        marks = set()
+    if not marks:
+        return set()
+    q = "SELECT DISTINCT doc FROM fx_order_rows WHERE doc IN (%s) AND article_number IN (%s)" % (",".join("?" * len(docs)), ",".join("?" * len(marks)))
+    return {r[0] for r in c.execute(q, (*docs, *marks))}
+
+
 def order_info(c, cn, plan):
-    """Ordrar för kundens aktuella leverans + normalt beställningsmönster. Osäker leveransinformation markeras."""
+    """Ordrar för kundens aktuella leverans + normalt beställningsmönster.
+    Automatisk avbockning (Mattias 2026-12-04): bara en order från B2B (Vår referens = B2B) UTAN artikeln Korder räknas
+    som att kunden har beställt själv. Ordrar med Korder eller registrerade av en person visas, men bockas av manuellt.
+    Fortnox leveransdag = avgångsdag från fabriken, så ordern matchas mot planens avgång (inte kundens leveransdag).
+    Saknas avgång i planen (stopptider inte ifyllda) räknas ordrar registrerade idag med leveransdag idag eller senare."""
     today = date.today()
     rows = [dict(r) for r in c.execute("SELECT doc, order_date, delivery_date, cancelled, total, our_ref, not_completed FROM fx_orders "
                                        "WHERE customer_number=? AND order_date >= ? ORDER BY order_date DESC", (cn, (today - timedelta(days=180)).isoformat()))]
-    dd = plan.get("delivery_date")
+    # Leveransdag i Fortnox = dagen ordern lämnar fabriken (avgång), inte dagen kunden får varorna (Mattias 2026-12-04)
+    dd = (plan.get("departure") or "")[:10]  # bara avgången går att jämföra med Fortnox leveransdag
+    ok_days = {dd} if dd else set()
+    if dd and plan.get("form"):
+        f = c.execute("SELECT fx_match FROM dl_forms WHERE name=?", (plan["form"],)).fetchone()
+        base = date.fromisoformat(dd)
+        ok_days = {delivery.shift_workdays(base, k).isoformat() if k else dd for k in delivery.fx_offsets(dict(f) if f else None)}
     for_delivery, uncertain, cancelled = [], [], []
     for r in rows:
         if r["cancelled"]:
-            if dd and r["delivery_date"] == dd:
+            if r["delivery_date"] in ok_days:
                 cancelled.append(r)
             continue
-        if dd and r["delivery_date"] == dd:
+        if r["delivery_date"] in ok_days:
+            for_delivery.append(r)
+        elif not dd and r["order_date"] == today.isoformat() and today.isoformat() <= (r["delivery_date"] or "") <= (today + timedelta(days=7)).isoformat():
             for_delivery.append(r)
         elif not r["delivery_date"] and r["order_date"] >= (today - timedelta(days=3)).isoformat():
             uncertain.append(r)
+    kd = _korder_docs(c, [r["doc"] for r in for_delivery])
+    for r in for_delivery:
+        r["korder"] = r["doc"] in kd
+        r["b2b"] = (r["our_ref"] or "").strip().lower() == "b2b"
+        r["auto"] = r["b2b"] and not r["korder"]
     act = [r for r in rows if not r["cancelled"]]
     dates = sorted({r["order_date"] for r in act})
     gaps = [(date.fromisoformat(b) - date.fromisoformat(a)).days for a, b in zip(dates, dates[1:]) if b > a]
@@ -765,9 +814,12 @@ def order_info(c, cn, plan):
     vals = sorted(r["total"] or 0 for r in act[:20])
     last = act[0] if act else None
     since = (today - date.fromisoformat(last["order_date"])).days if last else None
-    status = "ordered" if for_delivery else "uncertain" if uncertain else "none"
-    return {"status": status, "status_sv": {"ordered": "Order finns för leveransen", "uncertain": "Ny order utan leveransdatum – kontrollera", "none": "Ingen order mottagen"}[status],
-            "for_delivery": for_delivery, "uncertain": uncertain, "cancelled": cancelled,
+    auto = any(r["auto"] for r in for_delivery)
+    status = "ordered" if auto else "registered" if for_delivery else "uncertain" if uncertain else "none"
+    return {"status": status, "status_sv": {"ordered": "B2B-order finns för leveransen – bockas av automatiskt",
+                                            "registered": "Order finns (korder eller registrerad av person) – bocka av själv när du kontrollerat",
+                                            "uncertain": "Ny order utan leveransdatum – kontrollera", "none": "Ingen order mottagen"}[status],
+            "for_delivery": for_delivery, "uncertain": uncertain, "cancelled": cancelled, "matched_on": "avgång " + dd if dd else "registrerad idag",
             "last": last, "days_since": since, "interval": interval, "median_value": vals[len(vals) // 2] if vals else None,
             "orders_180": len(act), "overdue": bool(interval and since and since > interval * 1.5), "delivery_date": dd}
 
@@ -943,7 +995,7 @@ def build_day(c, u=None, day=None, now=None, carry=True):
         ass = st.get("assignee_user_id") or own
         claimed = st.get("claimed_by") if st.get("claimed_at") and st["claimed_at"] >= claims_exp else None
         items.append({"id": p["id"], "dkey": dkey, "customer_number": p["customer_number"], "customer": p["customer_name"], "label": p["label"],
-                      "row": (p.get("source") or {}).get("row"), "carried": WDN[carried_day.isoweekday()] if carried_today else "",
+                      "row": (p.get("source") or {}).get("row"), "_special": is_special(p), "carried": WDN[carried_day.isoweekday()] if carried_today else "",
                       "internal": bool(p["internal"]), "phones": p["phones"], "emails": p["emails"], "contacts": p["contacts"], "method": p["method"],
                       "method_sv": METHODS.get(p["method"]), "method_fallback": p["method_fallback"], "call_time": p["call_time"], "alt_times": p["alt_times"],
                       "avoid": p["avoid"], "instructions": p["instructions"], "recurring": p["recurring"], "form": p["form"], "terminal": p["terminal"],
@@ -967,6 +1019,16 @@ def build_day(c, u=None, day=None, now=None, carry=True):
         if cnt[(it["customer"] or "").lower()] > 1 and not it["label"]:
             note = re.sub(r"\s+", " ", (it.get("instructions") or it.get("recurring") or "")).strip()
             it["hint"] = (note[:48] + "…" if len(note) > 48 else note) or (f"Excel-rad {it['row']}" if it.get("row") else "")
+    # Två rader för samma kund samma dag: en B2B-order bockar bara av den vanliga raden – inte raden för lösvikt/LV/artikelnummer
+    # (kundens övriga rader räknas även om de inte står på dagens lista – t.ex. redan avbockade)
+    normal_cn = {p["customer_number"] for p in profs if p["customer_number"] and not p["internal"] and not is_special(p)}
+    for x in items:
+        if x["customer_number"] in normal_cn and not x["internal"]:
+            if x["_special"] and x["bucket"] == "ordered":
+                x["bucket"] = "risk" if x["plan"].get("status") in ("urgent", "passed") else "now"
+                x["reasons"].insert(0, "Särskild rad (lösvikt/LV/artikel) – B2B-ordern bockar inte av den, kontrollera själv")
+    for it in items:
+        it.pop("_special", None)
     return items, ctx
 
 

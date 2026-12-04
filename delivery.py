@@ -47,7 +47,21 @@ def init(server_module, c):
     global srv
     srv = server_module
     c.executescript(SCHEMA)
+    if "fx_match" not in {r[1] for r in c.execute("PRAGMA table_info(dl_forms)")}:
+        # Vilka Fortnox-leveransdagar (= avgång från fabriken) som räknas till samma ringning, i arbetsdagar efter planerad
+        # avgång: "0" = samma dag, "0,1" = samma dag eller dagen efter (Mattias 2026-12-04: Tempcon/Mejeriet levereras
+        # samma dag och dagen efter). Ändras per leveransform.
+        c.execute("ALTER TABLE dl_forms ADD COLUMN fx_match TEXT NOT NULL DEFAULT '0'")
+        c.execute("UPDATE dl_forms SET fx_match='0,1' WHERE lower(name) LIKE '%mejeri%' OR lower(name) LIKE '%tempcon%'")
     c.commit()
+
+
+def fx_offsets(f):
+    try:
+        out = sorted({int(x) for x in str((f or {}).get("fx_match") or "0").split(",") if x.strip().lstrip("-").isdigit()})
+        return out or [0]
+    except Exception:
+        return [0]
 
 
 # ------------------------------------------------------------------ hjälp
@@ -304,16 +318,17 @@ def save_form(h, u, fid=None):
             json.dumps(_days(d.get("transport_days"))), json.dumps(_days(d.get("out_days"))), json.dumps(_days(d.get("customer_days"))),
             int(d["lead_days"]) if str(d.get("lead_days", "")).lstrip("-").isdigit() else None,
             int(d["pick_minutes"]) if str(d.get("pick_minutes", "")).isdigit() else None,
-            srv.txt(d, "notes", 4000), srv.txt(d, "contacts", 2000), srv.txt(d, "color", 20), 1 if d.get("active", True) else 0)
+            srv.txt(d, "notes", 4000), srv.txt(d, "contacts", 2000), srv.txt(d, "color", 20), 1 if d.get("active", True) else 0,
+            ",".join(str(x) for x in fx_offsets({"fx_match": d.get("fx_match", "0")})))
     with srv.db_lock:
         c = srv.db()
         try:
             if fid:
                 c.execute("UPDATE dl_forms SET name=?, distributor=?, terminal=?, area=?, transport_days=?, out_days=?, customer_days=?, lead_days=?, "
-                          "pick_minutes=?, notes=?, contacts=?, color=?, active=?, updated_at=? WHERE id=?", vals + (srv.now(), fid))
+                          "pick_minutes=?, notes=?, contacts=?, color=?, active=?, fx_match=?, updated_at=? WHERE id=?", vals + (srv.now(), fid))
             else:
                 fid = c.execute("INSERT INTO dl_forms(name, distributor, terminal, area, transport_days, out_days, customer_days, lead_days, pick_minutes, "
-                                "notes, contacts, color, active, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", vals + (srv.now(), srv.now())).lastrowid
+                                "notes, contacts, color, active, fx_match, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", vals + (srv.now(), srv.now())).lastrowid
         except Exception as e:
             if "UNIQUE" in str(e):
                 raise srv.ApiError(400, "Det finns redan en leveransform med det namnet")

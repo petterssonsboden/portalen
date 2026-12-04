@@ -13,7 +13,7 @@ Kontroller per order (bara ordrar som inte är makulerade, inte är fakturerade 
   * Brukar ingå: artikel som funnits i minst 70 % av kundens senaste 8 ordrar saknas (information).
   * Två ordrar till samma kund med samma leveransdag.
   * Ordervärdet > 3 × kundens medianorder.
-  * Leveransdagen är inte en av kundens leveransdagar i ringlistan.
+  * Leveransdagen är inte en av kundens leveransdagar i ringlistan (bara egen utkörning – Fortnox leveransdag = avgång från fabriken).
 """
 import json
 import statistics
@@ -77,9 +77,12 @@ def check_orders(c, today=None):
             if r[1]:
                 rows[r[0]].append((r[1], _f(r[2]) or 0, _f(r[3]), r[4] or ""))
     # leveransdagar ur ringlistan (om den finns)
+    # Fortnox leveransdag = avgångsdag från fabriken. Bara för egen utkörning är avgång = kundens leveransdag, så
+    # kontrollen av leveransdag görs bara för kunder med egen utkörning (leveransform med "egen" i namnet).
     ddays = defaultdict(set)
     try:
-        for cn, dd in c.execute("SELECT customer_number, delivery_days FROM rl_profiles WHERE active=1 AND customer_number IS NOT NULL"):
+        for cn, dd in c.execute("SELECT p.customer_number, p.delivery_days FROM rl_profiles p JOIN dl_forms f ON f.id=p.form_id "
+                                "WHERE p.active=1 AND p.customer_number IS NOT NULL AND lower(f.name) LIKE '%egen%'"):
             for x in json.loads(dd or "[]"):
                 ddays[cn].add(int(x))
     except Exception:

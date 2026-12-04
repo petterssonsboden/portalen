@@ -325,6 +325,20 @@
    "module": "Ringlista",
    "text": "Kunder som inte nåddes en dag (inte ringda eller inget svar) följer med till nästa arbetsdag, märkta \"Från torsdag\" osv.",
    "tests": "testat med er Excel"
+  },
+  {
+   "at": "2026-12-04T12:25",
+   "kind": "new",
+   "module": "Ringlista",
+   "text": "Automatisk avbockning: B2B-order utan Korder bockar av kunden – men inte raden för lösvikt/LV/artikelnummer när kunden har flera rader",
+   "tests": "testat med er Excel"
+  },
+  {
+   "at": "2026-12-04T12:25",
+   "kind": "fixed",
+   "module": "Ringlista",
+   "text": "Ordrar matchas mot avgångsdagen (Fortnox leveransdag = när ordern lämnar fabriken); Tempcon/Mejeriet räknar samma dag eller dagen efter (ändras per leveransform)",
+   "tests": "OK"
   }
  ]
 }
