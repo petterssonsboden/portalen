@@ -1,5 +1,14 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 11)
+- **Kontrollcenter** på /admin/kontrollcenter samlar allt som kräver åtgärd idag:
+  - ordrar att kontrollera
+  - ringlistan och nästa orderstopp
+  - öppna uppföljningar och viktiga notiser
+  - lönsamhetsuppföljningar och systemstatus
+
+  **Avvikelsekontrollen** jämför kommande ordrar med kundens egen historik, visar underlaget och markeras som kontrollerad eller rättad. Den visas igen om ordern ändras. Ordrar med hög prioritet ger en notis.
+
 ## 2026-12-04 (V1, del 10)
 - **Ringlista:**
   - "Genomförda importer" med **Ångra import**: profilerna avaktiveras och raderas inte, och importens öppna uppföljningar stängs.

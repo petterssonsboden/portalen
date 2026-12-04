@@ -1017,6 +1017,39 @@
     "auto_tests": "test_profit.py",
     "changed_at": "2026-12-04"
    }
+  },
+  {
+   "id": "control",
+   "name": "Kontrollcenter + avvikelsekontroll av ordrar",
+   "category": "Effektivisering",
+   "url": "/admin/kontrollcenter",
+   "description": "Ett ställe för allt som kräver åtgärd idag. Kommande ordrar jämförs med kundens historik: ovanlig mängd, pris 0 eller avvikande pris, ny artikel, artikel som brukar ingå saknas, två ordrar samma leveransdag, högt ordervärde, leveransdag utanför kundens dagar.",
+   "status": "ready",
+   "ready_to_test": true,
+   "permission": "calls / calls_admin / sale (admin har allt)",
+   "data": "real",
+   "affects_production": false,
+   "published": "intern",
+   "known_issues": "Läser bara ordrar – rättelser görs i Fortnox. Gränserna (3×, 25 %, 10 %, 70 %) är startvärden och kan justeras efter era erfarenheter.",
+   "tasks": [
+    "ef-control",
+    "ef-anomaly"
+   ],
+   "test": {
+    "changed": "Ny sida /admin/kontrollcenter (knappen Kontrollcenter ↗ i appen).",
+    "why": "Fånga fel i ordrar innan plock och se allt som kräver åtgärd på ett ställe.",
+    "steps": [
+     "Öppna Kontrollcenter.",
+     "Gå igenom 3–5 flaggade ordrar: stämmer flaggan mot Fortnox?",
+     "Tryck 'Stämmer' eller 'Rättad i Fortnox' – ordern ska försvinna från listan.",
+     "Säg till om något flaggas i onödan eller om något borde ha flaggats."
+    ],
+    "expected": "Färre fel som når plock; få falska larm.",
+    "minutes": 10,
+    "priority": "high",
+    "auto_tests": "test_control.py (11 kontroller)",
+    "changed_at": "2026-12-04"
+   }
   }
  ]
 }

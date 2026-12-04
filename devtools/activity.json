@@ -252,6 +252,13 @@
    "module": "Ringlista",
    "text": "Samma kund flera gånger samma dag (olika ärenden) visar vad som skiljer raderna åt",
    "tests": "16/16"
+  },
+  {
+   "at": "2026-12-04T09:55",
+   "kind": "new",
+   "module": "Kontrollcenter",
+   "text": "Kontrollcenter med avvikelsekontroll av kommande ordrar (mängd, pris, ny artikel, saknad vana, dubbel leverans, ordervärde, leveransdag)",
+   "tests": "11/11"
   }
  ]
 }

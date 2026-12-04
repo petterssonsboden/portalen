@@ -148,9 +148,9 @@ MODULES = [
    T("ds-defekt", "Skärm Defektering & orderstopp med nedräkning, meddelanden, ljud (av som standard)", 2, "tested"),
  ]),
  ("efficiency", "Effektivisering (förslag 2026-12-04)", [
-   T("ef-control", "Kontrollcenter – samlade händelser per roll (bygger på notiscentret)", 4, "not_started"),
+   T("ef-control", "Kontrollcenter – ordrar att kontrollera, ringlistan, uppföljningar, viktiga notiser, lönsamhet, systemstatus", 4, "tested", "", "test_control.py 2026-12-04"),
    T("ef-missing", "Bevakning av uteblivna beställningar före orderstopp", 1, "implemented", "finns i ringlistan (risk/redan beställt)"),
-   T("ef-anomaly", "Avvikelsekontroll av inkommande ordrar", 3, "not_started"),
+   T("ef-anomaly", "Avvikelsekontroll av inkommande ordrar (mängd, pris, ny artikel, brukar ingå, dubbel leverans, ordervärde, leveransdag)", 3, "tested", "", "test_control.py; verifieras mot riktiga ordrar"),
    T("ef-absence", "Semesterersättare och överlämning", 1, "implemented", "tillfällig ansvarig + massändring i ringlistan"),
    T("ef-campaign", "Kampanjbevakning → uppgifter till kundansvarig", 3, "not_started"),
    T("ef-forecast", "Orderprognoser per artikel/kund/leveransdag", 5, "not_started"),

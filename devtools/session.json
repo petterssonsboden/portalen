@@ -1,5 +1,5 @@
 {
- "current": "Lönsamhet steg 1, statusrad 1–5 och Fortnox-felmeddelande klara.",
+ "current": "Kontrollcenter klart och installerat.",
  "last_done": [
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
@@ -7,7 +7,6 @@
   "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
-  "Kontrollcenter + avvikelsekontroll av inkommande ordrar (d-efficiency A)",
   "Ringlista: färgerna från Excel vid import (d-rl-colors: blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallistor/intern order)",
   "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
@@ -105,7 +104,6 @@
   }
  },
  "queue": [
-  "Kontrollcenter + avvikelsekontroll av inkommande ordrar (d-efficiency A)",
   "Ringlista: färgerna från Excel vid import (d-rl-colors: blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallistor/intern order)",
   "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",

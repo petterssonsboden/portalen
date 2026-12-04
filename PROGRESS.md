@@ -1,27 +1,26 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 08:51 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 09:33 (genererad av devtools/build_status.py)
 
-- **Implementerat:** 45 % (viktat efter arbetsinsats)
-- **Färdigtestat:** 38 %
+- **Implementerat:** 47 % (viktat efter arbetsinsats)
+- **Färdigtestat:** 40 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 202 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 195 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
-| Ej påbörjad | 56 |
+| Ej påbörjad | 54 |
 | Pågående | 5 |
 | Implementerad | 11 |
 | Under testning | 3 |
-| Färdigtestad | 78 |
+| Färdigtestad | 80 |
 | Blockerad | 1 |
 | Kräver godkännande | 3 |
 
 ## Just nu
-- Lönsamhet steg 1, statusrad 1–5 och Fortnox-felmeddelande klara.
+- Kontrollcenter klart och installerat.
 
 ## Nästa steg
-- Kontrollcenter + avvikelsekontroll av inkommande ordrar (d-efficiency A)
 - Ringlista: färgerna från Excel vid import (d-rl-colors: blå = annan ringer, gul = inget svar, orange = ring imorgon, röd text = pallistor/intern order)
 - Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)
 - Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)
@@ -196,11 +195,11 @@ Senast uppdaterad: 2026-12-04 08:51 (genererad av devtools/build_status.py)
 - [x] Leveranskalender: helgdagar, stängt, flyttad/extra utleverans – godkänns innan den gäller — *Färdigtestad*
 - [x] Skärm Defektering & orderstopp med nedräkning, meddelanden, ljud (av som standard) — *Färdigtestad*
 
-## Effektivisering (förslag 2026-12-04) – 9 % implementerat, 0 % testat
+## Effektivisering (förslag 2026-12-04) – 27 % implementerat, 18 % testat
 
-- [ ] Kontrollcenter – samlade händelser per roll (bygger på notiscentret) — *Ej påbörjad*
+- [x] Kontrollcenter – ordrar att kontrollera, ringlistan, uppföljningar, viktiga notiser, lönsamhet, systemstatus — *Färdigtestad*
 - [ ] Bevakning av uteblivna beställningar före orderstopp — *Implementerad* (finns i ringlistan (risk/redan beställt))
-- [ ] Avvikelsekontroll av inkommande ordrar — *Ej påbörjad*
+- [x] Avvikelsekontroll av inkommande ordrar (mängd, pris, ny artikel, brukar ingå, dubbel leverans, ordervärde, leveransdag) — *Färdigtestad*
 - [ ] Semesterersättare och överlämning — *Implementerad* (tillfällig ansvarig + massändring i ringlistan)
 - [ ] Kampanjbevakning → uppgifter till kundansvarig — *Ej påbörjad*
 - [ ] Orderprognoser per artikel/kund/leveransdag — *Ej påbörjad*

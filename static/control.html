@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kontrollcenter – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.kp{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:14px}
+.kp a{color:inherit;text-decoration:none}
+.sec{margin:18px 0 8px;display:flex;align-items:center;gap:8px}.sec h2{margin:0;font-size:17px}
+.od{border-left:4px solid var(--ps-track);margin-bottom:10px}.od.hög{border-left-color:var(--ps-neg)}.od.medel{border-left-color:var(--ps-warn)}.od.info{border-left-color:var(--ps-neu)}.od.done{opacity:.55}
+.od h3{margin:0 0 6px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.flag{display:flex;gap:8px;margin:3px 0;font-size:14px}.flag .b{color:var(--ps-sec);font-size:12px}
+table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--ps-line);vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase}
+.muted{color:var(--ps-sec);font-size:12px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Kontrollcenter</h1><div class="s" id="sub">Laddar…</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/ringlista">Ringlista</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div id="body"></div>
+</div>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 2500); };
+  const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "X-Requested-With": "lagerapp", "Content-Type": "application/json" }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) throw Object.assign(new Error("login"), { login: true }); if (!r.ok) throw new Error(d.error || r.status); return d; };
+  const COL = { green: "#3ecf8e", yellow: "#e8b33d", red: "#ef5b5b", grey: "#6b7a90" };
+  const PILL = { "hög": "red", "medel": "yellow", "info": "blue" };
+  let D, showDone = false;
+  async function load() {
+    try { D = await api("/api/kontrollcenter"); } catch (e) { $("#body").innerHTML = e.login ? `<div class="ps-err">Logga in. <a href="/?app=1">Till inloggningen</a></div>` : `<div class="ps-err">${esc(e.message)}</div>`; return; }
+    $("#sub").textContent = `Allt som kräver åtgärd idag · ${D.today} · uppdateras varje minut`;
+    render();
+  }
+  function render() {
+    const o = D.orders, sec = D.sections.orders || {}, calls = D.calls;
+    const card = (href, lbl, big, sub, cls = "") => `<a href="${href}"><div class="ps-card"><div class="ps-lbl">${lbl}</div><div class="ps-big ${cls}">${big}</div><div class="muted">${sub}</div></div></a>`;
+    let h = `<div class="kp">
+      ${o ? card("#ordrar", "Ordrar att kontrollera", sec.open, sec.high ? `${sec.high} med hög prioritet` : "inga med hög prioritet", sec.high ? "neg" : "") : ""}
+      ${calls && !calls.error ? card("/ringlista", "Ringlistan idag", calls.remaining, `kvar av ${calls.planned} · ${calls.risk} i risk · ${calls.callbacks} återuppr.`, calls.risk ? "neg" : "") : ""}
+      ${D.tasks ? card("#uppfoljning", "Öppna uppföljningar", D.tasks.length, "till säljare och defektering") : ""}
+      ${card("#notiser", "Viktiga notiser", D.notes.length, D.notes.length ? "kräver åtgärd" : "inga", D.notes.length ? "neg" : "")}
+      ${D.profit_due ? card("/admin/lonsamhet#lista", "Lönsamhet att följa upp", D.profit_due.length, "uppföljningsdatum passerat") : ""}
+    </div>`;
+    if (D.system && D.system.length) h += `<div class="ps-card fl" style="margin-bottom:12px">${D.system.map(l => `<span title="${esc(l.text)}"><span class="dot" style="background:${COL[l.color]}"></span>${l.n} ${esc(l.name)}</span>`).join(" &nbsp; ")}</div>`;
+    if (calls && calls.next && calls.next.length) h += `<div class="sec"><h2>Nästa orderstopp</h2></div><div class="ps-card"><table class="t"><tr><th>Leveransform</th><th>Orderstopp</th><th>Kvar att ringa</th></tr>${calls.next.map(g => `<tr><td>${esc(g.form || "–")}</td><td><span class="dot" style="background:${COL[g.status === "red" ? "red" : g.status === "yellow" ? "yellow" : "green"] || COL.grey}"></span>${esc((g.deadline || "").slice(0, 16).replace("T", " "))}</td><td>${g.remaining}</td></tr>`).join("")}</table></div>`;
+    if (o) {
+      const vis = o.filter(x => showDone || !x.review);
+      h += `<div class="sec" id="ordrar"><h2>Avvikelser i kommande ordrar</h2><span class="ps-grow"></span><label class="muted"><input type="checkbox" id="sd" ${showDone ? "checked" : ""}> Visa kontrollerade (${o.filter(x => x.review).length})</label></div>
+        <div class="muted" style="margin-bottom:8px">Jämförs med kundens egen orderhistorik. Ordrarna ändras aldrig härifrån – rätta i Fortnox och markera sedan som kontrollerad. Ändras ordern visas den igen.</div>` +
+        (vis.map(x => `<div class="ps-card od ${x.review ? "done" : esc(x.max)}"><h3><span class="ps-pill ${PILL[x.max]}">${esc(x.max)}</span>${esc(x.customer)} <span class="muted">order ${esc(x.doc)} · leverans ${esc(x.delivery_date)}${x.our_ref ? " · " + esc(x.our_ref) : ""}</span>
+          <span class="ps-grow"></span>${x.review ? `<span class="ps-pill green">${x.review.status === "fixed" ? "Rättad" : "Kontrollerad"} av ${esc(x.review.username)} ${esc((x.review.at || "").slice(11, 16))}</span><button class="ps-btn sm" data-rv="${esc(x.doc)}" data-st="reopen" type="button">Ångra</button>`
+            : `<button class="ps-btn sm primary" data-rv="${esc(x.doc)}" data-st="checked" type="button">✓ Stämmer</button><button class="ps-btn sm" data-rv="${esc(x.doc)}" data-st="fixed" type="button">Rättad i Fortnox</button>`}</h3>
+          ${x.flags.map(f => `<div class="flag"><span class="ps-pill ${PILL[f.sev]}" style="min-width:44px;text-align:center">${esc(f.sev)}</span><div>${esc(f.text)}<div class="b">${esc(f.basis)}</div></div></div>`).join("")}</div>`).join("")
+          || `<div class="ps-card">✓ Inga avvikelser i kommande ordrar.</div>`);
+    }
+    if (D.tasks) h += `<div class="sec" id="uppfoljning"><h2>Öppna uppföljningar</h2></div><div class="ps-card">${D.tasks.length ? `<table class="t"><tr><th>Till</th><th>Kund</th><th>Vad</th><th>Skapad</th></tr>${D.tasks.map(t => `<tr><td>${t.direction === "to_seller" ? "Säljare " + esc(t.to_seller || "") : "Defektering"}</td><td>${esc(t.customer_number || "")}</td><td>${esc(t.text)}</td><td class="muted">${esc((t.created_at || "").slice(0, 10))}</td></tr>`).join("")}</table><div class="muted" style="margin-top:6px">Hanteras i Ringlista → Uppföljning.</div>` : "Inga öppna."}</div>`;
+    h += `<div class="sec" id="notiser"><h2>Viktiga notiser</h2></div><div class="ps-card">${D.notes.length ? D.notes.map(n => `<div class="flag"><span class="ps-pill ${n.priority === "critical" ? "red" : "yellow"}">${esc(n.priority === "critical" ? "kritisk" : "hög")}</span><div>${n.link ? `<a href="${esc(n.link)}">${esc(n.title)}</a>` : esc(n.title)}<div class="b">${esc(n.module)} · ${esc((n.created_at || "").slice(0, 16).replace("T", " "))}</div></div></div>`).join("") : "Inga."}</div>`;
+    if (D.profit_due && D.profit_due.length) h += `<div class="sec"><h2>Lönsamhet att följa upp</h2></div><div class="ps-card">${D.profit_due.map(p => `<div class="flag"><span class="ps-pill yellow">${esc(p.follow_up)}</span><a href="/admin/lonsamhet#lista">${esc(p.title)}</a> <span class="muted">${esc(p.owner || "")}</span></div>`).join("")}</div>`;
+    $("#body").innerHTML = h;
+  }
+  document.addEventListener("click", async e => {
+    const b = e.target.closest("[data-rv]");
+    if (b) { b.disabled = true; try { await api("/api/kontrollcenter/order/" + encodeURIComponent(b.dataset.rv), { method: "PUT", body: { status: b.dataset.st } }); toast(b.dataset.st === "reopen" ? "Öppnad igen" : "Markerad"); await load(); } catch (er) { toast(er.message); b.disabled = false; } }
+  });
+  document.addEventListener("change", e => { if (e.target.id === "sd") { showDone = e.target.checked; render(); } });
+  await load();
+  setInterval(load, 60000);
+})();
+</script>
+<script src="/ps-status.js"></script>
+</body>
+</html>
