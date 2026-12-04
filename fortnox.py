@@ -241,6 +241,13 @@ def connected():
 
 # ---------------------------------------------------------------------------- HTTP
 def _http(method, url, headers=None, data=None, timeout=30):
+    import env
+    if env.is_dev():  # utvecklingsmiljön: aldrig skriva till Fortnox; läsa bara om det uttryckligen tillåtits
+        if not env.fortnox_read_allowed():
+            raise FortnoxError("Utvecklingsmiljö: Fortnox-anrop är avstängda (sätt PS_FORTNOX_READ=1 för att läsa).")
+        is_token = url.startswith(AUTH_BASE)
+        if method.upper() != "GET" and not is_token:
+            raise FortnoxError("Utvecklingsmiljö: skrivning till Fortnox är spärrad – inga ordrar eller ändringar skickas.")
     body = None
     if data is not None:
         body = urllib.parse.urlencode(data).encode() if isinstance(data, dict) else data
@@ -1186,6 +1193,10 @@ def _sync_at_start():
 
 
 def start_scheduler():
+    import env
+    if env.is_dev() and not env.fortnox_read_allowed():
+        print("Utvecklingsmiljö: automatisk Fortnox-hämtning är avstängd.")
+        return
     threading.Thread(target=_scheduler, daemon=True).start()
     threading.Thread(target=_sync_at_start, daemon=True).start()
 

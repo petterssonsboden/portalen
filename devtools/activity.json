@@ -140,6 +140,41 @@
    "module": "Kvalitet",
    "text": "HACCP-pärmen genomgången: 197 filer, 55 produktbeskrivningar, 8 planer med 24 CCP, 18 granskningspunkter (/admin/kvalitet)",
    "tests": "alla dokument lästa"
+  },
+  {
+   "at": "2026-12-04T04:05",
+   "kind": "new",
+   "module": "Drift",
+   "text": "Utvecklingsmiljö där Fortnox-skrivning och e-post till kunder är spärrade – er installation är produktion och fungerar som förut",
+   "tests": "5/5"
+  },
+  {
+   "at": "2026-12-04T04:10",
+   "kind": "new",
+   "module": "Drift",
+   "text": "Säkerhetskopia varje natt 02:30, kontrollerad och gallrad, notis om den misslyckas; återställning med ett skript",
+   "tests": "3/3"
+  },
+  {
+   "at": "2026-12-04T04:12",
+   "kind": "new",
+   "module": "Drift",
+   "text": "Loggfil (logs\\app.log), omstart vid krasch och autostart-skript i mappen drift",
+   "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T04:15",
+   "kind": "test",
+   "module": "Utveckling",
+   "text": "Alla tester i en körning: 15 av 15 godkända (start, spärrar, backup, budget, ledning, arbetsyta, ringlista)",
+   "tests": "15/15"
+  },
+  {
+   "at": "2026-12-04T04:15",
+   "kind": "fixed",
+   "module": "Drift",
+   "text": "Säkerhetskopian lämnade extra filer efter sig – rättat innan leverans",
+   "tests": "OK"
   }
  ]
 }

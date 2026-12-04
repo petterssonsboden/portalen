@@ -38,9 +38,10 @@ with sync_playwright() as p:
     print("bulk", api("POST","/api/ringlista/profiler/massandring",{"ids":[p0["id"]],"set":{"ring_days":[3],"paused_until":"2026-12-31"}})[1])
     print("audit", len(api("GET",f"/api/ringlista/profiler/{p0['id']}")[1]["audit"]))
     for tab in ["idag","vecka","kunder","leverans","kalender","import","uppfoljning","forslag","statistik"]:
-        pg.goto(B+"/ringlista#"+tab); pg.wait_for_timeout(1800); pg.screenshot(path=f"/tmp/rl_{tab}.png")
-    pg.goto(B+"/ringlista#idag"); pg.wait_for_timeout(1800); pg.click(".it.now, .it.risk, .it.later"); pg.wait_for_timeout(800); pg.screenshot(path="/tmp/rl_panel.png")
+        pg.goto(B+"/ringlista#"+tab); pg.reload(); pg.wait_for_timeout(1800); pg.screenshot(path=f"/tmp/rl_{tab}.png")
+    pg.goto(B+"/ringlista#idag"); pg.reload(); pg.wait_for_timeout(1800); pg.click(".it"); pg.wait_for_timeout(800); pg.screenshot(path="/tmp/rl_panel.png")
     pg.keyboard.press("i"); pg.wait_for_timeout(1200)
-    pg.goto(B+"/ringlista#import"); pg.wait_for_timeout(800); pg.set_input_files("#imf","/tmp/ringx_test.xlsx"); pg.click("#imgo"); pg.wait_for_timeout(3000); pg.screenshot(path="/tmp/rl_import2.png")
-    pg.goto(B+"/ringlista#kunder"); pg.wait_for_timeout(1500); pg.click("[data-edit]"); pg.wait_for_timeout(1200); pg.screenshot(path="/tmp/rl_edit.png")
+    pg.goto(B+"/ringlista#import"); pg.reload(); pg.wait_for_timeout(800); pg.set_input_files("#imf","/tmp/ringx_test.xlsx"); pg.click("#imgo"); pg.wait_for_timeout(3000); pg.screenshot(path="/tmp/rl_import2.png")
+    pg.goto(B+"/ringlista#kunder"); pg.reload(); pg.wait_for_timeout(1500); pg.click("#v-kunder [data-edit]"); pg.wait_for_timeout(1200); pg.screenshot(path="/tmp/rl_edit.png")
     print("errs", errs); b.close()
+    assert not errs, f"JS-fel: {errs}"

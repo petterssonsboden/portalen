@@ -1,5 +1,14 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 6 – nattpass)
+- **Miljöer:** er installation är produktion och fungerar som förut. En utvecklingsmiljö (drift/starta_utveckling.bat) har egen databas och port. Där är skrivning till Fortnox och e-post till kunder spärrade, och en röd list visas nederst.
+- **Säkerhetskopior:**
+  - Varje natt kl 02:30 (inställbart) tas en kopia som kontrolleras och gallras: 14 dagliga, 8 veckovisa och 12 månadsvisa.
+  - Om kopieringen misslyckas skickas en notis.
+  - Kopia och kontroll görs under Utvecklingscentret → Drift. Återställning görs med drift\aterstall_sakerhetskopia.bat.
+- **Logg och autostart:** loggfil i logs\app.log med rotation och visning i appen. drift\kor_server.bat startar om appen om den stannar, och installera_autostart.bat startar den vid inloggning.
+- **Tester:** devtools/run_tests.py kör alla tester i en körning (15 tester).
+
 ## 2026-12-04 (V1, del 5)
 - **Kvalitet – inventering av HACCP-pärmen 2021 (`/admin/kvalitet`):** alla 197 filer genomgångna (Word, PDF, Excel, Visio). Resultatet:
   - dokumentregister med sidhuvudets datum, utgåva och fastställare;

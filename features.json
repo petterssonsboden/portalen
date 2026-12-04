@@ -142,6 +142,42 @@
    }
   },
   {
+   "id": "drift",
+   "name": "Drift: miljöer, säkerhetskopior, logg och autostart",
+   "category": "Plattform",
+   "url": "/admin/development#drift",
+   "description": "Produktion/utveckling med Fortnox- och e-postspärr i utveckling, nattlig kontrollerad säkerhetskopia med gallring, återställning från kommandoraden, loggfil, omstart vid krasch och autostart-skript.",
+   "status": "ready",
+   "permission": "manage_users",
+   "tasks": [
+    "op-env",
+    "op-backup",
+    "op-log",
+    "op-autostart",
+    "op-tests"
+   ],
+   "data": "real",
+   "affects_production": true,
+   "published": "intern",
+   "known_issues": "Autostart och utvecklingsmiljö installeras av dig med skripten i mappen drift. Databasen ligger i OneDrive – se beslut.",
+   "ready_to_test": true,
+   "test": {
+    "changed": "Appen tar säkerhetskopia varje natt 02:30 och loggar till logs\\app.log. Mappen drift innehåller skript för omstart, autostart, återställning och utvecklingsmiljö.",
+    "why": "Data får inte gå förlorad, och utvecklingen får aldrig påverka verkliga ordrar.",
+    "steps": [
+     "Utvecklingscentret → Drift: tryck 'Ta kopia nu' och sedan 'Kontrollera' på kopian.",
+     "Tryck 'Visa logg'.",
+     "Valfritt: dubbelklicka drift\\installera_autostart.bat om appen ska starta vid inloggning (ta bort med avinstallera_autostart.bat).",
+     "Valfritt: drift\\skapa_utvecklingskopia.bat och sedan drift\\starta_utveckling.bat – en röd list nederst visar UTVECKLINGSMILJÖ."
+    ],
+    "expected": "Kopian blir grön med 'OK – … tabeller'. I utvecklingsmiljön går det inte att skicka ordrar till Fortnox eller e-post till kunder.",
+    "minutes": 8,
+    "priority": "high",
+    "auto_tests": "run_tests.py: miljöspärrar 5/5, kopia/kontroll/gallring/återställning 3/3",
+    "changed_at": "2026-12-04"
+   }
+  },
+  {
    "id": "workspace",
    "name": "Min arbetsyta",
    "category": "Utveckling",

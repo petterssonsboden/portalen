@@ -130,6 +130,13 @@ def send_mail(to_list, subject, text, html_body=None, reply_to=None, conn=None, 
     sec, user, pw = _get("smtp_security", "starttls"), _get("smtp_user"), _get("smtp_password")
     if not host or not _get("from_email"):
         return "E-postinställningar saknas (Sälj → E-postinställningar)"
+    import env
+    if env.is_dev():  # utvecklingsmiljön: aldrig e-post till verkliga mottagare
+        if not env.dev_mail_to():
+            print(f"Utvecklingsmiljö: e-post till {len(to_list)} mottagare skickades inte ({subject[:60]})")
+            return "Utvecklingsmiljö: e-post skickas inte (sätt PS_DEV_MAIL för att skicka till en testadress)"
+        subject = "[TEST] " + subject
+        to_list = [("Test", env.dev_mail_to())]
     msg = EmailMessage(policy=_policy.SMTP.clone(max_line_length=998))  # långa List-Unsubscribe-rader får inte kodas om
     msg["Subject"] = subject
     msg["From"] = formataddr((_get("from_name") or "Petterssons Charkuteri", _get("from_email")))

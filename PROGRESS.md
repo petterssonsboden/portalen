@@ -1,34 +1,35 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 02:20 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 04:08 (genererad av devtools/build_status.py)
 
-- **Implementerat:** 43 % (viktat efter arbetsinsats)
-- **Färdigtestat:** 38 %
+- **Implementerat:** 45 % (viktat efter arbetsinsats)
+- **Färdigtestat:** 39 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 188 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 184 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
-| Ej påbörjad | 55 |
+| Ej påbörjad | 52 |
 | Pågående | 5 |
-| Implementerad | 8 |
+| Implementerad | 9 |
 | Under testning | 3 |
-| Färdigtestad | 69 |
+| Färdigtestad | 72 |
 | Blockerad | 1 |
 | Kräver godkännande | 3 |
 
 ## Just nu
-- HACCP-inventering klar för granskning.
+- Nattpass klart: driftförberedelser och samlad testkörning.
 
 ## Nästa steg
-- V1 driftförberedelser: dev/prod-läge med Fortnox-skrivspärr, nattlig backup, autostart, loggfil
 - Ringlista: AI-sammanfattning inför samtal + guide för stopptider
-- Quality steg 1 om du väljer det (dokumentregister + plangranskning)
+- Visa fakturerad försäljning separat från orderingång i ledningsvyn och på skärmarna
 - Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)
+- Quality steg 1 (om du väljer det)
 
 ## Problem / hinder
 - Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan
 - AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)
+- Databasen ligger i OneDrive – se beslutet i Min arbetsyta
 
 ## Beslut som kräver godkännande
 - Aktivera budget (budgeten aktiveras aldrig automatiskt)
@@ -264,11 +265,12 @@ Senast uppdaterad: 2026-12-04 02:20 (genererad av devtools/build_status.py)
 - [ ] Gemensamt designsystem ps-ui.css (från skärmdesignen) – successiv omdesign av appen — *Pågående*
 - [x] PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard — *Färdigtestad*
 
-## Framtida produktionsdrift – 4 % implementerat, 0 % testat
+## Framtida produktionsdrift – 63 % implementerat, 45 % testat
 
-- [ ] Konfig per miljö (dev/test/prod), portar, adresser, dev får aldrig skriva till Fortnox — *Ej påbörjad*
-- [ ] Automatiska säkerhetskopior + återställningsrutin — *Ej påbörjad*
-- [ ] Autostart (Windows-tjänst/systemd), loggning, övervakning — *Ej påbörjad*
+- [x] Miljö produktion/utveckling (env.py): Fortnox-skrivning och e-post spärrade i utveckling, egen databas/port, röd list — *Färdigtestad*
+- [x] Nattlig säkerhetskopia med kontroll och gallring, notis vid fel, återställning från kommandoraden — *Färdigtestad*
+- [ ] Loggfil med rotation, omstart vid krasch, autostart-skript (Windows), Drift-vy — *Implementerad* (autostart-skripten körs av Mattias på servern-PC:n)
+- [x] Samlad testkörning devtools/run_tests.py (start, spärrar, backup, budget, ledning, arbetsyta, ringlista) — *Färdigtestad*
 - [ ] HTTPS (reverse proxy), fjärråtkomst via VPN — *Kräver godkännande* (Driftbeslut – görs inte utan ditt OK)
 - [ ] Git, releaser, återgång till föregående version — *Pågående* (Git-repo skapat lokalt; releaserutin saknas)
 - [ ] Utvärdera Docker — *Ej påbörjad*

@@ -30,8 +30,11 @@ Alla tester körs mot en tom testdatabas med syntetiska data (inga riktiga Fortn
 | 2026-12-04 | Leverans: stopptider sparas, ogiltig tid nekas, nästa leverans/orderstopp/ring-senast beräknas, kalenderavvikelse visar påverkade kunder | ✅ |
 | 2026-12-04 | Ringlista – dagens lista, reservation, återuppringning (varning efter orderstopp), inget svar, order + uppföljning till säljare, ta nästa, statistik, förslag, massändring + historik, utloggad 401, UI alla 9 flikar utan JS-fel, kortkommando I | ✅ |
 | 2026-12-04 | Skärm defektering: 1366×768, 1920×1080, 3840×2160 utan scroll; ingen kunduppgift i data; utloggad 401 | ✅ (fel hittat: ihoptryckt layout – förenklad) |
+| 2026-12-04 | run_tests.py: start ny/äldre databas, utvecklingsmiljöns Fortnox-/e-postspärrar, produktion som standard, säkerhetskopia + kontroll + gallring + återställning (som separat kommando), budget, ledning, arbetsyta, ringlista | ✅ 15/15 (fel hittade: kvarlämnade -wal/-shm-filer vid kopiering; ringlistetestet klickade dold knapp – rättade) |
+| 2026-12-04 | Drift-vyn i utvecklingsmiljö: miljö, kopia nu, logg, inga JS-fel | ✅ |
 
 ## Ej testat än
+- Autostart-skripten och utvecklingsmiljön på er Windows-dator (skripten är skrivna för Windows men körs hos er).
 - Ringlistan mot era riktiga Fortnox-kunder och verkliga stopptider (görs hos er).
 - Mot riktig Fortnox (kräver dina inloggningsuppgifter/behörigheter) och riktig Anthropic-nyckel (AI-kravförslag i arbetsytan).
 - Långtidsdrift av skärm (> 24 h), nätverksavbrott på riktig kiosk-PC.

@@ -34,6 +34,8 @@ import workspace
 import delivery
 import ringlista
 import quality
+import env
+import backup
 import mgmt
 import sales
 import devcenter
@@ -416,6 +418,7 @@ def init_db():
         delivery.init(sys.modules[__name__], c)
         ringlista.init(sys.modules[__name__], c)
         quality.init(sys.modules[__name__], c)
+        backup.init(sys.modules[__name__], c)
         mgmt.init(sys.modules[__name__], c)
         sales.init(sys.modules[__name__], c)
         devcenter.init(sys.modules[__name__], c)
@@ -967,6 +970,7 @@ class Handler(BaseHTTPRequestHandler):
         with db_lock:
             names = {r[0]: r[1] for r in db().execute("SELECT id, name FROM perm_groups")}
         d["group_name"] = " + ".join(names[g] for g in groups_of(u) if g in names)
+        d["env"] = env.NAME
         return d
 
     def me(self, u):
@@ -1912,7 +1916,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + backup.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
 
 
 def reset_admin_password():
@@ -1931,21 +1935,84 @@ def reset_admin_password():
     print(f"Nytt lösenord för 'admin': {pw}")
 
 
+class _Tee:
+    """Skriver allt som skrivs ut både till konsolen och till logs/app.log (roterar vid 5 MB, 5 filer)."""
+    def __init__(self, stream, path):
+        self.stream, self.path, self.lock, self.bol = stream, path, threading.Lock(), True
+
+    def write(self, txt):
+        try:
+            self.stream.write(txt)
+        except Exception:
+            pass
+        with self.lock:
+            try:
+                if os.path.exists(self.path) and os.path.getsize(self.path) > 5_000_000:
+                    for i in range(4, 0, -1):
+                        if os.path.exists(f"{self.path}.{i}"):
+                            os.replace(f"{self.path}.{i}", f"{self.path}.{i + 1}")
+                    os.replace(self.path, self.path + ".1")
+                with open(self.path, "a", encoding="utf-8") as f:
+                    for part in txt.splitlines(True):
+                        if self.bol:
+                            f.write(datetime.now().strftime("%Y-%m-%d %H:%M:%S "))
+                        f.write(part)
+                        self.bol = part.endswith("\n")
+            except Exception:
+                pass
+        return len(txt)
+
+    def flush(self):
+        try:
+            self.stream.flush()
+        except Exception:
+            pass
+
+
+def _setup_log():
+    d = os.path.join(BASE, "logs")
+    try:
+        os.makedirs(d, exist_ok=True)
+        p = os.path.join(d, "app.log")
+        sys.stdout = _Tee(sys.stdout, p)
+        sys.stderr = _Tee(sys.stderr, p)
+    except OSError as e:
+        print("Kunde inte öppna loggfilen:", e)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Lagersaldo – intranätsapp")
     ap.add_argument("--port", type=int, default=int(os.environ.get("LAGER_PORT", 8080)))
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--reset-admin", action="store_true", help="Sätt ett nytt lösenord på kontot 'admin'")
+    ap.add_argument("--backup-now", action="store_true", help="Ta en säkerhetskopia nu och avsluta")
+    ap.add_argument("--verify-backup", metavar="FIL", help="Kontrollera en säkerhetskopia")
+    ap.add_argument("--restore", metavar="FIL", help="Återställ databasen från en säkerhetskopia (stäng appen först)")
+    ap.add_argument("--yes", action="store_true", help="Svara ja på frågan vid --restore")
     a = ap.parse_args()
+    _setup_log()
     if a.reset_admin:
         return reset_admin_password()
+    if a.verify_backup:
+        backup.srv = sys.modules[__name__]
+        ok, msg = backup.verify(a.verify_backup)
+        print(msg)
+        return 0 if ok else 1
+    if a.restore:
+        backup.srv = sys.modules[__name__]
+        return backup.restore(a.restore, a.yes)
     init_db()
+    if a.backup_now:
+        r = backup.run("kommandorad")
+        return 0 if r.get("ok") else 1
+    print(f"Miljö: {env.info()['label']}" + (" – Fortnox-skrivning och e-post till kunder är spärrade" if env.is_dev() else ""))
     try:
         recipes.refresh_finished_prices()
     except Exception as e:
         print("Kunde inte räkna färdigvarupriser:", e)
     fortnox.start_scheduler()
     skylt.start_poller()
+    backup.start()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     import socket
     try:

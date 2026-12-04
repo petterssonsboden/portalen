@@ -71,6 +71,7 @@ h2{font-size:17px;margin:28px 0 12px}
       <div class="ps-chips" id="flt"></div></div>
     <div class="feats" id="feats"></div>
     <h2>🧩 Moduler <span class="ps-sub" style="font-size:13px;font-weight:400">– aktiva kan slås av/på här (spärras på servern). Planerade är beskrivningar, inga sidor än.</span></h2><div class="feats" id="mods"></div>
+    <h2 id="drift">🛠 Drift – miljö, säkerhetskopior och logg</h2><div id="ops"></div>
     <h2>📺 Informationsskärmar</h2><div id="screens"></div>
     <h2>👥 Roller – vad respektive roll kommer åt</h2><div class="ps-card" id="roles"></div>
     <h2>💬 Återkoppling <a class="ps-btn sm" href="/api/dev/feedback/export" style="margin-left:8px">Exportera till Claude (.md)</a></h2><div class="ps-card" id="fb"></div>`;
@@ -95,6 +96,31 @@ h2{font-size:17px;margin:28px 0 12px}
         ${f.task_status.length ? `<details class="tk"><summary>${f.task_status.length} uppgifter i projektplanen</summary>${f.task_status.map(t => `<div>• ${esc(t.title)} – <i>${esc(t.status)}</i></div>`).join("")}</details>` : ""}
         <div class="acts">${f.url && f.link_ok !== false ? `<a class="ps-btn sm primary" href="${esc(f.url)}" target="_blank" rel="noopener">Öppna ↗</a><button type="button" class="ps-btn sm" data-copy="${esc(location.origin + f.url)}">Kopiera adress</button>` : ""}<button type="button" class="ps-btn sm" data-fb>Ge återkoppling</button></div></div>`; }).join("") || `<div class="ps-empty">Inga funktioner matchar.</div>`;
   }
+  // drift
+  async function ops() {
+    let O; try { O = await api("/api/drift"); } catch (e) { $("#ops").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; return; }
+    const b = O.backup, kb = n => n ? (n / 1048576).toFixed(1) + " MB" : "–";
+    const age = b.last_ok ? Math.round((Date.now() - new Date(b.last_ok.replace(" ", "T"))) / 3600000) : null;
+    $("#ops").innerHTML = `<div class="ps-grid ps-g3">
+      <div class="ps-card"><div class="ps-lbl">Miljö</div><div class="ps-big" style="font-size:24px">${esc(O.env.label)}</div><div class="ps-sub">Fortnox läsning: ${O.env.fortnox_read ? "ja" : "nej"} · skrivning: ${O.env.fortnox_write ? "ja" : "<b>spärrad</b>"} · e-post: ${esc(O.env.mail)}</div>
+        <div class="ps-sub" style="margin-top:6px">Databas ${kb(O.db.size)}${O.db.onedrive ? ` · <span class="ps-warn">ligger i OneDrive – se beslut</span>` : ""}</div></div>
+      <div class="ps-card"><div class="ps-lbl">Senaste säkerhetskopia</div><div class="ps-big" style="font-size:24px;color:${b.last_error && (!b.last_ok || b.last_error > b.last_ok) ? "var(--ps-neg)" : age != null && age < 30 ? "var(--ps-pos)" : "var(--ps-warn)"}">${b.last_ok ? esc(b.last_ok) : "Ingen än"}</div>
+        <div class="ps-sub">${esc(b.last_check || "")}${b.last_error ? `<div class="ps-neg">Senaste fel: ${esc(b.last_error)}</div>` : ""}</div>
+        <div class="row" style="margin-top:8px;gap:6px;display:flex;flex-wrap:wrap"><button type="button" class="ps-btn sm primary" id="bkNow">Ta kopia nu</button>
+          <label class="ps-sub">Varje natt kl <input class="ps-in" id="bkTime" value="${esc(b.time)}" style="width:70px"></label><label class="ps-sub"><input type="checkbox" id="bkAuto" ${b.auto ? "checked" : ""}> automatiskt</label><button type="button" class="ps-btn sm" id="bkSave">Spara</button></div></div>
+      <div class="ps-card"><div class="ps-lbl">Mapp och utrymme</div><div class="ps-sub" style="word-break:break-all">${esc(b.folder)}</div><div class="ps-sub">${b.files.length} kopior · ledigt ${b.disk_free ? (b.disk_free / 1073741824).toFixed(1) + " GB" : "–"}</div>
+        <div class="ps-sub" style="margin-top:6px">Logg: ${esc(O.log.path)} (${kb(O.log.size)}) <button type="button" class="ps-btn sm" id="logShow">Visa logg</button></div></div></div>
+      <div class="ps-card" style="margin-top:10px"><details><summary class="ps-sub">Kopior (${b.files.length}) – återställning görs med drift\\aterstall_sakerhetskopia.bat när appen är stängd</summary>
+        ${b.files.map(f => `<div class="ps-sub" style="display:flex;gap:10px;align-items:center;margin:3px 0">${esc(f.file)} · ${kb(f.size)} <button type="button" class="ps-btn sm" data-vf="${esc(f.file)}">Kontrollera</button></div>`).join("") || "<div class='ps-sub'>Inga kopior än.</div>"}</details><pre id="logBox" class="hidden" style="max-height:340px;overflow:auto;font-size:11.5px;white-space:pre-wrap;color:var(--ps-sec)"></pre></div>`;
+  }
+  document.addEventListener("click", async e => {
+    try {
+      if (e.target.id === "bkNow") { e.target.disabled = true; e.target.textContent = "Kopierar…"; const r = await api("/api/drift/backup", { method: "POST" }); toast(r.ok ? `Kopia klar: ${r.file}` : `Misslyckades: ${r.error}`); return ops(); }
+      if (e.target.id === "bkSave") { await api("/api/drift/installningar", { method: "PUT", body: { time: $("#bkTime").value, auto: $("#bkAuto").checked } }); toast("Sparat"); return ops(); }
+      if (e.target.id === "logShow") { const r = await api("/api/drift/logg"); const b = $("#logBox"); b.textContent = r.lines.join("\n") || "Loggen är tom."; b.classList.remove("hidden"); b.scrollTop = b.scrollHeight; return; }
+      const vf = e.target.closest("[data-vf]"); if (vf) { const r = await api("/api/drift/kontrollera", { method: "POST", body: { file: vf.dataset.vf } }); toast((r.ok ? "✓ " : "✕ ") + r.message); }
+    } catch (err) { toast(err.message); }
+  });
   // moduler
   async function mods() {
     let M; try { M = await api("/api/moduler"); } catch (e) { $("#mods").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; return; }
@@ -148,7 +174,7 @@ h2{font-size:17px;margin:28px 0 12px}
       <td><b>${esc(name(x.feature_id))}</b> <span class="ps-pill ${KC[x.kind]}">${esc(D.kinds[x.kind])}</span> <span class="ps-pill grey">${esc(x.priority)}</span><div>${esc(x.comment || "")}</div></td>
       <td class="n">${x.status === "open" ? `<button type="button" class="ps-btn sm" data-done="${x.id}">Markera åtgärdad</button>` : esc(x.status === "done" ? "åtgärdad" : x.status)}</td></tr>`).join("")}</table>` : `<div class="ps-empty">Ingen återkoppling än. Tryck "Ge återkoppling" på en funktion.</div>`;
   }
-  stats(); chips(); list(); mods(); screens(); roles(); fbList();
+  stats(); chips(); list(); mods(); ops(); screens(); roles(); fbList();
   // markera som sedda efter 3 s (så att "Ny/Ändrad" syns vid besöket)
   setTimeout(() => { D.features.forEach(f => seen[f.id] = sig(f)); LS.set("dev_seen", seen); }, 3000);
   $("#q").oninput = e => { S.q = e.target.value; list(); };

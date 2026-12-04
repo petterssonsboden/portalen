@@ -1586,6 +1586,9 @@ function start() {
   $("#whoName").textContent = state.me.display_name || state.me.username;
   $("#whoRole").textContent = state.me.group_name || "";
   { const w = document.getElementById("wsLink"); if (w) w.classList.toggle("hidden", !(state.me.perms || []).includes("manage_users")); }
+  if (state.me.env === "utveckling" && !document.getElementById("envBanner")) { const b = document.createElement("div"); b.id = "envBanner";
+    b.textContent = "UTVECKLINGSMILJÖ – testdata · inga ordrar skickas till Fortnox · ingen e-post till kunder"; b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:80;background:#b3261e;color:#fff;text-align:center;font:700 13px system-ui;padding:5px";
+    document.body.appendChild(b); document.title = "[UTV] " + document.title; }
   applyRoles();
   if (state.me.must_change) { openPw(true); return; }
   const qp = new URLSearchParams(location.search);

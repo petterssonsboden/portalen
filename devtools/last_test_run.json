@@ -1,0 +1,73 @@
+{
+ "at": "2026-12-04T04:06",
+ "seconds": 51,
+ "passed": 13,
+ "failed": 0,
+ "results": [
+  {
+   "test": "Startar med ny databas",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "test": "Startar med äldre databas (49 nyare tabeller borttagna)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "test": "Ingen Traceback vid start",
+   "ok": true,
+   "detail": "Miljö: Produktion\nLagersaldo körs. Öppna  http://192.0.2.2:8141  i webbläsaren (Ctrl+C för att stänga).\n"
+  },
+  {
+   "test": "Utvecklingsmiljö känns igen",
+   "ok": true,
+   "detail": "ngda (sätt PS_FORTNOX_READ=1 för att läsa).\nGET_BLOCKED Utvecklingsmiljö: Fortnox-anrop är avstängda (sätt PS_FORTNOX_READ=1 för att läsa).\nUtvecklingsmiljö: e-post till 1 mottagare skickades inte (Test)\nMAIL Utvecklingsmiljö: e-post skickas inte (sätt PS_DEV_MAIL för att skicka till en testadress)\n"
+  },
+  {
+   "test": "Fortnox-skrivning spärrad i utveckling",
+   "ok": true,
+   "detail": "ngda (sätt PS_FORTNOX_READ=1 för att läsa).\nGET_BLOCKED Utvecklingsmiljö: Fortnox-anrop är avstängda (sätt PS_FORTNOX_READ=1 för att läsa).\nUtvecklingsmiljö: e-post till 1 mottagare skickades inte (Test)\nMAIL Utvecklingsmiljö: e-post skickas inte (sätt PS_DEV_MAIL för att skicka till en testadress)\n"
+  },
+  {
+   "test": "Fortnox-läsning avstängd utan PS_FORTNOX_READ",
+   "ok": true,
+   "detail": "ngda (sätt PS_FORTNOX_READ=1 för att läsa).\nGET_BLOCKED Utvecklingsmiljö: Fortnox-anrop är avstängda (sätt PS_FORTNOX_READ=1 för att läsa).\nUtvecklingsmiljö: e-post till 1 mottagare skickades inte (Test)\nMAIL Utvecklingsmiljö: e-post skickas inte (sätt PS_DEV_MAIL för att skicka till en testadress)\n"
+  },
+  {
+   "test": "E-post till kund skickas inte i utveckling",
+   "ok": true,
+   "detail": "ngda (sätt PS_FORTNOX_READ=1 för att läsa).\nGET_BLOCKED Utvecklingsmiljö: Fortnox-anrop är avstängda (sätt PS_FORTNOX_READ=1 för att läsa).\nUtvecklingsmiljö: e-post till 1 mottagare skickades inte (Test)\nMAIL Utvecklingsmiljö: e-post skickas inte (sätt PS_DEV_MAIL för att skicka till en testadress)\n"
+  },
+  {
+   "test": "Standard är produktion (befintliga installationer oförändrade)",
+   "ok": true,
+   "detail": "produktion True\n"
+  },
+  {
+   "test": "Kopia tas och kontrolleras",
+   "ok": true,
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_0406.db\nVERIFY True OK – 78 tabeller, 1 användare\nPRUNE 23 23\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 78 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-lku89lx_/bk/backup/pre_restore_2026-12-04_0406.db\nÅterställd från /tmp/ps-test-lku89lx_/bk/backup/lager_2026-12-04_0406.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+  },
+  {
+   "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
+   "ok": true,
+   "detail": "NE 23 23\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 78 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-lku89lx_/bk/backup/pre_restore_2026-12-04_0406.db\nÅterställd från /tmp/ps-test-lku89lx_/bk/backup/lager_2026-12-04_0406.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+  },
+  {
+   "test": "Återställning fungerar och sparar nuvarande först",
+   "ok": true,
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_0406.db\nVERIFY True OK – 78 tabeller, 1 användare\nPRUNE 23 23\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 78 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-lku89lx_/bk/backup/pre_restore_2026-12-04_0406.db\nÅterställd från /tmp/ps-test-lku89lx_/bk/backup/lager_2026-12-04_0406.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+  },
+  {
+   "test": "Min arbetsyta (test_workspace.py)",
+   "ok": true,
+   "detail": " Återkoppling på funktioner\n- [5] Budgetverktyg och prognos: Behöver förbättras (normal, Mottagen) – Vill se kg också\n- [3] Budgetverktyg och prognos:\nefter seen kpi {'tests': 9, 'decisions': 8, 'new': 0, 'fixed': 0, 'critical': 1, 'minutes': 117, 'implemented_pct': 43, 'tested_pct': 38, 'approved_pct': 4, 'production_pct': 0, 'remaining_days': 188, 'pct_change': 0}\nstartsida → http://127.0.0.1:8099/admin/my-workspace\nanon: Logga in som administratör först. Till inloggninge\nanon api 401\nerrs []\n"
+  },
+  {
+   "test": "Ringlista (test_ringlista.py)",
+   "ok": true,
+   "detail": "2450, 'avg_order': 2450, 'value_per_contact': 2450, 'attempts_per_customer': 3, 'pitched': 0, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 18 ['Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet']\nkal [{'id': 1, 'customer': 'NIEMISELS LIVS', 'label': '', 'form': 'Mejeri 2'}, {'id': 2, 'customer': 'ICA KVANTUM KIRUNA ring även LV', 'label': 'LV/KP', 'form': 'Mejeri 1'}]\nprof 233\nbulk {'ok': True, 'changed': 2}\naudit 2\nerrs []\n"
+  }
+ ]
+}

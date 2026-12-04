@@ -1,5 +1,5 @@
 {
- "current": "HACCP-inventering klar för granskning.",
+ "current": "Nattpass klart: driftförberedelser och samlad testkörning.",
  "last_done": [
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
   "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
@@ -7,14 +7,15 @@
   "Utvecklingscenter /admin/development + gemensamt designsystem ps-ui.css"
  ],
  "next": [
-  "V1 driftförberedelser: dev/prod-läge med Fortnox-skrivspärr, nattlig backup, autostart, loggfil",
   "Ringlista: AI-sammanfattning inför samtal + guide för stopptider",
-  "Quality steg 1 om du väljer det (dokumentregister + plangranskning)",
-  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)"
+  "Visa fakturerad försäljning separat från orderingång i ledningsvyn och på skärmarna",
+  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)",
+  "Quality steg 1 (om du väljer det)"
  ],
  "issues": [
   "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
-  "AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)"
+  "AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)",
+  "Databasen ligger i OneDrive – se beslutet i Min arbetsyta"
  ],
  "approvals": [
   "Aktivera budget (budgeten aktiveras aldrig automatiskt)",
@@ -102,9 +103,9 @@
   }
  },
  "queue": [
-  "V1 driftförberedelser: dev/prod-läge med Fortnox-skrivspärr, nattlig backup, autostart, loggfil",
   "Ringlista: AI-sammanfattning inför samtal + guide för stopptider",
-  "Quality steg 1 om du väljer det (dokumentregister + plangranskning)",
-  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)"
+  "Visa fakturerad försäljning separat från orderingång i ledningsvyn och på skärmarna",
+  "Kontrollcenter + avvikelsekontroll av ordrar (om du väljer det)",
+  "Quality steg 1 (om du väljer det)"
  ]
 }

@@ -1,6 +1,39 @@
 {
  "decisions": [
   {
+   "id": "d-db-onedrive",
+   "priority": "high",
+   "module": "Drift",
+   "created": "2026-12-04",
+   "question": "Databasen ligger i en OneDrive-mapp – ska den flyttas?",
+   "background": "Felmeddelandet du skickade visar att appen körs från OneDrive (Skrivbordet\\Lagersaldo). OneDrive kan synka eller låsa lager.db medan appen skriver, vilket i värsta fall ger en trasig eller dubblerad databas. Säkerhetskopiorna tas nu varje natt och kontrolleras, men själva driftdatabasen bör ligga lokalt.",
+   "options": [
+    {
+     "id": "local-db",
+     "label": "Flytta bara databasen till en lokal mapp (t.ex. C:\\Petterssons\\data)",
+     "consequence": "Appen startas med LAGER_DB=C:\\Petterssons\\data\\lager.db. Säkerhetskopiorna kan ligga kvar i OneDrive (bra extern kopia).",
+     "impact": "10 min, jag skriver exakta steg; görs när appen är stängd"
+    },
+    {
+     "id": "local-all",
+     "label": "Flytta hela appen till C:\\Petterssons",
+     "consequence": "Enklast långsiktigt, autostart pekar dit.",
+     "impact": "15 min"
+    },
+    {
+     "id": "keep",
+     "label": "Behåll som det är",
+     "consequence": "Risk för låsta eller dubblerade databasfiler kvarstår.",
+     "impact": "–"
+    }
+   ],
+   "recommended": "local-db",
+   "recommendation_why": "Minsta ändring som tar bort risken, och OneDrive blir i stället en extern plats för de kontrollerade säkerhetskopiorna.",
+   "blocks": [
+    "Driftsättning V1"
+   ]
+  },
+  {
    "id": "d-dev-connection",
    "priority": "high",
    "module": "Utveckling",
