@@ -749,7 +749,8 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
     </div>
     <!-- SÄLJ: skärmar och budget -->
     <div id="view-screens" class="hidden">
-      <div class="sectionhead"><div class="grow"><h2 class="title">Skärmar & mål</h2><div class="subtitle" style="margin:0">Informationsskärmar på kontoret och budget som skärmarna mäter mot.</div></div></div>
+      <div class="sectionhead"><div class="grow"><h2 class="title">Skärmar & mål</h2><div class="subtitle" style="margin:0">Informationsskärmar på kontoret, temperaturskylten och budget som skärmarna mäter mot.</div></div>
+        <button class="btn" id="skyltBtn" data-perm="manage_users" title="Visa aktuella temperaturer från Celsiview på en skärm">🌡 Temperaturskylt</button></div>
       <div class="ingrid" style="grid-template-columns:repeat(auto-fit,minmax(560px,1fr))"><div id="scScreens"></div><div id="scBudget"></div></div>
     </div>
     <!-- SÄLJ: ringlista och defektering (egen sida i displaydesignen) -->
@@ -958,7 +959,6 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
       <div class="sectionhead">
         <div class="grow"><h2 class="title">Användare</h2><div class="subtitle" style="margin:0">
           Varje person tillhör en eller flera behörighetsgrupper och får alla gruppernas behörigheter. Vad grupperna får göra ställer du in längre ner.</div></div>
-        <button class="btn" id="skyltBtn" title="Visa aktuella temperaturer från Celsiview på en skärm">🌡 Temperaturskylt</button>
         <button class="btn primary" id="newUserBtn">+ Ny användare</button>
       </div>
       <div class="reqcard hidden" id="resetReqs"></div>
