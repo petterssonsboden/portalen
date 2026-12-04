@@ -1,5 +1,8 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 20)
+- **Ordermejl → orderutkast (ny sida /ordermejl, länk under Sälj):** säljaren klistrar in kundens mejl och får ett orderförslag med kund, artiklar och antal. Tolkas med regler och kundens orderhistorik – ingen AI. Osäkra rader måste väljas, okända varor gissas aldrig, ovanliga antal varnas. Utkastet sparas och markeras "Registrerad i Fortnox" när säljaren lagt in ordern för hand. Inget skickas till Fortnox. Ny tabell `om_drafts`.
+
 ## 2026-12-04 (V1, del 19)
 - **Egen behörighet "Godkänna ändringsförslag på artiklar"** (item_approve): kan ges t.ex. produktionschefen utan att den personen ser priser. "Administrera lagret" och Admin har den automatiskt. Man kan inte godkänna sitt eget förslag.
 - **Ringlista:** en onådd kund följer med dag för dag (max 5 arbetsdagar) och släpps vid kundens nästa ordinarie ringdag. Märket visar ursprungsdagen ("Från måndag").

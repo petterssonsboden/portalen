@@ -39,6 +39,7 @@ import systatus
 import books
 import control
 import itemprop
+import ordermejl
 import env
 import backup
 import mgmt
@@ -457,6 +458,7 @@ def init_db():
         books.init(sys.modules[__name__], c)
         control.init(sys.modules[__name__], c)
         itemprop.init(sys.modules[__name__], c)
+        ordermejl.init(sys.modules[__name__], c)
         backup.init(sys.modules[__name__], c)
         mgmt.init(sys.modules[__name__], c)
         sales.init(sys.modules[__name__], c)
@@ -833,6 +835,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/development.html"
         if path in ("/admin/kontrollcenter", "/kontrollcenter"):
             path = "/control.html"
+        if path in ("/ordermejl", "/salj/ordermejl"):
+            path = "/ordermejl.html"
         if path in ("/admin/lonsamhet", "/admin/profit"):
             path = "/profit.html"
         if path in ("/admin/kvalitet", "/admin/quality"):
@@ -1967,7 +1971,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
 
 
 def reset_admin_password():

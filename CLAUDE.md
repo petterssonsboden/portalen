@@ -83,3 +83,7 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 ## Ändringsförslag och flytt i ringlistan (Mattias 2026-12-04)
 - Personalen föreslår ändring av artikelns namn, art.nr, leverantör, plats (itemprop.py). Godkänns med behörigheten `item_approve` (egen behörighet; `manage_stock` och Admin har den). Aldrig eget förslag.
 - Onådd kund i ringlistan följer med dag för dag, max 5 arbetsdagar ("max en vecka"), släpps vid nästa ordinarie ringdag.
+
+## Installation från chatten och ordermejl (Mattias 2026-12-04)
+- I chatten med Mattias: installera det som byggs i produktionen direkt när alla tester är gröna ("Ja, och alltid framöver"). Backup i kod-backup och mtime-vakt som vanligt. Gäller inte obevakade schemalagda pass.
+- Ordermejl (ordermejl.py): steg 1 = klistra in mejlet, regler + kundhistorik, ingen AI, inget till Fortnox. Steg 2 (läsa orderbrevlådan direkt) kräver Mattias godkännande av kopplingen.
