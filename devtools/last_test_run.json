@@ -1,5 +1,5 @@
 {
- "at": "2026-12-04T11:35",
+ "at": "2026-12-04T11:42",
  "seconds": 89,
  "passed": 17,
  "failed": 0,
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1134.db\nVERIFY True OK – 86 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-tp0b29ox/bk/backup/pre_restore_2026-12-04_1134.db\nÅterställd från /tmp/ps-test-tp0b29ox/bk/backup/lager_2026-12-04_1134.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1141.db\nVERIFY True OK – 86 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-0djvamya/bk/backup/pre_restore_2026-12-04_1141.db\nÅterställd från /tmp/ps-test-0djvamya/bk/backup/lager_2026-12-04_1141.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-tp0b29ox/bk/backup/pre_restore_2026-12-04_1134.db\nÅterställd från /tmp/ps-test-tp0b29ox/bk/backup/lager_2026-12-04_1134.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-0djvamya/bk/backup/pre_restore_2026-12-04_1141.db\nÅterställd från /tmp/ps-test-0djvamya/bk/backup/lager_2026-12-04_1141.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1134.db\nVERIFY True OK – 86 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-tp0b29ox/bk/backup/pre_restore_2026-12-04_1134.db\nÅterställd från /tmp/ps-test-tp0b29ox/bk/backup/lager_2026-12-04_1134.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-04_1141.db\nVERIFY True OK – 86 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 86 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-0djvamya/bk/backup/pre_restore_2026-12-04_1141.db\nÅterställd från /tmp/ps-test-0djvamya/bk/backup/lager_2026-12-04_1141.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -82,7 +82,7 @@
   {
    "test": "Min arbetsyta (test_workspace.py)",
    "ok": true,
-   "detail": "v-connection: Hur ska Min arbetsyta kopplas till Claude så att du slipper kopiera mellan hemsidan och chatten? → **Alternativ valt** (val: A) – Kör\n\nefter seen kpi {'tests': 14, 'decisions': 13, 'new': 0, 'fixed': 2, 'critical': 1, 'minutes': 163, 'implemented_pct': 47, 'tested_pct': 40, 'approved_pct': 3, 'production_pct': 0, 'remaining_days': 195, 'pct_change': 0}\nstartsida → http://127.0.0.1:8099/admin/my-workspace\nanon: Logga in som administratör först. Till inloggninge\nanon api 401\nerrs []\n"
+   "detail": "v-connection: Hur ska Min arbetsyta kopplas till Claude så att du slipper kopiera mellan hemsidan och chatten? → **Alternativ valt** (val: A) – Kör\n\nefter seen kpi {'tests': 14, 'decisions': 13, 'new': 0, 'fixed': 3, 'critical': 1, 'minutes': 163, 'implemented_pct': 47, 'tested_pct': 40, 'approved_pct': 3, 'production_pct': 0, 'remaining_days': 195, 'pct_change': 0}\nstartsida → http://127.0.0.1:8099/admin/my-workspace\nanon: Logga in som administratör först. Till inloggninge\nanon api 401\nerrs []\n"
   },
   {
    "test": "Ringlista (test_ringlista.py)",

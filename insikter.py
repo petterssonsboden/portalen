@@ -971,25 +971,15 @@ def _ai_call(prompt, max_tokens=1400, system=None):
 # ---------------------------------------------------------------------------- analys per säljare
 def _owners(c, today):
     """Kundens säljare = ansvarig säljare enligt den digitala kundfördelningen (Sälj → Kunder). Kunder utan
-    kundansvar får den Vår referens som står på flest av kundens ordrar senaste året – ett förslag, märkt i vyerna."""
+    kundansvar får ett förslag: den som har flest korder hos kunden (crm._ref_owner_guess) – märkt i vyerna.
+    B2B och personer som inte är säljare räknas aldrig."""
     try:
         import crm
-        own = crm.owners(c)
-        m = crm.ref_map(c)
-        sysr = crm.system_refs()
+        out = crm._ref_owner_guess(c)
+        out.update(crm.owners(c))
+        return out
     except Exception:
-        crm, own, m, sysr = None, {}, {}, set()
-    cnt = defaultdict(lambda: defaultdict(int))
-    lo = (today - timedelta(days=365)).isoformat()
-    for cn, ref, d in c.execute("SELECT customer_number, TRIM(our_ref), COALESCE(NULLIF(order_date,''), delivery_date) FROM fx_orders "
-                                "WHERE cancelled=0 AND our_ref IS NOT NULL AND TRIM(our_ref)<>''"):
-        if crm and ref and crm._norm(ref) in sysr:
-            continue  # B2B är ordersystemet, inte en säljare
-        cnt[cn][ref] += 3 if (d or "") >= lo else 1
-    guess = {cn: max(refs.items(), key=lambda kv: kv[1])[0] for cn, refs in cnt.items()}
-    out = {cn: m.get(crm._norm(r), r) if m else r for cn, r in guess.items()} if m else guess
-    out.update(own)
-    return out
+        return {}
 
 
 def _seller_analysis(c, a, seller=None):

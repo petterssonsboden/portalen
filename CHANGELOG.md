@@ -10,6 +10,7 @@
 
 ## 2026-12-04 (V1, del 12)
 - **Kunder:** ort, adress och postnummer tas från *leveransadressen* på kundkortet. Fakturaadressen sparas separat.
+- **Sälj:** förslaget på ansvarig säljare bygger nu på vem som har flest *korder* hos kunden, med vanliga ordrar som reserv. Mattias räknas aldrig som ansvarig säljare.
 - **Sälj:** "B2B" (ordersystemet) räknas inte som säljare. B2B-ordrar räknas till kundens ansvariga säljare, och B2B föreslås aldrig som kundansvarig eller som ny säljare.
 
 ## 2026-12-04 (V1, del 11)

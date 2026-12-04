@@ -176,11 +176,12 @@ def seller_of_ref(c, ref, _m=None):
     return m.get(_norm(ref), (ref or "").strip())
 
 
-SYSTEM_REFS_DEFAULT = "B2B"
+SYSTEM_REFS_DEFAULT = "B2B, Mattias, Mattias Vestberg"  # ordersystem + personer som aldrig ska räknas som ansvarig säljare
 
 
 def system_refs():
-    """Vår referens som är ordersystem och inte säljare (t.ex. B2B-portalen). Ändras i inställningen crm_system_refs."""
+    """Vår referens som aldrig räknas som säljare: ordersystem (B2B-portalen) och personer som inte är säljare (Mattias).
+    Ändras i inställningen crm_system_refs (kommaseparerad)."""
     try:
         raw = srv.get_setting("crm_system_refs", SYSTEM_REFS_DEFAULT)
     except Exception:
@@ -207,19 +208,51 @@ def owners(c):
 
 
 def _ref_owner_guess(c):
-    """Förslag på ansvarig utifrån Vår referens på kundens ordrar (flest senaste året). Bara ett förslag."""
+    """Förslag på ansvarig säljare (Mattias 2026-12-04): den som har flest **korder** hos kunden – Vår referens på ordrar
+    med artikeln Korder, senaste året väger tre gånger mer än äldre. Kunder utan korder får den Vår referens som står på
+    flest av kundens ordrar. Systemreferenser (B2B) och personer som inte är säljare räknas aldrig. Bara ett förslag –
+    den digitala kundfördelningen (crm_assign) gäller alltid före."""
     from collections import defaultdict
     from datetime import timedelta
     lo = (date.today() - timedelta(days=365)).isoformat()
-    cnt = defaultdict(lambda: defaultdict(int))
     sysr = system_refs()
-    for cn, ref, d in c.execute("SELECT customer_number, TRIM(our_ref), COALESCE(NULLIF(order_date,''), delivery_date) FROM fx_orders "
-                                "WHERE cancelled=0 AND our_ref IS NOT NULL AND TRIM(our_ref)<>''"):
+    try:
+        import insikter
+        marks = insikter._mark_articles(c, "korder", "korder")
+    except Exception:
+        marks = set()
+    kdocs = set()
+    if marks:
+        q = "SELECT DISTINCT doc FROM fx_order_rows WHERE article_number IN (%s)" % ",".join("?" * len(marks))
+        kdocs = {r[0] for r in c.execute(q, tuple(marks))}
+    kcnt = defaultdict(lambda: defaultdict(int))
+    cnt = defaultdict(lambda: defaultdict(int))
+    for doc, cn, ref, d in c.execute("SELECT doc, customer_number, TRIM(our_ref), COALESCE(NULLIF(order_date,''), delivery_date) FROM fx_orders "
+                                     "WHERE cancelled=0 AND our_ref IS NOT NULL AND TRIM(our_ref)<>''"):
         if is_system_ref(ref, sysr):
-            continue  # B2B m.fl. är ordersystem, inte säljare
-        cnt[cn][ref] += 3 if (d or "") >= lo else 1
+            continue
+        w = 3 if (d or "") >= lo else 1
+        (kcnt if doc in kdocs else cnt)[cn][ref] += w
     m = ref_map(c)
-    return {cn: seller_of_ref(c, max(refs.items(), key=lambda kv: kv[1])[0], m) for cn, refs in cnt.items()}
+    out = {}
+    for cn in set(kcnt) | set(cnt):
+        refs = kcnt.get(cn) or cnt.get(cn)
+        out[cn] = seller_of_ref(c, max(refs.items(), key=lambda kv: kv[1])[0], m)
+    return out
+
+
+def guess_basis(c):
+    """Kundnummer -> 'korder' eller 'ordrar' (vad förslaget bygger på) – för att kunna visa det i vyerna."""
+    try:
+        import insikter
+        marks = insikter._mark_articles(c, "korder", "korder")
+    except Exception:
+        marks = set()
+    if not marks:
+        return {}
+    q = ("SELECT DISTINCT o.customer_number FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc WHERE o.cancelled=0 AND r.article_number IN (%s)"
+         % ",".join("?" * len(marks)))
+    return {r[0]: "korder" for r in c.execute(q, tuple(marks))}
 
 
 def _class_rows(c):

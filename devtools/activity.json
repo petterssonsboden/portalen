@@ -311,6 +311,13 @@
    "module": "Sälj",
    "text": "B2B räknas inte längre som säljare – B2B-ordrar räknas till kundens ansvariga säljare och B2B föreslås aldrig som kundansvarig",
    "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T11:55",
+   "kind": "fixed",
+   "module": "Sälj",
+   "text": "Förslag på ansvarig säljare = den som har flest korder hos kunden; Mattias och B2B räknas aldrig",
+   "tests": "OK"
   }
  ]
 }
