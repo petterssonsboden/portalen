@@ -5,24 +5,23 @@ Senast uppdaterad: 2026-12-04 01:06 (genererad av devtools/build_status.py)
 - **Implementerat:** 33 % (viktat efter arbetsinsats)
 - **Färdigtestat:** 27 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 144 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 143 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
-| Ej påbörjad | 44 |
+| Ej påbörjad | 43 |
 | Pågående | 4 |
 | Implementerad | 4 |
 | Under testning | 4 |
-| Färdigtestad | 36 |
+| Färdigtestad | 37 |
 | Blockerad | 3 |
 | Kräver godkännande | 4 |
 
 ## Just nu
-- Fas 2: administrationsvy för skärmar och budget (ds-admin, bu-ui)
+- Ingen aktiv utveckling just nu – sessionen avslutad 2026-12-04 ~01:10. Nästa: skärm- och budgetadmin i appen.
 
 ## Nästa steg
 - Skärm- och budgetadmin i appen
-- Projektdashboard /admin/project-status
 - Feature flags + rollmodell för externa kunder
 - Driftförberedelser: konfig per miljö, backup, autostart, Git
 - Orderbevakning med förväntat orderdatum + riskvärde
@@ -206,16 +205,16 @@ Senast uppdaterad: 2026-12-04 01:06 (genererad av devtools/build_status.py)
 - [ ] Modultester (CRM, skärmar, KPI) inbyggda i repo — *Pågående*
 - [ ] Backtest av analysmodeller mot historik — *Ej påbörjad*
 
-## Dokumentation – 68 % implementerat, 50 % testat
+## Dokumentation – 100 % implementerat, 100 % testat
 
 - [x] README per funktion — *Färdigtestad*
-- [ ] PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard — *Pågående*
+- [x] PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard — *Färdigtestad*
 
-## Framtida produktionsdrift – 0 % implementerat, 0 % testat
+## Framtida produktionsdrift – 4 % implementerat, 0 % testat
 
 - [ ] Konfig per miljö (dev/test/prod), portar, adresser, dev får aldrig skriva till Fortnox — *Ej påbörjad*
 - [ ] Automatiska säkerhetskopior + återställningsrutin — *Ej påbörjad*
 - [ ] Autostart (Windows-tjänst/systemd), loggning, övervakning — *Ej påbörjad*
 - [ ] HTTPS (reverse proxy), fjärråtkomst via VPN — *Kräver godkännande*
-- [ ] Git, releaser, återgång till föregående version — *Ej påbörjad*
+- [ ] Git, releaser, återgång till föregående version — *Pågående* (Git-repo skapat lokalt; releaserutin saknas)
 - [ ] Utvärdera Docker — *Ej påbörjad*

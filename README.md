@@ -458,3 +458,9 @@ Avbruten orderhämtning: redan hämtade orderrader behålls. När appen startas 
 - **Säljarnas kundstock**: varje kund hör till den säljare som står som Vår referens på flest av kundens ordrar senaste året. Per säljare: kunder, försäljning 12 mån, 90 d mot 90 d innan och mot förra året, antal kunder som minskar, kunder som slutat beställa, artiklar kunderna slutat köpa och merförsäljningsmöjligheter.
 - Klicka på en säljare: kunder som tappar (mot perioden innan och mot förra året), har slutat beställa, artiklar kunderna slutat köpa (med vilka kunder), merförsäljning i kundstocken, kunder som ökar och en **ringlista** – en rad per kund med ↩ produkter att vinna tillbaka och ＋ produkter att erbjuda.
 - **✨ AI: vad kan säljaren göra bättre?** – Claude går igenom säljarens kundstock jämfört med de andra säljarna och ger prioriterade åtgärder och vilka kunder som ska ringas först (kräver AI-nyckel).
+
+### Petterssons 4.0 (2026-12-04)
+- **Sälj → Kunder:** kundfördelning (se PROJECT_PLAN.md §8).
+- **Informationsskärmar:** `/display` på kiosk-PC (koppla med engångskod), förhandsgranska `/display?preview=<profil-id>`; en vy fast: `/display/sales`.
+  Kiosk-PC (Windows): skapa genväg i Autostart till `"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk --noerrdialogs --disable-session-crashed-bubble http://<server>:<port>/display`. Koppla en gång med koden; enhetsnyckeln ligger kvar i webbläsarens cookie efter omstart. Sidan laddar om sig själv var 6:e timme och återansluter efter nätverksavbrott.
+- **Projektstatus:** `/admin/project-status` (bara admin). Status uppdateras med `python devtools/build_status.py`.

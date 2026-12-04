@@ -153,14 +153,14 @@ MODULES = [
  ]),
  ("docs", "Dokumentation", [
    T("do-readme", "README per funktion", 1, "tested"),
-   T("do-plan", "PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard", 1, "in_progress"),
+   T("do-plan", "PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard", 1, "tested", "", "dashboard: admin ser allt, utloggad nekas"),
  ]),
  ("ops", "Framtida produktionsdrift", [
    T("op-config", "Konfig per miljö (dev/test/prod), portar, adresser, dev får aldrig skriva till Fortnox", 2, "not_started"),
    T("op-backup", "Automatiska säkerhetskopior + återställningsrutin", 1, "not_started"),
    T("op-service", "Autostart (Windows-tjänst/systemd), loggning, övervakning", 2, "not_started"),
    T("op-https", "HTTPS (reverse proxy), fjärråtkomst via VPN", 2, "needs_approval"),
-   T("op-git", "Git, releaser, återgång till föregående version", 1, "not_started"),
+   T("op-git", "Git, releaser, återgång till föregående version", 1, "in_progress", "Git-repo skapat lokalt; releaserutin saknas"),
    T("op-docker", "Utvärdera Docker", 1, "not_started"),
  ]),
 ]

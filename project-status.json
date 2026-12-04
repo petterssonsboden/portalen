@@ -3,13 +3,13 @@
  "implemented_pct": 33,
  "tested_pct": 27,
  "production_ready_pct": 0,
- "remaining_days": 144,
+ "remaining_days": 143,
  "counts": {
-  "not_started": 44,
+  "not_started": 43,
   "in_progress": 4,
   "implemented": 4,
   "testing": 4,
-  "tested": 36,
+  "tested": 37,
   "blocked": 3,
   "needs_approval": 4
  },
@@ -980,8 +980,8 @@
    "id": "docs",
    "name": "Dokumentation",
    "weight": 2,
-   "implemented_pct": 68,
-   "tested_pct": 50,
+   "implemented_pct": 100,
+   "tested_pct": 100,
    "tasks": [
     {
      "id": "do-readme",
@@ -995,9 +995,9 @@
      "id": "do-plan",
      "title": "PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard",
      "weight": 1,
-     "status": "in_progress",
+     "status": "tested",
      "note": "",
-     "test": ""
+     "test": "dashboard: admin ser allt, utloggad nekas"
     }
    ]
   },
@@ -1005,7 +1005,7 @@
    "id": "ops",
    "name": "Framtida produktionsdrift",
    "weight": 9,
-   "implemented_pct": 0,
+   "implemented_pct": 4,
    "tested_pct": 0,
    "tasks": [
     {
@@ -1044,8 +1044,8 @@
      "id": "op-git",
      "title": "Git, releaser, återgång till föregående version",
      "weight": 1,
-     "status": "not_started",
-     "note": "",
+     "status": "in_progress",
+     "note": "Git-repo skapat lokalt; releaserutin saknas",
      "test": ""
     },
     {
@@ -1059,16 +1059,15 @@
    ]
   }
  ],
- "git_last_commit": "6a6b731 2026-12-04 01:06:03 +0100 Petterssons 4.0: kundfördelning, nyckeltalsmotor, informationsskärmar, projektuppföljning",
- "current": "Fas 2: administrationsvy för skärmar och budget (ds-admin, bu-ui)",
+ "git_last_commit": "0a412e3 2026-12-04 01:06:03 +0100 Uppdatera projektstatus",
+ "current": "Ingen aktiv utveckling just nu – sessionen avslutad 2026-12-04 ~01:10. Nästa: skärm- och budgetadmin i appen.",
  "last_done": [
-  "Fas 1: digital kundfördelning + klassificering (testad)",
-  "Fas 2: nyckeltalsmotor (kpi.py) och informationsskärmar med säker kiosk-koppling (testade)",
-  "Analyser räknar nu på ansvarig säljare"
+  "Projektdashboard /admin/project-status + dokumentation och Git",
+  "Informationsskärmar med säker kiosk-koppling (testade)",
+  "Digital kundfördelning + klassificering (testad)"
  ],
  "next": [
   "Skärm- och budgetadmin i appen",
-  "Projektdashboard /admin/project-status",
   "Feature flags + rollmodell för externa kunder",
   "Driftförberedelser: konfig per miljö, backup, autostart, Git",
   "Orderbevakning med förväntat orderdatum + riskvärde",
