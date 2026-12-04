@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04 01:11",
+ "updated": "2026-12-04 01:12",
  "implemented_pct": 38,
  "tested_pct": 33,
  "production_ready_pct": 0,
@@ -1158,7 +1158,7 @@
    ]
   }
  ],
- "git_last_commit": "04705e2 2026-12-04 01:06:32 +0100 Projektstatus och README",
+ "git_last_commit": "7d76e5b 2026-12-04 01:12:09 +0100 V1: arbetslista, skärm-/budgetadmin, ledningsdashboard, CLAUDE.md, versionsplan",
  "versions": [
   {
    "id": "V1",
