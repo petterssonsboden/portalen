@@ -290,6 +290,13 @@
    "text": "Testkörningen fungerar nu även i utvecklingsmappen (två tester föll bara för att mappen är märkt utveckling)",
    "tests": "17/17",
    "commit": "nattpass"
+  },
+  {
+   "at": "2026-12-04T11:05",
+   "kind": "improved",
+   "module": "Ringlista",
+   "text": "Excel-färgerna och färgfiltret installerade i din app – gäller efter omstart",
+   "tests": "17/17"
   }
  ]
 }
