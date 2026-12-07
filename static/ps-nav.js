@@ -23,6 +23,7 @@
       ["Idag", A + "today", "sale", "Dagens försäljning och läge"],
       ["Ringlista", "/ringlista", "calls calls_admin sale", "Dagens kunder att ringa, leveransformer och statistik"],
       ["Säljaraktivitet", "/ringlista#aktivitet", "calls calls_admin sale", "Öppnade kunder, ordrar och ordervärde per säljare"],
+      ["Kampanjuppföljning", "/kampanj", "calls calls_admin sale mgmt_view manage_users", "Kampanjförsäljning per vecka, kedja, kund, säljare och artikel"],
       ["Ordermejl", "/ordermejl", "calls calls_admin sale manage_users", "Klistra in en kunds mejl och få ett orderförslag"],
       ["Säljinsikter", A + "insights", "sale", "Mönster, tapp och möjligheter per kund"],
       ["Kunder", A + "customers", "sale", "Kundregister, kedjor och kundansvar"],

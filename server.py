@@ -41,6 +41,7 @@ import control
 import itemprop
 import ordermejl
 import saljaktivitet
+import kampanj
 import costsup
 import prognos
 import datapaket
@@ -467,6 +468,7 @@ def init_db():
         itemprop.init(sys.modules[__name__], c)
         ordermejl.init(sys.modules[__name__], c)
         saljaktivitet.init(sys.modules[__name__], c)
+        kampanj.init(sys.modules[__name__], c)
         costsup.init(sys.modules[__name__], c)
         prognos.init(sys.modules[__name__], c)
         datapaket.init(sys.modules[__name__], c)
@@ -844,6 +846,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/index.html"
         if path == "/display" or path.startswith("/display/"):  # informationsskärmar (kiosk-PC)
             path = "/display.html"
+        if path in ("/kampanj", "/admin/kampanj"):
+            path = "/kampanj.html"
         if path in ("/dolj", "/skarmar/dolj"):  # mobilsida: visa bara loggan på alla skärmar
             path = "/dolj.html"
         if path == "/admin/ledning":
@@ -1994,7 +1998,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + costsup.ROUTES + prognos.ROUTES + datapaket.ROUTES + haccp.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + restart.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + kampanj.ROUTES + costsup.ROUTES + prognos.ROUTES + datapaket.ROUTES + haccp.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + restart.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
 
 
 def reset_admin_password():

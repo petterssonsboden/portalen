@@ -1,5 +1,10 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 44)
+- **Kampanjuppföljning (ny sida /kampanj, i menyn under Sälj):** kampanjförsäljning per kampanjvecka – kronor, kg, ordrar och kunder. Per kedja (prislista), vem som lade ordern (kunden själv via B2B eller vilken säljare), vilka kunder som köpt, vilka som brukar köpa men inte gjort det den här veckan, och artiklarna mot snittet de åtta veckorna före. Tryck på en vecka för att se den.
+- **Så räknas det:** kampanjorder = order med raden KORDER. Avgång måndag–torsdag hör till veckans kampanj, fredag–söndag till nästa veckas (levereras till butik på måndagen). Exkl. moms och utan emballage. Bara läsning.
+- **Tester:** ny test_kampanj.py (19 kontroller), run_tests.py 34/34.
+
 ## 2026-12-07 (V1, del 43)
 - **Rättat: ordrar med raden KORDER är kampanjordrar, inte defektering.** B2B-portalens kampanjsystem lägger till orderraden KORDER som egen märkning (Mattias 2026-12-07). Säljaraktivitet (sidan och skärmen) och skärmen Säljare försäljning visar nu *Kampanj (Korder)* och *Övrig försäljning* (defektering, direktorder m.m.). Siffrorna är desamma – bara rubrikerna var omvända.
 - Kundens egna ordrar i portalen har Vår referens B2B, säljarens har säljarens referens.

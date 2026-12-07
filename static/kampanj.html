@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kampanjuppföljning – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+table.t{width:100%;border-collapse:collapse;font-size:14px}table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--ps-line);text-align:left;vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.muted{color:var(--ps-sec);font-size:12.5px}.wrap{overflow:auto}h2{font-size:16px;margin:0 0 8px}
+tr.sel td{background:rgba(94,159,232,.14)}tr.wk{cursor:pointer}tr.fut td{color:var(--ps-sec)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.two{grid-template-columns:1fr}}
+.up{color:var(--ps-pos)}.down{color:var(--ps-neg)}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Kampanjuppföljning</h1><div class="s" id="sub">Laddar…</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/ringlista#aktivitet">Säljaraktivitet</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div id="body"></div>
+</div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nf = new Intl.NumberFormat("sv-SE"), kr = v => nf.format(Math.round(v || 0)) + " kr", n = v => nf.format(Math.round(v || 0));
+  const dm = s => { const d = new Date(s); return d.getDate() + "/" + (d.getMonth() + 1); };
+  const $ = s => document.querySelector(s);
+  let D, W = null;
+  async function load() {
+    try {
+      const r = await fetch("/api/kampanj" + (W ? "?vecka=" + W : ""), { credentials: "same-origin", headers: { "X-Requested-With": "lagerapp" } });
+      if (r.status === 401) { location.href = "/?app=1"; return; }
+      D = await r.json(); if (!r.ok) throw new Error(D.error || r.status);
+      render();
+    } catch (e) { $("#body").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; }
+  }
+  const card = (l, v, s) => `<div class="ps-card"><div class="ps-lbl">${l}</div><div class="ps-big">${v}</div><div class="ps-sub">${s || "&nbsp;"}</div></div>`;
+  const split = (title, rows, first) => `<div class="ps-card"><h2>${title}</h2>${rows.length ? `<table class="t"><thead><tr><th>${first}</th><th class="n">Ordrar</th><th class="n">Kunder</th><th class="n">Kg</th><th class="n">Värde</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${r.orders}</td><td class="n">${r.customers}</td><td class="n">${n(r.kg)}</td><td class="n"><b>${kr(r.value)}</b></td></tr>`).join("")}</tbody></table>` : `<div class="muted">Inga kampanjordrar den här veckan.</div>`}</div>`;
+  function render() {
+    if (!D.has_mark) { $("#sub").textContent = ""; $("#body").innerHTML = `<div class="ps-card">Artikeln KORDER finns inte bland Fortnox-artiklarna, så kampanjordrar går inte att känna igen. Kontrollera att artiklarna är hämtade (Fortnox → Anslutning → Hämta nu).</div>`; return; }
+    const w = D.week;
+    $("#sub").textContent = `Kampanjvecka ${w.nr} · ${dm(w.week)}–${dm(w.to)} · kampanjorder = order med raden KORDER · exkl. moms, utan emballage`;
+    $("#body").innerHTML = `
+      <div class="ps-grid ps-g4" style="margin-bottom:14px">${card("Kampanjförsäljning v" + w.nr, kr(w.value), n(w.kg) + " kg")}${card("Kampanjordrar", w.orders, w.customers + " kunder")}
+        ${card("Lagda av kunden själv", (D.weeks.find(x => x.week === w.week) || {}).by_customer_self ?? 0, "via B2B-portalen")}${card("Lagda av säljare", (D.weeks.find(x => x.week === w.week) || {}).by_seller ?? 0, "säljaren står som Vår referens")}</div>
+      <div class="ps-card wrap" style="margin-bottom:14px"><h2>Kampanjveckor <span class="muted">– tryck på en vecka för att se den</span></h2>
+        <table class="t"><thead><tr><th>Vecka</th><th>Period</th><th class="n">Ordrar</th><th class="n">Kunder</th><th class="n">Kunden själv</th><th class="n">Säljare</th><th class="n">Kg</th><th class="n">Värde</th></tr></thead><tbody>
+        ${D.weeks.map(x => `<tr class="wk ${x.week === w.week ? "sel" : ""} ${x.future ? "fut" : ""}" data-w="${x.week}"><td><b>v${x.nr}</b>${x.week === D.current ? ` <span class="ps-pill blue">pågår</span>` : x.future ? ` <span class="ps-pill grey">kommande</span>` : ""}</td>
+          <td>${dm(x.week)}–${dm(x.to)}</td><td class="n">${x.orders}</td><td class="n">${x.customers}</td><td class="n">${x.by_customer_self}</td><td class="n">${x.by_seller}</td><td class="n">${n(x.kg)}</td><td class="n"><b>${kr(x.value)}</b></td></tr>`).join("")}</tbody></table></div>
+      <div class="two" style="margin-bottom:14px">${split("Per kedja (prislista)", w.by_list, "Prislista")}${split("Vem lade ordern", w.by_placer, "Lagd av")}</div>
+      <div class="two" style="margin-bottom:14px">
+        <div class="ps-card wrap"><h2>Kunder som köpt på kampanjen (${w.buyers.length})</h2>${w.buyers.length ? `<table class="t"><thead><tr><th>Kund</th><th>Prislista</th><th>Lagd av</th><th class="n">Ordrar</th><th class="n">Kg</th><th class="n">Värde</th></tr></thead><tbody>
+          ${w.buyers.map(c => `<tr><td>${esc(c.name)} <span class="muted">${esc(c.customer_number)}</span></td><td>${esc(c.list)}</td><td>${c.by.map(esc).join(", ")}</td><td class="n">${c.orders}</td><td class="n">${n(c.kg)}</td><td class="n"><b>${kr(c.value)}</b></td></tr>`).join("")}</tbody></table>` : `<div class="muted">Ingen har köpt på kampanjen än.</div>`}</div>
+        <div class="ps-card wrap"><h2>Brukar köpa – men inte den här veckan (${w.missing.length})</h2>${w.missing.length ? `<table class="t"><thead><tr><th>Kund</th><th>Prislista</th><th class="n">Veckor av 8</th><th class="n">Snitt per vecka</th><th>Senast</th></tr></thead><tbody>
+          ${w.missing.map(c => `<tr><td>${esc(c.name)} <span class="muted">${esc(c.customer_number)}</span></td><td>${esc(c.list)}</td><td class="n">${c.weeks}</td><td class="n"><b>${kr(c.avg_value)}</b></td><td>v${isoWeek(c.last)}</td></tr>`).join("")}</tbody></table>
+          <div class="muted" style="margin-top:6px">Kunder med minst två kampanjordrar de åtta veckorna före, störst först. En bra ringlista för veckans kampanj.</div>` : `<div class="muted">Alla som brukar köpa har köpt, eller så finns ingen historik än.</div>`}</div></div>
+      <div class="ps-card wrap" style="margin-bottom:14px"><h2>Artiklar på kampanjordrarna v${w.nr}</h2>${w.articles.length ? `<table class="t"><thead><tr><th>Artikel</th><th class="n">Antal</th><th class="n">Kg</th><th class="n">Värde</th><th class="n">Snitt 8 veckor</th><th class="n">Mot snittet</th></tr></thead><tbody>
+        ${w.articles.map(a => `<tr><td>${esc(a.name)} <span class="muted">${esc(a.article)}</span></td><td class="n">${n(a.qty)} ${esc(a.unit)}</td><td class="n">${a.kg ? n(a.kg) : "–"}</td><td class="n"><b>${kr(a.value)}</b></td>
+          <td class="n">${a.avg_qty ? n(a.avg_qty) + " " + esc(a.unit) : `<span class="muted">ny på kampanj</span>`}</td><td class="n">${a.diff_pct == null ? "–" : `<span class="${a.diff_pct >= 0 ? "up" : "down"}">${a.diff_pct > 0 ? "+" : ""}${a.diff_pct} %</span>`}</td></tr>`).join("")}</tbody></table>` : `<div class="muted">Inga artiklar.</div>`}</div>
+      <div class="ps-card"><h2>Så räknas det</h2><div class="muted">${D.notes.map(esc).join("<br>")}</div></div>`;
+    document.querySelectorAll("tr.wk").forEach(r => r.onclick = () => { W = r.dataset.w; load(); });
+  }
+  function isoWeek(s) { const d = new Date(s + "T12:00:00"), t = new Date(d); t.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const j = new Date(t.getFullYear(), 0, 4); return 1 + Math.round(((t - j) / 864e5 - 3 + ((j.getDay() + 6) % 7)) / 7); }
+  load();
+})();
+</script>
+<script src="/ps-status.js"></script>
+<script src="/ps-nav.js"></script>
+</body>
+</html>

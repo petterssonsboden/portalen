@@ -1,7 +1,7 @@
 {
- "at": "2026-12-07T16:59",
- "seconds": 261,
- "passed": 33,
+ "at": "2026-12-07T17:10",
+ "seconds": 264,
+ "passed": 34,
  "failed": 0,
  "results": [
   {
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1655.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-wbtwkbmo/bk/backup/pre_restore_2026-12-07_1655.db\nÅterställd från /tmp/ps-test-wbtwkbmo/bk/backup/lager_2026-12-07_1655.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1706.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-2g6o0gc9/bk/backup/pre_restore_2026-12-07_1706.db\nÅterställd från /tmp/ps-test-2g6o0gc9/bk/backup/lager_2026-12-07_1706.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-wbtwkbmo/bk/backup/pre_restore_2026-12-07_1655.db\nÅterställd från /tmp/ps-test-wbtwkbmo/bk/backup/lager_2026-12-07_1655.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-2g6o0gc9/bk/backup/pre_restore_2026-12-07_1706.db\nÅterställd från /tmp/ps-test-2g6o0gc9/bk/backup/lager_2026-12-07_1706.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1655.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-wbtwkbmo/bk/backup/pre_restore_2026-12-07_1655.db\nÅterställd från /tmp/ps-test-wbtwkbmo/bk/backup/lager_2026-12-07_1655.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1706.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-2g6o0gc9/bk/backup/pre_restore_2026-12-07_1706.db\nÅterställd från /tmp/ps-test-2g6o0gc9/bk/backup/lager_2026-12-07_1706.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -158,6 +158,11 @@
    "test": "Kopiera ingrediens (test_ingcopy.py)",
    "ok": true,
    "detail": "OK   testingrediensen skapades\nOK   knappen Kopiera finns när man öppnar en ingrediens\nOK   dialogen blir en ny ingrediens med samma uppgifter\nOK   det står att originalet inte ändras, och Ta bort/Kopiera är dolda\nOK   inget är sparat förrän man trycker Spara\nOK   en ny ingrediens finns, med kopierade och ändrade värden\nOK   originalet är oförändrat\nOK   Kopiera visas inte för en helt ny ingrediens\nOK   inga JS-fel\nRESULTAT: OK\n"
+  },
+  {
+   "test": "Kampanjuppföljning (test_kampanj.py)",
+   "ok": true,
+   "detail": "av kunden, 1 av säljare\nOK   kunder som köpt, störst först\nOK   brukar köpa men inte den här veckan: ICA Nära (3 veckor), inte ICA Maxi (1 order)\nOK   artiklar: emballage och KORDER är inte med\nOK   artikel mot snittet de åtta veckorna före (julkorv 150 mot 130/8)\nOK   annan vecka går att välja (v49)\nOK   saknas artikeln KORDER sägs det, inget räknas\nOK   ingen AI, inget Fortnox-anrop, inga skrivningar\nOK   API:t svarar\nOK   sidan går att öppna utan JS-fel\nOK   menyn finns på sidan\nRESULTAT: OK\n"
   },
   {
    "test": "Leveransformer – ändra flera (test_leverans_bulk.py)",
