@@ -220,19 +220,19 @@ svg{display:block;width:100%;height:100%;overflow:visible}
       // Veckans försäljning: orderingång per produktgrupp, vikt, och månaden hittills
       el.className += " g4"; el.style.gridTemplateRows = "1fr";
       const mx = Math.max(1, ...d.groups.map(g => g.value)), cov = (k, c) => k ? `${nf.format(k)} kg${c < 95 ? ` <span class="sub">(vikt känd för ${c} % av värdet)</span>` : ""}` : "–";
-      el.innerHTML = `<div class="card span3" style="min-height:0;overflow:hidden"><div class="row"><div class="lbl">Veckans försäljning · v${d.week}</div><div class="sub">orderingång ${dl(d.from)} – ${dl(d.to)}</div></div>
+      el.innerHTML = `<div class="card span3" style="min-height:0;overflow:hidden"><div class="row"><div class="lbl">Veckans försäljning · v${d.week}</div><div class="sub">orderingång ${dl(d.from)} – ${dl(d.to)} · ${d.group_field ? `grupp enligt Fortnox-fältet ${esc(d.group_field)}` : "grupp enligt lagerkategori – inget gruppfält hittat i Fortnox-artiklarna"}</div></div>
           <div class="list">${d.groups.slice(0, 12).map(g => `<div class="it"><div class="row"><span>${esc(g.name)}</span><b>${N(g.value)}</b></div><div class="bar thin"><i style="width:0" data-w="${Math.round(g.value / mx * 100)}"></i></div></div>`).join("") || `<div class="sub">Inga ordrar registrerade den här veckan än.</div>`}</div></div>
         <div style="display:grid;grid-template-rows:1fr 1fr 1.2fr;gap:calc(var(--u)*1.2);min-height:0">
           <div class="card" style="justify-content:center"><div class="lbl">Försäljning totalt</div><div class="big">${N(d.total)}</div><div class="sub">denna vecka</div></div>
           <div class="card" style="justify-content:center"><div class="lbl">Vikt i veckan</div><div class="big">${d.kg ? nf.format(d.kg) + " kg" : "–"}</div><div class="sub">${d.kg && d.kg_coverage < 95 ? `vikt känd för ${d.kg_coverage} % av värdet` : "beställd vikt"}</div></div>
-          <div class="card" style="justify-content:center"><div class="lbl">Månaden hittills</div><div class="big">${N(d.month.value)}</div><div class="sub">Beställd vikt: ${cov(d.month.kg, d.month.kg_coverage)}</div></div></div>`;
+          <div class="card" style="justify-content:center"><div class="lbl">Månaden hittills</div><div class="big">${N(d.month.value)}</div><div class="sub">${d.month.ordered_kg != null ? `Beställd vikt ${nf.format(d.month.ordered_kg)} kg<br>Packad vikt ${nf.format(d.month.packed_kg)} kg <span class="sub">(${d.month.packed_orders} klara ordrar)</span><br>Viktskillnad packad ${d.month.diff_kg > 0 ? "+" : ""}${nf.format(d.month.diff_kg)} kg` : `Beställd vikt: ${cov(d.month.kg, d.month.kg_coverage)}`}</div></div></div>`;
     },
     orderdepth(el, d) {
       // Orderdjup: kommande ordrar per artikel, störst vikt först
       el.className += " g4"; el.style.gridTemplateRows = "1fr";
       const half = Math.ceil(d.rows.length / 2), q1 = v => nf.format(Math.round(v));
       const tbl = rows => `<table class="tbl"><tr><td class="sub">Art.nr</td><td class="sub">Artikel</td><td class="n sub">Antal</td><td class="n sub">Vikt kg</td></tr>${rows.map(r => `<tr><td class="sub">${esc(r.article)}</td><td style="max-width:0;width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</td><td class="n"><b>${q1(r.qty)}</b></td><td class="n">${r.kg == null ? `<span class="sub">–</span>` : q1(r.kg)}</td></tr>`).join("")}</table>`;
-      el.innerHTML = `<div class="card span4" style="min-height:0;overflow:hidden"><div class="row"><div class="lbl">Orderdjup · kommande ordrar</div>
+      el.innerHTML = `<div class="card span4" style="min-height:0;overflow:hidden"><div class="row"><div class="lbl">Orderdjup · på order, ej levererat</div>
           <div class="sub">leverans ${dl(d.from)} – ${dl(d.to)} · ${d.orders} ordrar · ${d.articles} artiklar · ${nf.format(d.kg)} kg${d.no_weight ? ` · ${d.no_weight} artiklar utan vikt` : ""}${d.more ? ` · ${d.more} artiklar till visas inte` : ""}</div></div>
           ${d.rows.length ? `<div style="display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:calc(var(--u)*3);margin-top:calc(var(--u)*.6)">${tbl(d.rows.slice(0, half))}${tbl(d.rows.slice(half))}</div>` : `<div class="sub">Inga kommande ordrar.</div>`}</div>`;
     },

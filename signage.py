@@ -20,13 +20,65 @@ def _d(s):
         return None
 
 
+KNOWN_GROUPS = {"KORV", "FÄRDIGMAT", "SÄSONG", "KÖTT", "CHARK", "SMÖRGÅSMAT", "HALVFABRIKAT", "HELVARA"}   # namnen på den gamla skylten
+SKIP_FIELDS = {"ArticleNumber", "Description", "Unit", "EAN", "@url"}
+
+
+def _setting(key):
+    """Läser en inställning via den körande servern (modulen körs som __main__ – importeras aldrig om)."""
+    import sys
+    for name in ("__main__", "server"):
+        f = getattr(sys.modules.get(name), "get_setting", None)
+        if f:
+            try:
+                return (f(key, "") or "").strip()
+            except Exception:
+                return ""
+    return ""
+
+
+def product_groups(c):
+    """Artikel -> produktgrupp ur Fortnox-artikeln (Mattias 2026-12-07: gruppen "finns i artikeln").
+    Vilket fält det är gissas inte: vi letar upp det textfält i de hämtade artiklarna där flest artiklar har ett av de kända
+    gruppnamnen (KORV, FÄRDIGMAT …) och använder sedan det fältets värde för alla artiklar. Inställningen signage_group_field
+    pekar ut fältet direkt om det behövs. Returnerar ({artikel: grupp}, fältnamn eller None)."""
+    import json
+    arts = {}
+    try:
+        for nr, raw in c.execute("SELECT article_number, raw FROM fx_articles"):
+            try:
+                d = json.loads(raw or "{}") or {}
+            except ValueError:
+                d = {}
+            if isinstance(d, dict):
+                arts[nr] = d
+    except Exception:
+        return {}, None
+    field = _setting("signage_group_field") or None
+    if not field:
+        hits = defaultdict(int)
+        for d in arts.values():
+            for k, v in d.items():
+                if k not in SKIP_FIELDS and isinstance(v, str) and v.strip().upper() in KNOWN_GROUPS:
+                    hits[k] += 1
+        if hits:
+            k, n = max(hits.items(), key=lambda x: x[1])
+            if n >= 3:
+                field = k
+    if not field:
+        return {}, None
+    return {nr: d[field].strip().upper() for nr, d in arts.items() if isinstance(d.get(field), str) and d[field].strip()}, field
+
+
 def week(c, today=None):
     import kpi
     import sales
     today = today or date.today()
     w0 = today - timedelta(days=today.weekday())
     w1, m0 = w0 + timedelta(days=6), today.replace(day=1)
-    grp = sales.groups(c)
+    grp, field = product_groups(c)
+    if not field:
+        grp = sales.groups(c)   # reserv: lagerkategorin på den kopplade lagerartikeln
     g = defaultdict(float)
     wk = {"value": 0.0, "kg": 0.0, "kg_value": 0.0}
     mo = {"value": 0.0, "kg": 0.0, "kg_value": 0.0}
@@ -41,16 +93,51 @@ def week(c, today=None):
                     acc["kg"] += kg
                     acc["kg_value"] += v
         if w0 <= d <= w1:
-            g[grp.get(art) or "Okategoriserad"] += v
+            g[grp.get(art) or ("OKATEGORISERAD" if field else "Okategoriserad")] += v
+    pk = packed(c, m0, today)
     cov = lambda a: round(a["kg_value"] / a["value"] * 100) if a["value"] else 0
-    return {"from": w0.isoformat(), "to": w1.isoformat(), "week": w0.isocalendar()[1],
+    return {"from": w0.isoformat(), "to": w1.isoformat(), "week": w0.isocalendar()[1], "group_field": field,
             "groups": [{"name": k, "value": round(v)} for k, v in sorted(g.items(), key=lambda x: -x[1])],
             "total": round(wk["value"]), "kg": round(wk["kg"]), "kg_coverage": cov(wk),
-            "month": {"value": round(mo["value"]), "kg": round(mo["kg"]), "kg_coverage": cov(mo), "from": m0.isoformat()}}
+            "month": {"value": round(mo["value"]), "kg": round(mo["kg"]), "kg_coverage": cov(mo), "from": m0.isoformat(), **pk}}
+
+
+def packed(c, lo, hi):
+    """Beställd och packad vikt ur orderraderna (Mattias 2026-12-07: "finns i ordern"): beställt antal och levererat antal × artikelns vikt.
+    Packad vikt och viktskillnad räknas bara på ordrar som är klara (inte Ej klar, rader hämtade) – innan dess är inget packat.
+    Viktskillnad = packad minus beställd vikt på de klara ordrarna. Ordrar lagda lo–hi (orderdatum), ej makulerade."""
+    import kpi
+    try:
+        import insikter
+        skip = set(insikter._mark_articles(c, "korder", "korder"))
+    except Exception:
+        skip = set()
+    out = {"ordered_kg": 0.0, "packed_kg": 0.0, "diff_kg": 0.0, "packed_orders": 0}
+    try:
+        cols = {r[1] for r in c.execute("PRAGMA table_info(fx_orders)")} | {r[1] for r in c.execute("PRAGMA table_info(fx_order_rows)")}
+        if not {"not_completed", "rows_fetched", "delivered", "ordered"} <= cols:
+            return {k: None for k in out}
+        wts, docs = kpi._weights(c), set()
+        for r in c.execute("SELECT o.doc, o.not_completed nc, o.rows_fetched rf, r.article_number a, COALESCE(r.ordered,0) q, COALESCE(r.delivered,0) dq FROM fx_order_rows r "
+                           "JOIN fx_orders o ON o.doc=r.doc WHERE o.cancelled=0 AND o.order_date>=? AND o.order_date<=? AND r.article_number<>''", (lo.isoformat(), hi.isoformat())):
+            w = wts.get(r["a"])
+            if w is None or r["a"] in skip:
+                continue
+            out["ordered_kg"] += r["q"] * w
+            if r["rf"] and not r["nc"]:
+                out["packed_kg"] += r["dq"] * w
+                out["diff_kg"] += (r["dq"] - r["q"]) * w
+                docs.add(r["doc"])
+        out["packed_orders"] = len(docs)
+    except Exception:
+        return {k: None for k in out}
+    return {k: round(v) for k, v in out.items()}
 
 
 def orderdepth(c, today=None, limit=24):
-    """Kommande ordrar per artikel: leveransdag (utleverans från fabriken) från i dag och framåt, ej makulerade."""
+    """Allt som ligger på order och inte är levererat, per artikel (Mattias 2026-12-07): alla ordrar som inte är makulerade och
+    inte klara för fakturering (Ej klar/hänglåset kvar), oavsett leveransdag – även gårdagens. Fakturerade ordrar räknas aldrig.
+    Saknas uppgiften om Ej klar (äldre data) visas i stället ordrar med leveransdag från i dag."""
     import kpi
     today = today or date.today()
     try:
@@ -60,9 +147,17 @@ def orderdepth(c, today=None, limit=24):
         skip = set()
     wts = kpi._weights(c)
     names = {r[0]: r[1] for r in c.execute("SELECT article_number, description FROM fx_articles")}
-    rows, last, docs = {}, today, set()
+    rows, first, last, docs = {}, None, None, set()
+    try:
+        cols = {r[1] for r in c.execute("PRAGMA table_info(fx_orders)")}
+    except Exception:
+        cols = set()
+    if {"not_completed", "rows_fetched"} <= cols:
+        cond, args = "NOT (o.rows_fetched=1 AND o.not_completed=0)" + (" AND COALESCE(o.invoice_ref,'') IN ('','0')" if "invoice_ref" in cols else ""), ()
+    else:
+        cond, args = "o.delivery_date>=?", (today.isoformat(),)
     for r in c.execute("SELECT o.doc, o.delivery_date d, r.article_number a, r.description t, r.unit u, COALESCE(r.ordered,0) q FROM fx_order_rows r "
-                       "JOIN fx_orders o ON o.doc=r.doc WHERE o.cancelled=0 AND o.delivery_date>=? AND r.article_number<>''", (today.isoformat(),)):
+                       "JOIN fx_orders o ON o.doc=r.doc WHERE o.cancelled=0 AND " + cond + " AND r.article_number<>''", args):
         if r["a"] in skip or not r["q"] or r["q"] <= 0:
             continue
         x = rows.setdefault(r["a"], {"article": r["a"], "name": names.get(r["a"]) or r["t"] or r["a"], "unit": r["u"] or "", "qty": 0.0, "kg": None})
@@ -71,13 +166,13 @@ def orderdepth(c, today=None, limit=24):
             x["kg"] = (x["kg"] or 0.0) + r["q"] * wts[r["a"]]
         docs.add(r["doc"])
         d = _d(r["d"])
-        if d and d > last:
-            last = d
+        if d:
+            first, last = min(first or d, d), max(last or d, d)
     out = sorted(rows.values(), key=lambda x: (-(x["kg"] if x["kg"] is not None else -1), -x["qty"]))
     for x in out:
         x["qty"] = round(x["qty"], 1)
         x["kg"] = None if x["kg"] is None else round(x["kg"], 1)
-    return {"from": today.isoformat(), "to": last.isoformat(), "orders": len(docs), "articles": len(out),
+    return {"from": (first or today).isoformat(), "to": (last or today).isoformat(), "orders": len(docs), "articles": len(out),
             "kg": round(sum(x["kg"] or 0 for x in out)), "no_weight": sum(1 for x in out if x["kg"] is None),
             "rows": out[:limit], "more": max(0, len(out) - limit)}
 

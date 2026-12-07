@@ -1,5 +1,11 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 38)
+- **Skärmen Veckans försäljning – produktgrupp ur Fortnox-artikeln:** gruppen (KORV, FÄRDIGMAT, SÄSONG …) läses från artikeln i Fortnox. Vilket fält det är letas upp automatiskt bland de hämtade artikeluppgifterna och står utskrivet på skärmen; hittas inget används lagerkategorin och det står också utskrivet.
+- **Beställd vikt, packad vikt och viktskillnad** för månaden räknas ur orderraderna (beställt och levererat antal × artikelns vikt). Packat och skillnad räknas bara på klara ordrar.
+- **Orderdjup = allt som ligger på order och inte är klart**, oavsett leveransdag (även gårdagens). Klara, fakturerade och makulerade ordrar är inte med.
+- **Tester:** test_signage.py utökad, run_tests.py 31/31.
+
 ## 2026-12-07 (V1, del 36)
 - **Tre nya skärmvyer (Skärmar & mål):** *Veckans försäljning* (orderingång per produktgrupp, vikt, månaden hittills), *Orderdjup* (kommande ordrar per artikel med antal och kg) och *Säljare försäljning* (i dag/vecka/månad delat i K = Korder, Ö = övrigt, T = totalt; visas bara där namn är tillåtna). Två färdiga skärmprofiler läggs upp vid nästa start. B2B och Mattias visas för sig, märkta "ej säljare".
 - **Prognos – satser per artikelnummer:** när receptet fälls ut visas hur stor del av en sats varje artikel motsvarar (artiklarna sprutas var för sig).

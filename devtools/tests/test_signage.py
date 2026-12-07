@@ -14,11 +14,21 @@ kpi.lines = lambda c: [("2026-12-07", "2026-12-08", "A", "1", "F1", 10, 1000.0, 
                        ("2026-12-09", "2026-12-10", "B", "1", "X9", 1, 250.0, None), ("2026-12-02", "2026-12-03", "C", "2", "F1", 20, 2000.0, 9.0),
                        ("2026-11-30", "2026-12-01", "D", "2", "F1", 99, 9900.0, 44.0), ("2026-12-14", "2026-12-15", "E", "2", "F1", 7, 700.0, 3.0)]
 sales.groups = lambda c: {"F1": "Korv", "P1": "Korv"}
-w = signage.week(None, T)
+w = signage.week(sqlite3.connect(":memory:"), T)
 chk["vecka: mån–sön, v50"] = w["from"] == "2026-12-07" and w["to"] == "2026-12-13" and w["week"] == 50
 chk["vecka: summeras per produktgrupp, okopplade blir Okategoriserad"] = w["groups"] == [{"name": "Korv", "value": 1500}, {"name": "Okategoriserad", "value": 250}]
 chk["vecka: total och vikt, och hur stor del av värdet som har vikt"] = w["total"] == 1750 and w["kg"] == 10 and w["kg_coverage"] == 86
 chk["månad: 1:a till i dag (inte november, inte nästa vecka)"] = w["month"]["value"] == 3750 and w["month"]["kg"] == 18 and w["month"]["from"] == "2026-12-01"
+
+# produktgrupp ur Fortnox-artikeln: fältet hittas genom de kända gruppnamnen, sedan gäller fältets värde för alla artiklar
+g = sqlite3.connect(":memory:"); g.execute("CREATE TABLE fx_articles(article_number TEXT, raw TEXT)")
+g.executemany("INSERT INTO fx_articles VALUES(?,?)", [("F1", '{"ArticleNumber":"F1","Description":"KORV","StockPlace":"Korv","Note":"x"}'), ("P1", '{"StockPlace":"KORV "}'),
+              ("S1", '{"StockPlace":"säsong"}'), ("X9", '{"StockPlace":"Julbord"}'), ("Z1", '{"StockPlace":""}'), ("Z2", 'trasig json')])
+pg, fld = signage.product_groups(g)
+chk["produktgrupp: fältet hittas (inte benämningen), värdet gäller även grupper vi inte kände till"] = fld == "StockPlace" and pg == {"F1": "KORV", "P1": "KORV", "S1": "SÄSONG", "X9": "JULBORD"}
+w2 = signage.week(g, T)
+chk["vecka: grupperas enligt Fortnox-fältet när det finns"] = w2["group_field"] == "StockPlace" and w2["groups"] == [{"name": "KORV", "value": 1500}, {"name": "JULBORD", "value": 250}]
+chk["produktgrupp: hittas inget fält används lagerkategorin och det syns"] = w["group_field"] is None and signage.product_groups(sqlite3.connect(":memory:")) == ({}, None)
 
 # --- Orderdjup och säljare: riktiga tabeller
 c = sqlite3.connect(":memory:"); c.row_factory = sqlite3.Row
@@ -39,12 +49,28 @@ O = [("K1", "2026-12-09", "2026-12-10", 0, 1000, "Felicia", [("1007", 100), ("KO
 for doc, od, dd, canc, tot, ref, rows in O:
     c.execute("INSERT INTO fx_orders VALUES(?,?,?,?,?,?)", (doc, od, dd, canc, tot, ref))
     c.executemany("INSERT INTO fx_order_rows VALUES(?,?,?,?,?)", [(doc, a, a, q, "st") for a, q in rows])
+c.executescript("ALTER TABLE fx_orders ADD COLUMN not_completed INTEGER DEFAULT 1; ALTER TABLE fx_orders ADD COLUMN rows_fetched INTEGER DEFAULT 1; ALTER TABLE fx_order_rows ADD COLUMN delivered REAL;")
+chk["packat: saknas kolumnerna i äldre data visas inget påhittat"] = signage.packed(sqlite3.connect(":memory:"), date(2026, 12, 1), T)["packed_kg"] is None
+c.execute("UPDATE fx_orders SET not_completed=0 WHERE doc IN ('K3','K4')")          # klara ordrar: K3 (20 st 1007 + 3 N1), K4 (500 st 1007)
+c.execute("UPDATE fx_order_rows SET delivered=22 WHERE doc='K3' AND article_number='1007'"); c.execute("UPDATE fx_order_rows SET delivered=490 WHERE doc='K4'")
+c.execute("UPDATE fx_order_rows SET delivered=999 WHERE doc='K1'")                 # Ej klar: levererat antal räknas inte som packat
+pk = signage.packed(c, date(2026, 12, 1), T)
+chk["packat: beställd vikt = beställt antal × vikt, alla ordrar i månaden (inte makulerade, inte Korder, inte utan vikt)"] = pk["ordered_kg"] == 50 + 40 + 10 + 250 + 10 + 5
+chk["packat: packad vikt och viktskillnad bara på klara ordrar (levererat − beställt)"] = pk["packed_kg"] == 11 + 245 and pk["diff_kg"] == 1 - 5 and pk["packed_orders"] == 2
 d = signage.orderdepth(c, T)
 R = {r["article"]: r for r in d["rows"]}
-chk["orderdjup: leveransdag från i dag och framåt, makulerade och redan levererade räknas inte"] = R["1007"]["qty"] == 130 and d["from"] == "2026-12-09" and d["to"] == "2026-12-20" and d["orders"] == 6
-chk["orderdjup: vikt = antal × artikelns vikt (Fortnox gram, kg-artikel = 1)"] = R["1007"]["kg"] == 65 and R["007"]["kg"] == 55 and R["007"]["qty"] == 55
+# Ej klara: K1 (100 st 1007), K2 (40 kg 007), K5 (10 kg 007), K6 (10 st 1007), K8 (5 kg 007). Klara: K3, K4. Makulerad: K7.
+chk["orderdjup: allt som ligger på order och inte är klart, oavsett leveransdag"] = R["1007"]["qty"] == 110 and R["007"]["qty"] == 55 and d["orders"] == 5 and d["from"] == "2026-12-10" and d["to"] == "2026-12-20"
+chk["orderdjup: klara ordrar (hänglåset borta) och makulerade räknas inte"] = "N1" not in R and R["1007"]["qty"] < 130
+c.execute("UPDATE fx_orders SET delivery_date='2026-12-05' WHERE doc='K6'")
+chk["orderdjup: olevererad order från i förrgår är med"] = signage.orderdepth(c, T)["from"] == "2026-12-05" and signage.orderdepth(c, T)["orders"] == 5
+c.execute("ALTER TABLE fx_orders ADD COLUMN invoice_ref TEXT DEFAULT ''"); c.execute("UPDATE fx_orders SET invoice_ref='900' WHERE doc='K8'")
+chk["orderdjup: fakturerad order räknas aldrig"] = signage.orderdepth(c, T)["orders"] == 4
+chk["orderdjup: vikt = antal × artikelns vikt (Fortnox gram, kg-artikel = 1)"] = R["1007"]["kg"] == 55 and R["007"]["kg"] == 55
+c.execute("UPDATE fx_orders SET not_completed=1 WHERE doc='K3'"); d = signage.orderdepth(c, T); R = {r["article"]: r for r in d["rows"]}
 chk["orderdjup: artikel utan vikt visas utan gissad vikt"] = R["N1"]["kg"] is None and d["no_weight"] == 1
-chk["orderdjup: störst vikt först, Korder är ingen produkt"] = [r["article"] for r in d["rows"]] == ["1007", "007", "N1"] and d["kg"] == 120
+chk["orderdjup: störst vikt först, Korder är ingen produkt"] = [r["article"] for r in d["rows"]] == ["1007", "007", "N1"]
+c.execute("UPDATE fx_orders SET not_completed=0 WHERE doc='K3'")
 s = signage.sellers(c, T)
 S = {r["seller"]: r for r in s["rows"]}
 f = S["Felicia Nilsson"]
