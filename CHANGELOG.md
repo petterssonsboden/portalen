@@ -1,5 +1,9 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 49)
+- **Appen heter Portalen** i stället för Lagersaldo (Mattias beslut): sidtitel, rubrik, mejltexter, datapaketets rubrik och skärmarnas sidfot. Lagermodulen heter "Lager" i rubriken. Mappnamn på servern och CSV-filen "Lagersaldo_datum.csv" är oförändrade.
+- Test: 34/34 testgrupper gröna.
+
 ## 2026-12-07 (V1, del 48)
 - **Ny skärm: Veckans viktiga varor.** Artiklar med `VIP=true` på artikelkortet i Fortnox listas per leveransdag med antal, backar och vikt – samma uppställning som skärmen i gamla B2B-portalen. Med är allt som ligger på order och inte är klart (hänglåset kvar), även försenade leveransdagar, som markeras röda. Backar räknas som antal / `PACK_SIZE` för styckvaror. Färdig skärmmall "Produktionen – veckans viktiga varor" läggs upp vid omstart; vyn går också att lägga in i andra skärmprofiler.
 - Läser bara från Fortnox. Inga priser eller belopp visas på skärmen.
