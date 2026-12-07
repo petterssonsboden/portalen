@@ -253,27 +253,27 @@ svg{display:block;width:100%;height:100%;overflow:visible}
           ${d.rows.length ? `<div style="display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:calc(var(--u)*3);margin-top:calc(var(--u)*.6)">${tbl(d.rows.slice(0, half))}${tbl(d.rows.slice(half))}</div>` : `<div class="sub">Inga kommande ordrar.</div>`}</div>`;
     },
     sellers(el, d) {
-      // Säljare försäljning: K = order med Korder (defektering), Ö = övrig försäljning, T = totalt
+      // Säljare försäljning: K = order med raden KORDER (kampanjorder), Ö = övrig försäljning (defektering m.m.), T = totalt
       el.className += " g4"; el.style.gridTemplateRows = "1fr";
       const pl = `padding-left:calc(var(--u)*1.6)`;
       const c3 = x => `<td class="n" style="${pl}">${nf.format(x.k)}</td><td class="n" style="${pl}">${nf.format(x.o)}</td><td class="n" style="${pl};border-right:1px solid var(--line);padding-right:calc(var(--u)*1)"><b>${nf.format(x.t)}</b></td>`;
       const h3 = `<td class="n sub">K</td><td class="n sub">Ö</td><td class="n sub" style="padding-right:calc(var(--u)*1)">T</td>`;
-      el.innerHTML = `<div class="card span4" style="min-height:0;overflow:hidden"><div class="row"><div class="lbl">Säljare försäljning</div><div class="sub">orderingång i kr exkl. moms, utan emballage och frakt · K = Korder (defektering) · Ö = övrigt · T = totalt</div></div>
+      el.innerHTML = `<div class="card span4" style="min-height:0;overflow:hidden"><div class="row"><div class="lbl">Säljare försäljning</div><div class="sub">orderingång i kr exkl. moms, utan emballage och frakt · K = kampanjorder (raden KORDER) · Ö = övrigt · T = totalt</div></div>
         <table class="tbl" style="font-size:calc(var(--u)*1.7);margin-top:calc(var(--u)*.6)"><tr><td></td><td class="n lbl" colspan="3" style="text-align:center">Idag</td><td class="n lbl" colspan="3" style="text-align:center">Vecka</td><td class="n lbl" colspan="3" style="text-align:center">Månad</td></tr>
         <tr><td class="sub">Säljare</td>${h3}${h3}${h3}</tr>
         ${d.rows.map(r => `<tr${r.system ? ` style="opacity:.6"` : ""}><td style="white-space:nowrap"><b>${esc(r.seller)}</b>${r.system ? ` <span class="sub">ej säljare</span>` : ""}</td>${c3(r.today)}${c3(r.week)}${c3(r.month)}</tr>`).join("") || `<tr><td colspan="10" class="sub">Inga ordrar den här månaden än.</td></tr>`}
         <tr><td><b>Totalt</b></td>${c3(d.total.today)}${c3(d.total.week)}${c3(d.total.month)}</tr></table></div>`;
     },
     activity(el, d) {
-      // Säljkontorets skärm: dagens och veckans aktivitet per säljare. Defektering = ordrar med Korder, övrigt = utan (t.ex. kampanj).
+      // Säljkontorets skärm: dagens och veckans aktivitet per säljare. Kampanj = ordrar med raden KORDER, övrigt = utan (defektering m.m.).
       el.className += " g4"; el.style.gridTemplateRows = "auto 1fr";
       const t = d.team.today, w = d.team.week;
       const card = (l, v, s) => `<div class="card"><div class="lbl">${l}</div><div class="big">${v}</div><div class="sub">${s}</div></div>`;
       const mx = Math.max(1, ...d.sellers.map(s => s.today.orders_value));
       el.innerHTML = card("Ordrar idag", N(t.orders_n, "st"), `${N(w.orders_n, "st")} denna vecka`) + card("Ordervärde idag", kr(t.orders_value), `${kr(w.orders_value)} denna vecka`)
-        + card("Defektering (Korder)", kr(t.korder_value), `${N(t.korder_n, "st")} ordrar idag`) + card("Övrig försäljning", kr(t.other_value), `${N(t.other_n, "st")} ordrar idag · t.ex. kampanj`)
+        + card("Kampanj (Korder)", kr(t.korder_value), `${N(t.korder_n, "st")} ordrar idag`) + card("Övrig försäljning", kr(t.other_value), `${N(t.other_n, "st")} ordrar idag · defektering m.m.`)
         + `<div class="card span4"><div class="lbl">Idag per säljare</div><div class="list">${d.sellers.map(s => `<div class="it"><div class="row"><span>${esc(s.seller)} <span class="sub">· ${s.today.opened} öppnade kunder · ${s.today.contacts} kontakter</span></span>
-            <b>${N(s.today.orders_n, "st")} ordrar · ${kr(s.today.orders_value)} <span class="neu">· defektering ${kr(s.today.korder_value)} · övrigt ${kr(s.today.other_value)}</span></b></div>
+            <b>${N(s.today.orders_n, "st")} ordrar · ${kr(s.today.orders_value)} <span class="neu">· kampanj ${kr(s.today.korder_value)} · övrigt ${kr(s.today.other_value)}</span></b></div>
             <div class="bar thin"><i style="width:0" data-w="${Math.round(s.today.orders_value / mx * 100)}"></i></div></div>`).join("") || `<div class="sub">Ingen aktivitet registrerad än idag.</div>`}</div></div>`;
     },
     defekt(el, d) {

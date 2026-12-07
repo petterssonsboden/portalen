@@ -240,7 +240,7 @@ def order_values(c, lo):
 
 
 def sellers(c, today=None):
-    """Orderingång per Vår referens: i dag, veckan och månaden, delat i K (order med artikeln Korder) och Ö (övriga).
+    """Orderingång per Vår referens: i dag, veckan och månaden, delat i K (kampanjorder = order med raden KORDER) och Ö (övriga: defektering m.m.).
     Ordervärde exkl. moms och utan emballage/frakt – se doc_values. Systemreferenser (B2B) och Mattias visas som egna rader, märkta, och räknas inte som säljare."""
     import crm
     today = today or date.today()

@@ -1,5 +1,9 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 43)
+- **Rättat: ordrar med raden KORDER är kampanjordrar, inte defektering.** B2B-portalens kampanjsystem lägger till orderraden KORDER som egen märkning (Mattias 2026-12-07). Säljaraktivitet (sidan och skärmen) och skärmen Säljare försäljning visar nu *Kampanj (Korder)* och *Övrig försäljning* (defektering, direktorder m.m.). Siffrorna är desamma – bara rubrikerna var omvända.
+- Kundens egna ordrar i portalen har Vår referens B2B, säljarens har säljarens referens.
+
 ## 2026-12-07 (V1, del 42)
 - **Kopiera ingrediens:** ny knapp *Kopiera* i ingrediensdialogen (Recept → Ingredienser → öppna en ingrediens). Dialogen fylls med samma uppgifter som en ny ingrediens – namn med "(kopia)", näringsvärden, allergener, pris och kopplingar. Inget sparas förrän du trycker Spara, och originalet ändras inte.
 - **Tester:** ny test_ingcopy.py (9 kontroller), run_tests.py 33/33.

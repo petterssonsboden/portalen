@@ -1,4 +1,4 @@
-"""Säljaraktivitet – öppnade kunder, kontakter, inskrivna ordrar (defektering = med Korder, övrig = utan) och ordervärde per säljare.
+"""Säljaraktivitet – öppnade kunder, kontakter, inskrivna ordrar (kampanj = med raden KORDER, övrig = utan) och ordervärde per säljare.
 Testdata läggs direkt i testkopians databas (PS_TEST_DIR), servern på port 8099 (admin/Admin12345)."""
 import os, sqlite3
 from datetime import date, timedelta
@@ -42,7 +42,7 @@ with sync_playwright() as p:
     S = {s["seller"]: s for s in d["sellers"]}
     a = S.get("Anna Aktiv", {}).get("today", {})
     chk["API svarar"] = st == 200
-    chk["defektering = ordrar med Korder (2 st, 3 000 kr)"] = a.get("korder_n") == 2 and a.get("korder_value") == 3000
+    chk["kampanj = ordrar med raden KORDER (2 st, 3 000 kr)"] = a.get("korder_n") == 2 and a.get("korder_value") == 3000
     chk["övrig försäljning = ordrar utan Korder (1 st, 5 000 kr)"] = a.get("other_n") == 1 and a.get("other_value") == 5000
     chk["alla ordrar där säljaren är referens, makulerad räknas inte"] = a.get("orders_n") == 3 and a.get("orders_value") == 8000 and a.get("avg_order") == 2667
     chk["alias för Vår referens slås ihop till en säljare"] = "Anna A" not in S and "AA" not in S
@@ -57,7 +57,7 @@ with sync_playwright() as p:
     if not pg.locator("#v-aktivitet table").count():
         pg.click("#tabs [data-tab=aktivitet]"); pg.wait_for_timeout(2000)
     txt = pg.inner_text("#v-aktivitet")
-    chk["fliken Säljaraktivitet visar säljarna"] = "Anna Aktiv" in txt and "defektering (korder)" in txt.lower() and "övrig försäljning" in txt.lower()
+    chk["fliken Säljaraktivitet visar säljarna"] = "Anna Aktiv" in txt and "kampanj (korder)" in txt.lower() and "övrig försäljning" in txt.lower()
     pg.click("#v-aktivitet tr[data-as] >> nth=0"); pg.wait_for_timeout(1500)
     chk["dag för dag visas vid klick"] = pg.locator("#v-aktivitet table table").count() == 1
     pg.screenshot(path="/tmp/saljaktivitet.png", full_page=True)

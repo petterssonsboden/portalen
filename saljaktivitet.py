@@ -1,8 +1,9 @@
 """Säljaraktivitet – vad varje säljare gör per dag: öppnade kunder, kontakter, inskrivna ordrar och ordervärde.
 
 Mattias 2026-12-04: synligt för säljarna själva. Ordrarna delas i två högar så att man ser vad som är vad:
-  * Defektering = ordrar med artikeln Korder (telefonorder från ringlistan)
-  * Övrig försäljning = ordrar utan Korder (t.ex. kampanj och egen bearbetning)
+  * Kampanj = ordrar med orderraden KORDER – så märker B2B-portalens kampanjsystem sina ordrar (Mattias 2026-12-07:
+    "den egna kampanjmärkning vi gör är att vi lägger till en orderrad med artikelnummer KORDER"). Rättat 2026-12-07: stod som defektering.
+  * Övrig försäljning = ordrar utan KORDER (defektering från ringlistan, direktorder m.m.)
 En order räknas till säljaren när säljaren står som Vår referens i Fortnox ("alla där säljaren är referens").
 Systemreferenser (B2B) och personer som inte är säljare (Mattias) räknas aldrig – se crm.system_refs().
 
@@ -153,7 +154,7 @@ def build(c, today=None, days=14):
     return {"today": today.isoformat(), "weekday": WD[today.weekday()], "sellers": sellers, "team": team,
             "korder_articles": sorted(marks), "opens_since": first_open,
             "unknown_refs": [{"ref": k, "orders": v} for k, v in sorted(unknown.items(), key=lambda kv: -kv[1])][:10],
-            "notes": ["Defektering = ordrar med artikeln Korder. Övrig försäljning = ordrar utan Korder (t.ex. kampanj).",
+            "notes": ["Kampanj = ordrar med orderraden KORDER (kampanjsystemets märkning). Övrig försäljning = ordrar utan KORDER (defektering, direktorder m.m.).",
                       "En order räknas till den säljare som står som Vår referens i Fortnox. B2B och personer som inte är säljare räknas inte.",
                       "Ordervärde är orderns summa i Fortnox. Öppnade kunder räknas från " + (first_open or "den dag funktionen lades in") + "."]}
 
