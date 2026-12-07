@@ -1,7 +1,7 @@
 {
- "at": "2026-12-07T12:40",
- "seconds": 196,
- "passed": 27,
+ "at": "2026-12-07T12:53",
+ "seconds": 208,
+ "passed": 28,
  "failed": 0,
  "results": [
   {
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1237.db\nVERIFY True OK – 91 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 91 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-vokd_en2/bk/backup/pre_restore_2026-12-07_1237.db\nÅterställd från /tmp/ps-test-vokd_en2/bk/backup/lager_2026-12-07_1237.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1250.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-g5qhl217/bk/backup/pre_restore_2026-12-07_1250.db\nÅterställd från /tmp/ps-test-g5qhl217/bk/backup/lager_2026-12-07_1250.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 91 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-vokd_en2/bk/backup/pre_restore_2026-12-07_1237.db\nÅterställd från /tmp/ps-test-vokd_en2/bk/backup/lager_2026-12-07_1237.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-g5qhl217/bk/backup/pre_restore_2026-12-07_1250.db\nÅterställd från /tmp/ps-test-g5qhl217/bk/backup/lager_2026-12-07_1250.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1237.db\nVERIFY True OK – 91 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 91 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-vokd_en2/bk/backup/pre_restore_2026-12-07_1237.db\nÅterställd från /tmp/ps-test-vokd_en2/bk/backup/lager_2026-12-07_1237.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1250.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-g5qhl217/bk/backup/pre_restore_2026-12-07_1250.db\nÅterställd från /tmp/ps-test-g5qhl217/bk/backup/lager_2026-12-07_1250.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -128,6 +128,11 @@
    "test": "Datapaket för AI (test_datapaket.py)",
    "ok": true,
    "detail": "inledningen förklarar siffrorna och säger att inget ska hittas på\nOK   utan kundnamn: inga kundnamn i filen\nOK   kontaktuppgifter finns aldrig med\nOK   med kundnamn: fortfarande inga kontaktuppgifter\nOK   inga recept eller nycklar i filen\nOK   valda avsnitt: bara det som kryssats i\nOK   varje export loggas med vem och vilka val\nOK   utan behörigheten Lönsamhet går filen inte att hämta\nOK   fliken Datapaket visas med knapp och logg\nOK   val av kundnamn ändrar länken\nOK   inga JS-fel\nRESULTAT: OK\n"
+  },
+  {
+   "test": "HACCP-planer – granskning och utgåvor (test_haccp.py)",
+   "ok": true,
+   "detail": "en visar planerna med framsteg\nOK   planvyn visar jämförelsen med faroanalysen\nOK   fastställd utgåva = pärmens utgåva + 1, med vem och anteckning\nOK   efter fastställandet är utgåvan ny utgångspunkt\nOK   utgåvan är en låst kopia med den ändrade gränsen\nOK   senare ändringar påverkar inte den fastställda utgåvan\nOK   utskriftsvyn visar planen\nOK   utan kvalitetsbehörighet: varken läsa eller fastställa\nOK   modulen anropar ingen AI och rör inga rutiner eller Fortnox\nOK   inga JS-fel\nRESULTAT: OK\n"
   },
   {
    "test": "Leveransformer – ändra flera (test_leverans_bulk.py)",

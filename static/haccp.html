@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HACCP-planer – Petterssons Quality</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.fl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.muted{color:var(--ps-sec);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.plan{cursor:pointer;border-left:4px solid var(--ps-warn)}.plan.done{border-left-color:var(--ps-pos)}.plan:hover{outline:1px solid var(--ps-line)}
+.bar{height:6px;border-radius:3px;background:rgba(255,255,255,.1);margin:8px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ps-pos)}
+.pt{border-left:4px solid var(--ps-warn);margin-bottom:10px}.pt.s-oförändrad,.pt.s-ändrad,.pt.s-ny{border-left-color:var(--ps-pos)}.pt.s-struken{border-left-color:var(--ps-neg);opacity:.6}
+.kv{display:grid;grid-template-columns:170px 1fr;gap:3px 12px;font-size:14px;margin-top:6px}.kv div:nth-child(odd){color:var(--ps-sec);font-size:12px;padding-top:2px}
+.kv .chg{background:rgba(59,130,246,.14);border-radius:4px;padding:0 4px}.kv s{opacity:.6}
+.ana{background:rgba(234,179,8,.12);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px}
+.frm{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.frm label{font-size:12px;color:var(--ps-sec);display:block}.frm .w{grid-column:1/-1}
+.frm input,.frm textarea,.frm select{width:100%}.frm textarea{min-height:54px;font-family:inherit;font-size:14px}
+table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td{padding:6px 8px;border:1px solid var(--ps-line);text-align:left;vertical-align:top}
+table.t th{font-size:11px;text-transform:uppercase;color:var(--ps-sec)}
+.hidden{display:none!important}
+@media(max-width:640px){.kv{grid-template-columns:1fr}.frm{grid-template-columns:1fr}}
+@media print{body.ps{background:#fff;color:#000}.noprint,.ps-status{display:none!important}.ps-card{border:none;padding:0}table.t th,table.t td{border-color:#999;color:#000}.muted{color:#333}}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>HACCP-planer</h1><div class="s" id="sub">Granska planerna punkt för punkt och fastställ nya utgåvor</div></div>
+    <div class="ps-grow"></div><a class="ps-btn noprint" href="/admin/kvalitet">Inventeringen</a><a class="ps-btn noprint" href="/?app=1">← Till appen</a></div>
+  <div id="body"></div>
+</div>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nl = s => esc(s).replace(/\n/g, "<br>");
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 2800); };
+  const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "X-Requested-With": "lagerapp", "Content-Type": "application/json" }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) throw Object.assign(new Error("login"), { login: true }); if (!r.ok) throw new Error(d.error || r.status); return d; };
+  const fail = e => { $("#body").innerHTML = `<div class="ps-err">${e.login ? `Logga in som administratör eller kvalitetsansvarig. <a href="/?app=1">Till inloggningen</a>` : esc(e.message)}</div>`; };
+  const SHOW = ["hazard", "limit", "monitor_freq", "doc_freq", "corrective", "prevent", "ansvarig"];
+  let P = null, EDIT = null, FILTER = "alla", NEW = false;
+  const route = () => { const h = location.hash.slice(1); if (h.startsWith("utgava-")) return edition(h.slice(7)); if (/^[A-Z]$/.test(h)) return plan(h); return list(); };
+  addEventListener("hashchange", () => { EDIT = null; NEW = false; route(); });
+
+  async function list() {
+    let d; try { d = await api("/api/kvalitet/planer"); } catch (e) { return fail(e); }
+    $("#sub").textContent = `Ur ${d.source || "HACCP-pärmen"} · originaldokumenten är oförändrade`;
+    $("#body").innerHTML = `<div class="ps-card" style="margin-bottom:12px"><b>Så här går granskningen till</b><div class="muted" style="margin-top:6px;line-height:1.6">
+        Varje plan är upplagd som ett <b>förslag</b> med punkterna ur pärmen. Gå igenom punkt för punkt: <b>Oförändrad</b>, <b>Ändra</b> texten eller <b>Stryk</b>. Där faroanalysen från 2021 säger något annat än planen visas det bredvid.
+        När allt är granskat <b>fastställer</b> du planen som ny utgåva – en låst kopia med ditt namn och datum, som går att skriva ut.
+        Systemet hittar aldrig på gränsvärden: all text kommer ur era dokument eller skrivs av er. Att fastställa en utgåva aktiverar inga kontroller i produktionen.</div></div>
+      <div class="grid">${d.plans.map(p => { const done = p.points - p.counts["att granska"], pc = p.points ? Math.round(done / p.points * 100) : 0; return `<div class="ps-card plan ${p.counts["att granska"] ? "" : "done"}" data-g="${p.group}">
+        <div class="fl"><b style="font-size:17px">${esc(p.group)} – ${esc(p.name)}</b></div>
+        <div class="muted">Pärmen: utgåva ${esc(p.source_edition || "–")}, ${esc(p.source_date || "odaterad")} · ${p.ccp} CCP · ${p.cp} CP</div>
+        <div class="bar"><i style="width:${pc}%"></i></div><div class="muted">${done} av ${p.points} punkter granskade</div>
+        <div class="fl" style="margin-top:6px">${p.differs ? `<span class="ps-pill yellow">${p.differs} skiljer sig från faroanalysen</span>` : ""}${p.missing ? `<span class="ps-pill yellow">${p.missing} saknas i planen</span>` : ""}
+          ${p.has_analysis ? "" : `<span class="ps-pill grey">ingen faroanalys att jämföra med</span>`}${p.edition ? `<span class="ps-pill green">utgåva ${esc(p.edition.edition)} fastställd ${esc((p.edition.at || "").slice(0, 10))}</span>` : ""}</div></div>`; }).join("")}</div>`;
+    $$("[data-g]").forEach(el => el.onclick = () => { location.hash = el.dataset.g; });
+  }
+
+  const fv = (p, k) => { const v = p.fields[k] || "", o = p.original ? p.original[k] || "" : v; return p.changed.includes(k) ? `<span class="chg">${nl(v) || "–"}</span>${o ? ` <s class="muted">${nl(o)}</s>` : ""}` : (nl(v) || "–"); };
+  function form(f, id) {
+    const L = Object.fromEntries(P.fields.map(x => [x.key, x.label])), ta = k => `<label class="w">${L[k]}<textarea class="ps-in" data-f="${k}">${esc(f[k] || "")}</textarea></label>`, tx = k => `<label>${L[k]}<input class="ps-in" data-f="${k}" value="${esc(f[k] || "")}"></label>`;
+    return `<div class="frm" data-form="${id}">${tx("step_nr")}${tx("step")}${tx("hazard_nr")}<label>${L["class"]}<select class="ps-in" data-f="class"><option ${f["class"] === "CCP" ? "selected" : ""}>CCP</option><option ${f["class"] !== "CCP" ? "selected" : ""}>CP</option></select></label>
+      ${ta("hazard")}${ta("limit")}${tx("monitor_freq")}${tx("doc_freq")}${ta("corrective")}${ta("prevent")}${tx("ansvarig")}<label>Kommentar (varför)<input class="ps-in" data-f="_comment" value=""></label>
+      <div class="w fl"><button class="ps-btn" data-save="${id}" style="background:var(--ps-accent,#3b82f6);color:#fff">Spara</button><button class="ps-btn" data-cancel>Avbryt</button></div></div>`;
+  }
+  const read = id => { const o = {}; $$(`[data-form="${id}"] [data-f]`).forEach(el => o[el.dataset.f] = el.value); const c = o._comment; delete o._comment; return [o, c]; };
+
+  async function plan(g) {
+    try { P = await api("/api/kvalitet/planer/" + g); } catch (e) { return fail(e); }
+    $("#sub").textContent = `${P.group} – ${P.name} · pärmen: utgåva ${P.source_edition || "–"}, ${P.source_date || "odaterad"}`;
+    const cnt = s => P.points.filter(p => p.status === s).length, list = P.points.filter(p => FILTER === "alla" || (FILTER === "skiljer" ? p.diff.length : p.status === FILTER));
+    $("#body").innerHTML = `<div class="fl noprint" style="margin-bottom:10px"><a class="ps-btn sm" href="#">← Alla planer</a>
+        <div class="ps-chips">${[["alla", `Alla (${P.points.length})`], ["att granska", `Att granska (${cnt("att granska")})`], ["skiljer", `Skiljer sig (${P.points.filter(p => p.diff.length).length})`], ["ändrad", `Ändrade (${cnt("ändrad")})`], ["ny", `Nya (${cnt("ny")})`], ["struken", `Strukna (${cnt("struken")})`]].map(([k, l]) => `<button type="button" class="ps-chip ${FILTER === k ? "on" : ""}" data-fl="${k}">${l}</button>`).join("")}</div></div>
+      <div class="muted" style="margin-bottom:10px">${P.analysis ? `Jämförs med faroanalysen ${esc(P.analysis.date || "")} (${P.analysis.rows} rader).` : "Det finns ingen faroanalys för den här gruppen i pärmen att jämföra med – planen granskas mot er egen kunskap."} Källa: ${esc(P.file || "")}</div>
+      ${list.map(p => `<div class="ps-card pt s-${p.status}" data-p="${p.id}"><div class="fl"><b>${esc(p.fields.step_nr)} ${esc(p.fields.step)}</b><span class="ps-pill ${p.fields["class"] === "CCP" ? "red" : "blue"}">${esc(p.fields["class"])}</span>
+          ${p.fields.hazard_nr ? `<span class="muted">fara ${esc(p.fields.hazard_nr)}</span>` : ""}<span class="ps-pill ${p.status === "att granska" ? "yellow" : p.status === "struken" ? "red" : "green"}">${esc(p.status_sv)}</span>
+          ${p.origin !== "plan" ? `<span class="ps-pill grey">${p.origin === "faroanalys" ? "ur faroanalysen" : "egen punkt"}</span>` : ""}<span class="muted">${p.by ? esc(p.by) + " " + esc((p.at || "").slice(0, 16).replace("T", " ")) : ""}</span></div>
+        ${EDIT === p.id ? form(p.fields, p.id) : `<div class="kv">${SHOW.filter(k => p.fields[k] || (p.original && p.original[k])).map(k => `<div>${esc(P.fields.find(x => x.key === k).label)}</div><div>${fv(p, k)}</div>`).join("")}</div>
+          ${p.diff.length && p.analysis ? `<div class="ana"><b>Faroanalysen 2021 skiljer sig i: ${p.diff.map(esc).join(", ")}</b><div class="kv">${[["limit", "Gränsvärde"], ["class", "Klass"], ["monitor_freq", "Övervakning"], ["corrective", "Korrigerande åtgärd"]].filter(([k]) => p.analysis[k]).map(([k, l]) => `<div>${l}</div><div>${nl(p.analysis[k])}</div>`).join("")}</div></div>` : p.diff.length ? `<div class="ana">${p.diff.map(esc).join(", ")}</div>` : ""}
+          ${p.comment ? `<div class="muted" style="margin-top:6px"><i>${esc(p.comment)}</i></div>` : ""}
+          <div class="fl noprint" style="margin-top:8px"><button class="ps-btn sm" data-st="oförändrad" ${p.status === "oförändrad" ? "disabled" : ""}>✓ Oförändrad</button><button class="ps-btn sm" data-ed>Ändra</button>
+            ${p.status === "struken" ? `<button class="ps-btn sm" data-st="att granska">Ångra strykning</button>` : `<button class="ps-btn sm" data-st="struken">Stryk</button>`}</div>`}</div>`).join("") || `<div class="ps-empty">Inga punkter i det här urvalet.</div>`}
+      ${P.missing.length ? `<div class="ps-card" style="margin-top:14px"><b>Finns i faroanalysen 2021 men inte i planen (${P.missing.length})</b><div class="muted" style="margin:4px 0 8px">Lägg till de som ska styras. Texten kopieras ordagrant ur faroanalysen och kan ändras efteråt.</div>
+        <table class="t"><thead><tr><th>Steg</th><th>Fara</th><th>Gränsvärde</th><th>Klass</th><th class="noprint"></th></tr></thead><tbody>${P.missing.map(m => `<tr><td>${esc(m.hazard_nr)} ${esc(m.step)}</td><td>${nl(m.hazard)}</td><td>${nl(m.limit) || "–"}</td><td>${esc(m["class"])}</td><td class="noprint"><button class="ps-btn sm" data-add="${esc(m.hazard_nr)}">Lägg till</button></td></tr>`).join("")}</tbody></table></div>` : ""}
+      <div class="ps-card noprint" style="margin-top:14px">${NEW ? `<b>Ny egen punkt</b>${form({ "class": "CP" }, "new")}` : `<button class="ps-btn sm" id="newp">+ Lägg till egen punkt</button>`}</div>
+      <div class="ps-card" style="margin-top:14px"><b>Fastställ planen som utgåva ${esc(P.next_edition)}</b>
+        <div class="muted" style="margin:4px 0 8px">${P.left ? `${P.left} punkter är kvar att granska. Planen kan fastställas när alla är genomgångna.` : "Alla punkter är granskade. Fastställandet sparar en låst kopia med ditt namn och dagens datum. Inga kontroller aktiveras i produktionen."}</div>
+        <div class="fl noprint"><input class="ps-in" id="apn" placeholder="Anteckning, t.ex. vilka som deltog i genomgången" style="flex:1;min-width:220px"><button class="ps-btn" id="apv" ${P.left ? "disabled" : ""} style="${P.left ? "" : "background:var(--ps-accent,#3b82f6);color:#fff"}">Fastställ utgåva ${esc(P.next_edition)}</button></div>
+        ${P.editions.length ? `<table class="t" style="margin-top:10px"><thead><tr><th>Utgåva</th><th>Fastställd</th><th>Av</th><th>Punkter</th><th>Anteckning</th><th class="noprint"></th></tr></thead><tbody>${P.editions.map(e => `<tr><td><b>${esc(e.edition)}</b></td><td>${esc((e.at || "").slice(0, 16).replace("T", " "))}</td><td>${esc(e.by || "")}</td><td>${e.points}</td><td>${esc(e.note)}</td><td class="noprint"><a class="ps-btn sm" href="#utgava-${e.id}">Visa / skriv ut</a></td></tr>`).join("")}</tbody></table>` : ""}</div>`;
+    const reload = async m => { if (m) toast(m); EDIT = null; NEW = false; const y = scrollY; await plan(g); scrollTo(0, y); };
+    $$("[data-fl]").forEach(b => b.onclick = () => { FILTER = b.dataset.fl; plan(g); });
+    $$("[data-p]").forEach(el => { const id = +el.dataset.p;
+      el.querySelectorAll("[data-st]").forEach(b => b.onclick = async () => { let comment; if (b.dataset.st === "struken") { comment = prompt("Varför stryks punkten?"); if (comment === null) return; }
+        try { await api("/api/kvalitet/punkt/" + id, { method: "PUT", body: comment !== undefined ? { status: b.dataset.st, comment } : { status: b.dataset.st } }); await reload(b.dataset.st === "struken" ? "Punkten är struken" : "Sparat"); } catch (e) { toast(e.message); } });
+      const ed = el.querySelector("[data-ed]"); if (ed) ed.onclick = () => { EDIT = id; plan(g).then(() => { const n = document.querySelector(`[data-p="${id}"]`); if (n) n.scrollIntoView({ block: "center" }); }); }; });
+    $$("[data-cancel]").forEach(b => b.onclick = () => reload());
+    $$("[data-save]").forEach(b => b.onclick = async () => { const id = b.dataset.save, [fields, comment] = read(id);
+      try { if (id === "new") await api(`/api/kvalitet/planer/${g}/punkt`, { method: "POST", body: { fields, comment } }); else await api("/api/kvalitet/punkt/" + id, { method: "PUT", body: comment ? { status: "ändrad", fields, comment } : { status: "ändrad", fields } }); await reload("Sparat"); } catch (e) { toast(e.message); } });
+    $$("[data-add]").forEach(b => b.onclick = async () => { try { await api(`/api/kvalitet/planer/${g}/punkt`, { method: "POST", body: { from_analysis: b.dataset.add } }); await reload("Tillagd ur faroanalysen"); } catch (e) { toast(e.message); } });
+    if ($("#newp")) $("#newp").onclick = () => { NEW = true; plan(g); };
+    $("#apv").onclick = async () => { if (!confirm(`Fastställa plan ${g} som utgåva ${P.next_edition}?`)) return; try { const r = await api(`/api/kvalitet/planer/${g}/faststall`, { method: "POST", body: { note: $("#apn").value } }); await reload(`Utgåva ${r.edition} är fastställd`); } catch (e) { toast(e.message); } };
+  }
+
+  async function edition(id) {
+    let d; try { d = await api("/api/kvalitet/utgava/" + id); } catch (e) { return fail(e); }
+    $("#sub").textContent = `${d.plan} – ${d.name} · utgåva ${d.edition} · fastställd ${(d.at || "").slice(0, 10)} av ${d.by || ""}`;
+    $("#body").innerHTML = `<div class="fl noprint" style="margin-bottom:10px"><a class="ps-btn sm" href="#${d.plan}">← Tillbaka till planen</a><button class="ps-btn sm" id="pr">Skriv ut</button></div>
+      <div class="ps-card"><h2 style="margin:0 0 4px">HACCP-plan ${esc(d.plan)} – ${esc(d.name)}</h2><div class="muted">Utgåva ${esc(d.edition)} · fastställd ${esc((d.at || "").slice(0, 16).replace("T", " "))} av ${esc(d.by || "")}${d.note ? " · " + esc(d.note) : ""}</div>
+      <table class="t" style="margin-top:10px"><thead><tr><th>Steg</th><th>Fara</th><th>Förebyggande åtgärd</th><th>Kritisk gräns</th><th>Övervakning</th><th>Dokumentation</th><th>Korrigerande åtgärd</th><th>Klass</th><th>Ansvarig</th></tr></thead><tbody>
+      ${d.points.map(p => { const f = p.fields; return `<tr><td>${esc(f.step_nr)} ${esc(f.step)}</td><td>${nl(f.hazard)}</td><td>${nl(f.prevent)}</td><td>${nl(f.limit)}</td><td>${nl(f.monitor_freq)}</td><td>${nl(f.doc_freq)}</td><td>${nl(f.corrective)}</td><td><b>${esc(f["class"])}</b></td><td>${esc(f.ansvarig)}</td></tr>`; }).join("")}</tbody></table></div>`;
+    $("#pr").onclick = () => print();
+  }
+  route();
+})();
+</script>
+<script src="/ps-status.js"></script>
+</body>
+</html>

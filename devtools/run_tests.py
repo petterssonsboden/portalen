@@ -212,6 +212,7 @@ def t_live(tmp):
         t_suite("Produktionsprognos (test_prognos.py)", "test_prognos.py")
         t_suite("Grok som AI-motor (test_grok.py)", "test_grok.py")
         t_suite("Datapaket för AI (test_datapaket.py)", "test_datapaket.py")
+        t_suite("HACCP-planer – granskning och utgåvor (test_haccp.py)", "test_haccp.py")
         t_suite("Leveransformer – ändra flera (test_leverans_bulk.py)", "test_leverans_bulk.py")
         if not os.path.exists("/tmp/ringx_test.xlsx") and os.environ.get("RINGX"):
             shutil.copy(os.environ["RINGX"], "/tmp/ringx_test.xlsx")

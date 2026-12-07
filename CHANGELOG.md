@@ -1,5 +1,8 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 29)
+- **Kvalitet → HACCP-planer (ny sida /admin/kvalitet/planer, knapp från Kvalitet):** planerna A–H ur pärmen ligger som förslag, 107 kontrollpunkter. Granska punkt för punkt (oförändrad / ändra / stryk), jämförelse mot faroanalysen 2021 där den finns, lägg till punkter ur faroanalysen eller egna. När allt är granskat fastställs planen som ny utgåva – låst kopia med namn, datum och anteckning, med utskriftsvy. All text kommer ur pärmen eller skrivs av er; inga gränsvärden hittas på och inga kontroller aktiveras. Nya tabeller `hp_points`, `hp_log`, `hp_editions`. Beslut d-haccp-plans.
+
 ## 2026-12-07 (V1, del 28)
 - **Lönsamhet → Datapaket (ny flik):** skapar en fil (.md) med sammanställda siffror – nyckeltal, fakturerat per månad, bokförd bruttovinst, artiklar, kunder, möjligheter, produktionsprognos, säljaraktivitet, el och frakt – som laddas upp i Grok eller en annan AI. Kundnamn och säljarnamn bara om det kryssas i. Kontaktuppgifter, recept, nycklar och kundanteckningar finns aldrig med. Varje export loggas. Inget öppnas mot internet. Ny tabell `dp_log`.
 
