@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 36)
+- **Tre nya skärmvyer (Skärmar & mål):** *Veckans försäljning* (orderingång per produktgrupp, vikt, månaden hittills), *Orderdjup* (kommande ordrar per artikel med antal och kg) och *Säljare försäljning* (i dag/vecka/månad delat i K = Korder, Ö = övrigt, T = totalt; visas bara där namn är tillåtna). Två färdiga skärmprofiler läggs upp vid nästa start. B2B och Mattias visas för sig, märkta "ej säljare".
+- **Prognos – satser per artikelnummer:** när receptet fälls ut visas hur stor del av en sats varje artikel motsvarar (artiklarna sprutas var för sig).
+- **Prognos – På order före Veckans behov:** ny kolumn som visar vad som redan ligger på order, både per recept och per artikel.
+- **Prognos – klara ordrar räknas inte som bokat:** en order som är klar för fakturering (inte *Ej klar*, hänglåset borta) räknas inte längre, den är redan plockad. Samma regel som lageravdraget (Fortnox → Försäljning).
+- **Tester:** ny test_signage.py, test_prognos.py utökad, run_tests.py 31/31.
+
 ## 2026-12-07 (V1, del 35)
 - **Prognos – en sats är receptet som det är inskrivet:** satsens storlek är nu summan av receptets ingredienser (minus tillverkningslättnaden). Fältet *standardsatsvikt* behöver inte fyllas i; det används bara om receptet saknar rader. Raden under receptet visar hur satsen räknats.
 - **Lagret dras bara av när lagret är live:** färdigvarulagret räknas av från behovet först när *Dra av sålda artiklar automatiskt* är ikryssad under Fortnox → Försäljning. Innan dess dras inget av och kolumnerna för lager visas inte.

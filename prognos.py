@@ -28,11 +28,32 @@ def _monday(d):
     return d - timedelta(days=d.weekday())
 
 
-def _lines(c, lo, hi, skip):
-    """(leveransdag, artikel, antal) för ordrar som inte är makulerade."""
+def done_rule():
+    """Regeln för när en order är klar (samma som lageravdraget, Fortnox → Försäljning): "klar" = inte Ej klar (hänglåset borta), "faktura" = fakturerad."""
+    try:
+        import fortnox
+        return fortnox._get("sales_rule") or "klar"
+    except Exception:
+        return "klar"
+
+
+def _lines(c, lo, hi, skip, open_only=False):
+    """(leveransdag, artikel, antal) för ordrar som inte är makulerade.
+    open_only: ordrar som redan är klara för fakturering räknas inte – de är plockade och dragna från lagret (Mattias 2026-12-07).
+    En order räknas som klar först när dess rader är hämtade (rows_fetched), annars vet vi inte om den är Ej klar."""
     out = []
+    cond = ""
+    if open_only:
+        try:
+            cols = {r[1] for r in c.execute("PRAGMA table_info(fx_orders)")}
+        except Exception:
+            cols = set()
+        if done_rule() == "faktura" and "invoice_ref" in cols:
+            cond = " AND COALESCE(o.invoice_ref,'') IN ('','0')"
+        elif {"not_completed", "rows_fetched"} <= cols:
+            cond = " AND NOT (o.rows_fetched=1 AND o.not_completed=0)"
     for r in c.execute("SELECT o.delivery_date d, r.article_number a, SUM(COALESCE(r.ordered,0)) q FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc "
-                       "WHERE o.cancelled=0 AND o.delivery_date>=? AND o.delivery_date<=? AND r.article_number<>'' GROUP BY 1, 2", (lo.isoformat(), hi.isoformat())):
+                       "WHERE o.cancelled=0 AND o.delivery_date>=? AND o.delivery_date<=? AND r.article_number<>''" + cond + " GROUP BY 1, 2", (lo.isoformat(), hi.isoformat())):
         if r["a"] not in skip and r["q"]:
             try:
                 out.append((date.fromisoformat(r["d"]), r["a"], r["q"]))
@@ -59,7 +80,7 @@ def build(c, today=None, offset=1, _inner=False):
     for d, a, q in _lines(c, hist_lo, hist_hi, skip):
         hist[a][d.weekday()][_monday(d)] += q
     booked = defaultdict(lambda: defaultdict(float))
-    for d, a, q in _lines(c, wk, days[-1], skip):
+    for d, a, q in _lines(c, wk, days[-1], skip, open_only=True):
         booked[a][d.weekday()] += q
     # förra året: samma kalendervecka och de 8 veckorna innan den
     iy, iw, _ = wk.isocalendar()
@@ -129,6 +150,7 @@ def build(c, today=None, offset=1, _inner=False):
                       "Säsong = förra årets antal samma kalendervecka delat med förra årets veckosnitt de 8 veckorna innan." if has_ly else
                       "Säsongsjustering saknas: det finns inga ordrar från samma vecka förra året i Lagersaldo än.",
                       "Att räkna med = det största av prognos och det som redan är bokat i order. Antal i artikelns Fortnox-enhet.",
+                      "Bokat = ordrar som inte är makulerade och inte klara för fakturering. En order som är klar (hänglåset borta) räknas inte, den är redan plockad.",
                       "Satser: behovet räknas om till kg per recept (artikelns vikt × antal). Är lagret live (Fortnox → Försäljning → Dra av sålda artiklar automatiskt) dras färdigvarulagret av per artikel – lagret i dag minus det som väntas gå ut före veckan; annars dras inget av. Resten delas med vad en sats ger. En sats = receptet så som det är inskrivet (summan av ingredienserna) minus tillverkningslättnaden.",
                       "Behovet i satser visas utan avrundning (två decimaler). Kolumnen Tillverka är ett förslag: närmaste halva sats uppåt. Ingenting avrundas i det som sparas.",
                       "Kampanjer, nya kunder och helgdagar som inte fanns förra året syns inte i prognosen – justera för hand på mötet."]}
@@ -194,7 +216,7 @@ def _batches(c, rows, before=None, remain=None):
         x = rec.setdefault(l["recipe_id"], {"recipe_id": l["recipe_id"], "name": l["name"], "batch_weight": l["line_sum"] or l["std_weight"] or 0,
                                             "batch_source": "receptet" if l["line_sum"] else "standardsatsvikt" if l["std_weight"] else "", "std_weight": l["std_weight"] or 0,
                                             "reduction": l["reduction"] or 0,
-                                            "days": [0.0] * 7, "kg": 0.0, "stock_kg": 0.0, "net_kg": 0.0, "articles": []})
+                                            "days": [0.0] * 7, "kg": 0.0, "booked_kg": 0.0, "stock_kg": 0.0, "net_kg": 0.0, "articles": []})
         for i, d in enumerate(r["days"]):
             x["days"][i] += d["need"] * kg
         need = r["need"] if remain is None else remain.get(r["article"], 0.0)   # innevarande vecka: bara det som är kvar att leverera
@@ -202,10 +224,11 @@ def _batches(c, rows, before=None, remain=None):
         avail = max(0.0, st - before.get(r["article"], 0.0)) if st is not None else 0.0
         used = min(avail, need)
         x["kg"] += need * kg
+        x["booked_kg"] += (r.get("booked") or 0) * kg     # det som redan ligger på order (ej klara ordrar) under veckan
         x["stock_kg"] += used * kg
         x["net_kg"] += (need - used) * kg
         x["articles"].append({"article": r["article"], "name": r["name"], "need": need, "unit": r["unit"], "kg_per_unit": kg, "kg_source": src,
-                              "kg": need * kg, "stock": st, "before": before.get(r["article"], 0.0), "stock_used": used, "net": need - used,
+                              "kg": need * kg, "booked": r.get("booked") or 0, "stock": st, "before": before.get(r["article"], 0.0), "stock_used": used, "net": need - used,
                               "confidence": r["confidence"], "shared": r["article"] in multi})
     out = []
     for x in rec.values():
@@ -213,8 +236,10 @@ def _batches(c, rows, before=None, remain=None):
         x["yield_kg"] = y
         # inget avrundas här (Mattias 2026-12-07) – sidan väljer antal decimaler. round(…, 6) tar bara bort flyttalsbrus.
         x["days"] = [round(v, 6) for v in x["days"]]
-        for k in ("kg", "stock_kg", "net_kg"):
+        for k in ("kg", "booked_kg", "stock_kg", "net_kg"):
             x[k] = round(x[k], 6)
+        for a in x["articles"]:   # andel av en sats per artikel – artiklarna sprutas var för sig i korvsprutan (Mattias 2026-12-07)
+            a["batches_exact"] = round(a["net"] * a["kg_per_unit"] / y, 6) if y > 0 else None
         if y > 0:
             exact = x["net_kg"] / y
             x["batches_exact"] = round(exact, 6)

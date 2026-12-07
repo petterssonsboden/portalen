@@ -60,6 +60,8 @@ chk["satser: kg räknas från artikelns vikt i benämningen"] = fk["kg"] == 85.5
 chk["satser: en sats ger satsvikt minus svinn, förslaget är närmaste halva sats uppåt"] = fk["yield_kg"] == 90 and fk["batches_exact"] == 0.95 and fk["batches"] == 1 and fk["surplus_kg"] == 4.5
 pk = B["Prinskorv"]  # P1 är kg-artikel: 80 kg; S1 saknar vikt → listas, räknas inte. 80/50 = 1,6 → 2 satser
 chk["satser: kg-artikel räknas rakt av, 1,6 satser blir 2"] = pk["kg"] == 80 and pk["batches"] == 2 and pk["days"][3] == 80
+chk["satser: På order visas för sig (160 st × 0,45 kg), före veckans behov"] = fk["booked_kg"] == 72 and fk["articles"][0]["booked"] == 160 and fk["kg"] == 85.5
+chk["satser: andel av en sats per artikelnummer"] = fk["articles"][0]["batches_exact"] == 0.95 and pk["articles"][0]["batches_exact"] == 1.6
 chk["satser: artikel utan vikt listas och gissas inte"] = [a["article"] for a in d["recipes"]["no_kg"]] == ["S1"]
 chk["satser: recept utan rader och utan satsvikt flaggas"] = B["Utan satsvikt"]["batches"] is None and B["Utan satsvikt"]["kg"] == 9
 chk["satser: utan rader används receptets standardsatsvikt"] = fk["batch_source"] == "standardsatsvikt" and fk["batch_weight"] == 100
@@ -100,6 +102,19 @@ chk["störst behov först"] = [r["article"] for r in d["rows"]][0] == "F1"
 d0 = prognos.build(c, today=TODAY, offset=0)
 chk["denna vecka går att välja"] = d0["week"] == 50 and d0["from"] == "2026-12-07"
 src = open(os.path.join(SRC, "prognos.py"), encoding="utf-8").read()
+# klara ordrar (hänglåset borta) räknas inte som bokat
+c2 = sqlite3.connect(":memory:"); c2.row_factory = sqlite3.Row
+c2.executescript("""CREATE TABLE fx_articles(article_number TEXT, description TEXT, unit TEXT, raw TEXT);
+CREATE TABLE fx_orders(doc TEXT, order_date TEXT, delivery_date TEXT, cancelled INTEGER DEFAULT 0, not_completed INTEGER DEFAULT 0, rows_fetched INTEGER DEFAULT 0, invoice_ref TEXT DEFAULT '');
+CREATE TABLE fx_order_rows(doc TEXT, article_number TEXT, ordered REAL);""")
+c2.execute("INSERT INTO fx_articles VALUES('P1','Prinskorv','kg',NULL)")
+for doc, nc, rf, inv, q in (("Q1", 1, 1, "", 10), ("Q2", 0, 1, "", 20), ("Q3", 0, 0, "", 40), ("Q4", 0, 1, "555", 80)):   # ej klar · klar · rader ej hämtade · klar och fakturerad
+    c2.execute("INSERT INTO fx_orders VALUES(?,?,?,0,?,?,?)", (doc, "2026-12-08", "2026-12-15", nc, rf, inv)); c2.execute("INSERT INTO fx_order_rows VALUES(?,'P1',?)", (doc, q))
+bk = prognos.build(c2, today=TODAY, offset=1)["rows"][0]
+chk["bokat: order klar för fakturering (hänglåset borta) räknas inte, Ej klar och ohämtade räknas"] = bk["booked"] == 50 and bk["need"] == 50
+prognos.done_rule = lambda: "faktura"
+chk["bokat: med regeln fakturerad räknas allt som inte är fakturerat"] = prognos.build(c2, today=TODAY, offset=1)["rows"][0]["booked"] == 70
+prognos.done_rule = lambda: "klar"
 chk["ingen AI, inget Fortnox-anrop, inga skrivningar"] = not any(x in src for x in ("_ai_call", "fortnox._http", "fortnox.api", "urlopen", "INSERT", "UPDATE", "DELETE"))
 
 try:

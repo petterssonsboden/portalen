@@ -109,7 +109,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
   const mkr = v => (v >= 1e6 ? nf1.format(v / 1e6) + " Mkr" : kr(v));
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const $ = s => document.querySelector(s);
-  const NAMES = { sales: "Försäljning live", team: "Säljteamet", growth: "Tillväxt", records: "Rekord & milstolpar", products: "Produkter", management: "Ledning", defekt: "Defektering & orderstopp", activity: "Säljaraktivitet" };
+  const NAMES = { sales: "Försäljning live", team: "Säljteamet", growth: "Tillväxt", records: "Rekord & milstolpar", products: "Produkter", management: "Ledning", defekt: "Defektering & orderstopp", activity: "Säljaraktivitet", week: "Veckans försäljning", orderdepth: "Orderdjup", sellers: "Säljare försäljning" };
   const S = { d: null, ok: null, fail: 0, idx: 0, views: [], timer: null, seen: new Set(), shown: {} };
   try { JSON.parse(localStorage.getItem("disp_seen") || "[]").forEach(k => S.seen.add(k)); } catch (e) {}
   if (PREVIEW) { document.body.classList.add("preview"); const p = document.createElement("div"); p.className = "prev"; p.textContent = "FÖRHANDSGRANSKNING"; document.body.appendChild(p); }
@@ -216,6 +216,38 @@ svg{display:block;width:100%;height:100%;overflow:visible}
   const beep = () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 660; g.gain.value = .08; o.connect(g); g.connect(a.destination); o.start(); setTimeout(() => { o.stop(); a.close(); }, 350); } catch (e) {} };
   const mm = m => m == null ? "–" : m < 0 ? "Passerat" : m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
   const R = {
+    week(el, d) {
+      // Veckans försäljning: orderingång per produktgrupp, vikt, och månaden hittills
+      el.className += " g4"; el.style.gridTemplateRows = "1fr";
+      const mx = Math.max(1, ...d.groups.map(g => g.value)), cov = (k, c) => k ? `${nf.format(k)} kg${c < 95 ? ` <span class="sub">(vikt känd för ${c} % av värdet)</span>` : ""}` : "–";
+      el.innerHTML = `<div class="card span3" style="min-height:0;overflow:hidden"><div class="row"><div class="lbl">Veckans försäljning · v${d.week}</div><div class="sub">orderingång ${dl(d.from)} – ${dl(d.to)}</div></div>
+          <div class="list">${d.groups.slice(0, 12).map(g => `<div class="it"><div class="row"><span>${esc(g.name)}</span><b>${N(g.value)}</b></div><div class="bar thin"><i style="width:0" data-w="${Math.round(g.value / mx * 100)}"></i></div></div>`).join("") || `<div class="sub">Inga ordrar registrerade den här veckan än.</div>`}</div></div>
+        <div style="display:grid;grid-template-rows:1fr 1fr 1.2fr;gap:calc(var(--u)*1.2);min-height:0">
+          <div class="card" style="justify-content:center"><div class="lbl">Försäljning totalt</div><div class="big">${N(d.total)}</div><div class="sub">denna vecka</div></div>
+          <div class="card" style="justify-content:center"><div class="lbl">Vikt i veckan</div><div class="big">${d.kg ? nf.format(d.kg) + " kg" : "–"}</div><div class="sub">${d.kg && d.kg_coverage < 95 ? `vikt känd för ${d.kg_coverage} % av värdet` : "beställd vikt"}</div></div>
+          <div class="card" style="justify-content:center"><div class="lbl">Månaden hittills</div><div class="big">${N(d.month.value)}</div><div class="sub">Beställd vikt: ${cov(d.month.kg, d.month.kg_coverage)}</div></div></div>`;
+    },
+    orderdepth(el, d) {
+      // Orderdjup: kommande ordrar per artikel, störst vikt först
+      el.className += " g4"; el.style.gridTemplateRows = "1fr";
+      const half = Math.ceil(d.rows.length / 2), q1 = v => nf.format(Math.round(v));
+      const tbl = rows => `<table class="tbl"><tr><td class="sub">Art.nr</td><td class="sub">Artikel</td><td class="n sub">Antal</td><td class="n sub">Vikt kg</td></tr>${rows.map(r => `<tr><td class="sub">${esc(r.article)}</td><td style="max-width:0;width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</td><td class="n"><b>${q1(r.qty)}</b></td><td class="n">${r.kg == null ? `<span class="sub">–</span>` : q1(r.kg)}</td></tr>`).join("")}</table>`;
+      el.innerHTML = `<div class="card span4" style="min-height:0;overflow:hidden"><div class="row"><div class="lbl">Orderdjup · kommande ordrar</div>
+          <div class="sub">leverans ${dl(d.from)} – ${dl(d.to)} · ${d.orders} ordrar · ${d.articles} artiklar · ${nf.format(d.kg)} kg${d.no_weight ? ` · ${d.no_weight} artiklar utan vikt` : ""}${d.more ? ` · ${d.more} artiklar till visas inte` : ""}</div></div>
+          ${d.rows.length ? `<div style="display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:calc(var(--u)*3);margin-top:calc(var(--u)*.6)">${tbl(d.rows.slice(0, half))}${tbl(d.rows.slice(half))}</div>` : `<div class="sub">Inga kommande ordrar.</div>`}</div>`;
+    },
+    sellers(el, d) {
+      // Säljare försäljning: K = order med Korder (defektering), Ö = övrig försäljning, T = totalt
+      el.className += " g4"; el.style.gridTemplateRows = "1fr";
+      const pl = `padding-left:calc(var(--u)*1.6)`;
+      const c3 = x => `<td class="n" style="${pl}">${nf.format(x.k)}</td><td class="n" style="${pl}">${nf.format(x.o)}</td><td class="n" style="${pl};border-right:1px solid var(--line);padding-right:calc(var(--u)*1)"><b>${nf.format(x.t)}</b></td>`;
+      const h3 = `<td class="n sub">K</td><td class="n sub">Ö</td><td class="n sub" style="padding-right:calc(var(--u)*1)">T</td>`;
+      el.innerHTML = `<div class="card span4" style="min-height:0;overflow:hidden"><div class="row"><div class="lbl">Säljare försäljning</div><div class="sub">orderingång i kr · K = Korder (defektering) · Ö = övrigt · T = totalt</div></div>
+        <table class="tbl" style="font-size:calc(var(--u)*1.7);margin-top:calc(var(--u)*.6)"><tr><td></td><td class="n lbl" colspan="3" style="text-align:center">Idag</td><td class="n lbl" colspan="3" style="text-align:center">Vecka</td><td class="n lbl" colspan="3" style="text-align:center">Månad</td></tr>
+        <tr><td class="sub">Säljare</td>${h3}${h3}${h3}</tr>
+        ${d.rows.map(r => `<tr${r.system ? ` style="opacity:.6"` : ""}><td style="white-space:nowrap"><b>${esc(r.seller)}</b>${r.system ? ` <span class="sub">ej säljare</span>` : ""}</td>${c3(r.today)}${c3(r.week)}${c3(r.month)}</tr>`).join("") || `<tr><td colspan="10" class="sub">Inga ordrar den här månaden än.</td></tr>`}
+        <tr><td><b>Totalt</b></td>${c3(d.total.today)}${c3(d.total.week)}${c3(d.total.month)}</tr></table></div>`;
+    },
     activity(el, d) {
       // Säljkontorets skärm: dagens och veckans aktivitet per säljare. Defektering = ordrar med Korder, övrigt = utan (t.ex. kampanj).
       el.className += " g4"; el.style.gridTemplateRows = "auto 1fr";

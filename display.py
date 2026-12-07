@@ -59,12 +59,17 @@ VIEWS = {
     "management": "Ledning (privat)",
     "defekt": "Defektering & orderstopp",
     "activity": "Säljaraktivitet (med namn)",
+    "week": "Veckans försäljning",
+    "orderdepth": "Orderdjup – kommande ordrar",
+    "sellers": "Säljare försäljning (med namn)",
 }
-PUBLIC_VIEWS = {"sales", "team", "growth", "records", "products", "defekt", "activity"}
+PUBLIC_VIEWS = {"sales", "team", "growth", "records", "products", "defekt", "activity", "week", "orderdepth", "sellers"}
 TEMPLATES = [
     ("Säljkontoret", [("sales", 30), ("team", 25), ("growth", 25), ("records", 20), ("products", 20)], {"names": False}, 0),
     ("VD-kontoret", [("sales", 25), ("management", 35), ("growth", 25), ("records", 20)], {"names": True}, 1),
     ("Orderkontoret – defektering", [("defekt", 600)], {"names": False, "rotate": False, "pinned_top": False}, 0),
+    ("Produktionen – veckans försäljning och orderdjup", [("week", 40), ("orderdepth", 40)], {"names": False}, 0),
+    ("Säljkontoret – säljare försäljning", [("sellers", 600)], {"names": True, "rotate": False}, 0),
 ]
 COOKIE = "lagerapp_display"
 
@@ -84,6 +89,12 @@ def init(server_module, conn):
             conn.execute("INSERT INTO disp_profiles(name,views,settings,private,updated_at) VALUES(?,?,?,?,?)",
                          (name, json.dumps([{"type": t, "seconds": s} for t, s in views]), json.dumps({"animations": True, "refresh": 30, **st}), priv, srv.now()))
         conn.execute("INSERT INTO settings(key, value) VALUES('disp_tpl_defekt_v1', '1')")
+    if not conn.execute("SELECT 1 FROM settings WHERE key='disp_tpl_signage_v1'").fetchone():  # veckans försäljning, orderdjup, säljare (en gång)
+        for name, views, st, priv in TEMPLATES[3:5]:
+            if not conn.execute("SELECT 1 FROM disp_profiles WHERE name=?", (name,)).fetchone():
+                conn.execute("INSERT INTO disp_profiles(name,views,settings,private,updated_at) VALUES(?,?,?,?,?)",
+                             (name, json.dumps([{"type": t, "seconds": s} for t, s in views]), json.dumps({"animations": True, "refresh": 60, **st}), priv, srv.now()))
+        conn.execute("INSERT INTO settings(key, value) VALUES('disp_tpl_signage_v1', '1')")
     conn.commit()
 
 
@@ -167,6 +178,14 @@ def build(c, p):
     if "activity" in types and (st.get("names") or p["private"]):  # individuella resultat bara där namn är tillåtna (säljkontoret)
         import saljaktivitet
         out["activity"] = saljaktivitet.screen(c)
+    if types & {"week", "orderdepth", "sellers"}:
+        import signage
+        if "week" in types:
+            out["week"] = signage.week(c)
+        if "orderdepth" in types:
+            out["orderdepth"] = signage.orderdepth(c)
+        if "sellers" in types and (st.get("names") or p["private"]):  # namn och belopp per person bara där namn är tillåtna
+            out["sellers"] = signage.sellers(c)
     _milestones(c, o)
     return out
 
