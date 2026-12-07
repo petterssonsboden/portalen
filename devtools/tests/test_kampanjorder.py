@@ -16,6 +16,17 @@ w = [d.isoformat() for d in ko.window(M, [0, 1, 2, 3, 4], date(2026, 12, 7))]
 chk["fönster: kampanjveckan beställs till fredagen före t.o.m. torsdagen"] = w == ["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"]
 chk["fönster: bara kundens dagar"] = [d.isoformat() for d in ko.window(M, [0, 2, 4], date(2026, 12, 7))] == ["2026-12-11", "2026-12-14", "2026-12-16"]
 chk["fönster: passerade dagar och dagens datum går inte att välja"] = [d.isoformat() for d in ko.window(M, [0, 1, 2, 3, 4], date(2026, 12, 15))] == ["2026-12-16", "2026-12-17"]
+m = sqlite3.connect(":memory:"); m.row_factory = sqlite3.Row
+m.executescript("CREATE TABLE fx_orders(doc TEXT, customer_number TEXT, order_date TEXT, delivery_date TEXT, cancelled INTEGER DEFAULT 0); CREATE TABLE fx_order_rows(doc TEXT, article_number TEXT, ordered REAL);")
+m.executemany("INSERT INTO fx_orders VALUES(?,?,?,?,0)", [("H1", "C1", "", "2026-11-01"), ("H2", "C1", "", "2026-11-20"), ("H3", "C1", "", "2025-06-01"), ("H4", "C2", "", "2026-11-20")])
+m.executemany("INSERT INTO fx_order_rows VALUES(?,?,?)", [("H1", "A", 5), ("H2", "A", 5), ("H2", "B", 2), ("H3", "C", 9), ("H4", "D", 9)])
+RW = [{"article": x, "name": x, "unit": u, "pack": pk, "min_order": mo, "vip": vip, "discount_pct": 4, "net": 10.0} for x, u, pk, mo, vip in (("A", "st", 18, None, False), ("B", "kg", 18, 5, False), ("C", "st", None, 6, False), ("D", "st", 12, 24, True), ("E", "st", None, None, False))]
+sg = ko.suggestions(m, "C1", RW, date(2026, 12, 7))
+chk["förslag: det kunden brukar köpa först (flest ordrar), sedan nyheter med viktiga varor först; andra kunders köp räknas inte"] = [(x["article"], x["kind"]) for x in sg] == [("A", "usual"), ("B", "usual"), ("D", "new"), ("C", "new"), ("E", "new")]
+Q = {x["article"]: (x["qty"], x["crate"]) for x in sg}
+chk["förslag: antal = en back för styckvaror, minsta order annars, aldrig under minsta order"] = Q == {"A": (18, True), "B": (5, False), "D": (24, True), "C": (6, False), "E": (1, False)}
+ksrc = open(os.path.join(SRC, "kampanj.py"), encoding="utf-8").read()
+chk["kampanjregistret hämtar antal i back från artikelkortets PACK_SIZE"] = "_pack_sizes" in ksrc and 'x["per_back"] = packs[x["article"]]' in ksrc
 src = open(os.path.join(SRC, "kampanjorder.py"), encoding="utf-8").read()
 chk["modulen anropar aldrig Fortnox (ingen skrivning, ingen läsning)"] = "import fortnox" not in src and "api_post" not in src and "fortnox." not in src.replace("Fortnox.", "")
 
@@ -75,8 +86,14 @@ try:
         chk["sidan: kund, kampanjpris, leveransdagar och redan lagda ordrar visas"] = "Testbutiken Kvantum" in txt and "96,00" in txt and "Testkorv 250g" in txt and "Redan lagt" in txt and pg.locator("input.q").count() == 4
         i = pg.locator(f'input.q[data-d="{days[0]}"][data-a="KOA2"]'); i.fill("12"); pg.wait_for_timeout(300)
         chk["sidan: summan räknas när antal fylls i och knappen blir aktiv"] = "912,00" in pg.inner_text("#sumtxt") and pg.locator("#send").is_enabled()
-        pg.locator("#send").click(); pg.wait_for_timeout(2500)
+        pg.locator("#send").click(); pg.wait_for_timeout(600)
+        dl = pg.inner_text("#up") if pg.locator("#up[open]").count() else ""
+        chk["merförsäljning: innan ordern skickas föreslås en back av en kampanjvara som inte ligger i ordern, med kampanjpris"] = "Vill ni lägga till" in dl and "1 back Testkorv 250g" in dl and "96,00" in dl and "Testskinka" not in dl
+        pg.screenshot(path="/tmp/merforsaljning.png")
+        pg.locator('#up [data-s="0"]').check(); pg.locator("#upyes").click(); pg.wait_for_timeout(2500)
         chk["sidan: order läggs från sidan"] = db.execute("SELECT COUNT(*) FROM camp_orders").fetchone()[0] == n0 + 3
+        lastrows = {r[0]: r[1] for r in db.execute("SELECT article_number, qty FROM camp_order_rows WHERE order_id=(SELECT MAX(id) FROM camp_orders)")}
+        chk["merförsäljning: det ikryssade förslaget läggs på ordern (en back = 18 st), till kampanjpris"] = lastrows == {"KOA2": 12.0, "KOA1": 18.0}
         pg.screenshot(path="/tmp/kampanjorder.png", full_page=True)
         # makulera
         oid = O[days[1]]["id"]
@@ -105,10 +122,35 @@ try:
         chk["kund: svaga lösenord avvisas (kort, bara siffror, kundnumret)"] = weak == [400, 400, 400]
         chk["kund: byter till eget lösenord"] = K("POST", "/api/me/password", {"old": a1["password"], "new": "Kvantum-korv-2026"})[0] == 200
         st, kd = K("GET", f"/api/kampanjorder/underlag?kund=KO2&vecka={wk}")
+        past = "%d-%02d" % (mon - timedelta(days=28)).isocalendar()[:2]
+        st0, kd0 = K("GET", f"/api/kampanjorder/underlag?vecka={past}")
+        chk["kund: kan inte titta på veckor bakåt i tiden, och har ingen knapp för det"] = st0 == 200 and kd0["week"]["monday"] == kampanj.camp_week(today + timedelta(days=1)).isoformat() and kd0["week"]["prev"] == ""
+        st0, mc = K("PUT", "/api/kampanjorder/mina-uppgifter", {"email": "anna@testbutiken.example", "mail_ok": True}); st1, _ = K("PUT", "/api/kampanjorder/mina-uppgifter", {"email": "inte en adress"})
+        chk["kund: kan ange egen e-post för utskick; felaktig adress avvisas"] = st0 == 200 and mc["email"] == "anna@testbutiken.example" and st1 == 400
         chk["kund: ser alltid bara sin egen kund, även om adressen pekar på en annan"] = st == 200 and kd["customer"]["customer_number"] == "KO1" and kd["customer_mode"] is True and kd["accounts"] is None and kd["mail_to"] == ""
         blocked = [K("GET", u)[0] for u in ("/api/kampanjorder/kunder", "/api/kampanjorder", "/api/items", "/api/systemstatus", "/api/notiser", "/api/rec/meta", "/api/kampanj", "/api/fortnox/progress", "/api/users")]
         chk["kund: når inget annat i Portalen – inte kundsök, lager, recept, status, notiser eller användare"] = blocked == [403] * 9
         if blocked != [403] * 9: print("kundens åtkomst:", blocked)
+        # orderhistorik ur Fortnox: kunden ser bara sina egna order
+        db.execute("DELETE FROM fx_order_rows WHERE doc IN ('KOH1','KOH2','KOH3')"); db.execute("DELETE FROM fx_orders WHERE doc IN ('KOH1','KOH2','KOH3')")
+        ocols = [r[1] for r in db.execute("PRAGMA table_info(fx_orders)")]
+        for doc, cn, dd, canc, nc, inv in (("KOH1", "KO1", "2026-11-10", 0, 0, "501"), ("KOH2", "KO1", "2026-11-24", 0, 1, ""), ("KOH3", "KO2", "2026-11-12", 0, 0, "")):
+            db.execute("INSERT INTO fx_orders(doc, customer_number, customer_name, order_date, delivery_date, cancelled, not_completed, invoice_ref, delivery_state, rows_fetched, raw) VALUES(?,?,?,?,?,?,?,?,'',1,?)",
+                       (doc, cn, "x", "2026-11-01", dd, canc, nc, inv, json.dumps({"YourReference": "Anna", "Remarks": "INTERN ANTECKNING"})))
+        db.executemany("INSERT INTO fx_order_rows(doc, article_number, description, ordered, delivered, unit, price, total) VALUES(?,?,?,?,?,?,?,?)", [
+            ("KOH1", "KOA1", "Testkorv 250g", 10, 10, "st", 96.0, 960.0), ("KOH1", "600", "Emballage back", 2, 2, "st", 50.0, 100.0), ("KOH2", "KOA2", "Testskinka 500g", 5, 0, "st", 76.0, 380.0), ("KOH3", "KOA1", "Testkorv 250g", 99, 99, "st", 1.0, 99.0)])
+        db.commit()
+        st, hs = K("GET", "/api/kampanjorder/historik?kund=KO2")
+        HO = {o["doc"]: o for o in (hs or {}).get("orders", [])}
+        chk["historik: kunden ser bara sina egna order, nyast först, även om adressen pekar på en annan kund"] = st == 200 and list(HO) == ["KOH2", "KOH1"] and hs["customer"]["customer_number"] == "KO1" and hs["total"] == 2
+        chk["historik: läge, er referens och rader visas; varuvärdet är utan emballage"] = HO["KOH1"]["status"] == "Fakturerad" and HO["KOH2"]["status"] == "Under arbete" and HO["KOH1"]["your_ref"] == "Anna" and len(HO["KOH1"]["rows"]) == 2 and HO["KOH1"]["value"] == 960.0
+        chk["historik: inga interna anteckningar eller andra fält lämnas ut"] = "INTERN" not in json.dumps(hs) and set(HO["KOH1"]) == {"doc", "order_date", "delivery_date", "status", "your_ref", "value", "rows"}
+        kp.goto(f"{B}/bestallning"); kp.wait_for_timeout(1800); kp.locator('[data-tab="hist"]').click(); kp.wait_for_timeout(1200)
+        kp.locator('tr[data-h="KOH1"]').click(); kp.wait_for_timeout(400)
+        ht = kp.inner_text("body")
+        chk["historik: fliken Orderhistorik visar orderna och raderna i kundens vy"] = "KOH1" in ht and "KOH2" in ht and "KOH3" not in ht and "Emballage back" in ht and "960,00" in ht
+        kp.screenshot(path="/tmp/kund_historik.png", full_page=True)
+        db.execute("DELETE FROM fx_order_rows WHERE doc IN ('KOH1','KOH2','KOH3')"); db.execute("DELETE FROM fx_orders WHERE doc IN ('KOH1','KOH2','KOH3')"); db.commit()
         kp.goto(B + "/?app=1"); kp.wait_for_timeout(1500); u1 = kp.url; kp.goto(B + "/kampanj"); kp.wait_for_timeout(1200); u2 = kp.url; kp.goto(B + "/ledning"); kp.wait_for_timeout(1200); u3 = kp.url
         chk["kund: Portalens sidor skickar kunden till beställningssidan"] = all(u.split("?")[0].endswith("/bestallning") for u in (u1, u2, u3))
         ktxt0 = kp.inner_text("body")
@@ -134,6 +176,8 @@ try:
         st, _ = A("PUT", f"/api/kampanjorder/kundkonto/{uid}", {"active": False})
         chk["kundkonto: avstängd inloggning går inte att använda"] = st == 200 and K("POST", "/api/login", {"username": "KO1", "password": rs["password"]})[0] == 401
         pg.goto(f"{B}/bestallning?kund=KO1&vecka={wk}"); pg.wait_for_timeout(2000)
+        st, am = A("PUT", f"/api/kampanjorder/kundkonto/{uid}", {"email": "butik@testbutiken.example"})
+        chk["kundkonto: e-post per inloggning sparas av säljledaren"] = st == 200 and any(x["email"] == "butik@testbutiken.example" for x in am["accounts"])
         chk["sidan: säljledaren ser kundens inloggningar och kan skapa nya"] = "Kundens inloggningar" in pg.inner_text("body") and "KO1-2" in pg.inner_text("body") and pg.locator("#anew").count() == 1
         chk["inga JS-fel i kundens vy"] = not kerr
         if kerr: print("JS-fel kund:", kerr[:3])

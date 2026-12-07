@@ -20,6 +20,8 @@ th.d{text-align:center}th.d b{display:block;font-size:13px;color:var(--ps-text,i
 .sum{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:12px}.sum b{font-size:18px}
 .old{text-decoration:line-through;color:var(--ps-sec)}
 .ord{border:1px solid var(--ps-line);border-radius:10px;padding:10px 12px;margin-top:8px}.ord.x{opacity:.55}
+.sg{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ps-line)}.sg:last-child{border-bottom:0}.sg input{width:20px;height:20px}
+dialog.up{border:1px solid var(--ps-line);border-radius:14px;padding:20px;max-width:520px;width:calc(100% - 32px);background:var(--ps-card,#fff);color:inherit}dialog.up::backdrop{background:rgba(0,0,0,.45)}
 small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
 @media(max-width:700px){input.q{width:56px}table.t{font-size:13px}}
 </style>
@@ -31,6 +33,7 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
   <div class="ps-card" id="pick"></div>
   <div id="body"></div>
 </div>
+<dialog class="up" id="up"></dialog>
 <div class="ps-toast" id="toast"></div>
 <script>
 (async () => {
@@ -42,7 +45,7 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
   const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: o.body ? JSON.stringify(o.body) : undefined });
     const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/kund"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
   const newToken = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2, 12));
-  let CUST = null, WEEK = "", D = null, QTY = {}, TOKEN = newToken(), BUSY = false, ME = null, NEWPW = null;
+  let CUST = null, WEEK = "", D = null, QTY = {}, TOKEN = newToken(), BUSY = false, ME = null, NEWPW = null, TAB = "order", H = null, HOPEN = null;
   const KUND = () => !!(ME && ME.customer_number);
   const num = v => { const x = parseFloat(String(v).replace(",", ".").replace(/\s/g, "")); return isFinite(x) ? x : NaN; };
 
@@ -67,6 +70,7 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
     if (!keepPw) NEWPW = null;
     try { D = await api(`/api/kampanjorder/underlag?kund=${encodeURIComponent(nr)}${week ? "&vecka=" + encodeURIComponent(week) : ""}`); }
     catch (e) { toast(e.message, true); return; }
+    if (!CUST || CUST.customer_number !== D.customer.customer_number) { H = null; TAB = "order"; }
     CUST = D.customer; WEEK = D.week.key; QTY = {}; TOKEN = newToken();
     history.replaceState(null, "", KUND() ? `${location.pathname}?vecka=${WEEK}` : `${location.pathname}?kund=${encodeURIComponent(nr)}&vecka=${WEEK}`);
     pickHtml(); render();
@@ -86,7 +90,9 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
   function render() {
     const W = D.week, wd = D.customer.delivery_days.map(i => ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"][i]).join(", ");
     $("#sub").textContent = KUND() ? `Kampanjvecka ${W.week} · inloggad som ${D.me}` : `Vecka ${W.week} · prislista ${D.customer.price_list || "saknas"}`;
-    const nav = `<div class="ps-chips" style="margin:14px 0"><button type="button" class="ps-chip" data-wk="${W.prev}">← Vecka före</button><button type="button" class="ps-chip on">Kampanjvecka ${W.week}, ${W.year}</button><button type="button" class="ps-chip" data-wk="${W.next}">Vecka efter →</button></div>`;
+    const tabs = `<div class="ps-chips" style="margin:14px 0 0"><button type="button" class="ps-chip ${TAB === "order" ? "on" : ""}" data-tab="order">Beställ kampanj</button><button type="button" class="ps-chip ${TAB === "hist" ? "on" : ""}" data-tab="hist">Orderhistorik</button></div>`;
+    if (TAB === "hist") { $("#body").innerHTML = tabs + histHtml(); bindTabs(); bindHist(); return; }
+    const nav = `<div class="ps-chips" style="margin:14px 0">${W.prev ? `<button type="button" class="ps-chip" data-wk="${W.prev}">← Vecka före</button>` : ""}<button type="button" class="ps-chip on">Kampanjvecka ${W.week}, ${W.year}</button><button type="button" class="ps-chip" data-wk="${W.next}">Vecka efter →</button></div>`;
     let main;
     if (!D.customer.price_list) main = KUND() ? `<div class="ps-card">Det finns ingen kampanjlista för er butik just nu. Kontakta er säljare på Petterssons.</div>` : `<div class="ps-card">Kunden har ingen prislista i Fortnox, så det går inte att avgöra vilken kampanjlista som gäller.</div>`;
     else if (!D.rows.length) main = KUND() ? `<div class="ps-card">Det finns ingen kampanj att beställa vecka ${W.week}. Prova veckan efter.</div>`
@@ -113,12 +119,17 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
     const acc = D.accounts ? `<div class="ps-card" style="margin-top:12px"><h2>Kundens inloggningar</h2>
         <div class="muted" style="margin-bottom:6px">Kunden loggar in på <b>/kund</b> med användarnamnet nedan och ser bara sin egen butik och sin kampanjlista. Engångslösenordet visas en gång och måste bytas vid första inloggningen. Personal som byter butik får en ny inloggning i den nya butiken, och den gamla stängs av.</div>
         ${NEWPW ? `<div class="ord" style="border-color:var(--ps-pos)"><b>Lämna till kunden:</b> användarnamn <b id="npu">${esc(NEWPW.username)}</b> · engångslösenord <b id="npp" style="font-family:monospace;font-size:16px">${esc(NEWPW.password)}</b> <span class="muted">– visas bara nu</span></div>` : ""}
-        ${D.accounts.map(a => `<div class="ord ${a.active ? "" : "x"}"><div class="cust"><b>${esc(a.username)}</b><span class="muted">${esc(a.name)}</span><span class="ps-pill ${a.active ? (a.must_change ? "yellow" : "green") : "grey"}">${a.active ? (a.must_change ? "Har inte loggat in än" : "Aktiv") : "Avstängd"}</span>
+        ${D.accounts.map(a => `<div class="ord ${a.active ? "" : "x"}"><div class="cust"><b>${esc(a.username)}</b><span class="muted">${esc(a.name)}</span><input class="ps-in" data-amail="${a.id}" value="${esc(a.email)}" placeholder="e-post för utskick" style="width:230px" maxlength="120">${a.email && !a.mail_ok ? `<span class="ps-pill grey">vill inte ha utskick</span>` : ""}<span class="ps-pill ${a.active ? (a.must_change ? "yellow" : "green") : "grey"}">${a.active ? (a.must_change ? "Har inte loggat in än" : "Aktiv") : "Avstängd"}</span>
           ${a.last_seen ? `<span class="muted">senast inne ${esc(a.last_seen.slice(0, 16))}</span>` : ""}<div class="ps-grow"></div><button type="button" class="ps-btn" data-areset="${a.id}">Nytt lösenord</button><button type="button" class="ps-btn" data-aact="${a.id}" data-on="${a.active ? 0 : 1}">${a.active ? "Stäng av" : "Slå på"}</button></div></div>`).join("") || `<div class="muted">Kunden har ingen inloggning än.</div>`}
-        <div class="cust" style="margin-top:10px"><input class="ps-in" id="aname" maxlength="80" placeholder="Namn på personen eller butiken (valfritt)" style="flex:1;min-width:200px"><button type="button" class="ps-btn" id="anew">+ Ny inloggning</button></div></div>` : "";
-    $("#body").innerHTML = nav + main + ords + acc;
+        <div class="cust" style="margin-top:10px"><input class="ps-in" id="aname" maxlength="80" placeholder="Namn på personen eller butiken (valfritt)" style="flex:1;min-width:200px"><input class="ps-in" id="amail" maxlength="120" placeholder="E-post (valfritt)" style="flex:1;min-width:200px"><button type="button" class="ps-btn" id="anew">+ Ny inloggning</button></div></div>` : "";
+    const mine = D.my_contact ? `<div class="ps-card" style="margin-top:12px"><h2>Era uppgifter</h2><div class="cust"><label class="muted" style="flex:1;min-width:220px">E-post<input class="ps-in" id="mymail" value="${esc(D.my_contact.email)}" maxlength="120" style="width:100%"></label>
+        <label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="myok" ${D.my_contact.mail_ok ? "checked" : ""}> Jag vill ha kampanjutskick från Petterssons</label><button type="button" class="ps-btn" id="mysave">Spara</button></div></div>` : "";
+    $("#body").innerHTML = tabs + nav + main + ords + acc + mine;
+    if ($("#mysave")) $("#mysave").onclick = async () => { try { D.my_contact = await api("/api/kampanjorder/mina-uppgifter", { method: "PUT", body: { email: $("#mymail").value, mail_ok: $("#myok").checked } }); toast("Sparat"); } catch (e) { toast(e.message, true); } };
+    bindTabs();
     const accDo = async (fn) => { try { const r = await fn(); NEWPW = r.password ? { username: r.username, password: r.password } : null; await load(CUST.customer_number, WEEK, true); } catch (e) { toast(e.message, true); } };
-    if ($("#anew")) $("#anew").onclick = () => accDo(() => api("/api/kampanjorder/kundkonto", { method: "POST", body: { customer: CUST.customer_number, name: $("#aname").value } }));
+    if ($("#anew")) $("#anew").onclick = () => accDo(() => api("/api/kampanjorder/kundkonto", { method: "POST", body: { customer: CUST.customer_number, name: $("#aname").value, email: $("#amail").value } }));
+    document.querySelectorAll("[data-amail]").forEach(i => i.onchange = async () => { try { await api("/api/kampanjorder/kundkonto/" + i.dataset.amail, { method: "PUT", body: { email: i.value } }); toast("E-posten är sparad"); } catch (e) { toast(e.message, true); } });
     document.querySelectorAll("[data-areset]").forEach(b => b.onclick = () => { if (confirm("Skapa ett nytt engångslösenord? Det gamla slutar gälla direkt.")) accDo(() => api("/api/kampanjorder/kundkonto/" + b.dataset.areset, { method: "PUT", body: { reset: true } })); });
     document.querySelectorAll("[data-aact]").forEach(b => b.onclick = () => accDo(() => api("/api/kampanjorder/kundkonto/" + b.dataset.aact, { method: "PUT", body: { active: b.dataset.on === "1" } })));
     document.querySelectorAll("[data-wk]").forEach(b => b.onclick = () => load(CUST.customer_number, b.dataset.wk));
@@ -137,9 +148,48 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
     const s = $("#send"); if (s) { s.onclick = send; updSum(); }
   }
 
+  function bindTabs() { document.querySelectorAll("[data-tab]").forEach(b => b.onclick = async () => { TAB = b.dataset.tab; if (TAB === "hist" && !H) await loadHist(1); else render(); }); }
+  async function loadHist(page) { try { H = await api(`/api/kampanjorder/historik?kund=${encodeURIComponent(CUST.customer_number)}&sida=${page}`); HOPEN = null; } catch (e) { toast(e.message, true); H = { orders: [], page: 1, pages: 1, total: 0 }; } render(); }
+  function histHtml() {
+    if (!H) return `<div class="ps-card" style="margin-top:14px">Laddar…</div>`;
+    const pill = { "Fakturerad": "grey", "Levererad": "green", "Under arbete": "blue", "Makulerad": "red" };
+    return `<div class="ps-card wrap" style="margin-top:14px"><h2>Orderhistorik <span class="muted">${H.total} order i Fortnox</span></h2>
+      ${H.orders.length ? `<table class="t"><thead><tr><th>Order</th><th>Leveransdag</th><th>Orderdatum</th><th>Er referens</th><th>Läge</th><th class="n">Rader</th><th class="n">Varuvärde</th></tr></thead><tbody>
+        ${H.orders.map(o => `<tr data-h="${esc(o.doc)}" style="cursor:pointer"><td><b>${esc(o.doc)}</b></td><td>${esc(o.delivery_date)}</td><td>${esc(o.order_date)}</td><td>${esc(o.your_ref)}</td><td><span class="ps-pill ${pill[o.status] || "grey"}">${esc(o.status)}</span></td><td class="n">${o.rows.length}</td><td class="n">${o.value == null ? "–" : f2.format(o.value) + " kr"}</td></tr>
+          ${HOPEN === o.doc ? `<tr><td colspan="7" style="background:rgba(128,128,128,.07)">${o.rows.length ? `<table class="t"><thead><tr><th>Art.nr</th><th>Benämning</th><th class="n">Beställt</th><th class="n">Levererat</th><th class="n">Pris</th></tr></thead><tbody>
+            ${o.rows.map(r => `<tr><td>${esc(r.article)}</td><td>${esc(r.name)}</td><td class="n">${f1.format(r.ordered)} ${esc(r.unit)}</td><td class="n">${r.delivered ? f1.format(r.delivered) + " " + esc(r.unit) : "–"}</td><td class="n">${r.price == null ? "–" : f2.format(r.price)}</td></tr>`).join("")}</tbody></table>` : `<span class="muted">Orderns rader är inte hämtade än.</span>`}</td></tr>` : ""}`).join("")}
+        </tbody></table>
+        <div class="cust" style="margin-top:10px"><span class="muted">Varuvärde är exkl. moms och utan emballage och frakt. Klicka på en order för att se raderna.</span><div class="ps-grow"></div>
+          ${H.pages > 1 ? `<button type="button" class="ps-btn" id="hprev" ${H.page <= 1 ? "disabled" : ""}>← Nyare</button><span class="muted">sida ${H.page} av ${H.pages}</span><button type="button" class="ps-btn" id="hnext" ${H.page >= H.pages ? "disabled" : ""}>Äldre →</button>` : ""}</div>`
+        : `<div class="muted">Det finns inga order att visa.</div>`}</div>`;
+  }
+  function bindHist() {
+    document.querySelectorAll("[data-h]").forEach(tr => tr.onclick = () => { HOPEN = HOPEN === tr.dataset.h ? null : tr.dataset.h; render(); });
+    if ($("#hprev")) $("#hprev").onclick = () => loadHist(H.page - 1);
+    if ($("#hnext")) $("#hnext").onclick = () => loadHist(H.page + 1);
+  }
+
+  // Merförsäljning: innan ordern skickas visas högst tre förslag på kampanjvaror som inte ligger i ordern. Förslagen kommer
+  // från servern (kundens egen orderhistorik), priset är kampanjpriset, och kunden väljer själv – inget läggs till utan en bock.
+  function upsell(qty) {
+    return new Promise(res => {
+      const have = new Set(); for (const d in qty) for (const a in qty[d]) have.add(a);
+      const list = (D.suggestions || []).filter(x => !have.has(x.article)).slice(0, 3), day = Object.keys(qty).sort()[0], dlg = $("#up");
+      if (!list.length || !day || !dlg.showModal) return res(qty);
+      const dd = D.days.find(x => x.date === day);
+      dlg.innerHTML = `<h2 style="margin:0 0 4px">Vill ni lägga till något?</h2><div class="muted">Kampanjpris, levereras ${dd ? dd.wd + " " + dm(day) : day} tillsammans med resten.</div>
+        <div style="margin:10px 0">${list.map((x, i) => `<label class="sg"><input type="checkbox" data-s="${i}"><div><b>${x.crate ? "1 back" : f1.format(x.qty) + " " + esc(x.unit || "st")} ${esc(x.name)}</b>
+          <small class="b">${x.crate ? f1.format(x.qty) + " " + esc(x.unit || "st") + " · " : ""}${f2.format(x.net)} kr/${esc(x.unit || "st")} · ${f2.format(x.qty * x.net)} kr · ${esc(x.why)}</small></div></label>`).join("")}</div>
+        <div class="cust"><div class="ps-grow"></div><button type="button" class="ps-btn" id="upno">Nej tack, skicka ordern</button><button type="button" class="ps-btn primary" id="upyes">Lägg till och skicka</button></div>`;
+      const done = add => { if (add) dlg.querySelectorAll("[data-s]:checked").forEach(c => { const x = list[+c.dataset.s]; (qty[day] = qty[day] || {})[x.article] = x.qty; }); dlg.close(); res(qty); };
+      $("#upno").onclick = () => done(false); $("#upyes").onclick = () => done(true); dlg.oncancel = e => { e.preventDefault(); done(false); };
+      dlg.showModal();
+    });
+  }
   async function send() {
     if (BUSY) return; if (document.querySelector("input.q.bad")) { toast("Rätta de rödmarkerade rutorna först", true); return; }
-    const qty = {}; for (const d in QTY) for (const a in QTY[d]) if (num(QTY[d][a]) > 0) (qty[d] = qty[d] || {})[a] = num(QTY[d][a]);
+    let qty = {}; for (const d in QTY) for (const a in QTY[d]) if (num(QTY[d][a]) > 0) (qty[d] = qty[d] || {})[a] = num(QTY[d][a]);
+    qty = await upsell(qty);
     BUSY = true; updSum();
     try {
       const r = await api("/api/kampanjorder", { method: "POST", body: { customer: CUST.customer_number, week: WEEK, token: TOKEN, your_ref: $("#yref").value, message: $("#msg").value, qty } });

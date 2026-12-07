@@ -48,6 +48,10 @@ def init(server_module, c):
     c.executescript(SCHEMA)
     if "customer_number" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
         c.execute("ALTER TABLE users ADD COLUMN customer_number TEXT")  # kundinloggning: kontot hör till en kund i Fortnox
+    if "email" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
+        c.execute("ALTER TABLE users ADD COLUMN email TEXT")           # e-post per inloggning – för utskick till alla i butiken (Mattias 2026-12-07)
+    if "mail_ok" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
+        c.execute("ALTER TABLE users ADD COLUMN mail_ok INTEGER NOT NULL DEFAULT 1")  # personen kan tacka nej till utskick
     c.commit()
 
 
@@ -99,8 +103,16 @@ def _own(u):
 
 
 def _accounts(c, nr):
-    return [{"id": r["id"], "username": r["username"], "name": r["display_name"], "active": bool(r["active"]), "must_change": bool(r["must_change"]), "last_seen": r["last_seen"] or ""}
-            for r in c.execute("SELECT id, username, display_name, active, must_change, last_seen FROM users WHERE customer_number=? AND COALESCE(deleted,0)=0 ORDER BY id", (nr,))]
+    return [{"id": r["id"], "username": r["username"], "name": r["display_name"], "active": bool(r["active"]), "must_change": bool(r["must_change"]), "last_seen": r["last_seen"] or "",
+             "email": r["email"] or "", "mail_ok": bool(r["mail_ok"])}
+            for r in c.execute("SELECT id, username, display_name, active, must_change, last_seen, email, mail_ok FROM users WHERE customer_number=? AND COALESCE(deleted,0)=0 ORDER BY id", (nr,))]
+
+
+def _email(d):
+    e = (srv.txt(d, "email", 120) or "").strip()
+    if e and not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}", e):
+        raise srv.ApiError(400, "E-postadressen ser inte rätt ut")
+    return e
 
 
 def _temp_pw():
@@ -113,6 +125,7 @@ def account_create(h, u):
     d = h.body()
     nr = str(d.get("customer") or "").strip()
     name = srv.txt(d, "name", 80) or ""
+    email = _email(d)
     with srv.db_lock:
         c = srv.db()
         cust = _customer(c, nr)
@@ -126,8 +139,8 @@ def account_create(h, u):
             i += 1
             username = f"{nr}-{i}"
         pw = _temp_pw()
-        c.execute("INSERT INTO users(username, display_name, role, pw_hash, must_change, active, created_at, customer_number) VALUES(?,?,?,?,1,1,?,?)",
-                  (username, name or cust["name"], "user", srv.hash_pw(pw), srv.now(), nr))
+        c.execute("INSERT INTO users(username, display_name, role, pw_hash, must_change, active, created_at, customer_number, email) VALUES(?,?,?,?,1,1,?,?,?)",
+                  (username, name or cust["name"], "user", srv.hash_pw(pw), srv.now(), nr, email))
         c.commit()
         acc = _accounts(c, nr)
     h.send_json({"username": username, "password": pw, "accounts": acc}, 201)
@@ -148,11 +161,31 @@ def account_update(h, u, uid):
             cleared(r["id"])
         if "active" in d:
             c.execute("UPDATE users SET active=? WHERE id=?", (1 if d.get("active") else 0, r["id"]))
+        if "email" in d:
+            c.execute("UPDATE users SET email=? WHERE id=?", (_email(d), r["id"]))
+        if "name" in d and (srv.txt(d, "name", 80) or "").strip():
+            c.execute("UPDATE users SET display_name=? WHERE id=?", (srv.txt(d, "name", 80).strip(), r["id"]))
         if pw or "active" in d:
             c.execute("DELETE FROM sessions WHERE user_id=?", (r["id"],))  # alla pågående inloggningar på kontot avslutas
         c.commit()
         acc = _accounts(c, r["customer_number"])
     h.send_json({"username": r["username"], "password": pw, "accounts": acc})
+
+
+def my_contact(h, u):
+    """PUT /api/kampanjorder/mina-uppgifter {email, mail_ok} – kunden anger sin egen e-post och om den vill ha utskick."""
+    if not _own(u):
+        raise srv.ApiError(403, "Gäller bara kundinloggningar")
+    d = h.body()
+    with srv.db_lock:
+        c = srv.db()
+        if "email" in d:
+            c.execute("UPDATE users SET email=? WHERE id=?", (_email(d), u["id"]))
+        if "mail_ok" in d:
+            c.execute("UPDATE users SET mail_ok=? WHERE id=?", (1 if d.get("mail_ok") else 0, u["id"]))
+        c.commit()
+        r = c.execute("SELECT email, mail_ok FROM users WHERE id=?", (u["id"],)).fetchone()
+    h.send_json({"email": r["email"] or "", "mail_ok": bool(r["mail_ok"])})
 
 
 def note_values(*sources):
@@ -228,8 +261,12 @@ def _order_dict(c, o, rows=True):
     return d
 
 
-def _monday(q, today):
-    return kampanj._yw(q, kampanj.camp_week(today + timedelta(days=1)))
+def _monday(q, today, own=None):
+    first = kampanj.camp_week(today + timedelta(days=1))
+    mon = kampanj._yw(q, first)
+    if own:  # en kund ser aldrig veckor bakåt i tiden (Mattias 2026-12-07) och högst åtta veckor framåt
+        mon = min(max(mon, first), first + timedelta(weeks=8))
+    return mon
 
 
 def customers(h, u):
@@ -250,17 +287,110 @@ def basis(h, u):
     with srv.db_lock:
         c = srv.db()
         cust = _customer(c, nr)
-        mon = _monday(h.query.get("vecka"), today)
+        mon = _monday(h.query.get("vecka"), today, own)
         camp_id, rows = _rows(c, cust, mon)
         days = window(mon, cust["delivery_days"], today)
+        sugg = suggestions(c, nr, rows, today)
         orders = [_order_dict(c, o) for o in c.execute("SELECT * FROM camp_orders WHERE customer_number=? AND week_monday=? ORDER BY delivery_date, id", (nr, mon.isoformat()))]
         accounts = _accounts(c, nr) if not own and any(srv.can(u, p) for p in ADMIN) else None
+        mine = c.execute("SELECT email, mail_ok FROM users WHERE id=?", (u["id"],)).fetchone() if own else None
     y, w, _ = mon.isocalendar()
     h.send_json({"customer": cust, "week": {"monday": mon.isoformat(), "year": y, "week": w, "key": "%d-%02d" % (y, w),
-                                             "prev": "%d-%02d" % (mon - timedelta(days=7)).isocalendar()[:2], "next": "%d-%02d" % (mon + timedelta(days=7)).isocalendar()[:2]},
+                                             "prev": "" if own and mon <= kampanj.camp_week(today + timedelta(days=1)) else "%d-%02d" % (mon - timedelta(days=7)).isocalendar()[:2], "next": "%d-%02d" % (mon + timedelta(days=7)).isocalendar()[:2]},
                  "camp_id": camp_id, "rows": rows, "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days],
                  "orders": orders, "mail_to": "" if own else srv.get_setting("ko_order_email", DEFAULT_MAIL), "today": today.isoformat(),
-                 "customer_mode": bool(own), "accounts": accounts, "me": u["display_name"] or u["username"]})
+                 "customer_mode": bool(own), "accounts": accounts, "me": u["display_name"] or u["username"], "suggestions": sugg,
+                 "my_contact": {"email": mine["email"] or "", "mail_ok": bool(mine["mail_ok"])} if mine else None})
+
+
+def suggestions(c, nr, rows, today, limit=3):
+    """Merförsäljning på beställningssidan (Mattias 2026-12-07: "vill du köpa en back enrisrökt falukorv också?").
+    Förslagen räknas fram ur kundens egen orderhistorik i Fortnox – ingen AI gissar, och priset är alltid kampanjpriset på raden.
+    Bara varor på veckans kampanj föreslås (det är dem som går att beställa här):
+      1. varor kunden har köpt de senaste 180 dagarna – flest ordrar först ("ni brukar köpa"),
+      2. därefter varor kunden inte har köpt på ett år ("nyhet för er"), viktiga varor (VIP) först.
+    Föreslaget antal är en back (PACK_SIZE), annars minsta order, annars 1. Sidan visar bara förslag på det som inte redan ligger i ordern."""
+    if not rows:
+        return []
+    arts = [r["article"] for r in rows]
+    lo180, lo365 = (today - timedelta(days=180)).isoformat(), (today - timedelta(days=365)).isoformat()
+    n180, n365 = {}, {}
+    try:
+        for a, d, n in c.execute("SELECT r.article_number, COALESCE(NULLIF(o.delivery_date,''), o.order_date) d, COUNT(DISTINCT o.doc) FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc "
+                                 "WHERE o.customer_number=? AND o.cancelled=0 AND COALESCE(r.ordered,0)>0 AND r.article_number IN (%s) GROUP BY r.article_number, o.doc" % ",".join("?" * len(arts)), [nr] + arts):
+            if d and d >= lo365:
+                n365[a] = n365.get(a, 0) + 1
+                if d >= lo180:
+                    n180[a] = n180.get(a, 0) + 1
+    except Exception:
+        return []
+    out = []
+    for r in sorted((x for x in rows if n180.get(x["article"])), key=lambda x: -n180[x["article"]]):
+        out.append((r, "usual", f"Ni har beställt den {n180[r['article']]} gång{'er' if n180[r['article']] != 1 else ''} det senaste halvåret"))
+    for r in sorted((x for x in rows if not n365.get(x["article"])), key=lambda x: (not x["vip"], -(x["discount_pct"] or 0))):
+        out.append((r, "new", "Nyhet för er – ni har inte beställt den det senaste året"))
+    res = []
+    for r, kind, why in out:
+        crate = bool(r["pack"]) and (r["unit"] or "").strip().lower() not in ("kg", "kilo")
+        qty = r["pack"] if crate else (r["min_order"] or 1)
+        if r["min_order"] and qty < r["min_order"]:
+            qty = r["min_order"]
+        res.append({"article": r["article"], "name": r["name"], "unit": r["unit"], "qty": qty, "crate": crate, "net": r["net"], "kind": kind, "why": why})
+    return res[:12]
+
+
+def history(h, u):
+    """GET /api/kampanjorder/historik?kund=NR&sida=1 – kundens orderhistorik ur Fortnox (Portalens kopia, bara läsning).
+    Mattias 2026-12-07: kunden ska kunna se sin orderhistorik. En kundinloggning ser alltid bara sin egen kund.
+    Lämnar bara ut det kunden redan har på sin order: nummer, datum, er referens, rader och läge – inga interna anteckningar.
+    Varuvärdet följer systemets regel: exkl. moms och utan emballage/frakt (signage.doc_values)."""
+    own = _own(u)
+    nr = own or str(h.query.get("kund") or "").strip()
+    try:
+        page = max(1, int(h.query.get("sida") or 1))
+    except ValueError:
+        page = 1
+    per = 25
+    with srv.db_lock:
+        c = srv.db()
+        cust = _customer(c, nr)
+        ocols = {r[1] for r in c.execute("PRAGMA table_info(fx_orders)")}
+        rcols = {r[1] for r in c.execute("PRAGMA table_info(fx_order_rows)")}
+        total = c.execute("SELECT COUNT(*) FROM fx_orders WHERE customer_number=?", (nr,)).fetchone()[0]
+        yref = "json_extract(raw,'$.YourReference')" if "raw" in ocols else "''"
+        sel = ("SELECT doc, order_date, delivery_date, cancelled, %s nc, %s rf, %s inv, %s yref FROM fx_orders WHERE customer_number=? "
+               "ORDER BY COALESCE(NULLIF(delivery_date,''), order_date) DESC, doc DESC LIMIT ? OFFSET ?") % (
+            "not_completed" if "not_completed" in ocols else "1", "rows_fetched" if "rows_fetched" in ocols else "0",
+            "COALESCE(invoice_ref,'')" if "invoice_ref" in ocols else "''", yref)
+        try:
+            rows = c.execute(sel, (nr, per, (page - 1) * per)).fetchall()
+        except Exception:  # trasig JSON i någon order: hämta utan er referens
+            rows = c.execute(sel.replace(yref, "''"), (nr, per, (page - 1) * per)).fetchall()
+        docs = [r["doc"] for r in rows]
+        try:
+            import signage
+            vals = signage.doc_values(c, docs)
+        except Exception:
+            vals = {}
+        lines = {}
+        if docs:
+            price = "price" if "price" in rcols else "NULL"
+            for r in c.execute("SELECT doc, article_number a, description t, unit, COALESCE(ordered,0) q, %s dq, %s price FROM fx_order_rows WHERE doc IN (%s) ORDER BY id"
+                               % ("COALESCE(delivered,0)" if "delivered" in rcols else "0", price, ",".join("?" * len(docs))), docs):
+                lines.setdefault(r["doc"], []).append({"article": r["a"], "name": r["t"] or "", "unit": r["unit"] or "", "ordered": r["q"], "delivered": r["dq"], "price": r["price"]})
+    out = []
+    for r in rows:
+        if r["cancelled"]:
+            st = "Makulerad"
+        elif r["inv"] not in ("", "0"):
+            st = "Fakturerad"
+        elif r["rf"] and not r["nc"]:
+            st = "Levererad"
+        else:
+            st = "Under arbete"
+        out.append({"doc": r["doc"], "order_date": r["order_date"] or "", "delivery_date": r["delivery_date"] or "", "status": st, "your_ref": r["yref"] or "",
+                    "value": None if r["cancelled"] else round(vals.get(r["doc"]) or 0, 2), "rows": lines.get(r["doc"], [])})
+    h.send_json({"customer": {"customer_number": cust["customer_number"], "name": cust["name"]}, "orders": out, "page": page, "pages": max(1, -(-total // per)), "total": total})
 
 
 def _mail_text(orders):
@@ -319,7 +449,7 @@ def create(h, u):
         cust = _customer(c, own or str(d.get("customer") or "").strip())
         if not cust["active"]:
             raise srv.ApiError(400, "Kunden är inte aktiv i Fortnox")
-        mon = _monday(d.get("week"), today)
+        mon = _monday(d.get("week"), today, own)
         camp_id, rows = _rows(c, cust, mon)
         if not rows:
             raise srv.ApiError(400, "Det finns ingen aktiv kampanj för kundens prislista den veckan")
@@ -426,10 +556,12 @@ def resend(h, u, oid):
 
 ROUTES = [("GET", r"/api/kampanjorder/kunder", customers, PERMS),
           ("GET", r"/api/kampanjorder/underlag", basis, PERMS),
+          ("GET", r"/api/kampanjorder/historik", history, PERMS),
           ("GET", r"/api/kampanjorder", listing, PERMS),
           ("POST", r"/api/kampanjorder", create, PERMS),
           ("POST", r"/api/kampanjorder/(\d+)/mejl", resend, PERMS),
           ("DELETE", r"/api/kampanjorder/(\d+)", cancel, PERMS),
           ("POST", r"/api/kampanjorder/kundkonto", account_create, ADMIN),
-          ("PUT", r"/api/kampanjorder/kundkonto/(\d+)", account_update, ADMIN)]
-CUSTOMER_OK = (basis, create, cancel)  # det enda en kundinloggning når, utöver /api/me, lösenordsbyte och utloggning
+          ("PUT", r"/api/kampanjorder/kundkonto/(\d+)", account_update, ADMIN),
+          ("PUT", r"/api/kampanjorder/mina-uppgifter", my_contact, PERMS)]
+CUSTOMER_OK = (basis, create, cancel, history, my_contact)  # det enda en kundinloggning når, utöver /api/me, lösenordsbyte och utloggning

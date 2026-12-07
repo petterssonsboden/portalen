@@ -418,6 +418,15 @@ def _week_camp(c, pl, mon, create_by=None):
     return r
 
 
+def _pack_sizes(c):
+    """Antal i back per artikel ur artikelkortet i Fortnox (PACK_SIZE=18 i anteckningen, Mattias 2026-12-07)."""
+    try:
+        import signage
+        return {a: f["pack"] for a, f in signage.article_flags(c).items() if f.get("pack")}
+    except Exception:
+        return {}
+
+
 def _art_info(c):
     """Vikt (gram) ur artikelkortet och senast använda 'antal i back' per artikel – fylls i automatiskt på nya rader."""
     import json
@@ -458,19 +467,24 @@ def weeks_get(h, u):
             f, t = t, f
         t = min(t, f + timedelta(weeks=26))
         weights, back = _art_info(c)
+        packs = _pack_sizes(c)
         out, w = [], f
         while w <= t:
             r = _week_camp(c, pl, w)
             d = _camp_dict(c, r, True) if r else {"id": None, "rows": [], "status": "publicerad"}
             for x in d["rows"]:
                 x["weight"] = weights.get(x["article"])
+                x["pack_size"] = packs.get(x["article"])
+                if packs.get(x["article"]):   # artikelkortets PACK_SIZE visas alltid – det är den som gäller vid beställning
+                    x["per_back"] = packs[x["article"]]
             y, wn, _ = w.isocalendar()
             out.append({"monday": w.isoformat(), "to": (w + timedelta(days=4)).isoformat(), "year": y, "week": wn, "id": d["id"], "active": d["status"] == "publicerad",
                         "ended": d["status"] == "avslutad", "rows": d["rows"]})
             w += timedelta(weeks=1)
         yw = lambda d_: "%d-%02d" % d_.isocalendar()[:2]
         h.send_json({"price_list": pl, "price_lists": lists, "from": yw(f), "to": yw(t), "weeks": out, "can_edit": any(srv.can(u, p) for p in ADMIN),
-                     "defaults": {a: {"per_back": v[0], "min_order": v[1]} for a, v in back.items()}})
+                     "defaults": {**{a: {"per_back": v[0], "min_order": v[1]} for a, v in back.items()},
+                                  **{a: {"per_back": pk, "min_order": (back.get(a) or (None, None))[1]} for a, pk in packs.items()}}})
 
 
 def row_put(h, u):
@@ -494,6 +508,9 @@ def row_put(h, u):
             last = c.execute("SELECT per_back, min_order FROM camp_rows WHERE article_number=? ORDER BY id DESC LIMIT 1", (art,)).fetchone()
             if last:
                 v["per_back"], v["min_order"] = last["per_back"], last["min_order"]
+            pk = _pack_sizes(c).get(art)  # PACK_SIZE på artikelkortet i Fortnox går före det som skrevs in senast
+            if pk:
+                v["per_back"] = pk
         if "price" in d and d["price"] not in (None, ""):
             p = _num(d["price"], "Pris", 0, 1000000)
             if not ordp:
