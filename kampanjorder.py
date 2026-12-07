@@ -351,21 +351,28 @@ def history(h, u):
     except ValueError:
         page = 1
     per = 25
+    only_camp = str(h.query.get("kampanj") or "") == "1"
     with srv.db_lock:
         c = srv.db()
         cust = _customer(c, nr)
         ocols = {r[1] for r in c.execute("PRAGMA table_info(fx_orders)")}
         rcols = {r[1] for r in c.execute("PRAGMA table_info(fx_order_rows)")}
-        total = c.execute("SELECT COUNT(*) FROM fx_orders WHERE customer_number=?", (nr,)).fetchone()[0]
+        marks = _korder(c)   # raden KORDER märker en kampanjorder (Mattias 2026-12-07)
+        camp_docs = {r[0] for r in c.execute("SELECT DISTINCT r.doc FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc WHERE o.customer_number=? AND r.article_number IN (%s)"
+                                             % ",".join("?" * len(marks)), [nr] + sorted(marks))} if marks else set()
+        n_all = c.execute("SELECT COUNT(*) FROM fx_orders WHERE customer_number=?", (nr,)).fetchone()[0]
+        total = len(camp_docs) if only_camp else n_all
+        flt = (" AND doc IN (%s)" % ",".join("?" * len(camp_docs))) if only_camp and camp_docs else (" AND 0" if only_camp else "")
+        fargs = sorted(camp_docs) if only_camp else []
         yref = "json_extract(raw,'$.YourReference')" if "raw" in ocols else "''"
-        sel = ("SELECT doc, order_date, delivery_date, cancelled, %s nc, %s rf, %s inv, %s yref FROM fx_orders WHERE customer_number=? "
-               "ORDER BY COALESCE(NULLIF(delivery_date,''), order_date) DESC, doc DESC LIMIT ? OFFSET ?") % (
+        sel = ("SELECT doc, order_date, delivery_date, cancelled, %s nc, %s rf, %s inv, %s oref, %s yref FROM fx_orders WHERE customer_number=?" + flt +
+               " ORDER BY COALESCE(NULLIF(delivery_date,''), order_date) DESC, doc DESC LIMIT ? OFFSET ?") % (
             "not_completed" if "not_completed" in ocols else "1", "rows_fetched" if "rows_fetched" in ocols else "0",
-            "COALESCE(invoice_ref,'')" if "invoice_ref" in ocols else "''", yref)
+            "COALESCE(invoice_ref,'')" if "invoice_ref" in ocols else "''", "COALESCE(our_ref,'')" if "our_ref" in ocols else "''", yref)
         try:
-            rows = c.execute(sel, (nr, per, (page - 1) * per)).fetchall()
+            rows = c.execute(sel, [nr] + fargs + [per, (page - 1) * per]).fetchall()
         except Exception:  # trasig JSON i någon order: hämta utan er referens
-            rows = c.execute(sel.replace(yref, "''"), (nr, per, (page - 1) * per)).fetchall()
+            rows = c.execute(sel.replace(yref, "''"), [nr] + fargs + [per, (page - 1) * per]).fetchall()
         docs = [r["doc"] for r in rows]
         try:
             import signage
@@ -377,6 +384,8 @@ def history(h, u):
             price = "price" if "price" in rcols else "NULL"
             for r in c.execute("SELECT doc, article_number a, description t, unit, COALESCE(ordered,0) q, %s dq, %s price FROM fx_order_rows WHERE doc IN (%s) ORDER BY id"
                                % ("COALESCE(delivered,0)" if "delivered" in rcols else "0", price, ",".join("?" * len(docs))), docs):
+                if r["a"] in marks:   # KORDER är vår egen märkning – visas som etiketten Kampanj, inte som en orderrad
+                    continue
                 lines.setdefault(r["doc"], []).append({"article": r["a"], "name": r["t"] or "", "unit": r["unit"] or "", "ordered": r["q"], "delivered": r["dq"], "price": r["price"]})
     out = []
     for r in rows:
@@ -385,12 +394,59 @@ def history(h, u):
         elif r["inv"] not in ("", "0"):
             st = "Fakturerad"
         elif r["rf"] and not r["nc"]:
-            st = "Levererad"
+            st = "Klar för fakturering"
         else:
             st = "Under arbete"
         out.append({"doc": r["doc"], "order_date": r["order_date"] or "", "delivery_date": r["delivery_date"] or "", "status": st, "your_ref": r["yref"] or "",
+                    "our_ref": r["oref"] or "", "campaign": r["doc"] in camp_docs,
                     "value": None if r["cancelled"] else round(vals.get(r["doc"]) or 0, 2), "rows": lines.get(r["doc"], [])})
-    h.send_json({"customer": {"customer_number": cust["customer_number"], "name": cust["name"]}, "orders": out, "page": page, "pages": max(1, -(-total // per)), "total": total})
+    h.send_json({"customer": {"customer_number": cust["customer_number"], "name": cust["name"]}, "orders": out, "page": page, "pages": max(1, -(-total // per)), "total": total,
+                 "all": n_all, "campaign_orders": len(camp_docs), "only_campaign": only_camp})
+
+
+def _korder(c):
+    try:
+        import insikter
+        return set(insikter._mark_articles(c, "korder", "korder"))
+    except Exception:
+        return {"KORDER"}
+
+
+_slip_rate = {}  # user_id -> tider
+
+
+def slip(h, u, doc):
+    """GET /api/kampanjorder/foljesedel/<ordernr> – orderns utskrift som PDF direkt från Fortnox (Mattias 2026-12-07).
+    Bara läsning: Fortnox /orders/<nr>/preview, som till skillnad från /print INTE markerar ordern som utskriven/skickad.
+    Fortnox väljer utskriftsmallen som är satt på ordern – vill man ha "Följesedel med pris" ska den mallen vara orderns mall
+    i Fortnox. Portalen ändrar aldrig mallen (det vore en skrivning). En kund når bara sina egna order; högst 10 utskrifter i minuten."""
+    import time
+    own = _own(u)
+    doc = str(doc)
+    with srv.db_lock:
+        o = srv.db().execute("SELECT customer_number, cancelled FROM fx_orders WHERE doc=?", (doc,)).fetchone()
+    if not o or (own and o["customer_number"] != own):
+        raise srv.ApiError(404, "Ordern finns inte")
+    now = time.time()
+    hits = [t for t in _slip_rate.get(u["id"], []) if now - t < 60]
+    if len(hits) >= 10:
+        raise srv.ApiError(429, "För många utskrifter på kort tid – vänta en minut")
+    _slip_rate[u["id"]] = hits + [now]
+    try:
+        import urllib.parse
+        import fortnox
+        data, ctype = fortnox.api_get_raw("/orders/%s/preview" % urllib.parse.quote(doc, safe=""))
+    except Exception as e:
+        raise srv.ApiError(502, "Följesedeln kunde inte hämtas från Fortnox just nu" + ("" if own else f": {str(e)[:200]}"))
+    if not data or data[:4] != b"%PDF":
+        raise srv.ApiError(502, "Fortnox lämnade ingen utskrift för ordern")
+    h.send_response(200)
+    h.send_header("Content-Type", "application/pdf")
+    h.send_header("Content-Length", str(len(data)))
+    h.send_header("Cache-Control", "no-store")
+    h.send_header("Content-Disposition", 'inline; filename="foljesedel-%s.pdf"' % re.sub(r"[^A-Za-z0-9_-]", "", doc))
+    h.end_headers()
+    h.wfile.write(data)
 
 
 def _mail_text(orders):
@@ -557,6 +613,7 @@ def resend(h, u, oid):
 ROUTES = [("GET", r"/api/kampanjorder/kunder", customers, PERMS),
           ("GET", r"/api/kampanjorder/underlag", basis, PERMS),
           ("GET", r"/api/kampanjorder/historik", history, PERMS),
+          ("GET", r"/api/kampanjorder/foljesedel/([A-Za-z0-9_\-]{1,30})", slip, PERMS),
           ("GET", r"/api/kampanjorder", listing, PERMS),
           ("POST", r"/api/kampanjorder", create, PERMS),
           ("POST", r"/api/kampanjorder/(\d+)/mejl", resend, PERMS),
@@ -564,4 +621,4 @@ ROUTES = [("GET", r"/api/kampanjorder/kunder", customers, PERMS),
           ("POST", r"/api/kampanjorder/kundkonto", account_create, ADMIN),
           ("PUT", r"/api/kampanjorder/kundkonto/(\d+)", account_update, ADMIN),
           ("PUT", r"/api/kampanjorder/mina-uppgifter", my_contact, PERMS)]
-CUSTOMER_OK = (basis, create, cancel, history, my_contact)  # det enda en kundinloggning når, utöver /api/me, lösenordsbyte och utloggning
+CUSTOMER_OK = (basis, create, cancel, history, my_contact, slip)  # det enda en kundinloggning når, utöver /api/me, lösenordsbyte och utloggning

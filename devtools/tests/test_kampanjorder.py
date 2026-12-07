@@ -28,7 +28,7 @@ chk["förslag: antal = en back för styckvaror, minsta order annars, aldrig unde
 ksrc = open(os.path.join(SRC, "kampanj.py"), encoding="utf-8").read()
 chk["kampanjregistret hämtar antal i back från artikelkortets PACK_SIZE"] = "_pack_sizes" in ksrc and 'x["per_back"] = packs[x["article"]]' in ksrc
 src = open(os.path.join(SRC, "kampanjorder.py"), encoding="utf-8").read()
-chk["modulen anropar aldrig Fortnox (ingen skrivning, ingen läsning)"] = "import fortnox" not in src and "api_post" not in src and "fortnox." not in src.replace("Fortnox.", "")
+chk["modulen skriver aldrig till Fortnox: enda anropet är att läsa följesedeln (preview, inte print som markerar ordern som skickad)"] = "api_post" not in src and src.count("fortnox.api_") == 1 and 'fortnox.api_get_raw("/orders/%s/preview"' in src and "/print" not in src.replace("/print INTE", "")
 
 try:
     from playwright.sync_api import sync_playwright
@@ -132,25 +132,32 @@ try:
         chk["kund: når inget annat i Portalen – inte kundsök, lager, recept, status, notiser eller användare"] = blocked == [403] * 9
         if blocked != [403] * 9: print("kundens åtkomst:", blocked)
         # orderhistorik ur Fortnox: kunden ser bara sina egna order
-        db.execute("DELETE FROM fx_order_rows WHERE doc IN ('KOH1','KOH2','KOH3')"); db.execute("DELETE FROM fx_orders WHERE doc IN ('KOH1','KOH2','KOH3')")
+        db.execute("DELETE FROM fx_order_rows WHERE doc IN ('KOH1','KOH2','KOH3','KOH4')"); db.execute("DELETE FROM fx_orders WHERE doc IN ('KOH1','KOH2','KOH3','KOH4')")
         ocols = [r[1] for r in db.execute("PRAGMA table_info(fx_orders)")]
-        for doc, cn, dd, canc, nc, inv in (("KOH1", "KO1", "2026-11-10", 0, 0, "501"), ("KOH2", "KO1", "2026-11-24", 0, 1, ""), ("KOH3", "KO2", "2026-11-12", 0, 0, "")):
+        for doc, cn, dd, canc, nc, inv in (("KOH1", "KO1", "2026-11-10", 0, 0, "501"), ("KOH2", "KO1", "2026-11-24", 0, 1, ""), ("KOH3", "KO2", "2026-11-12", 0, 0, ""), ("KOH4", "KO1", "2026-11-17", 0, 0, "")):
             db.execute("INSERT INTO fx_orders(doc, customer_number, customer_name, order_date, delivery_date, cancelled, not_completed, invoice_ref, delivery_state, rows_fetched, raw) VALUES(?,?,?,?,?,?,?,?,'',1,?)",
                        (doc, cn, "x", "2026-11-01", dd, canc, nc, inv, json.dumps({"YourReference": "Anna", "Remarks": "INTERN ANTECKNING"})))
         db.executemany("INSERT INTO fx_order_rows(doc, article_number, description, ordered, delivered, unit, price, total) VALUES(?,?,?,?,?,?,?,?)", [
-            ("KOH1", "KOA1", "Testkorv 250g", 10, 10, "st", 96.0, 960.0), ("KOH1", "600", "Emballage back", 2, 2, "st", 50.0, 100.0), ("KOH2", "KOA2", "Testskinka 500g", 5, 0, "st", 76.0, 380.0), ("KOH3", "KOA1", "Testkorv 250g", 99, 99, "st", 1.0, 99.0)])
+            ("KOH1", "KOA1", "Testkorv 250g", 10, 10, "st", 96.0, 960.0), ("KOH1", "600", "Emballage back", 2, 2, "st", 50.0, 100.0), ("KOH1", "KORDER", "Korder", 1, 1, "st", 0.0, 0.0), ("KOH2", "KOA2", "Testskinka 500g", 5, 0, "st", 76.0, 380.0), ("KOH3", "KOA1", "Testkorv 250g", 99, 99, "st", 1.0, 99.0)])
+        db.execute("UPDATE fx_orders SET our_ref='Felicia Nilsson' WHERE doc='KOH1'")
         db.commit()
         st, hs = K("GET", "/api/kampanjorder/historik?kund=KO2")
         HO = {o["doc"]: o for o in (hs or {}).get("orders", [])}
-        chk["historik: kunden ser bara sina egna order, nyast först, även om adressen pekar på en annan kund"] = st == 200 and list(HO) == ["KOH2", "KOH1"] and hs["customer"]["customer_number"] == "KO1" and hs["total"] == 2
-        chk["historik: läge, er referens och rader visas; varuvärdet är utan emballage"] = HO["KOH1"]["status"] == "Fakturerad" and HO["KOH2"]["status"] == "Under arbete" and HO["KOH1"]["your_ref"] == "Anna" and len(HO["KOH1"]["rows"]) == 2 and HO["KOH1"]["value"] == 960.0
-        chk["historik: inga interna anteckningar eller andra fält lämnas ut"] = "INTERN" not in json.dumps(hs) and set(HO["KOH1"]) == {"doc", "order_date", "delivery_date", "status", "your_ref", "value", "rows"}
+        chk["historik: kunden ser bara sina egna order, nyast först, även om adressen pekar på en annan kund"] = st == 200 and list(HO) == ["KOH2", "KOH4", "KOH1"] and hs["customer"]["customer_number"] == "KO1" and hs["total"] == 3
+        chk["historik: läge, er referens och rader visas; varuvärdet är utan emballage"] = HO["KOH1"]["status"] == "Fakturerad" and HO["KOH2"]["status"] == "Under arbete" and HO["KOH4"]["status"] == "Klar för fakturering" and HO["KOH1"]["your_ref"] == "Anna" and len(HO["KOH1"]["rows"]) == 2 and HO["KOH1"]["value"] == 960.0
+        chk["historik: inga interna anteckningar eller andra fält lämnas ut"] = "INTERN" not in json.dumps(hs) and set(HO["KOH1"]) == {"doc", "order_date", "delivery_date", "status", "your_ref", "our_ref", "campaign", "value", "rows"}
+        chk["historik: vår referens visas, kampanjorder (raden KORDER) märks och KORDER-raden visas inte som orderrad"] = HO["KOH1"]["our_ref"] == "Felicia Nilsson" and HO["KOH1"]["campaign"] is True and HO["KOH2"]["campaign"] is False and [r["article"] for r in HO["KOH1"]["rows"]] == ["KOA1", "600"] and hs["campaign_orders"] == 1 and hs["all"] == 3
+        st, hc = K("GET", "/api/kampanjorder/historik?kampanj=1")
+        chk["historik: filtret Kampanjorder visar bara kampanjordrarna"] = st == 200 and [o["doc"] for o in hc["orders"]] == ["KOH1"] and hc["total"] == 1
+        sl = [K("GET", "/api/kampanjorder/foljesedel/KOH3")[0], K("GET", "/api/kampanjorder/foljesedel/FINNSINTE")[0], K("GET", "/api/kampanjorder/foljesedel/KOH1")[0]]
+        chk["följesedel: annan kunds order och okänd order ger 404; egen order hämtas från Fortnox (spärrat i testmiljön → 502, inget påhittat)"] = sl == [404, 404, 502]
         kp.goto(f"{B}/bestallning"); kp.wait_for_timeout(1800); kp.locator('[data-tab="hist"]').click(); kp.wait_for_timeout(1200)
         kp.locator('tr[data-h="KOH1"]').click(); kp.wait_for_timeout(400)
         ht = kp.inner_text("body")
         chk["historik: fliken Orderhistorik visar orderna och raderna i kundens vy"] = "KOH1" in ht and "KOH2" in ht and "KOH3" not in ht and "Emballage back" in ht and "960,00" in ht
+        chk["historik: sidan visar vår referens, etiketten Kampanj, filterknappen och länken Följesedel"] = "Felicia Nilsson" in ht and "Kampanj" in ht and "Kampanjorder (1)" in ht and kp.locator('a[data-slip][href="/api/kampanjorder/foljesedel/KOH1"]').count() == 1
         kp.screenshot(path="/tmp/kund_historik.png", full_page=True)
-        db.execute("DELETE FROM fx_order_rows WHERE doc IN ('KOH1','KOH2','KOH3')"); db.execute("DELETE FROM fx_orders WHERE doc IN ('KOH1','KOH2','KOH3')"); db.commit()
+        db.execute("DELETE FROM fx_order_rows WHERE doc IN ('KOH1','KOH2','KOH3','KOH4')"); db.execute("DELETE FROM fx_orders WHERE doc IN ('KOH1','KOH2','KOH3','KOH4')"); db.commit()
         kp.goto(B + "/?app=1"); kp.wait_for_timeout(1500); u1 = kp.url; kp.goto(B + "/kampanj"); kp.wait_for_timeout(1200); u2 = kp.url; kp.goto(B + "/ledning"); kp.wait_for_timeout(1200); u3 = kp.url
         chk["kund: Portalens sidor skickar kunden till beställningssidan"] = all(u.split("?")[0].endswith("/bestallning") for u in (u1, u2, u3))
         ktxt0 = kp.inner_text("body")
