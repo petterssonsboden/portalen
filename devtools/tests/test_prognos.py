@@ -1,0 +1,97 @@
+"""Produktionsprognos – enhetstest av räknesättet (egen minnesdatabas, fast datum) och röktest av sidan mot port 8099."""
+import os, sys, sqlite3
+from datetime import date, timedelta
+SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, SRC)
+import prognos, insikter
+insikter._mark_articles = lambda c, a, b: {"KORDER"}
+
+c = sqlite3.connect(":memory:"); c.row_factory = sqlite3.Row
+c.executescript("""CREATE TABLE fx_articles(article_number TEXT, description TEXT, unit TEXT);
+CREATE TABLE fx_orders(doc TEXT, order_date TEXT, delivery_date TEXT, cancelled INTEGER DEFAULT 0);
+CREATE TABLE fx_order_rows(doc TEXT, article_number TEXT, ordered REAL);""")
+c.executemany("INSERT INTO fx_articles VALUES(?,?,?)", [("F1", "Falukorv 450g", "st"), ("P1", "Prinskorv", "kg"), ("J1", "Julkorv", "kg"), ("S1", "Sällankorv", "st"), ("N1", "Nyhet", "st"), ("KORDER", "Korder", "st")])
+TODAY = date(2026, 12, 9)                      # onsdag v50 → prognosen gäller v51 (14–20 dec)
+mon = TODAY - timedelta(days=TODAY.weekday())
+n = [0]
+def order(d, rows, cancelled=0):
+    n[0] += 1; doc = f"O{n[0]}"
+    c.execute("INSERT INTO fx_orders VALUES(?,?,?,?)", (doc, d.isoformat(), d.isoformat(), cancelled))
+    c.executemany("INSERT INTO fx_order_rows VALUES(?,?,?)", [(doc, a, q) for a, q in rows])
+for k in range(1, 9):                           # 8 hela veckor bakåt
+    w = mon - timedelta(weeks=k)
+    order(w, [("F1", 100 if k != 3 else 900), ("KORDER", 1)])        # måndagar: 100, en extremvecka 900 → medianen 100
+    order(w + timedelta(days=3), [("F1", 40), ("P1", 20)])            # torsdagar
+    order(w + timedelta(days=1), [("J1", 10)])                        # tisdagar: julkorv 10
+    if k % 2 == 0: order(w + timedelta(days=2), [("S1", 8)])          # varannan onsdag
+order(mon - timedelta(weeks=1), [("F1", 5000)], cancelled=1)          # makulerad order räknas inte
+nxt = mon + timedelta(weeks=1)
+order(nxt, [("F1", 150)]); order(nxt + timedelta(days=3), [("F1", 10)]); order(nxt + timedelta(days=4), [("N1", 30)])   # redan bokat nästa vecka
+ly = date.fromisocalendar(2025, 51, 1)                                # förra året: julkorv 3× i v51 mot veckorna innan
+order(ly + timedelta(days=1), [("J1", 30), ("P1", 400)])
+for k in range(1, 9):
+    order(ly - timedelta(weeks=k) + timedelta(days=1), [("J1", 10), ("P1", 20)])
+c.commit()
+
+d = prognos.build(c, today=TODAY, offset=1)
+R = {r["article"]: r for r in d["rows"]}
+chk = {}
+chk["gäller nästa vecka (v51, mån–sön)"] = d["week"] == 51 and d["from"] == "2026-12-14" and d["to"] == "2026-12-20"
+f = R["F1"]["days"]
+chk["bas = median av samma veckodag (extremveckan slår inte igenom)"] = f[0]["base"] == 100 and f[3]["base"] == 40
+chk["redan bokat över prognos → räkna med det bokade"] = f[0]["booked"] == 150 and f[0]["need"] == 150
+chk["bokat under prognos → räkna med prognosen"] = f[3]["booked"] == 10 and f[3]["need"] == 40
+chk["veckosumma och säkerhet hög"] = R["F1"]["need"] == 190 and R["F1"]["confidence"] == "hög" and R["F1"]["weeks_active"] == 8
+chk["makulerad order räknas inte"] = f[0]["base"] == 100
+chk["säsong: julkorv ×3 från förra årets v51"] = R["J1"]["season"] == 3.0 and R["J1"]["days"][1]["forecast"] == 30 and "förra året v51" in R["J1"]["season_why"]
+chk["säsongsfaktorn begränsas till ×4"] = R["P1"]["season"] == 4.0 and "begränsad" in R["P1"]["season_why"] and R["P1"]["days"][3]["forecast"] == 80
+chk["artikel utan förra året får ingen säsongsjustering"] = R["F1"]["season"] == 1.0
+chk["varannan vecka: snittet används och säkerheten är medel"] = R["S1"]["days"][2]["base"] == 4 and R["S1"]["confidence"] == "medel"
+chk["ny artikel som bara är bokad visas med låg säkerhet"] = R["N1"]["need"] == 30 and R["N1"]["confidence"] == "låg" and R["N1"]["new"]
+chk["Korder är ingen produkt"] = "KORDER" not in R
+chk["störst behov först"] = [r["article"] for r in d["rows"]][0] == "F1"
+d0 = prognos.build(c, today=TODAY, offset=0)
+chk["denna vecka går att välja"] = d0["week"] == 50 and d0["from"] == "2026-12-07"
+src = open(os.path.join(SRC, "prognos.py"), encoding="utf-8").read()
+chk["ingen AI, inget Fortnox-anrop, inga skrivningar"] = not any(x in src for x in ("_ai_call", "fortnox.", "INSERT", "UPDATE", "DELETE"))
+
+try:
+    from playwright.sync_api import sync_playwright
+    B = "http://127.0.0.1:8099"
+    P = """async([m,u,b])=>{const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json','X-Requested-With':'lagerapp'},body:b?JSON.stringify(b):undefined});let j=null;try{j=await r.json()}catch(e){};return [r.status, j]}"""
+    DST = os.environ.get("PS_TEST_DIR", "/tmp/ip/live")
+    db = sqlite3.connect(os.path.join(DST, "lager.db"), timeout=20)
+    t = date.today(); m = t - timedelta(days=t.weekday())
+    db.execute("INSERT OR REPLACE INTO fx_articles(article_number, description, unit, active) VALUES('PG1','Prognoskorv 300g','st',1)")
+    for k in range(1, 9):
+        dd = (m - timedelta(weeks=k) + timedelta(days=1)).isoformat()
+        db.execute("INSERT OR REPLACE INTO fx_orders(doc, customer_number, customer_name, order_date, delivery_date, cancelled, total, our_ref, rows_fetched) VALUES(?,?,?,?,?,0,100,'',1)", (f"PG{k}", "PGK", "Prognoskund", dd, dd))
+        db.execute("DELETE FROM fx_order_rows WHERE doc=?", (f"PG{k}",))
+        db.execute("INSERT INTO fx_order_rows(doc, article_number, description, ordered) VALUES(?, 'PG1', 'Prognoskorv 300g', 60)", (f"PG{k}",))
+    db.commit(); db.close()
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(); errs = []
+        pg = b.new_context(viewport={"width": 1400, "height": 900}).new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(B + "/?app=1"); pg.evaluate(P, ["POST", "/api/login", {"username": "admin", "password": "Admin12345"}])
+        pg.goto(B + "/admin/prognos"); pg.wait_for_timeout(2000)
+        txt = pg.inner_text("#body")
+        chk["sidan visar artikeln med 60 på tisdagen"] = "Prognoskorv 300g" in txt and "60" in txt
+        pg.click("[data-w='0']"); pg.wait_for_timeout(1200)
+        chk["byte av vecka fungerar"] = "Vecka" in pg.inner_text("#sub")
+        pg.screenshot(path="/tmp/prognos.png", full_page=True)
+        g = pg.evaluate(P, ["POST", "/api/permgroups", {"name": "Produktion (prognostest)", "perms": ["stock_view", "forecast"]}])[1]["id"]
+        pg.evaluate(P, ["POST", "/api/users", {"username": "prodtest", "display_name": "Pelle Produktion", "password": "Prod12345", "group_ids": [g]}])
+        p2 = b.new_context().new_page(); p2.goto(B + "/?app=1")
+        p2.evaluate(P, ["POST", "/api/login", {"username": "prodtest", "password": "Prod12345"}]); p2.evaluate(P, ["POST", "/api/me/password", {"old": "Prod12345", "new": "Prod123456"}])
+        chk["behörigheten Prognos räcker – och ger inte Lönsamhet"] = p2.evaluate(P, ["GET", "/api/prognos", None])[0] == 200 and p2.evaluate(P, ["GET", "/api/lonsamhet", None])[0] == 403
+        chk["sidan: inga JS-fel"] = not errs
+        if errs: print("JS-fel:", errs[:3])
+        b.close()
+except Exception as e:
+    chk["sidan går att öppna"] = False; print("UI-test:", repr(e)[:300])
+
+bad = [k for k, v in chk.items() if not v]
+for k, v in chk.items(): print(("OK   " if v else "MISS ") + k)
+if bad: print({a: (r["season"], r["confidence"], [(x["base"], x["forecast"], x["booked"]) for x in r["days"][:5]]) for a, r in R.items()})
+print("RESULTAT:", "OK" if not bad else "FEL")
+raise SystemExit(1 if bad else 0)

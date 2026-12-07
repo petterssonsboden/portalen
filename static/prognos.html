@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Produktionsprognos – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.fl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+table.t{width:100%;border-collapse:collapse;font-size:14px}table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--ps-line);text-align:left;vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;position:sticky;top:0;background:var(--ps-bg,#0f1724)}
+td.n,th.n{text-align:right;white-space:nowrap}.muted{color:var(--ps-sec);font-size:12px}
+td.d b{font-size:15px}td.d small{display:block;color:var(--ps-sec);font-size:11px}
+td.bk b{color:var(--ps-pos)}tr.low td:first-child{border-left:3px solid var(--ps-warn)}
+.wrap{overflow:auto}
+@media print{body.ps{background:#fff;color:#000}.noprint,.ps-status{display:none!important}table.t th{background:#fff;color:#000;position:static}.ps-card{border:none;padding:0}td.d small,.muted{color:#444}}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Produktionsprognos</h1><div class="s" id="sub">Laddar…</div></div>
+    <div class="ps-grow"></div><button class="ps-btn noprint" id="print">Skriv ut</button><a class="ps-btn noprint" href="/?app=1">← Till appen</a></div>
+  <div id="body"></div>
+</div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const api = async u => { const r = await fetch(u, { credentials: "same-origin", headers: { "X-Requested-With": "lagerapp" } }); const d = await r.json().catch(() => ({})); if (r.status === 401) throw Object.assign(new Error("login"), { login: true }); if (!r.ok) throw new Error(d.error || r.status); return d; };
+  const f = v => !v ? "–" : (Math.round(v * 10) / 10).toLocaleString("sv-SE");
+  let W = 1, Q = "", D;
+  async function load() {
+    try { D = await api("/api/prognos?vecka=" + W); } catch (e) { $("#body").innerHTML = `<div class="ps-err">${e.login ? `Logga in. <a href="/?app=1">Till inloggningen</a>` : esc(e.message)}</div>`; return; }
+    $("#sub").textContent = `Vecka ${D.week} · ${D.from} – ${D.to} · förväntad utleverans per artikel och dag`;
+    render();
+  }
+  function render() {
+    const nd = D.show_weekend ? 7 : 5, q = Q.toLowerCase(), rows = D.rows.filter(r => !q || (r.name + " " + r.article).toLowerCase().includes(q));
+    const WN = ["Denna vecka", "Nästa vecka", "Om 2 veckor", "Om 3 veckor", "Om 4 veckor"];
+    $("#body").innerHTML = `<div class="fl noprint" style="margin-bottom:10px"><div class="ps-chips">${WN.map((n, i) => `<button type="button" class="ps-chip ${W === i ? "on" : ""}" data-w="${i}">${n}</button>`).join("")}</div>
+        <input class="ps-in" id="q" placeholder="Sök artikel…" value="${esc(Q)}" style="min-width:200px"><span class="muted">${rows.length} artiklar${D.last_order ? " · senaste order i Lagersaldo " + esc(D.last_order) : ""}</span></div>
+      ${D.rows.length ? `<div class="ps-card wrap"><table class="t"><thead><tr><th>Artikel</th>${D.days.slice(0, nd).map(d => `<th class="n">${d.wd} ${d.date.slice(8)}/${d.date.slice(5, 7)}</th>`).join("")}<th class="n">Veckan</th><th class="n">Redan bokat</th><th class="n">Säsong</th><th>Säkerhet</th></tr></thead><tbody>
+        ${rows.map(r => `<tr class="${r.confidence === "låg" ? "low" : ""}"><td><b>${esc(r.name)}</b> <span class="muted">${esc(r.article)}${r.unit ? " · " + esc(r.unit) : ""}</span></td>
+          ${r.days.slice(0, nd).map(x => `<td class="n d ${x.booked >= x.forecast && x.booked ? "bk" : ""}" title="Bas ${f(x.base)} · prognos ${f(x.forecast)} · bokat ${f(x.booked)} · såld ${x.weeks} av 8 veckor"><b>${f(x.need)}</b>${x.booked ? `<small>${f(x.booked)} bokat</small>` : ""}</td>`).join("")}
+          <td class="n"><b>${f(r.need)}</b></td><td class="n">${f(r.booked)}</td>
+          <td class="n" title="${esc(r.season_why)}">${r.season !== 1 ? "× " + String(r.season).replace(".", ",") : "–"}</td>
+          <td><span class="ps-pill ${r.confidence === "hög" ? "green" : r.confidence === "medel" ? "yellow" : "red"}">${r.confidence}</span> <span class="muted">${r.new ? "bara bokat, ingen historik" : r.weeks_active + " av 8 v"}</span></td></tr>`).join("") || `<tr><td colspan="${nd + 5}" class="muted">Ingen artikel matchar sökningen.</td></tr>`}</tbody></table></div>`
+      : `<div class="ps-card">Det finns inga ordrar att räkna på för de senaste 8 veckorna. Kontrollera att ordrar hämtas från Fortnox (Fortnox → Anslutning → Hämta nu).</div>`}
+      <div class="ps-card" style="margin-top:12px"><b>Så räknas prognosen</b><div class="muted" style="margin-top:6px;line-height:1.6">${D.notes.map(esc).join("<br>")}<br>
+        Grön siffra = redan bokat i order är minst lika mycket som prognosen. Gul kant = artikeln såldes färre än 3 av de 8 senaste veckorna, så prognosen är osäker. Håll muspekaren över en siffra för att se bas, prognos och bokat.</div></div>`;
+    document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { W = +b.dataset.w; load(); });
+    const qi = $("#q"); if (qi) qi.oninput = () => { Q = qi.value; const p = qi.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p, p); };
+  }
+  $("#print").onclick = () => window.print();
+  load();
+})();
+</script>
+<script src="/ps-status.js"></script>
+</body>
+</html>

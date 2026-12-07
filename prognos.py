@@ -1,0 +1,129 @@
+"""Orderprognos för produktionen – förväntad utleverans per artikel och dag, som underlag för produktionsmötet.
+
+Deterministisk och förklarbar (ingen AI). För varje artikel och veckodag:
+  bas      = medianen av utlevererat antal samma veckodag de 8 senaste hela veckorna (Fortnox-ordrar, leveransdag = utleverans från fabriken)
+  säsong   = förra årets antal i samma kalendervecka / förra årets veckosnitt de 8 veckorna innan (bara om förra året finns; begränsas till 0,3–4)
+  prognos  = bas × säsong
+  bokat    = det som redan ligger i order för dagen
+  att räkna med = det största av prognos och bokat
+Varje rad visar hur många av de 8 veckorna som hade försäljning, så att osäkra artiklar syns.
+Prognosen ändrar ingenting och skickar ingenting till Fortnox.
+"""
+import statistics
+from collections import defaultdict
+from datetime import date, timedelta
+
+srv = None
+WEEKS = 8
+WD = ["mån", "tis", "ons", "tor", "fre", "lör", "sön"]
+PERMS = ("forecast", "mgmt_view", "manage_stock", "calls_admin", "manage_users")
+
+
+def init(server_module, c):
+    global srv
+    srv = server_module
+
+
+def _monday(d):
+    return d - timedelta(days=d.weekday())
+
+
+def _lines(c, lo, hi, skip):
+    """(leveransdag, artikel, antal) för ordrar som inte är makulerade."""
+    out = []
+    for r in c.execute("SELECT o.delivery_date d, r.article_number a, SUM(COALESCE(r.ordered,0)) q FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc "
+                       "WHERE o.cancelled=0 AND o.delivery_date>=? AND o.delivery_date<=? AND r.article_number<>'' GROUP BY 1, 2", (lo.isoformat(), hi.isoformat())):
+        if r["a"] not in skip and r["q"]:
+            try:
+                out.append((date.fromisoformat(r["d"]), r["a"], r["q"]))
+            except (TypeError, ValueError):
+                pass
+    return out
+
+
+def build(c, today=None, offset=1):
+    today = today or date.today()
+    offset = max(0, min(4, int(offset)))
+    wk = _monday(today) + timedelta(weeks=offset)          # veckan prognosen gäller
+    days = [wk + timedelta(days=i) for i in range(7)]
+    this_mon = _monday(today)
+    hist_lo, hist_hi = this_mon - timedelta(weeks=WEEKS), this_mon - timedelta(days=1)   # 8 senaste hela veckorna
+    try:
+        import insikter
+        skip = set(insikter._mark_articles(c, "korder", "korder"))
+    except Exception:
+        skip = set()
+    arts = {r["article_number"]: (r["description"], r["unit"] or "") for r in c.execute("SELECT article_number, description, unit FROM fx_articles")}
+
+    hist = defaultdict(lambda: defaultdict(lambda: defaultdict(float)))   # artikel -> veckodag -> veckans måndag -> antal
+    for d, a, q in _lines(c, hist_lo, hist_hi, skip):
+        hist[a][d.weekday()][_monday(d)] += q
+    booked = defaultdict(lambda: defaultdict(float))
+    for d, a, q in _lines(c, wk, days[-1], skip):
+        booked[a][d.weekday()] += q
+    # förra året: samma kalendervecka och de 8 veckorna innan den
+    iy, iw, _ = wk.isocalendar()
+    try:
+        ly_wk = date.fromisocalendar(iy - 1, iw, 1)
+    except ValueError:
+        ly_wk = date.fromisocalendar(iy - 1, 52, 1)
+    ly_week, ly_prev = defaultdict(float), defaultdict(float)
+    for d, a, q in _lines(c, ly_wk - timedelta(weeks=WEEKS), ly_wk + timedelta(days=6), skip):
+        if d >= ly_wk:
+            ly_week[a] += q
+        else:
+            ly_prev[a] += q
+    has_ly = bool(ly_week or ly_prev)
+    mondays = [this_mon - timedelta(weeks=k) for k in range(1, WEEKS + 1)]
+
+    rows = []
+    for a in set(hist) | set(booked):
+        name, unit = arts.get(a, (a, ""))
+        factor, ly_w, why = 1.0, None, ""
+        if a in ly_week or a in ly_prev:
+            ly_w = ly_week.get(a, 0.0)
+            avg = ly_prev.get(a, 0.0) / WEEKS
+            if avg > 0:
+                raw = ly_w / avg
+                factor = max(0.3, min(4.0, raw))
+                why = f"förra året v{iw}: {ly_w:g} mot snitt {avg:.1f} veckorna innan" + (" (begränsad)" if factor != raw else "")
+        per, tot_f, tot_b, tot_n, active = [], 0.0, 0.0, 0.0, set()
+        for i in range(7):
+            vals = [hist[a][i].get(m, 0.0) for m in mondays]
+            active |= {m for m in mondays if hist[a][i].get(m)}
+            base = statistics.median(vals) if any(vals) else 0.0
+            if base == 0 and sum(1 for v in vals if v) >= 3:   # säljs var annan vecka e.d. – medianen blir 0, använd snittet
+                base = sum(vals) / len(vals)
+            f = base * factor
+            b = booked[a].get(i, 0.0)
+            per.append({"base": round(base, 1), "forecast": round(f, 1), "booked": round(b, 1), "need": round(max(f, b), 1),
+                        "weeks": sum(1 for v in vals if v)})
+            tot_f += f; tot_b += b; tot_n += max(f, b)
+        if tot_n <= 0:
+            continue
+        n = len(active)
+        rows.append({"article": a, "name": name, "unit": unit, "days": per, "forecast": round(tot_f, 1), "booked": round(tot_b, 1), "need": round(tot_n, 1),
+                     "weeks_active": n, "confidence": "hög" if n >= 6 else "medel" if n >= 3 else "låg",
+                     "season": round(factor, 2), "season_why": why, "ly_week": ly_w,
+                     "new": n == 0})
+    rows.sort(key=lambda r: -r["need"])
+    last_order = c.execute("SELECT MAX(order_date) FROM fx_orders").fetchone()[0]
+    return {"week": iw, "year": iy, "from": wk.isoformat(), "to": days[-1].isoformat(), "offset": offset,
+            "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days],
+            "show_weekend": any(r["days"][5]["need"] or r["days"][6]["need"] for r in rows),
+            "rows": rows, "history": {"from": hist_lo.isoformat(), "to": hist_hi.isoformat(), "weeks": WEEKS}, "has_last_year": has_ly,
+            "last_order": last_order,
+            "notes": [f"Bas = medianen av samma veckodag de {WEEKS} senaste hela veckorna ({hist_lo.isoformat()} – {hist_hi.isoformat()}), räknat på leveransdag (utleverans från fabriken).",
+                      "Säsong = förra årets antal samma kalendervecka delat med förra årets veckosnitt de 8 veckorna innan." if has_ly else
+                      "Säsongsjustering saknas: det finns inga ordrar från samma vecka förra året i Lagersaldo än.",
+                      "Att räkna med = det största av prognos och det som redan är bokat i order. Antal i artikelns Fortnox-enhet.",
+                      "Kampanjer, nya kunder och helgdagar som inte fanns förra året syns inte i prognosen – justera för hand på mötet."]}
+
+
+def api(h, u):
+    with srv.db_lock:
+        out = build(srv.db(), offset=h.query.get("vecka") or 1)
+    h.send_json(out)
+
+
+ROUTES = [("GET", r"/api/prognos", api, PERMS)]

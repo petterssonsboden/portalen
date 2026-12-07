@@ -1,5 +1,8 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 24)
+- **Produktionsprognos (ny sida /admin/prognos, länk under Lager och Sälj):** förväntad utleverans per artikel och dag för denna vecka till fyra veckor fram. Bas = median av samma veckodag de 8 senaste veckorna, säsongsjusterad mot samma kalendervecka förra året (0,3–4×) när historik finns, jämförd med det som redan är bokat. Säkerhet per artikel, utskrift. Ny behörighet "Se orderprognosen för produktionen" (inga priser). Ingen AI, inget skrivs.
+
 ## 2026-12-07 (V1, del 23)
 - **Lönsamhet → El och frakt (ny flik):** lista över leverantörerna ur leverantörsfakturorna där du trycker El eller Frakt. Förslag utifrån konteringen (53xx energi, 57xx frakt) räknas inte förrän du tryckt. Kostnad per månad exkl. moms, andel av fakturerad försäljning och fakturerad frakt till kund bredvid. Inte fördelad på artiklar (kräver fördelningsnyckel). Ny tabell `cost_suppliers`. Beslut d-profit-costdata.
 

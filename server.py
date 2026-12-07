@@ -42,6 +42,7 @@ import itemprop
 import ordermejl
 import saljaktivitet
 import costsup
+import prognos
 import env
 import backup
 import mgmt
@@ -216,6 +217,7 @@ PERM_DEFS = [
         {"key": "see_prices", "label": "Se priser och lagervärde"},
         {"key": "view_log", "label": "Se ändringsloggen"},
         {"key": "manage_stock", "label": "Administrera lagret: priser, redigera/ta bort artiklar, kategorier, export (godkänner också ändringsförslag)"},
+        {"key": "forecast", "label": "Se orderprognosen för produktionen (antal per artikel och dag – inga priser)"},
         {"key": "item_approve", "label": "Godkänna personalens ändringsförslag på artiklar (namn, art.nr, leverantör, plats) – ser inga priser"},
         {"key": "inventory_admin", "label": "Inventering och revisorsrapport: välja inventeringsdag, avvikelser, rapport"},
     ]},
@@ -463,6 +465,7 @@ def init_db():
         ordermejl.init(sys.modules[__name__], c)
         saljaktivitet.init(sys.modules[__name__], c)
         costsup.init(sys.modules[__name__], c)
+        prognos.init(sys.modules[__name__], c)
         backup.init(sys.modules[__name__], c)
         mgmt.init(sys.modules[__name__], c)
         sales.init(sys.modules[__name__], c)
@@ -839,6 +842,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/development.html"
         if path in ("/admin/kontrollcenter", "/kontrollcenter"):
             path = "/control.html"
+        if path in ("/admin/prognos", "/prognos"):
+            path = "/prognos.html"
         if path in ("/ordermejl", "/salj/ordermejl"):
             path = "/ordermejl.html"
         if path in ("/admin/lonsamhet", "/admin/profit"):
@@ -1977,7 +1982,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + costsup.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + costsup.ROUTES + prognos.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
 
 
 def reset_admin_password():
