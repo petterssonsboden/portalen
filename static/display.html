@@ -109,7 +109,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
   const mkr = v => (v >= 1e6 ? nf1.format(v / 1e6) + " Mkr" : kr(v));
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const $ = s => document.querySelector(s);
-  const NAMES = { sales: "Försäljning live", team: "Säljteamet", growth: "Tillväxt", records: "Rekord & milstolpar", products: "Produkter", management: "Ledning", defekt: "Defektering & orderstopp", activity: "Säljaraktivitet", week: "Veckans försäljning", orderdepth: "Orderdjup", sellers: "Säljare försäljning" };
+  const NAMES = { sales: "Försäljning live", team: "Säljteamet", growth: "Tillväxt", records: "Rekord & milstolpar", products: "Produkter", management: "Ledning", defekt: "Defektering & orderstopp", activity: "Säljaraktivitet", week: "Veckans försäljning", orderdepth: "Orderdjup", sellers: "Säljare försäljning", vip: "Veckans viktiga varor" };
   const S = { d: null, ok: null, fail: 0, idx: 0, views: [], timer: null, seen: new Set(), shown: {} };
   try { JSON.parse(localStorage.getItem("disp_seen") || "[]").forEach(k => S.seen.add(k)); } catch (e) {}
   if (PREVIEW) { document.body.classList.add("preview"); const p = document.createElement("div"); p.className = "prev"; p.textContent = "FÖRHANDSGRANSKNING"; document.body.appendChild(p); }
@@ -251,6 +251,17 @@ svg{display:block;width:100%;height:100%;overflow:visible}
       el.innerHTML = `<div class="card span4" style="min-height:0;overflow:hidden"><div class="row"><div class="lbl">Orderdjup · på order, ej levererat</div>
           <div class="sub">leverans ${dl(d.from)} – ${dl(d.to)} · ${d.orders} ordrar · ${d.articles} artiklar · ${nf.format(d.kg)} kg${d.no_weight ? ` · ${d.no_weight} artiklar utan vikt` : ""}${d.more ? ` · ${d.more} artiklar till visas inte` : ""}</div></div>
           ${d.rows.length ? `<div style="display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:calc(var(--u)*3);margin-top:calc(var(--u)*.6)">${tbl(d.rows.slice(0, half))}${tbl(d.rows.slice(half))}</div>` : `<div class="sub">Inga kommande ordrar.</div>`}</div>`;
+    },
+    vip(el, d) {
+      // Viktiga varor: artiklar med VIP=true på artikelkortet i Fortnox, per leveransdag (samma uppställning som den gamla skärmen)
+      el.className += " g4"; el.style.gridTemplateRows = "1fr";
+      const n1 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 1 }), q = v => v == null ? "–" : n1.format(v), pd = `padding-top:calc(var(--u)*.28);padding-bottom:calc(var(--u)*.28);padding-left:calc(var(--u)*1.4)`, crates = d.days.some(x => x.rows.some(r => r.crates != null));
+      const total = d.days.reduce((s, x) => s + x.rows.length + 1, 0), cols = [[], []]; let n = 0;
+      d.days.forEach(x => { cols[total > 14 && n >= total / 2 ? 1 : 0].push(x); n += x.rows.length + 1; });
+      const tbl = days => `<table class="tbl" style="font-size:calc(var(--u)*1.32)"><tr><td class="sub" style="padding-right:calc(var(--u)*1)">Datum</td><td class="sub">Beskrivning</td><td class="n sub" style="${pd}">Antal</td>${crates ? `<td class="n sub" style="${pd}">Backar</td>` : ""}<td class="n sub" style="${pd};white-space:nowrap">Vikt (kg)</td></tr>${days.map(x => x.rows.map((r, i) => `<tr${i ? "" : ` style="border-top:2px solid var(--line)"`}><td style="white-space:nowrap;padding:calc(var(--u)*.28) calc(var(--u)*1) calc(var(--u)*.28) 0">${i ? "" : `<b${x.late ? ` style="color:var(--bad,#c0392b)"` : ""}>${esc(dl(x.date))}</b>`}</td><td style="padding-top:calc(var(--u)*.28);padding-bottom:calc(var(--u)*.28);max-width:0;width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</td><td class="n" style="${pd}">${q(r.qty)}</td>${crates ? `<td class="n" style="${pd}">${q(r.crates)}</td>` : ""}<td class="n" style="${pd}"><b>${q(r.kg)}</b></td></tr>`).join("")).join("")}</table>`;
+      el.innerHTML = `<div class="card span4" style="min-height:0;overflow:hidden"><div class="row"><div class="lbl">Viktiga varor</div>
+          <div class="sub">på order, ej klart · per leveransdag · ${d.rows} rader · ${nf.format(d.kg)} kg${d.no_weight ? ` · ${d.no_weight} utan vikt` : ""}${d.more ? ` · ${d.more} rader till visas inte` : ""}</div></div>
+          ${d.days.length ? `<div style="display:grid;grid-template-columns:${cols[1].length ? "1fr 1fr" : "1fr"};align-items:start;gap:calc(var(--u)*3);margin-top:calc(var(--u)*.6)">${tbl(cols[0])}${cols[1].length ? tbl(cols[1]) : ""}</div>` : `<div class="sub" style="margin-top:calc(var(--u)*2)">${d.vip_articles ? "Inga viktiga varor ligger på order just nu." : "Ingen artikel har VIP=true på artikelkortet i Fortnox ännu, eller så är artikelkorten inte hämtade – tryck Hämta nu under Fortnox."}</div>`}</div>`;
     },
     sellers(el, d) {
       // Säljare försäljning: K = order med raden KORDER (kampanjorder), Ö = övrig försäljning (defektering m.m.), T = totalt

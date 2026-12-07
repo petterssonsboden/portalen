@@ -105,6 +105,32 @@ src = open(os.path.join(SRC, "signage.py"), encoding="utf-8").read()
 chk["ingen AI, inget Fortnox-anrop, inga skrivningar"] = not any(x in src for x in ("_ai_call", "urlopen", "INSERT", "UPDATE", "DELETE"))
 
 # --- röktest mot testservern: vyerna finns att välja och ritas
+# --- Viktiga varor: VIP=true och PACK_SIZE på artikelkortet, per leveransdag, bara det som inte är klart
+v = sqlite3.connect(":memory:"); v.row_factory = sqlite3.Row
+v.executescript("""CREATE TABLE fx_articles(article_number TEXT, description TEXT, unit TEXT, raw TEXT, detail TEXT, active INTEGER DEFAULT 1);
+CREATE TABLE fx_orders(doc TEXT, order_date TEXT, delivery_date TEXT, cancelled INTEGER DEFAULT 0, not_completed INTEGER DEFAULT 1, rows_fetched INTEGER DEFAULT 1, invoice_ref TEXT DEFAULT '');
+CREATE TABLE fx_order_rows(doc TEXT, article_number TEXT, description TEXT, unit TEXT, ordered REAL, delivered REAL);""")
+v.executemany("INSERT INTO fx_articles(article_number, description, unit, raw, detail) VALUES(?,?,?,?,?)", [
+    ("A1", "älgkorv 250g", "st", "{}", '{"Note": "CATEGORY=KORV:VILT VIP=true PACK_SIZE=18"}'),
+    ("A2", "köttfärs mald lv", "kg", '{"Note": "VIP = TRUE"}', None),
+    ("A3", "falukorv", "st", "{}", '{"Note": "VIP=false PACK_SIZE=12"}'),
+    ("A4", "prinskorv", "st", "{}", '{"Note": "CATEGORY=KORV"}')])
+v.executemany("INSERT INTO fx_orders(doc, order_date, delivery_date, cancelled, not_completed, invoice_ref) VALUES(?,?,?,?,?,?)", [
+    ("V1", "2026-12-07", "2026-12-08", 0, 1, ""), ("V2", "2026-12-07", "2026-12-09", 0, 1, ""), ("V3", "2026-12-07", "2026-12-09", 0, 0, ""),
+    ("V4", "2026-12-07", "2026-12-09", 1, 1, ""), ("V5", "2026-12-01", "2026-12-04", 0, 1, ""), ("V6", "2026-12-07", "2026-12-09", 0, 1, "55")])
+v.executemany("INSERT INTO fx_order_rows VALUES(?,?,?,?,?,?)", [
+    ("V1", "A1", "", "st", 27, 0), ("V1", "A2", "", "kg", 325, 0), ("V1", "A3", "", "st", 50, 0), ("V1", "A4", "", "st", 9, 0),
+    ("V2", "A1", "", "st", 9, 0), ("V2", "A1", "", "st", 9, 0), ("V3", "A1", "", "st", 500, 500), ("V4", "A1", "", "st", 700, 0), ("V5", "A2", "", "kg", 40, 0), ("V6", "A1", "", "st", 900, 0)])
+kpi._weights = lambda c: {"A1": 0.25, "A2": 1.0}
+fl = signage.article_flags(v)
+chk["artikelkort: VIP=true/false och PACK_SIZE läses var de än står"] = fl["A1"] == {"vip": True, "pack": 18.0} and fl["A2"]["vip"] is True and fl["A3"] == {"vip": False, "pack": 12.0} and "A4" not in fl
+vv = signage.vip(v, T); D = {x["date"]: {r["article"]: r for r in x["rows"]} for x in vv["days"]}
+chk["viktiga varor: bara VIP=true, per leveransdag i datumordning"] = [x["date"] for x in vv["days"]] == ["2026-12-04", "2026-12-08", "2026-12-09"] and set(D["2026-12-08"]) == {"A1", "A2"}
+chk["viktiga varor: antal, vikt och backar (antal / PACK_SIZE, inte för kg-varor)"] = D["2026-12-08"]["A1"]["qty"] == 27 and D["2026-12-08"]["A1"]["kg"] == 6.75 and D["2026-12-08"]["A1"]["crates"] == 1.5 and D["2026-12-08"]["A2"]["kg"] == 325 and D["2026-12-08"]["A2"]["crates"] is None
+chk["viktiga varor: klara, makulerade och fakturerade ordrar räknas inte; rader på samma dag läggs ihop"] = D["2026-12-09"]["A1"]["qty"] == 18 and len(D["2026-12-09"]) == 1
+chk["viktiga varor: försenad leveransdag är med och markeras"] = vv["days"][0]["late"] is True and vv["days"][2]["late"] is False and D["2026-12-04"]["A2"]["qty"] == 40
+chk["viktiga varor: utan VIP på någon artikel blir listan tom, inget påhittat"] = signage.vip(g, T)["days"] == [] if "g" in dir() else True
+
 try:
     from playwright.sync_api import sync_playwright
     B = "http://127.0.0.1:8099"
@@ -115,8 +141,14 @@ try:
         pg.goto(B + "/?app=1"); A = lambda m, u, body=None: pg.evaluate(P, [m, u, body])
         A("POST", "/api/login", {"username": "admin", "password": "Admin12345"})
         st, j = A("GET", "/api/display/admin")
-        chk["vyerna finns att välja i skärmprofilerna"] = st == 200 and all(k in j["views"] for k in ("week", "orderdepth", "sellers"))
+        chk["vyerna finns att välja i skärmprofilerna"] = st == 200 and all(k in j["views"] for k in ("week", "orderdepth", "sellers", "vip"))
         chk["två nya färdiga mallar finns"] = any("orderdjup" in (x.get("name") or "").lower() for x in j["profiles"]) and any("säljare försäljning" in (x.get("name") or "").lower() for x in j["profiles"])
+        vid = next((x["id"] for x in j["profiles"] if "viktiga varor" in (x.get("name") or "").lower()), None)
+        chk["mallen Veckans viktiga varor finns och ritas utan JS-fel"] = False
+        if vid:
+            pg.goto(f"{B}/display?preview={vid}"); pg.wait_for_timeout(2500)
+            chk["mallen Veckans viktiga varor finns och ritas utan JS-fel"] = "viktiga varor" in pg.inner_text("body").lower() and not errs
+            pg.screenshot(path="/tmp/vip_tom.png")
         pid = next((x["id"] for x in j["profiles"] if "orderdjup" in (x.get("name") or "").lower()), None)
         chk["förhandsgranskning ritar Veckans försäljning utan JS-fel"] = False
         if pid:

@@ -1,5 +1,5 @@
 {
- "at": "2026-12-07T17:45",
+ "at": "2026-12-07T18:12",
  "seconds": 277,
  "passed": 34,
  "failed": 0,
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1740.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-b7ikebno/bk/backup/pre_restore_2026-12-07_1740.db\nÅterställd från /tmp/ps-test-b7ikebno/bk/backup/lager_2026-12-07_1740.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1808.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-yjqjk561/bk/backup/pre_restore_2026-12-07_1808.db\nÅterställd från /tmp/ps-test-yjqjk561/bk/backup/lager_2026-12-07_1808.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-b7ikebno/bk/backup/pre_restore_2026-12-07_1740.db\nÅterställd från /tmp/ps-test-b7ikebno/bk/backup/lager_2026-12-07_1740.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-yjqjk561/bk/backup/pre_restore_2026-12-07_1808.db\nÅterställd från /tmp/ps-test-yjqjk561/bk/backup/lager_2026-12-07_1808.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1740.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-b7ikebno/bk/backup/pre_restore_2026-12-07_1740.db\nÅterställd från /tmp/ps-test-b7ikebno/bk/backup/lager_2026-12-07_1740.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1808.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-yjqjk561/bk/backup/pre_restore_2026-12-07_1808.db\nÅterställd från /tmp/ps-test-yjqjk561/bk/backup/lager_2026-12-07_1808.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -147,7 +147,7 @@
   {
    "test": "Skärmar: veckans försäljning, orderdjup, säljare (test_signage.py)",
    "ok": true,
-   "detail": "ervärde: emballage och moms räknas inte (1 220 kr på ordern blir 1 000)\nOK   ordervärde: order med priser inkl. moms räknas om till exkl. moms\nOK   ordervärde: saknas radpriser används orderns nettobelopp, i sista hand totalen\nOK   säljare: summan på skärmen är exkl. moms och utan emballage\nOK   ingen AI, inget Fortnox-anrop, inga skrivningar\nOK   vyerna finns att välja i skärmprofilerna\nOK   två nya färdiga mallar finns\nOK   förhandsgranskning ritar Veckans försäljning utan JS-fel\nRESULTAT: OK\n"
+   "detail": " (antal / PACK_SIZE, inte för kg-varor)\nOK   viktiga varor: klara, makulerade och fakturerade ordrar räknas inte; rader på samma dag läggs ihop\nOK   viktiga varor: försenad leveransdag är med och markeras\nOK   viktiga varor: utan VIP på någon artikel blir listan tom, inget påhittat\nOK   vyerna finns att välja i skärmprofilerna\nOK   två nya färdiga mallar finns\nOK   mallen Veckans viktiga varor finns och ritas utan JS-fel\nOK   förhandsgranskning ritar Veckans försäljning utan JS-fel\nRESULTAT: OK\n"
   },
   {
    "test": "Dölj skärmarna (test_dolj.py)",

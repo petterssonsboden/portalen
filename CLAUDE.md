@@ -90,3 +90,9 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 
 ## Säljaraktivitet (Mattias 2026-12-04)
 - Synligt för säljarna. Defektering = ordrar med Korder, övrig försäljning = utan Korder (t.ex. kampanj). Order räknas till Vår referens; systemreferenser (B2B, Mattias) räknas aldrig. saljaktivitet.py, flik i ringlistan, skärmvy "activity" bara där namn är tillåtna.
+
+## Artikelkortets nycklar och publik drift (Mattias 2026-12-07)
+- På artikelkortet i Fortnox står NYCKEL=värde: `CATEGORY=KORV:PARISAREKP` (produktgrupp), `VIP=true` (viktig vara att hålla koll på), `PACK_SIZE=18` (antal per back). Läs dem med `signage.product_groups` / `signage.article_flags`. En pall = 24 stora backar.
+- Stafflade priser (t.ex. halvpall) ska ligga i kampanjsystemet, inte i Fortnox.
+- Systemet ska kunna nås publikt framöver: bygg allt nytt så att det tål internet – behörighet på varje rutt, ingen känslig data utan inloggning, validera all indata, inga hemligheter i adresser eller loggar. Se säkerhetsgranskningen 2026-12-07 (steg 3 ska vara klart före publicering). Publicera ingenting utan Mattias uttryckliga godkännande.
+- Mattias vill att systemet benämns B2B i stället för Lagersaldo (gamla portalen = "gamla B2B-portalen").

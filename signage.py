@@ -169,6 +169,84 @@ def orderdepth(c, today=None, limit=24):
             "rows": out[:limit], "more": max(0, len(out) - limit)}
 
 
+def article_flags(c):
+    """Uppgifter som står som NYCKEL=värde på artikelkortet i Fortnox (Mattias 2026-12-07): VIP=true = viktig vara att hålla koll på,
+    PACK_SIZE=18 = antal per back. Letas upp i hela artikelkortet (detail) och i artikellistans uppgifter, som CATEGORY.
+    Returnerar {artikel: {"vip": bool, "pack": tal|None}} för artiklar som har någon av uppgifterna."""
+    import re
+    vip_re, pack_re = re.compile(r"\bVIP\s*=\s*(true|false|ja|nej|1|0)\b", re.I), re.compile(r"\bPACK_SIZE\s*=\s*(\d+(?:[.,]\d+)?)", re.I)
+    out = {}
+    try:
+        has_detail = "detail" in {r[1] for r in c.execute("PRAGMA table_info(fx_articles)")}
+        rows = c.execute("SELECT article_number, raw, %s FROM fx_articles" % ("detail" if has_detail else "NULL")).fetchall()
+    except Exception:
+        return out
+    for nr, raw, det in rows:
+        vip = pack = None
+        for src in (det, raw):
+            if not src:
+                continue
+            if vip is None:
+                m = vip_re.search(src)
+                vip = None if not m else m.group(1).lower() in ("true", "ja", "1")
+            if pack is None:
+                m = pack_re.search(src)
+                pack = float(m.group(1).replace(",", ".")) if m else None
+        if vip is not None or pack:
+            out[nr] = {"vip": bool(vip), "pack": pack or None}
+    return out
+
+
+def vip(c, today=None, limit=34):
+    """Viktiga varor (Mattias 2026-12-07, samma uppställning som skärmen i gamla B2B-portalen): artiklar med VIP=true på
+    artikelkortet, per leveransdag: antal och vikt. Med är allt som ligger på order och inte är klart – samma regel som
+    orderdjupet: ej makulerat, ej klart för fakturering, ej fakturerat, oavsett leveransdag (även försenat). Saknas uppgiften
+    om Ej klar visas ordrar med leveransdag från i dag. Backar = antal / PACK_SIZE när enheten inte är kg."""
+    import kpi
+    today = today or date.today()
+    flags = article_flags(c)
+    vips = {a for a, f in flags.items() if f["vip"]}
+    out = {"today": today.isoformat(), "vip_articles": len(vips), "days": [], "rows": 0, "more": 0, "kg": 0, "no_weight": 0}
+    if not vips:
+        return out
+    wts = kpi._weights(c)
+    names = {r[0]: r[1] for r in c.execute("SELECT article_number, description FROM fx_articles")}
+    try:
+        cols = {r[1] for r in c.execute("PRAGMA table_info(fx_orders)")}
+    except Exception:
+        cols = set()
+    if {"not_completed", "rows_fetched"} <= cols:
+        cond, args = "NOT (o.rows_fetched=1 AND o.not_completed=0)" + (" AND COALESCE(o.invoice_ref,'') IN ('','0')" if "invoice_ref" in cols else ""), ()
+    else:
+        cond, args = "COALESCE(NULLIF(o.delivery_date,''), o.order_date)>=?", (today.isoformat(),)
+    days = {}
+    for r in c.execute("SELECT COALESCE(NULLIF(o.delivery_date,''), o.order_date) d, r.article_number a, r.description t, r.unit u, COALESCE(r.ordered,0) q FROM fx_order_rows r "
+                       "JOIN fx_orders o ON o.doc=r.doc WHERE o.cancelled=0 AND " + cond + " AND r.article_number<>''", args):
+        if r["a"] not in vips or not r["q"] or r["q"] <= 0:
+            continue
+        x = days.setdefault((r["d"] or "")[:10], {}).setdefault(r["a"], {"article": r["a"], "name": names.get(r["a"]) or r["t"] or r["a"], "unit": r["u"] or "", "qty": 0.0})
+        x["qty"] += r["q"]
+    n = 0
+    for d in sorted(days):
+        rows = []
+        for a, x in days[d].items():
+            w, pack = wts.get(a), flags[a]["pack"]
+            x["kg"] = None if w is None else round(x["qty"] * w, 2)
+            x["crates"] = round(x["qty"] / pack, 1) if pack and x["unit"].strip().lower() not in ("kg", "kilo") else None
+            x["qty"] = round(x["qty"], 2)
+            out["kg"] += x["kg"] or 0
+            out["no_weight"] += 1 if x["kg"] is None else 0
+            rows.append(x)
+        rows.sort(key=lambda x: (-(x["kg"] if x["kg"] is not None else -1), -x["qty"], x["name"]))
+        keep = rows[:max(0, limit - n)]
+        out["more"] += len(rows) - len(keep)
+        n += len(keep)
+        if keep:
+            out["days"].append({"date": d, "late": bool(d) and d < today.isoformat(), "rows": keep})
+    out["rows"], out["kg"] = n, round(out["kg"])
+    return out
+
+
 def doc_values(c, docs):
     """{order: ordervärde exkl. moms och utan emballage/frakt} – regeln för HELA systemet (Mattias 2026-12-07:
     "det ska alltid vara utan emballage och moms när vi räknar på något").
