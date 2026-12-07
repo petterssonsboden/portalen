@@ -26,6 +26,13 @@ MODULES = [
    T("fx-invoices", "Kundfakturor + krediteringar (fakturerad nettoförsäljning)", 3, "testing", "Synk + analys byggd; behörigheten Faktura tillagd av Mattias – verifieras vid hans nästa hämtning", "unit-test fake API"),
    T("fx-write", "Skrivning av ordrar till Fortnox (idempotent, avstämning)", 4, "needs_approval", "Väntar på ditt beslut om testmetod (beslutskön)"),
  ]),
+ ("fxdown", "Arbeta vidare när Fortnox är nere", [
+   T("fd-warn", "Tydlig varning i Portalen och på skärmarna när Fortnox inte nås (sedan när, hur gamla siffrorna är)", 1, "not_started", "Önskat av Mattias 2026-12-07. Läser bara – kan byggas direkt"),
+   T("fd-queue", "Orderkö: order sparas i Portalen under avbrott och skickas till Fortnox när det svarar igen, utan dubbletter", 4, "needs_approval", "Kräver godkännande att skriva order till Fortnox och test mot Fortnox testbolag. Byggs ihop med kampanjbeställningen"),
+   T("fd-pick", "Plocklista och följesedel från Portalens egen kopia, utan Fortnox", 2, "not_started"),
+   T("fd-label", "Etiketter från Portalen (ZT231, 90x65 backetikett), oberoende av Fortnox", 2, "not_started", "Behöver skrivarens IP-adress och etikettens innehåll"),
+   T("fd-reconcile", "Avstämning efter avbrott: vad som skickades i kapp och vad som ska ses över för hand", 1, "not_started"),
+ ]),
  ("db", "Databas och arkitektur", [
    T("db-sqlite", "SQLite med WAL, migreringar vid start (additiva)", 1, "tested", "", "apitest"),
    T("db-docs", "Central dokumentation (PROJECT_PLAN, ARCHITECTURE, PROGRESS …)", 1, "tested"),
