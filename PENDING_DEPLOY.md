@@ -8,6 +8,19 @@ Python-ändringar gäller efter omstart av appen; sidor direkt.
 
 Inget just nu.
 
+## Installerat 2026-12-07 13:20 (i chatten – Fortnox-hämtningen låg nere, Mattias: "Du kan jobba vidare")
+
+### Fortnox – certifikatfel förklaras + säkert andra försök (pass 2026-12-07 12:40)
+- **Vad:** När Fortnox certifikat inte kan kontrolleras (`CERTIFICATE_VERIFY_FAILED`) visar Fortnox-kortet vad som ska göras (Edge → api.fortnox.se, datum/tid, antivirus) och Python/OpenSSL-version. Andra försök mot `certifi` eller `PS_CA_FILE`; kontrollen stängs aldrig av. Felet visas en gång per hämtning.
+- **Varför:** `logs\app.log` i produktionen: hämtningen vid start misslyckades 12:15:22 och 12:19:42 med certifikatfel (fungerade 10:38:55). Inget i programkoden ändrar certifikatkontrollen – orsaken sitter troligen på datorn (saknat rotcertifikat i Windows, antivirus som granskar HTTPS eller fel klocka). Mattias har fått en notis med stegen.
+- **Filer:** `fortnox.py`, `devtools/tests/test_fortnox_cert.py` (ny), `devtools/run_tests.py` (+ status: `features.json`, `devtools/build_status.py`, `CHANGELOG.md`, `project-status.json`, `PROGRESS.md`).
+- **Databas:** ingen ändring.
+- **Efter installation:** starta om appen (Drift → Starta om nu). Gäller först efter omstart.
+- **Test:** `run_tests.py` 28/28 grönt med Aktuell_Ringlista.xlsx. test_fortnox_cert.py 11/11: okänt certifikat stoppas med förklaring och versionsinfo, fel lista i PS_CA_FILE stoppas fortfarande, rätt lista lyckas och återanvänds, HTTP-fel (404) och vanliga nätverksfel som förut, utvecklingsmiljön skriver aldrig till Fortnox, koden innehåller ingen avstängning av kontrollen. Ingen sida ändrad (meddelandet visas i befintliga raden på Fortnox-kortet).
+
+### Chatten 2026-12-07 eftermiddag: Grok som AI-motor, Datapaket, HACCP-planer (plangranskning)
+- Se CHANGELOG del 27–30. Tester 29/29.
+
 ## Installerat 2026-12-07 10:40 (Mattias: "ja du kan lägga in automatisk omstart")
 
 ### Drift – omstart efter installation (nattpass 2026-12-07 09:45)

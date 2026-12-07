@@ -9,7 +9,10 @@ Fortnox-koppling (version 1: bara läsning).
 import base64
 import json
 import os
+import platform
 import secrets
+import ssl
+import sys
 import threading
 import time
 import urllib.error
@@ -250,6 +253,58 @@ def connected():
 
 
 # ---------------------------------------------------------------------------- HTTP
+# Certifikat: Python kontrollerar alltid Fortnox certifikat mot datorns rotcertifikat. Saknas ett rotcertifikat i
+# Windows (Windows hämtar dem först när en webbläsare behöver dem) får man CERTIFICATE_VERIFY_FAILED. Då görs ett
+# andra försök mot Mozillas lista (paketet certifi, om det finns) eller en fil i PS_CA_FILE. Kontrollen stängs aldrig av.
+_ca_ctx = [None]
+
+
+def _is_cert_error(e):
+    r = getattr(e, "reason", e)
+    return isinstance(r, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in str(r)
+
+
+def _fallback_ctx():
+    cafile = os.environ.get("PS_CA_FILE", "")
+    if not cafile:
+        try:
+            import certifi
+            cafile = certifi.where()
+        except Exception:
+            return None
+    if not os.path.isfile(cafile):
+        return None
+    return ssl.create_default_context(cafile=cafile)
+
+
+def _urlopen(req, timeout):
+    if _ca_ctx[0] is not None:
+        return urllib.request.urlopen(req, timeout=timeout, context=_ca_ctx[0])
+    try:
+        return urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.HTTPError:
+        raise
+    except urllib.error.URLError as e:
+        ctx = _fallback_ctx() if _is_cert_error(e) else None
+        if ctx is None:
+            raise
+        r = urllib.request.urlopen(req, timeout=timeout, context=ctx)  # misslyckas även detta får anroparen felet
+        _ca_ctx[0] = ctx
+        print("Fortnox: datorns rotcertifikat räckte inte – använder certifikatlistan från certifi/PS_CA_FILE.")
+        return r
+
+
+def cert_help(e):
+    """Felmeddelande på svenska när certifikatet inte kunde kontrolleras."""
+    r = getattr(e, "reason", e)
+    return ("Fortnox certifikat kunde inte kontrolleras på den här datorn, så anslutningen stoppades – inget hämtades eller skickades "
+            f"({r}). Oftast beror det på datorn, inte på Fortnox: "
+            "1) Öppna https://api.fortnox.se i Edge på datorn där appen körs (Windows hämtar då rotcertifikat som saknas) och tryck Hämta nu igen. "
+            "2) Kontrollera att datorns datum och tid stämmer. "
+            "3) Har ni antivirus eller brandvägg som granskar HTTPS-trafik behöver Fortnox undantas där. "
+            f"[Python {platform.python_version()}, {ssl.OPENSSL_VERSION}, {sys.executable}]")
+
+
 def _http(method, url, headers=None, data=None, timeout=30):
     import env
     if env.is_dev():  # utvecklingsmiljön: aldrig skriva till Fortnox; läsa bara om det uttryckligen tillåtits
@@ -263,7 +318,7 @@ def _http(method, url, headers=None, data=None, timeout=30):
         body = urllib.parse.urlencode(data).encode() if isinstance(data, dict) else data
     req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _urlopen(req, timeout) as r:
             raw = r.read()
             return r.status, (json.loads(raw) if raw else {})
     except urllib.error.HTTPError as e:
@@ -273,6 +328,8 @@ def _http(method, url, headers=None, data=None, timeout=30):
         except ValueError:
             return e.code, {"error": raw.decode("utf-8", "replace")[:300]}
     except (urllib.error.URLError, TimeoutError, OSError) as e:
+        if _is_cert_error(e):
+            raise FortnoxError(cert_help(e))
         raise FortnoxError(f"Kunde inte nå Fortnox ({getattr(e, 'reason', e)}). Kontrollera att servern har internetåtkomst.")
 
 
@@ -444,7 +501,7 @@ def api_get_raw(path):
         _ratelimit()
         req = urllib.request.Request(url, headers={"Authorization": "Bearer " + access_token(), "Accept": "*/*"})
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with _urlopen(req, 60) as r:
                 return r.read(), r.headers.get("Content-Type") or ""
         except urllib.error.HTTPError as e:
             if e.code == 429:
@@ -460,6 +517,8 @@ def api_get_raw(path):
                 msg = raw.decode("utf-8", "replace")[:200]
             raise FortnoxError(f"Fortnox svarade {e.code}: {msg}")
         except (urllib.error.URLError, OSError) as e:
+            if _is_cert_error(e):
+                raise FortnoxError(cert_help(e))
             raise FortnoxError(f"Kunde inte nå Fortnox: {e}")
     raise FortnoxError("Fortnox svarar inte just nu (för många anrop). Försök igen om en stund.")
 
@@ -1163,6 +1222,9 @@ def sync_all():
             try:
                 result[key] = fn()
             except FortnoxError as e:
+                if "certifikat kunde inte kontrolleras" in str(e):  # gäller alla delar – visa felet en gång och sluta
+                    errors = [str(e)]
+                    break
                 errors.append(f"{label.capitalize()}: {e}")
         ts = srv.now()
         _set(last_sync=ts, last_count=result.get("articles", 0), last_error=" · ".join(errors),

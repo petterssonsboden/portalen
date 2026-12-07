@@ -238,6 +238,7 @@ def main():
             t_suite("Lönsamhet + statusrad (test_profit.py)", "test_profit.py")
             t_suite("Kontrollcenter (test_control.py)", "test_control.py")
             t_suite("Omstart efter installation (test_restart.py)", "test_restart.py")
+        t_suite("Fortnox certifikatfel (test_fortnox_cert.py)", "test_fortnox_cert.py")
         t_live(tmp)
     n_ok = sum(1 for r in RES if r["ok"])
     out = {"at": datetime.now().isoformat(timespec="minutes"), "seconds": round(time.time() - t0), "passed": n_ok, "failed": len(RES) - n_ok, "results": RES}

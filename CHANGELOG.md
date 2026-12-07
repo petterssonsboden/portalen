@@ -1,5 +1,10 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 31 – arbetspass 12:40, installerad 13:20)
+- **Fortnox – certifikatfel förklaras:** produktionens logg visar att hämtningen misslyckas sedan omstarten 12:15 med `CERTIFICATE_VERIFY_FAILED` (datorn kan inte kontrollera Fortnox certifikat). Förut stod det bara "Kontrollera att servern har internetåtkomst". Nu: vad som hänt, att inget hämtats eller skickats, stegen (öppna api.fortnox.se i Edge på servern så att Windows hämtar saknade rotcertifikat, kontrollera datum/tid, undanta Fortnox i antivirusets HTTPS-kontroll) samt Python-, OpenSSL-version och sökväg för felsökning. Felet visas en gång, inte en gång per del.
+- **Säkert andra försök:** vid certifikatfel provas certifikatlistan i paketet `certifi` (om det finns installerat) eller filen i miljövariabeln `PS_CA_FILE`. Lyckas det används listan därefter. Certifikatkontrollen stängs aldrig av.
+- **Tester:** ny test_fortnox_cert.py (11 kontroller, låtsas-HTTPS-server med eget testcertifikat – inget mot Fortnox), run_tests.py 28/28.
+
 ## 2026-12-07 (V1, del 29)
 - **Kvalitet → HACCP-planer (ny sida /admin/kvalitet/planer, knapp från Kvalitet):** planerna A–H ur pärmen ligger som förslag, 107 kontrollpunkter. Granska punkt för punkt (oförändrad / ändra / stryk), jämförelse mot faroanalysen 2021 där den finns, lägg till punkter ur faroanalysen eller egna. När allt är granskat fastställs planen som ny utgåva – låst kopia med namn, datum och anteckning, med utskriftsvy. All text kommer ur pärmen eller skrivs av er; inga gränsvärden hittas på och inga kontroller aktiveras. Nya tabeller `hp_points`, `hp_log`, `hp_editions`. Beslut d-haccp-plans.
 

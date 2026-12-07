@@ -1,7 +1,7 @@
 {
- "at": "2026-12-07T12:53",
- "seconds": 208,
- "passed": 28,
+ "at": "2026-12-07T12:59",
+ "seconds": 207,
+ "passed": 29,
  "failed": 0,
  "results": [
   {
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1250.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-g5qhl217/bk/backup/pre_restore_2026-12-07_1250.db\nÅterställd från /tmp/ps-test-g5qhl217/bk/backup/lager_2026-12-07_1250.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1255.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-1wmh6xkk/bk/backup/pre_restore_2026-12-07_1255.db\nÅterställd från /tmp/ps-test-1wmh6xkk/bk/backup/lager_2026-12-07_1255.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-g5qhl217/bk/backup/pre_restore_2026-12-07_1250.db\nÅterställd från /tmp/ps-test-g5qhl217/bk/backup/lager_2026-12-07_1250.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-1wmh6xkk/bk/backup/pre_restore_2026-12-07_1255.db\nÅterställd från /tmp/ps-test-1wmh6xkk/bk/backup/lager_2026-12-07_1255.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1250.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-g5qhl217/bk/backup/pre_restore_2026-12-07_1250.db\nÅterställd från /tmp/ps-test-g5qhl217/bk/backup/lager_2026-12-07_1250.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1255.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-1wmh6xkk/bk/backup/pre_restore_2026-12-07_1255.db\nÅterställd från /tmp/ps-test-1wmh6xkk/bk/backup/lager_2026-12-07_1255.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -83,6 +83,11 @@
    "test": "Omstart efter installation (test_restart.py)",
    "ok": true,
    "detail": "mstart nekas med förklaring\n  ✓ Utan kor_server.bat: appen kör vidare\n  ✓ Drift visar 'nya programfiler väntar' och läget\n  ✓ Drift förklarar att appen inte startats med kor_server.bat\n  ✓ Inga JavaScript-fel\n  ✓ Inga programfel i loggen\n  ✓ kor_server.bat sätter PS_SUPERVISED=1 före loopen\n  ✓ Nattläge: omstart kl 03\n  ✓ Nattläge: ingen omstart kl 14\n  ✓ Läge 'Bara med knappen': ingen automatisk omstart\n  ✓ Inte startad via kor_server.bat: ingen automatisk omstart\n30/30 kontroller\nRESULTAT: OK\n"
+  },
+  {
+   "test": "Fortnox certifikatfel (test_fortnox_cert.py)",
+   "ok": true,
+   "detail": "ion för felsökning\nOK   inget andra försök sparas när det misslyckas\nOK   fel certifikatlista i PS_CA_FILE: fortfarande stopp (kontrollen stängs aldrig av)\nOK   rätt certifikatlista: andra försöket lyckas\nOK   listan används direkt i nästa anrop\nOK   HTTP-fel från servern returneras som vanligt (inte som certifikatfel)\nOK   vanligt nätverksfel ger det vanliga meddelandet\nOK   utvecklingsmiljön skriver fortfarande aldrig till Fortnox\nOK   koden stänger aldrig av certifikatkontrollen\nRESULTAT: OK\n"
   },
   {
    "test": "Min arbetsyta (test_workspace.py)",
