@@ -1,17 +1,44 @@
-# Väntar på installation i produktionen
+# Installationer i produktionen
 
-Nattpassen listar här ändringar som är klara och testade i utvecklingsmappen men inte installerade hos Mattias.
-Produktionen uppdateras bara när Mattias säger till.
+Sedan 2026-12-04 installeras färdigtestade ändringar direkt när alla tester är gröna (Mattias: "Installera du hela tiden").
+Gamla versioner sparas i `kod-backup\<datum_tid>\`. Under "Väntar på installation" står bara det som av någon anledning inte kunde installeras.
+Python-ändringar gäller efter omstart av appen; sidor direkt.
 
 ## Väntar på installation
 
-### Lager – ändringsförslag på artiklar (2026-12-04 13:25, Mattias i chatten)
-- **Vad:** Personalen föreslår nytt namn, art.nr, leverantör eller plats i artikelns saldoruta. Den som har "Administrera lagret" godkänner (hela eller delar) eller avslår. Filter "Ändringsförslag", notis, logg på artikeln.
-- **Filer:** `itemprop.py` (ny), `server.py`, `static/index.html`, `devtools/run_tests.py`, `devtools/tests/test_itemprop.py` (+ `CHANGELOG.md`).
-- **Databas:** ny tabell `item_proposals` skapas vid start. Inget befintligt ändras.
-- **Test:** `run_tests.py` 19/19 grönt. test_itemprop.py 20 kontroller + skärmbilder.
+Inget just nu.
 
-## Installerat 2026-12-04 13:15 (på Mattias begäran)
+## Installerat 2026-12-07 08:55 (på Mattias begäran i chatten – starta om appen)
+
+### Leveransformer – ändra flera samtidigt (nattpass 2026-12-04 21:35)
+- **Vad:** Rutan *Ändra flera samtidigt* under Ringlista → Leveransformer & orderstopp: tabell över alla aktiva former, kryssa i flera och sätt utleveransdagar, ledtid, Fortnox-matchning, en stopptid för valda dagar eller kopiera alla stopptider från en annan form. Formkorten hopfällda, frivilliga tider under *Fler tider*. Nytt API `POST /api/leverans/former/massandring` (behörighet *Ringlista: leveransformer*, loggas i dl_log med värden före).
+- **Varför:** Återkoppling [5]: "Var väldigt svårt att ändra flera samtidigt och väldigt mycket man ska fylla i".
+- **Filer:** `delivery.py`, `static/ringlista.html`, `devtools/tests/test_leverans_bulk.py`, `devtools/run_tests.py` (+ status: `features.json`, `devtools/build_status.py`, `CHANGELOG.md`, `project-status.json`, `PROGRESS.md`).
+- **Databas:** ingen ändring (befintliga tabeller dl_forms/dl_stops/dl_log).
+- **Obs:** `static/ringlista.html` innehåller också Säljaraktivitet-ändringarna (se "odokumenterade ändringar" nedan) – installera dem tillsammans. `delivery.py` gäller efter omstart; utan omstart får knappen Spara i den nya rutan fel 404 (sidan i övrigt fungerar).
+- **Test:** `run_tests.py` 22/22 grönt med Aktuell_Ringlista.xlsx. test_leverans_bulk.py 21/21: två former ändras på en gång, ej valda orörda, befintlig tid ersätts utan dubblering, extra stopptid (terminal) och övriga tider kvar, tom tid tar bort, kopiera från annan form, felaktiga anrop (ogiltig tid, inga dagar, okänd form) ger 400/404 utan halva ändringar, logg med värden före, UI-flödet sparar rätt, länk öppnar kortet, inga JavaScript-fel. Skärmbilder kontrollerade.
+
+### Budget: okategoriserade kunder + länkar i appen (nattpass 2026-12-04 18:40)
+- **Vad:** Knappen *Budget och prognos ↗* under Idag och Skärmar & mål; Ledning ↔ Budget-länkar. Budgetanalysen listar kunderna under *Okänt län*, *Övriga Sverige* och *Saknar kedja och butikstyp* med länk till Kunder filtrerat på dem (`/?kundfilter=…#customers`). Nya filterval i Kunder. Kundnamn som börjar med BK/PK/LK = Bodens/Piteå/Luleå kommun (kedja) och Norrbotten när postnummer saknas.
+- **Varför:** Återkoppling [7] ("allt ska kommas åt via GUI") och [8] (länk, se vad som är okategoriserat, BK/PK/LK = kommuner).
+- **Filer:** `crm.py`, `budget.py`, `static/budget.html`, `static/ledning.html`, `static/index.html`, `static/crm.js`, `devtools/tests/test_budget.py` (+ status: `features.json`, `devtools/build_status.py`, `devtools/decisions.json`, `CHANGELOG.md`, `project-status.json`, `PROGRESS.md`).
+- **Databas:** ingen ändring. Klassningen räknas vid visning – befintliga kunder får kommun direkt.
+- **Obs:** `static/index.html` innehåller också Drift-ändringen nedan; installera båda tillsammans. Python-ändringarna (`crm.py`, `budget.py`) gäller efter omstart.
+- **Test:** `run_tests.py` 21/21 grönt med Aktuell_Ringlista.xlsx. test_budget.py 53/53: BK/PK = kommun + Norrbotten, LKAB räknas inte som Luleå kommun, Stockholmskund under Övriga Sverige, kund utan kundkort under Okänt län, länken öppnar Kunder med rätt filter, knappen syns. Skärmbilder av analysen och det filtrerade kundläget kontrollerade.
+
+### Drift går att hitta (nattpass 2026-12-04 15:55)
+- **Vad:** Knappen *Drift ↗* under Lager → Kategorier och *Drift och säkerhetskopior ↗* bredvid Utvecklingscenter. I Utvecklingscentret: raden *Hoppa till* högst upp, knappen 🛠 Drift i sidhuvudet och att `#drift` i adressen faktiskt hoppar till Drift-avsnittet (rubriken skapas efter att data hämtats, därför hoppade webbläsaren aldrig dit).
+- **Varför:** Återkoppling [4] (hög): "Hittar inte funktionen".
+- **Filer:** `static/development.html`, `static/index.html` (+ status: `features.json`, `CHANGELOG.md`, `devtools/activity.json`, `devtools/session.json`, `devtools/handled.json`, `project-status.json`, `PROGRESS.md`).
+- **Databas:** ingen ändring. Bara sidor – gäller direkt efter installation, ingen omstart behövs.
+- **Test:** `run_tests.py` 20/20 grönt med Aktuell_Ringlista.xlsx. Playwright: `/admin/development#drift` landar på Drift-rubriken (förut 7 200 px längre upp), klick på *Hoppa till → Drift* fungerar, knappen syns under Kategorier, inga JavaScript-fel. Skärmbilder dator + mobil kontrollerade.
+
+## Installerat 2026-12-04 17:05 (i chatten)
+
+### Säljaraktivitet, Ordermejl, ändringsförslag på artiklar, egen behörighet item_approve, kedjad flytt i ringlistan, genväg Behörigheter, temperaturskylten under Skärmar & mål
+- Se CHANGELOG del 18–21 (chatten). Tester 21/21.
+
+## Installerat 2026-12-04 13:05 (starta om appen för att Python-ändringarna ska gälla)
 
 ### Ringlista – lönsamhetssignal utan belopp (nattpass 2026-12-04 12:10)
 - **Vad:** Förslagen i samtalet (ringlistans panel) får grön/gul/röd markering: grön = når målmarginalen, gul = under målet, röd = säljs under kalkylerad kostnad. Bara nivån skickas till webbläsaren – aldrig kostnad, marginal eller belopp. Lönsamma förslag sorteras först. Lönsamhet → Inställningar förklarar att målet styr färgen.
