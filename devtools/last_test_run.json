@@ -1,6 +1,6 @@
 {
- "at": "2026-12-07T13:52",
- "seconds": 222,
+ "at": "2026-12-07T14:04",
+ "seconds": 227,
  "passed": 30,
  "failed": 0,
  "results": [
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1349.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-aff6la6m/bk/backup/pre_restore_2026-12-07_1349.db\nÅterställd från /tmp/ps-test-aff6la6m/bk/backup/lager_2026-12-07_1349.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1401.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-2zje0i5j/bk/backup/pre_restore_2026-12-07_1401.db\nÅterställd från /tmp/ps-test-2zje0i5j/bk/backup/lager_2026-12-07_1401.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-aff6la6m/bk/backup/pre_restore_2026-12-07_1349.db\nÅterställd från /tmp/ps-test-aff6la6m/bk/backup/lager_2026-12-07_1349.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-2zje0i5j/bk/backup/pre_restore_2026-12-07_1401.db\nÅterställd från /tmp/ps-test-2zje0i5j/bk/backup/lager_2026-12-07_1401.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1349.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-aff6la6m/bk/backup/pre_restore_2026-12-07_1349.db\nÅterställd från /tmp/ps-test-aff6la6m/bk/backup/lager_2026-12-07_1349.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1401.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-2zje0i5j/bk/backup/pre_restore_2026-12-07_1401.db\nÅterställd från /tmp/ps-test-2zje0i5j/bk/backup/lager_2026-12-07_1401.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -122,7 +122,7 @@
   {
    "test": "Produktionsprognos (test_prognos.py)",
    "ok": true,
-   "detail": "  satser: kg-artikel räknas rakt av, 1,6 satser blir 2\nOK   satser: artikel utan vikt listas och gissas inte\nOK   satser: recept utan satsvikt flaggas\nOK   satser: artiklar utan recept listas\nOK   satser: 1,2 satser blir 1½\nOK   störst behov först\nOK   denna vecka går att välja\nOK   ingen AI, inget Fortnox-anrop, inga skrivningar\nOK   sidan visar artikeln med 60 på tisdagen\nOK   byte av vecka fungerar\nOK   behörigheten Prognos räcker – och ger inte Lönsamhet\nOK   sidan: inga JS-fel\nRESULTAT: OK\n"
+   "detail": "et blir det 0 satser\nOK   lager: lagerenheter räknas om till sålda enheter\nOK   lager: nästa vecka – resten av innevarande veckas behov räknas som går ut före\nOK   innevarande vecka: bara det som är kvar att leverera räknas\nOK   störst behov först\nOK   denna vecka går att välja\nOK   ingen AI, inget Fortnox-anrop, inga skrivningar\nOK   sidan visar artikeln med 60 på tisdagen\nOK   byte av vecka fungerar\nOK   behörigheten Prognos räcker – och ger inte Lönsamhet\nOK   sidan: inga JS-fel\nRESULTAT: OK\n"
   },
   {
    "test": "Grok som AI-motor (test_grok.py)",
@@ -142,7 +142,7 @@
   {
    "test": "Gemensam meny (test_nav.py)",
    "ok": true,
-   "detail": " en flik eller sida som finns\nOK   knappen Meny ligger först i sidhuvudet\nOK   admin ser alla grupper\nOK   sidan man står på är markerad\nOK   sökning filtrerar\nOK   Enter öppnar första träffen – fliken Priser i appen\nOK   knappen finns i appens sidhuvud\nOK   Ctrl+K öppnar menyn och visar Senast använda\nOK   byte till flik i en annan del (Lager → Sälj/Kunder) utan omladdning\nOK   Esc stänger\nOK   inventerare ser bara det de får öppna\nOK   menyn ryms på en mobilskärm\nOK   inga JS-fel\nRESULTAT: OK\n"
+   "detail": "→ Sälj/Kunder) utan omladdning\nOK   Esc stänger\nOK   inventerare ser bara det de får öppna\nOK   menyn ryms på en mobilskärm\nOK   tema: ljust är standard på de fristående sidorna\nOK   tema: knappen i menyn erbjuder mörkt läge\nOK   tema: ett tryck byter till mörkt direkt\nOK   tema: valet följer med till huvudsidan\nOK   tema: sidor med egna färger följer med (Ledning)\nOK   tema: Ledning blir ljus och menyknappen ligger i sidhuvudet\nOK   tema: skärmvyerna påverkas inte\nOK   inga JS-fel\nRESULTAT: OK\n"
   },
   {
    "test": "Leveransformer – ändra flera (test_leverans_bulk.py)",

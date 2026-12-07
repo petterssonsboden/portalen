@@ -57,13 +57,19 @@
 #psNavL h4{margin:14px 8px 4px;font:700 11px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8ea0b8}
 #psNavL a{display:block;padding:8px 10px;border-radius:9px;color:#e6edf3;text-decoration:none}#psNavL a:hover,#psNavL a.sel{background:rgba(124,183,255,.16)}
 #psNavL a.cur{border-left:3px solid #7cb7ff;background:rgba(124,183,255,.08)}#psNavL a span{display:block;font-size:12px;color:#8ea0b8;margin-top:1px}
+#psNavP .th{all:unset;cursor:pointer;padding:6px 11px;border-radius:99px;font-size:13px;border:1px solid rgba(255,255,255,.18);color:#e6edf3}#psNavP .th:hover{background:rgba(255,255,255,.08)}
 #psNavP .x{all:unset;cursor:pointer;padding:4px 10px;border-radius:8px;font-size:20px;color:#8ea0b8}#psNavP .x:hover{background:rgba(255,255,255,.08)}
 #psNavP .k{text-transform:none;letter-spacing:0;font-size:11px;color:#8ea0b8;padding:8px 16px;border-top:1px solid rgba(255,255,255,.08)}
 @media print{#psNavB,#psNavO{display:none!important}}`;
   document.head.appendChild(css);
   const btn = document.createElement("button"); btn.id = "psNavB"; btn.type = "button"; btn.innerHTML = "☰ Meny"; btn.title = "Öppna menyn (Ctrl+K)"; btn.setAttribute("aria-haspopup", "dialog");
   const ov = document.createElement("div"); ov.id = "psNavO"; ov.className = "hidden";
-  ov.innerHTML = `<div id="psNavP" role="dialog" aria-label="Meny"><header><b>Meny</b><button class="x" type="button" aria-label="Stäng">×</button></header><div class="q"><input type="search" id="psNavQ" placeholder="Sök sida, t.ex. priser, ringlista, haccp…" autocomplete="off"></div><div id="psNavL"></div><div class="k">Ctrl+K öppnar menyn · pilarna och Enter väljer · Esc stänger</div></div>`;
+  ov.innerHTML = `<div id="psNavP" role="dialog" aria-label="Meny"><header><b>Meny</b><button class="th" type="button" id="psNavT" title="Byt mellan ljust och mörkt utseende"></button><button class="x" type="button" aria-label="Stäng">×</button></header><div class="q"><input type="search" id="psNavQ" placeholder="Sök sida, t.ex. priser, ringlista, haccp…" autocomplete="off"></div><div id="psNavL"></div><div class="k">Ctrl+K öppnar menyn · pilarna och Enter väljer · Esc stänger</div></div>`;
+  // Ljust eller mörkt utseende: sparas per webbläsare (ps_theme). Sidorna sätter data-theme redan i <head> så att det inte blinkar.
+  const theme = () => document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  const tBtn = ov.querySelector("#psNavT"), tDraw = () => { tBtn.textContent = theme() === "dark" ? "☀ Ljust läge" : "☾ Mörkt läge"; };
+  tBtn.onclick = () => { const t = theme() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; try { localStorage.setItem("ps_theme", t); } catch (e) {} tDraw(); };
+  tDraw();
   let perms = null, sel = 0, shown = [];
   const here = () => location.pathname + (location.pathname === "/" ? "?app=1" : "") + location.hash;
   const recent = () => { try { return JSON.parse(localStorage.getItem("psNavRecent") || "[]"); } catch (e) { return []; } };
@@ -93,7 +99,7 @@
   });
   function place() {
     if (document.body.contains(btn)) return;
-    const head = document.querySelector(".ps-head") || document.querySelector("#app header .hbar");
+    const head = document.querySelector(".ps-head") || document.querySelector("#app header .hbar") || document.querySelector(".wrap > header");
     if (head) head.insertBefore(btn, head.firstChild); else { btn.classList.add("fix"); document.body.appendChild(btn); }
     document.body.appendChild(ov);
   }

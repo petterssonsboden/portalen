@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 34)
+- **Ljust och mörkt läge:** alla sidor har nu samma utseende, och ljust är standard. Byt under ☰ Meny → *Mörkt läge* / *Ljust läge* (uppe till höger i menyn). Valet sparas i webbläsaren och gäller alla sidor. Informationsskärmarna påverkas inte.
+- **Produktionsprognos – färdigvarulagret dras av:** per artikel räknas lagret i dag minus det som väntas gå ut före veckan, och bara resten räknas om till satser. För innevarande vecka räknas bara det som är kvar att leverera. Artiklar utan lagerartikel visas som "finns inte i lagret".
+- **Inget avrundas i beräkningen:** behovet i satser visas med två decimaler, kg med en. Kolumnen *Förslag* (närmaste halva sats uppåt) finns kvar bredvid.
+- **Menyknappen** ligger nu i sidhuvudet även på Ledning och Budget (låg ovanpå loggan).
+- **Tester:** test_prognos.py (lager, decimaler) och test_nav.py (tema) utökade, run_tests.py 30/30.
+
 ## 2026-12-07 (V1, del 33)
 - **Produktionsprognos i satser per recept:** prognosen räknas om till kg per recept (antal × artikelns vikt) och delas med vad en sats ger (satsvikt minus svinn). "Tillverka" är behovet avrundat uppåt till närmaste halva sats, och sidan visar hur mycket som blir över. Tryck på ett recept för att se artiklarna bakom. Vyn *Antal per artikel* finns kvar som eget val.
 - **Inget gissas:** artiklar utan receptkoppling, artiklar utan vikt och recept utan satsvikt listas för sig och räknas inte in. Kopplingen artikel → recept är den som redan finns på receptet (Fortnox-artiklar).

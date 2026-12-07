@@ -2,6 +2,7 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Ordermejl – Petterssons 4.0</title>
@@ -17,7 +18,7 @@ tr.unsure td:first-child{border-left:4px solid var(--ps-warn)}tr.none td:first-c
 .muted{color:var(--ps-sec);font-size:12px}.src{font-style:italic}
 .qty{width:76px}select.ps-in{max-width:100%}
 .res{position:relative}.res .list{position:absolute;z-index:5;left:0;right:0;background:var(--ps-card,#182233);border:1px solid var(--ps-line);border-radius:8px;max-height:240px;overflow:auto}
-.res .list div{padding:7px 9px;cursor:pointer;font-size:14px}.res .list div:hover{background:rgba(255,255,255,.07)}
+.res .list div{padding:7px 9px;cursor:pointer;font-size:14px}.res .list div:hover{background:rgba(128,128,128,.12)}
 .dr{border-left:4px solid var(--ps-warn);margin-bottom:10px}.dr.registered{border-left-color:var(--ps-pos);opacity:.7}.dr.discarded{opacity:.45}
 .hidden{display:none!important}
 </style>

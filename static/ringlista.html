@@ -2,6 +2,7 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Ringlista – Petterssons 4.0</title>
@@ -493,7 +494,7 @@ async function loadAct() {
       ${d.sellers.map((s, i) => { const x = s[P], a = P === "today" ? s.avg_weekday : null; return `<tr data-as="${i}" style="cursor:pointer"><td><b>${esc(s.seller)}</b>${s.known ? "" : ` <span class="ps-pill grey" title="Referensen finns inte i säljarregistret">okänd referens</span>`}</td>
         <td>${n(x.opened)}${a ? cmp(x.opened, a.opened) : ""}</td><td>${n(x.contacts)}${a ? cmp(x.contacts, a.contacts) : ""}</td><td>${x.answer_pct != null ? x.answer_pct + " %" : "–"}</td><td><b>${n(x.orders_n)}</b>${a ? cmp(x.orders_n, a.orders_n) : ""}</td>
         <td>${n(x.korder_n)} · ${kr(x.korder_value)}</td><td>${n(x.other_n)} · ${kr(x.other_value)}</td><td><b>${kr(x.orders_value)}</b>${a ? cmp(x.orders_value, a.orders_value) : ""}</td><td>${kr(x.avg_order)}</td><td>${n(x.pitched)}</td></tr>
-        ${window._as === s.seller ? `<tr><td colspan="10" style="background:rgba(255,255,255,.03)"><table class="ps-tbl" style="width:100%"><thead><tr><th>Dag</th><th>Öppnade</th><th>Kontakter</th><th>Ordrar</th><th>Defektering</th><th>Övrig</th><th>Ordervärde</th></tr></thead><tbody>
+        ${window._as === s.seller ? `<tr><td colspan="10" style="background:rgba(128,128,128,.08)"><table class="ps-tbl" style="width:100%"><thead><tr><th>Dag</th><th>Öppnade</th><th>Kontakter</th><th>Ordrar</th><th>Defektering</th><th>Övrig</th><th>Ordervärde</th></tr></thead><tbody>
           ${s.days.map(y => `<tr><td>${y.wd} ${y.day.slice(5)}</td><td>${n(y.opened)}</td><td>${n(y.contacts)}</td><td>${n(y.orders_n)}</td><td>${n(y.korder_n)} · ${kr(y.korder_value)}</td><td>${n(y.other_n)} · ${kr(y.other_value)}</td><td>${kr(y.orders_value)}</td></tr>`).join("")}</tbody></table></td></tr>` : ""}`; }).join("") || `<tr><td colspan="10" class="ps-sub">Ingen aktivitet registrerad än.</td></tr>`}</tbody></table>
       <div class="ps-sub" style="font-size:12px;margin-top:8px">Klicka på en säljare för att se dag för dag.</div></div>
     <div class="ps-sub" style="font-size:12px;margin-top:10px">${d.notes.map(esc).join("<br>")}${d.unknown_refs.length ? `<br>Referenser som inte finns i säljarregistret: ${d.unknown_refs.map(r => esc(r.ref) + " (" + r.orders + ")").join(", ")} – koppla dem under Kunder → Säljare.` : ""}</div>`;

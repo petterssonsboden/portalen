@@ -2,13 +2,17 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Budget och prognos – Petterssons 4.0</title>
 <link rel="icon" href="/brand/favicon.png">
 <style>
 :root{--bg:#101722;--card:#1C2736;--card2:#223044;--pos:#55DC96;--neu:#5E9FE8;--sec:#A6B5C8;--neg:#FF7A7A;--warn:#F5B85A;--line:#2A3A50}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font-family:Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html[data-theme=light]{--bg:#f4f2ec;--card:#fff;--card2:#f3f0e8;--pos:#2f7a4f;--neu:#34609a;--sec:#636a65;--neg:#b4462f;--warn:#9a6414;--line:#ddd9ce;--txt:#1f2421;--inp:#fff;--track:#e6e2d8}
+html[data-theme=light] .btn.p,html[data-theme=light] .btn.g,html[data-theme=light] .tabs button.on{color:#fff}
+html[data-theme=light] .card{box-shadow:0 1px 2px rgba(0,0,0,.04),0 2px 10px rgba(30,40,35,.05)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt,#fff);font-family:Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .wrap{max-width:1360px;margin:0 auto;padding:26px 24px 60px}
 header{display:flex;align-items:center;gap:16px;margin-bottom:16px}header img{height:48px}header h1{font-size:24px;margin:0}header .s{color:var(--sec);font-size:13px}
 .grow{flex:1}a{color:var(--neu)}
@@ -23,17 +27,17 @@ header{display:flex;align-items:center;gap:16px;margin-bottom:16px}header img{he
 table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--sec);padding:6px;border-bottom:1px solid var(--line);font-weight:600}
 td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td small{display:block;color:var(--sec);font-size:12px}
 .tw{max-height:460px;overflow:auto}
-.btn{background:var(--card2);color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}.btn.p{background:var(--neu);border-color:var(--neu)}.btn.g{background:var(--pos);border-color:var(--pos);color:#0b1a12;font-weight:700}
+.btn{background:var(--card2);color:var(--txt,#fff);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}.btn.p{background:var(--neu);border-color:var(--neu)}.btn.g{background:var(--pos);border-color:var(--pos);color:#0b1a12;font-weight:700}
 .btn:disabled{opacity:.45;cursor:default}
-input,select{background:#0c121b;color:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit;font-size:13.5px}
+input,select{background:var(--inp,#0c121b);color:var(--txt,#fff);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit;font-size:13.5px}
 input.m{width:110px;text-align:right}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .pill{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
-.st-draft{background:#2B3A4F;color:var(--sec)}.st-approved{background:rgba(94,159,232,.18);color:var(--neu)}.st-active{background:rgba(85,220,150,.18);color:var(--pos)}.st-archived{background:#1a2230;color:#6f7f94}
+.st-draft{background:var(--track,#2B3A4F);color:var(--sec)}.st-approved{background:rgba(94,159,232,.18);color:var(--neu)}.st-active{background:rgba(85,220,150,.18);color:var(--pos)}.st-archived{background:var(--track,#1a2230);color:#6f7f94}
 .err{background:rgba(255,122,122,.12);color:var(--neg);padding:14px;border-radius:10px}
 .note{font-size:12.5px;color:var(--sec);margin-top:8px;line-height:1.45}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--sec);flex-wrap:wrap}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0c121b;border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s;z-index:9}.toast.on{opacity:1}.toast.bad{border-color:var(--neg);color:var(--neg)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--inp,#0c121b);border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s;z-index:9}.toast.on{opacity:1}.toast.bad{border-color:var(--neg);color:var(--neg)}
 .kind{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:6px}
 .k-prog{background:rgba(94,159,232,.16);color:var(--neu)}.k-forslag{background:rgba(245,184,90,.16);color:var(--warn)}.k-beslut{background:rgba(85,220,150,.16);color:var(--pos)}
 </style>
@@ -125,7 +129,7 @@ input.m{width:110px;text-align:right}
         <span class="lbl">eller egen tillväxt %</span><input id="fGr" class="m" placeholder="t.ex. 12" value="${S.growth ?? ""}" style="width:80px">
         <button class="btn p" id="fGo">Räkna om</button></div>
         <div class="note"><span class="kind k-forslag">Föreslagen budget</span> Inget sparas förrän du trycker <b>Spara som utkast</b>. Ett utkast måste sedan godkännas och aktiveras under Versioner innan det används.</div></div>
-      ${S.pr.proposals.map(p => `<div class="card"><div class="row"><div class="lbl" style="font-size:14px;color:#fff">Budgetförslag ${p.year}</div><span class="sub">Underlag: ${esc(p.basis_sv)} · bas R12 ${kr(p.base_r12)}${p.outlier_value ? ` (exkl. ${kr(p.outlier_value)} engångsbeställningar)` : ""} · säsong: ${esc(p.season_source)}</span></div>
+      ${S.pr.proposals.map(p => `<div class="card"><div class="row"><div class="lbl" style="font-size:14px;color:var(--txt,#fff)">Budgetförslag ${p.year}</div><span class="sub">Underlag: ${esc(p.basis_sv)} · bas R12 ${kr(p.base_r12)}${p.outlier_value ? ` (exkl. ${kr(p.outlier_value)} engångsbeställningar)` : ""} · säsong: ${esc(p.season_source)}</span></div>
         <table><tr><th>Scenario</th><th class="n">Tillväxt/år</th><th class="n">Årsbudget</th>${MON.map(m => `<th class="n">${m}</th>`).join("")}<th></th></tr>
         ${p.scenarios.map(s => `<tr><td><b style="color:${colors[s.scenario]}">${esc(s.name)}</b><small>${esc(s.assumption)}</small></td><td class="n">${pct(s.growth_pct)}</td><td class="n"><b>${mkr(s.amount)}</b></td>
           ${Object.values(s.months).map(v => `<td class="n" style="font-size:12px">${nf.format(Math.round(v / 1000))}k</td>`).join("")}
@@ -161,7 +165,7 @@ input.m{width:110px;text-align:right}
     const grp = p => scopes.filter(k => k.startsWith(p));
     const tbl = (title, keys) => keys.length ? `<div class="lbl" style="margin-top:14px">${title}</div><div class="tw"><table><tr><th></th>${MON.map(m => `<th class="n">${m}</th>`).join("")}<th class="n">Totalt</th></tr>
       ${keys.map(k => `<tr><td>${esc(k.split(":").slice(1).join(":"))}</td>${pers.map(p => `<td class="n" style="font-size:12px">${nf.format(v.lines[k][p] || 0)}</td>`).join("")}<td class="n"><b>${nf.format(pers.reduce((a, p) => a + (v.lines[k][p] || 0), 0))}</b></td></tr>`).join("")}</table></div>` : "";
-    document.getElementById("vDet").innerHTML = `<div class="card"><div class="row"><div class="lbl" style="font-size:14px;color:#fff">${esc(v.name)}</div><span class="pill st-${v.status}">${esc(v.status_sv)}</span><span class="grow"></span>
+    document.getElementById("vDet").innerHTML = `<div class="card"><div class="row"><div class="lbl" style="font-size:14px;color:var(--txt,#fff)">${esc(v.name)}</div><span class="pill st-${v.status}">${esc(v.status_sv)}</span><span class="grow"></span>
         ${edit ? `<button class="btn p" id="vSave">Spara ändringar</button>` : `<span class="sub">Låst – bara utkast kan ändras</span>`}</div>
       <div class="note">${esc(v.params.assumption || "")} ${v.params.season_source ? "Säsong: " + esc(v.params.season_source) + "." : ""}</div>
       <table><tr><th>Hela företaget</th>${MON.map(m => `<th class="n">${m}</th>`).join("")}<th class="n">Totalt</th></tr><tr><td></td>

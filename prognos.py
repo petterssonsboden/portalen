@@ -41,7 +41,7 @@ def _lines(c, lo, hi, skip):
     return out
 
 
-def build(c, today=None, offset=1):
+def build(c, today=None, offset=1, _inner=False):
     today = today or date.today()
     offset = max(0, min(4, int(offset)))
     wk = _monday(today) + timedelta(weeks=offset)          # veckan prognosen gäller
@@ -107,7 +107,18 @@ def build(c, today=None, offset=1):
                      "season": round(factor, 2), "season_why": why, "ly_week": ly_w,
                      "new": n == 0})
     rows.sort(key=lambda r: -r["need"])
-    batches = _batches(c, rows)
+    if _inner:
+        return {"days": days, "rows": rows}
+    # Det som väntas lämna lagret FÖRE perioden satserna ska täcka: från i dag fram till veckans start (kommande veckor),
+    # och för innevarande vecka räknas bara behovet från i dag – det som redan gått ut är redan draget från lagret.
+    before, remain = defaultdict(float), None
+    for k in range(offset):
+        w = build(c, today, k, _inner=True)
+        for r in w["rows"]:
+            before[r["article"]] += sum(d["need"] for dt, d in zip(w["days"], r["days"]) if dt >= today)
+    if offset == 0:
+        remain = {r["article"]: sum(d["need"] for dt, d in zip(days, r["days"]) if dt >= today) for r in rows}
+    batches = _batches(c, rows, before, remain)
     last_order = c.execute("SELECT MAX(order_date) FROM fx_orders").fetchone()[0]
     return {"week": iw, "year": iy, "from": wk.isoformat(), "to": days[-1].isoformat(), "offset": offset,
             "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days],
@@ -118,11 +129,23 @@ def build(c, today=None, offset=1):
                       "Säsong = förra årets antal samma kalendervecka delat med förra årets veckosnitt de 8 veckorna innan." if has_ly else
                       "Säsongsjustering saknas: det finns inga ordrar från samma vecka förra året i Lagersaldo än.",
                       "Att räkna med = det största av prognos och det som redan är bokat i order. Antal i artikelns Fortnox-enhet.",
-                      "Satser: prognosen räknas om till kg per recept (artikelns vikt × antal) och delas med vad en sats ger (satsvikt minus svinn). Antalet avrundas uppåt till närmaste halva sats.",
+                      "Satser: behovet räknas om till kg per recept (artikelns vikt × antal). Färdigvarulagret dras av per artikel – lagret i dag minus det som väntas gå ut före veckan. Resten delas med vad en sats ger (satsvikt minus svinn).",
+                      "Behovet i satser visas utan avrundning (två decimaler). Kolumnen Tillverka är ett förslag: närmaste halva sats uppåt. Ingenting avrundas i det som sparas.",
                       "Kampanjer, nya kunder och helgdagar som inte fanns förra året syns inte i prognosen – justera för hand på mötet."]}
 
 
-def _batches(c, rows):
+def _stock(c):
+    """Färdigvarulager per Fortnox-artikel i SÅLDA enheter: lagersaldo / antal lagerenheter per såld enhet. Minussaldo räknas som 0."""
+    out = defaultdict(float)
+    try:
+        for r in c.execute("SELECT fx_article, quantity, fx_factor FROM items WHERE active=1 AND fx_article IS NOT NULL AND fx_article<>''"):
+            out[r["fx_article"]] += max(0.0, r["quantity"] or 0) / (r["fx_factor"] or 1)
+    except Exception:
+        return None   # lagret saknar koppling till Fortnox-artiklar
+    return out
+
+
+def _batches(c, rows, before=None, remain=None):
     """Räknar om prognosen till satser per recept (Mattias 2026-12-07: "vi gör våra korvar i hela eller halva satser").
     Artikel → recept via receptets Fortnox-koppling (r_recipe_fx). Vikt per såld enhet: kg-artikel = 1, inskriven vikt på
     kopplingen, Fortnox vikt eller vikten i benämningen (samma regel som receptkalkylen, recipes._unit_kg).
@@ -142,6 +165,7 @@ def _batches(c, rows):
             continue
         by_art[l["article_number"]] = l
     rec, no_link, no_kg = {}, [], []
+    stock, before = _stock(c), before or {}
     for r in rows:
         l = by_art.get(r["article"])
         if not l:
@@ -152,28 +176,37 @@ def _batches(c, rows):
             no_kg.append({"article": r["article"], "name": r["name"], "need": r["need"], "unit": r["unit"], "recipe": l["name"]})
             continue
         x = rec.setdefault(l["recipe_id"], {"recipe_id": l["recipe_id"], "name": l["name"], "batch_weight": l["batch_weight"] or 0, "reduction": l["reduction"] or 0,
-                                            "days": [0.0] * 7, "kg": 0.0, "articles": []})
+                                            "days": [0.0] * 7, "kg": 0.0, "stock_kg": 0.0, "net_kg": 0.0, "articles": []})
         for i, d in enumerate(r["days"]):
             x["days"][i] += d["need"] * kg
-        x["kg"] += r["need"] * kg
-        x["articles"].append({"article": r["article"], "name": r["name"], "need": r["need"], "unit": r["unit"], "kg_per_unit": round(kg, 3), "kg_source": src,
-                              "kg": round(r["need"] * kg, 1), "confidence": r["confidence"], "shared": r["article"] in multi})
+        need = r["need"] if remain is None else remain.get(r["article"], 0.0)   # innevarande vecka: bara det som är kvar att leverera
+        st = stock.get(r["article"]) if stock is not None else None             # None = artikeln finns inte i lagret
+        avail = max(0.0, st - before.get(r["article"], 0.0)) if st is not None else 0.0
+        used = min(avail, need)
+        x["kg"] += need * kg
+        x["stock_kg"] += used * kg
+        x["net_kg"] += (need - used) * kg
+        x["articles"].append({"article": r["article"], "name": r["name"], "need": need, "unit": r["unit"], "kg_per_unit": kg, "kg_source": src,
+                              "kg": need * kg, "stock": st, "before": before.get(r["article"], 0.0), "stock_used": used, "net": need - used,
+                              "confidence": r["confidence"], "shared": r["article"] in multi})
     out = []
     for x in rec.values():
         y = x["batch_weight"] * (1 - x["reduction"] / 100)
-        x["yield_kg"] = round(y, 1)
-        x["days"] = [round(v, 1) for v in x["days"]]
-        x["kg"] = round(x["kg"], 1)
+        x["yield_kg"] = y
+        # inget avrundas här (Mattias 2026-12-07) – sidan väljer antal decimaler. round(…, 6) tar bara bort flyttalsbrus.
+        x["days"] = [round(v, 6) for v in x["days"]]
+        for k in ("kg", "stock_kg", "net_kg"):
+            x[k] = round(x[k], 6)
         if y > 0:
-            exact = x["kg"] / y
-            x["batches_exact"] = round(exact, 2)
-            x["batches"] = math.ceil(exact * 2 - 1e-9) / 2
-            x["surplus_kg"] = round(x["batches"] * y - x["kg"], 1)
+            exact = x["net_kg"] / y
+            x["batches_exact"] = round(exact, 6)
+            x["batches"] = math.ceil(exact * 2 - 1e-9) / 2          # förslag: närmaste halva sats uppåt
+            x["surplus_kg"] = round(x["batches"] * y - x["net_kg"], 6)
         else:
             x["batches_exact"] = x["batches"] = x["surplus_kg"] = None   # satsvikt saknas på receptet
         out.append(x)
-    out.sort(key=lambda x: -x["kg"])
-    return {"recipes": out, "no_link": no_link, "no_kg": no_kg, "linked_articles": sum(len(x["articles"]) for x in out)}
+    out.sort(key=lambda x: -x["net_kg"])
+    return {"recipes": out, "has_stock": stock is not None, "remaining_only": remain is not None, "no_link": no_link, "no_kg": no_kg, "linked_articles": sum(len(x["articles"]) for x in out)}
 
 
 def api(h, u):

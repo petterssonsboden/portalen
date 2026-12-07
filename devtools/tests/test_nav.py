@@ -47,6 +47,21 @@ with sync_playwright() as p:
     chk["inventerare ser bara det de får öppna"] = "Lager" in t2 and not any(x in t2 for x in ("Lönsamhet", "Användare", "HACCP", "Priser", "Ringlista"))
     chk["menyn ryms på en mobilskärm"] = p2.evaluate("document.querySelector('#psNavP').getBoundingClientRect().width") <= 420
     p2.screenshot(path="/tmp/nav_mobile.png")
+    # Ljust och mörkt läge: ljust är standard, bytet görs i menyn och sparas i webbläsaren
+    p3 = b.new_context(viewport={"width": 1300, "height": 900}).new_page(); p3.on("pageerror", lambda e: errs.append(str(e)))
+    p3.goto(B + "/?app=1"); p3.evaluate(P, ["POST", "/api/login", {"username": "admin", "password": "Admin12345"}])
+    bg = lambda: p3.evaluate("getComputedStyle(document.body).backgroundColor")
+    p3.goto(B + "/admin/prognos"); p3.wait_for_timeout(1200)
+    chk["tema: ljust är standard på de fristående sidorna"] = p3.evaluate("document.documentElement.dataset.theme") == "light" and bg() == "rgb(244, 242, 236)"
+    p3.click("#psNavB"); p3.wait_for_timeout(200); chk["tema: knappen i menyn erbjuder mörkt läge"] = "Mörkt" in p3.inner_text("#psNavT")
+    p3.click("#psNavT"); p3.wait_for_timeout(200)
+    chk["tema: ett tryck byter till mörkt direkt"] = bg() == "rgb(16, 23, 34)" and "Ljust" in p3.inner_text("#psNavT")
+    p3.goto(B + "/?app=1"); p3.wait_for_timeout(1500)
+    chk["tema: valet följer med till huvudsidan"] = p3.evaluate("document.documentElement.dataset.theme") == "dark" and p3.evaluate("getComputedStyle(document.documentElement).backgroundColor") == "rgb(16, 23, 34)"
+    p3.goto(B + "/admin/ledning"); p3.wait_for_timeout(1200); chk["tema: sidor med egna färger följer med (Ledning)"] = bg() == "rgb(16, 23, 34)"
+    p3.evaluate("localStorage.setItem('ps_theme','light')"); p3.reload(); p3.wait_for_timeout(1200)
+    chk["tema: Ledning blir ljus och menyknappen ligger i sidhuvudet"] = bg() == "rgb(244, 242, 236)" and p3.evaluate("document.querySelector('.wrap > header').firstElementChild.id") == "psNavB"
+    chk["tema: skärmvyerna påverkas inte"] = all("ps_theme" not in open(os.path.join(SRC, "static", f), encoding="utf-8").read() for f in ("display.html", "skylt.html"))
     chk["inga JS-fel"] = not errs
     if errs: print("JS-fel:", errs[:3])
     b.close()

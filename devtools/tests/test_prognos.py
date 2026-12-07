@@ -54,17 +54,38 @@ chk["varannan vecka: snittet används och säkerheten är medel"] = R["S1"]["day
 chk["ny artikel som bara är bokad visas med låg säkerhet"] = R["N1"]["need"] == 30 and R["N1"]["confidence"] == "låg" and R["N1"]["new"]
 chk["Korder är ingen produkt"] = "KORDER" not in R
 B = {x["name"]: x for x in d["recipes"]["recipes"]}
-fk = B["Falukorv"]   # 190 st × 0,45 kg (vikten i benämningen) = 85,5 kg; en sats ger 100 kg − 10 % = 90 kg → 0,95 → 1 sats
+fk = B["Falukorv"]   # 190 st × 0,45 kg (vikten i benämningen) = 85,5 kg; en sats ger 100 kg − 10 % = 90 kg → 0,95 → förslag 1 sats
 chk["satser: kg räknas från artikelns vikt i benämningen"] = fk["kg"] == 85.5 and fk["articles"][0]["kg_per_unit"] == 0.45 and fk["articles"][0]["kg_source"] == "namn"
-chk["satser: en sats ger satsvikt minus svinn, behovet avrundas uppåt till halv sats"] = fk["yield_kg"] == 90 and fk["batches_exact"] == 0.95 and fk["batches"] == 1 and fk["surplus_kg"] == 4.5
+chk["satser: en sats ger satsvikt minus svinn, förslaget är närmaste halva sats uppåt"] = fk["yield_kg"] == 90 and fk["batches_exact"] == 0.95 and fk["batches"] == 1 and fk["surplus_kg"] == 4.5
 pk = B["Prinskorv"]  # P1 är kg-artikel: 80 kg; S1 saknar vikt → listas, räknas inte. 80/50 = 1,6 → 2 satser
 chk["satser: kg-artikel räknas rakt av, 1,6 satser blir 2"] = pk["kg"] == 80 and pk["batches"] == 2 and pk["days"][3] == 80
 chk["satser: artikel utan vikt listas och gissas inte"] = [a["article"] for a in d["recipes"]["no_kg"]] == ["S1"]
 chk["satser: recept utan satsvikt flaggas"] = B["Utan satsvikt"]["batches"] is None and B["Utan satsvikt"]["kg"] == 9
 chk["satser: artiklar utan recept listas"] = {a["article"] for a in d["recipes"]["no_link"]} == {"J1"}
-c.execute("INSERT INTO fx_orders VALUES('H1','2026-12-01','2026-12-17',0)"); c.execute("INSERT INTO fx_order_rows VALUES('H1','P1',45)")  # bokat 45 kg tor → behov max(80,45)=80; lägg 1 kg till för halv sats-test
-half = prognos._batches(c, [{"article": "P1", "name": "Prinskorv", "unit": "kg", "need": 60, "confidence": "hög", "days": [{"need": 60}] + [{"need": 0}] * 6}])["recipes"][0]
-chk["satser: 1,2 satser blir 1½"] = half["batches_exact"] == 1.2 and half["batches"] == 1.5
+chk["lager: utan lagerkoppling dras inget av"] = d["recipes"]["has_stock"] is False and fk["stock_kg"] == 0 and fk["net_kg"] == 85.5
+row = lambda art, need: [{"article": art, "name": art, "unit": "kg", "need": need, "confidence": "hög", "days": [{"need": need}] + [{"need": 0}] * 6}]
+half = prognos._batches(c, row("P1", 60))["recipes"][0]
+chk["satser: 1,2 satser visas oavrundat, förslaget blir 1½"] = half["batches_exact"] == 1.2 and half["batches"] == 1.5
+third = prognos._batches(c, row("P1", 100 / 3))["recipes"][0]
+chk["inget avrundas i beräkningen (33,333… kg behålls)"] = abs(third["kg"] - 100 / 3) < 1e-5 and abs(third["batches_exact"] - 2 / 3) < 1e-5 and third["batches"] == 1
+# färdigvarulager: lagersaldo / lagerenheter per såld enhet, minus det som går ut före veckan
+c.executescript("CREATE TABLE items(id INTEGER PRIMARY KEY, name TEXT, quantity REAL, fx_article TEXT, fx_factor REAL, active INTEGER DEFAULT 1);")
+c.executemany("INSERT INTO items(name,quantity,fx_article,fx_factor,active) VALUES(?,?,?,?,?)",
+              [("Prinskorv lager", 30, "P1", 1, 1), ("Prinskorv lager 2", 10, "P1", 1, 1), ("Falukorv kartong", 500, "F1", 10, 1), ("Borttagen", 999, "P1", 1, 0), ("Minus", -50, "P1", 1, 1)])
+st = prognos._batches(c, row("P1", 60))["recipes"][0]
+chk["lager: saldot dras av (flera lagerartiklar summeras, borttagna och minussaldo räknas inte)"] = st["stock_kg"] == 40 and st["net_kg"] == 20 and st["batches_exact"] == 0.4 and st["batches"] == 0.5
+st = prognos._batches(c, row("P1", 60), before={"P1": 25})["recipes"][0]
+chk["lager: det som går ut före veckan minskar lagret först"] = st["stock_kg"] == 15 and st["net_kg"] == 45 and st["articles"][0]["before"] == 25
+st = prognos._batches(c, row("P1", 20))["recipes"][0]
+chk["lager: täcker lagret hela behovet blir det 0 satser"] = st["net_kg"] == 0 and st["batches"] == 0 and st["stock_kg"] == 20
+st = prognos._batches(c, row("F1", 100))["recipes"][0]   # 500 lagerenheter / 10 per såld = 50 sålda enheter
+chk["lager: lagerenheter räknas om till sålda enheter"] = st["articles"][0]["stock"] == 50 and st["articles"][0]["net"] == 50 and abs(st["net_kg"] - 22.5) < 1e-9
+d1 = prognos.build(c, today=TODAY, offset=1)
+p1 = [a for x in d1["recipes"]["recipes"] for a in x["articles"] if a["article"] == "P1"][0]
+chk["lager: nästa vecka – resten av innevarande veckas behov räknas som går ut före"] = d1["recipes"]["has_stock"] and p1["before"] > 0 and p1["stock"] == 40
+d0 = prognos.build(c, today=TODAY, offset=0)
+chk["innevarande vecka: bara det som är kvar att leverera räknas"] = d0["recipes"]["remaining_only"] is True and all(a["before"] == 0 for x in d0["recipes"]["recipes"] for a in x["articles"])
+c.execute("DROP TABLE items")
 chk["störst behov först"] = [r["article"] for r in d["rows"]][0] == "F1"
 d0 = prognos.build(c, today=TODAY, offset=0)
 chk["denna vecka går att välja"] = d0["week"] == 50 and d0["from"] == "2026-12-07"

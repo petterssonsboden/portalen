@@ -2,6 +2,7 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>HACCP-planer – Petterssons Quality</title>
@@ -11,7 +12,7 @@
 .fl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.muted{color:var(--ps-sec);font-size:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .plan{cursor:pointer;border-left:4px solid var(--ps-warn)}.plan.done{border-left-color:var(--ps-pos)}.plan:hover{outline:1px solid var(--ps-line)}
-.bar{height:6px;border-radius:3px;background:rgba(255,255,255,.1);margin:8px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ps-pos)}
+.bar{height:6px;border-radius:3px;background:rgba(128,128,128,.14);margin:8px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ps-pos)}
 .pt{border-left:4px solid var(--ps-warn);margin-bottom:10px}.pt.s-oförändrad,.pt.s-ändrad,.pt.s-ny{border-left-color:var(--ps-pos)}.pt.s-struken{border-left-color:var(--ps-neg);opacity:.6}
 .kv{display:grid;grid-template-columns:170px 1fr;gap:3px 12px;font-size:14px;margin-top:6px}.kv div:nth-child(odd){color:var(--ps-sec);font-size:12px;padding-top:2px}
 .kv .chg{background:rgba(59,130,246,.14);border-radius:4px;padding:0 4px}.kv s{opacity:.6}
