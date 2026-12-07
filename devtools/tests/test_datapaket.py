@@ -19,6 +19,24 @@ icols = [r[1] for r in c.execute("PRAGMA table_info(fx_invoices)")]; rcols = [r[
 c.commit(); c.close()
 
 chk = {}
+# enhetskontroll med exempeldata: kundnamn, receptnamn och kundmöjligheter följer bara med när det är valt
+import sys
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+import datapaket, profit
+_orig = profit.analyze
+profit.analyze = lambda c: {"total": {"from": "2025-12-01", "to": "2026-11-30", "rev": 1000000, "coverage": .8, "gp_known": 300000, "margin_known": .375, "articles": 2, "articles_known": 1},
+    "articles": [{"article": "10011", "name": "Falukorv 450g", "rev": 600000, "qty": 20000, "unit": "st", "gp": 200000, "margin": .33, "cost_source": "recipe", "cost_label": "Receptkalkyl: Hemligt recept 7"},
+                 {"article": "X9", "name": "Utan kostnad", "rev": 400000, "qty": 5, "unit": "kg"}],
+    "customers": [{"customer": "5001", "name": "ICA Hemlig", "rev": 500000, "gp_known": 150000, "margin": .3, "coverage": .9, "articles": 12}],
+    "opportunities": [{"title": "ICA Hemlig betalar 12 % under median för Falukorv", "effect_year": 20000, "basis": "b", "uncertainty": "u", "kind": "spread", "customer": "5001"},
+                      {"title": "Falukorv under målmarginal", "effect_year": 5000, "basis": "b", "uncertainty": "u", "kind": "margin", "customer": ""}], "potential": 25000}
+mem = sqlite3.connect(":memory:"); mem.row_factory = sqlite3.Row
+u1 = datapaket.build(mem, False, False, ["oversikt", "artiklar", "kunder", "mojligheter"])[0]; u2 = datapaket.build(mem, True, False, ["kunder", "mojligheter"])[0]
+profit.analyze = _orig
+chk["exempeldata utan kundnamn: kund som nummer, inga namn, inga kundmöjligheter"] = "ICA Hemlig" not in u1 and "Kund 5001" in u1 and "under målmarginal" in u1
+chk["receptets namn följer aldrig med – bara 'receptkalkyl'"] = "Hemligt recept" not in u1 and "receptkalkyl" in u1
+chk["artikel utan kostnad visas som 'kostnad saknas', inte som förlust"] = "kostnad saknas" in u1
+chk["exempeldata med kundnamn: namn och kundmöjligheter med"] = "ICA Hemlig (5001)" in u2 and "under median" in u2
 with sync_playwright() as p:
     b = p.chromium.launch(); errs = []
     pg = b.new_context(viewport={"width": 1300, "height": 950}, accept_downloads=True).new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
