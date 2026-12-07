@@ -1,5 +1,15 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 58)
+- **Systemöversikt (Administration → Systemöversikt, /admin/systemoversikt) – första versionen.** En levande kartläggning som läses ur systemet självt varje gång sidan öppnas: alla API-funktioner ur serverns ruttlista, alla sidor, alla databastabeller, alla Fortnox-anrop, externa adresser, bakgrundsjobb och AI-anrop ur källkoden. 16 undersidor: Översikt, Alla sidor och funktioner (sökbart register med filter och export till Excel/CSV), Systemkarta (klickbar, zoom och filter), Dataflöden, Fortnoxintegration (egen ruta för det som kan ändra i Fortnox), Externa integrationer, Databaser och lagring, Behörigheter och åtkomst (matris), Automatiseringar, AI-användning, Säkerhet och risker, Systemberoenden, Moduler och driftsättning, Granskningsmatris, Ändringshistorik och Utvecklingsstatus.
+- Varje uppgift är märkt **auto** (läst ur kod/databas), **manuell** (registret i sysmap.py) eller **ej verifierad**. Inget gissas, och inga lösenord, nycklar eller tokens visas. Bara administratörer når sidan.
+- **Uppdatera kartläggningen** sparar en ögonblicksbild och loggar vad som ändrats: nya publika funktioner, nya skrivningar till Fortnox, nya externa mottagare och vidgad åtkomst märks som viktiga.
+- **Kontroller i testkörningen** (stoppar installation): ny publik funktion, ny funktion för kundinloggning, ny Fortnox-skrivning, ny extern adress eller ny programfil utan modul i registret gör testet rött tills den godkänts medvetet.
+- Kartläggningen ändrar ingen affärslogik och anropar aldrig Fortnox. Produktionslåsning, versioner per modul, tre miljöer och godkännande före driftsättning (krav 16–17) är INTE införda – granskningsmatrisen visar det som "Åtgärd krävs". Plan presenteras för Mattias först.
+- **Följesedeln:** tonersnål utskrift (inga fyllda ytor), sidnumrering, ingen kvittensrad; moms och summa inkl. moms tas ur Fortnox-ordern; beställt antal skrivs aldrig ut på en klar order; mottagaren är bara leveransadressen (namn från leveransadressen, annars kundens namn); telefon och order@petterssonschark.se i sidfoten.
+- **Orderbekräftelse:** en order under arbete visas som Orderbekräftelse i stället för Följesedel.
+- Test: ny testgrupp test_sysmap.py. 37/37 testgrupper gröna.
+
 ## 2026-12-07 (V1, del 57)
 - **Egen följesedel med pris** (/foljesedel?order=nr, knappen "Följesedel" i orderhistoriken). Byggd efter exemplet från Fortnox-mallen "Följesedel med pris" men mer lättläst: leveransdatum med veckodag, total vikt, antal emballage och leveransform överst; mottagare med kundnummer och er referens; leverantör med vår referens och orderdatum; rader med levererat antal, enhet, pris och radsumma.
 - **Tillagt jämfört med Fortnox-mallen:** radsumma och summor (varor, emballage, summa exkl. moms), avvikelse mot beställt ("beställt 10" under raden), textrader på ordern som ett tydligt meddelande, etiketten Kampanjorder, kvittensrad (mottaget av, datum och signatur) och sidfot med org.nr och certifiering.

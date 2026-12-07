@@ -96,3 +96,14 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 - Stafflade priser (t.ex. halvpall) ska ligga i kampanjsystemet, inte i Fortnox.
 - Systemet ska kunna nås publikt framöver: bygg allt nytt så att det tål internet – behörighet på varje rutt, ingen känslig data utan inloggning, validera all indata, inga hemligheter i adresser eller loggar. Se säkerhetsgranskningen 2026-12-07 (steg 3 ska vara klart före publicering). Publicera ingenting utan Mattias uttryckliga godkännande.
 - Systemet heter Portalen (Mattias 2026-12-07), inte Lagersaldo. Den gamla portalen på b2b.petterssonscharkuteri.se kallas "gamla B2B-portalen".
+
+## Kontrollerad utveckling och driftsättning (Mattias uppdrag 2026-12-07, avsnitt 16–17) – gäller permanent
+Reglerna gäller all utveckling, oavsett vilken AI-modell, utvecklare eller konversation, och för både nya och befintliga funktioner.
+- Arbeta aldrig direkt i produktionsmiljön. Använd aldrig verkliga produktionsintegrationer för skrivande tester.
+- Gör alltid beroendeanalys innan en gemensam del ändras (inloggning, server.py, Fortnox-kopian, kpi/signage, ps-ui/ps-nav). Skriv i CHANGELOG vilka moduler som påverkas.
+- Kör hela testsviten före varje installation. `test_sysmap.py` stoppar installationen om det tillkommit en publik funktion, en funktion för kundinloggning, en Fortnox-skrivning, en extern adress eller en programfil utan modul – lägg bara till sådant i de godkända listorna när Mattias har sagt ja.
+- Ny funktion ska ha: beskrivning (docstring på ruttens funktion), modul i `sysmap.MODULES`, behörighet på rutten och test. Bakgrundsjobb ska in i `sysmap.JOBS`, externa adresser i `sysmap.EXTERNAL`.
+- Stoppa vid osäkerhet. Verksamhetens driftsäkerhet går före utvecklingshastighet.
+- **Driftsättning just nu (Mattias 2026-12-07 kl 22:49):** installera fortsatt direkt när alla tester är gröna, tills han säger att modulerna börjar läggas ut. Då gäller: inget publiceras utan hans uttryckliga godkännande, Claude godkänner aldrig sin egen driftsättning, och produktionslåsta moduler ändras inte.
+- Produktionslåsning, versioner per modul, tre separata miljöer (utveckling/test/produktion), underhållsläge och godkännandeflöde är INTE byggda än. Påstå aldrig att systemet uppfyller kraven förrän det är verifierat. Presentera plan före större arkitekturändringar.
+- Systemöversikten (/admin/systemoversikt) är den centrala kontrollpanelen. Håll den sann: uppdatera registret i sysmap.py när något manuellt dokumenterat ändras.
