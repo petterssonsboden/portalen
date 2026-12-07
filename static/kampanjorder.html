@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kampanjbeställning – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+table.t{width:100%;border-collapse:collapse;font-size:14px}table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--ps-line);text-align:left;vertical-align:middle}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.muted{color:var(--ps-sec);font-size:12.5px}.wrap{overflow:auto}h2{font-size:16px;margin:0 0 8px}
+td.y{background:rgba(255,236,130,.28);padding:3px 4px!important;text-align:center}html[data-theme=dark] td.y{background:rgba(245,184,90,.16)}
+input.q{width:70px;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-weight:600;text-align:right;padding:6px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
+input.q:focus{outline:none;border-color:var(--ps-neu);background:var(--ps-in)}input.q.bad{border-color:var(--ps-neg)}
+th.d{text-align:center}th.d b{display:block;font-size:13px;color:var(--ps-text,inherit)}
+.cust{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.hit{padding:8px 10px;border-bottom:1px solid var(--ps-line);cursor:pointer}.hit:hover{background:rgba(94,159,232,.12)}
+.sum{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:12px}.sum b{font-size:18px}
+.old{text-decoration:line-through;color:var(--ps-sec)}
+.ord{border:1px solid var(--ps-line);border-radius:10px;padding:10px 12px;margin-top:8px}.ord.x{opacity:.55}
+small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
+@media(max-width:700px){input.q{width:56px}table.t{font-size:13px}}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Kampanjbeställning</h1><div class="s" id="sub">Välj kund</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/kampanj">Kampanjer</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="ps-card" id="pick"></div>
+  <div id="body"></div>
+</div>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const f2 = new Intl.NumberFormat("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), f1 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 1 });
+  const dm = s => { const d = new Date(s); return d.getDate() + "/" + (d.getMonth() + 1); };
+  const $ = s => document.querySelector(s);
+  const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "ps-toast on"; e.style.borderColor = bad ? "var(--ps-neg)" : ""; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "ps-toast", 4500); };
+  const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+  const newToken = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2, 12));
+  let CUST = null, WEEK = "", D = null, QTY = {}, TOKEN = newToken(), BUSY = false;
+  const num = v => { const x = parseFloat(String(v).replace(",", ".").replace(/\s/g, "")); return isFinite(x) ? x : NaN; };
+
+  function pickHtml() {
+    $("#pick").innerHTML = CUST ? `<div class="cust"><div><b style="font-size:16px">${esc(CUST.name)}</b> <span class="muted">${esc(CUST.customer_number)}${CUST.city ? " · " + esc(CUST.city) : ""}</span></div>
+        <span class="ps-pill blue">Prislista ${esc(CUST.price_list || "saknas")}</span><div class="ps-grow"></div><button type="button" class="ps-btn" id="change">Byt kund</button></div>`
+      : `<h2>Vilken kund beställer?</h2><input class="ps-in" id="cq" placeholder="Sök kund – namn, kundnummer eller ort" style="width:100%;max-width:520px" autocomplete="off"><div id="hits" style="margin-top:8px"></div>`;
+    if (CUST) $("#change").onclick = () => { CUST = null; D = null; QTY = {}; history.replaceState(null, "", location.pathname); $("#body").innerHTML = ""; $("#sub").textContent = "Välj kund"; pickHtml(); };
+    else { const q = $("#cq"); let t; q.oninput = () => { clearTimeout(t); t = setTimeout(search, 180); }; q.focus(); search(); }
+  }
+  async function search() {
+    const q = $("#cq"); if (!q) return;
+    try { const r = await api("/api/kampanjorder/kunder?q=" + encodeURIComponent(q.value));
+      $("#hits").innerHTML = r.customers.map(c => `<div class="hit" data-c="${esc(c.customer_number)}"><b>${esc(c.name)}</b> <span class="muted">${esc(c.customer_number)}${c.city ? " · " + esc(c.city) : ""}${c.price_list ? " · prislista " + esc(c.price_list) : ""}</span></div>`).join("")
+        + (r.more ? `<div class="muted" style="padding:8px 10px">${r.more} kunder till – skriv mer för att hitta rätt</div>` : "") || `<div class="muted">Ingen kund matchar.</div>`;
+      document.querySelectorAll(".hit").forEach(e => e.onclick = () => load(e.dataset.c, ""));
+    } catch (e) { toast(e.message, true); }
+  }
+
+  async function load(nr, week) {
+    try { D = await api(`/api/kampanjorder/underlag?kund=${encodeURIComponent(nr)}${week ? "&vecka=" + encodeURIComponent(week) : ""}`); }
+    catch (e) { toast(e.message, true); return; }
+    CUST = D.customer; WEEK = D.week.key; QTY = {}; TOKEN = newToken();
+    history.replaceState(null, "", `${location.pathname}?kund=${encodeURIComponent(nr)}&vecka=${WEEK}`);
+    pickHtml(); render();
+  }
+
+  function totals() {
+    let kr = 0, n = 0; const perDay = {};
+    for (const day in QTY) for (const a in QTY[day]) { const q = num(QTY[day][a]), r = D.rows.find(x => x.article === a); if (r && q > 0) { kr += q * r.net; n++; perDay[day] = (perDay[day] || 0) + q * r.net; } }
+    return { kr, n, days: Object.keys(perDay).length };
+  }
+  function updSum() {
+    const t = totals(), e = $("#sumtxt"); if (!e) return;
+    e.innerHTML = t.n ? `<b>${f2.format(t.kr)} kr</b> <span class="muted">exkl. moms · ${t.n} rad${t.n === 1 ? "" : "er"} · blir ${t.days} order${t.days === 1 ? "" : "" } (en per leveransdag)</span>` : `<span class="muted">Fyll i antal i de gula rutorna.</span>`;
+    $("#send").disabled = !t.n || BUSY;
+  }
+
+  function render() {
+    const W = D.week, wd = D.customer.delivery_days.map(i => ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"][i]).join(", ");
+    $("#sub").textContent = `Vecka ${W.week} · prislista ${D.customer.price_list || "saknas"}`;
+    const nav = `<div class="ps-chips" style="margin:14px 0"><button type="button" class="ps-chip" data-wk="${W.prev}">← Vecka före</button><button type="button" class="ps-chip on">Kampanjvecka ${W.week}, ${W.year}</button><button type="button" class="ps-chip" data-wk="${W.next}">Vecka efter →</button></div>`;
+    let main;
+    if (!D.customer.price_list) main = `<div class="ps-card">Kunden har ingen prislista i Fortnox, så det går inte att avgöra vilken kampanjlista som gäller.</div>`;
+    else if (!D.rows.length) main = `<div class="ps-card">Det finns ingen aktiv kampanj för prislistan <b>${esc(D.customer.price_list)}</b> vecka ${W.week}. Kampanjer läggs upp under <a href="/kampanj">Kampanjer</a>.</div>`;
+    else if (!D.days.length) main = `<div class="ps-card">Det finns inga leveransdagar kvar att beställa till för vecka ${W.week}. Kundens leveransdagar: ${esc(wd)}.</div>`;
+    else main = `<div class="ps-card wrap"><table class="t"><thead><tr><th>Artikel</th><th class="n">Ord. pris</th><th class="n">Rabatt</th><th class="n">Kampanjpris</th><th class="n">Rek. utpris</th>
+        ${D.days.map(d => `<th class="d"><b>${d.wd} ${dm(d.date)}</b>antal</th>`).join("")}<th class="n">Summa</th></tr></thead><tbody>
+        ${D.rows.map(r => `<tr data-a="${esc(r.article)}"><td><b>${esc(r.name)}</b>${r.vip ? ` <span class="ps-pill red">Viktig</span>` : ""}<small class="b">${esc(r.article)} · ${esc(r.unit || "st")}${r.pack ? ` · ${f1.format(r.pack)} per back` : ""}${r.min_order ? ` · minst ${f1.format(r.min_order)}` : ""}${r.message ? " · " + esc(r.message) : ""}</small></td>
+          <td class="n old">${f2.format(r.price)}</td><td class="n">${f1.format(r.discount_pct)} %</td><td class="n"><b>${f2.format(r.net)}</b></td><td class="n">${r.rec_price ? f2.format(r.rec_price) : "–"}</td>
+          ${D.days.map(d => `<td class="y"><input class="q" inputmode="decimal" data-d="${d.date}" data-a="${esc(r.article)}" aria-label="${esc(r.name)} ${d.wd} ${dm(d.date)}"></td>`).join("")}<td class="n" data-rs></td></tr>`).join("")}
+        </tbody></table></div>
+        <div class="ps-card" style="margin-top:12px"><div style="display:grid;grid-template-columns:minmax(160px,240px) 1fr;gap:10px">
+          <label class="muted">Er referens<input class="ps-in" id="yref" maxlength="50" style="width:100%"></label>
+          <label class="muted">Meddelande till orderkontoret<input class="ps-in" id="msg" maxlength="500" style="width:100%"></label></div>
+          <div class="sum"><div id="sumtxt"></div><div class="ps-grow"></div><button type="button" class="ps-btn primary" id="send" disabled>Lägg kampanjorder</button></div>
+          <div class="muted" style="margin-top:8px">Ordern sparas i Portalen och mejlas till ${esc(D.mail_to)}. Den läggs inte in i Fortnox automatiskt. Priserna är exkl. moms. Kundens leveransdagar: ${esc(wd)}${D.customer.delivery_days_stated ? "" : " (DELIVERY_DAYS saknas på kunden – mån–fre används)"}.</div></div>`;
+    const ords = D.orders.length ? `<div class="ps-card" style="margin-top:12px"><h2>Redan lagt för vecka ${W.week}</h2>${D.orders.map(o => `<div class="ord ${o.status === "makulerad" ? "x" : ""}">
+        <div class="cust"><b>P${o.id} · leverans ${esc(o.delivery_date)}</b><span class="ps-pill ${o.status === "makulerad" ? "grey" : "green"}">${esc(o.status_sv)}</span>
+          ${o.status === "sparad" ? (o.mail_at ? `<span class="ps-pill blue">Mejlad ${esc(o.mail_at.slice(11, 16))}</span>` : `<span class="ps-pill red" title="${esc(o.mail_error)}">Mejlet gick inte iväg</span>`) : ""}
+          <span class="muted">${esc(o.our_ref)}${o.your_ref ? " · er ref " + esc(o.your_ref) : ""} · ${f2.format(o.total)} kr</span><div class="ps-grow"></div>
+          ${o.status === "sparad" && !o.mail_at ? `<button type="button" class="ps-btn" data-mail="${o.id}">Skicka mejlet igen</button>` : ""}${o.status === "sparad" ? `<button type="button" class="ps-btn" data-del="${o.id}">Makulera</button>` : ""}</div>
+        <div class="muted" style="margin-top:4px">${o.rows.map(r => `${f1.format(r.qty)} ${esc(r.unit || "st")} ${esc(r.description)} à ${f2.format(r.price)}`).join(" · ")}${o.message ? `<br>Meddelande: ${esc(o.message)}` : ""}${o.status === "sparad" && !o.mail_at && o.mail_error ? `<br><span style="color:var(--ps-neg)">${esc(o.mail_error)}</span>` : ""}</div></div>`).join("")}</div>` : "";
+    $("#body").innerHTML = nav + main + ords;
+    document.querySelectorAll("[data-wk]").forEach(b => b.onclick = () => load(CUST.customer_number, b.dataset.wk));
+    document.querySelectorAll("input.q").forEach(i => i.oninput = () => {
+      const v = i.value.trim(), q = num(v), bad = v !== "" && !(q > 0); i.classList.toggle("bad", bad);
+      (QTY[i.dataset.d] = QTY[i.dataset.d] || {})[i.dataset.a] = bad || v === "" ? "" : q;
+      const tr = i.closest("tr"), r = D.rows.find(x => x.article === i.dataset.a); let s = 0;
+      tr.querySelectorAll("input.q").forEach(x => { const y = num(x.value); if (y > 0) s += y; });
+      tr.querySelector("[data-rs]").innerHTML = s ? `${f1.format(s)}${r.pack && !/^(kg|kilo)$/i.test(r.unit || "") ? `<small class="b">${f1.format(s / r.pack)} backar</small>` : ""}<small class="b">${f2.format(s * r.net)} kr</small>` : "";
+      updSum();
+    });
+    document.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (!confirm("Makulera ordern i Portalen? Orderkontoret får ett mejl om det.")) return;
+      try { await api("/api/kampanjorder/" + b.dataset.del, { method: "DELETE" }); toast("Ordern är makulerad"); load(CUST.customer_number, WEEK); } catch (e) { toast(e.message, true); } });
+    document.querySelectorAll("[data-mail]").forEach(b => b.onclick = async () => { try { const r = await api(`/api/kampanjorder/${b.dataset.mail}/mejl`, { method: "POST", body: {} });
+      toast(r.mail_error ? r.mail_error : "Mejlet är skickat", !!r.mail_error); load(CUST.customer_number, WEEK); } catch (e) { toast(e.message, true); } });
+    const s = $("#send"); if (s) { s.onclick = send; updSum(); }
+  }
+
+  async function send() {
+    if (BUSY) return; if (document.querySelector("input.q.bad")) { toast("Rätta de rödmarkerade rutorna först", true); return; }
+    const qty = {}; for (const d in QTY) for (const a in QTY[d]) if (num(QTY[d][a]) > 0) (qty[d] = qty[d] || {})[a] = num(QTY[d][a]);
+    BUSY = true; updSum();
+    try {
+      const r = await api("/api/kampanjorder", { method: "POST", body: { customer: CUST.customer_number, week: WEEK, token: TOKEN, your_ref: $("#yref").value, message: $("#msg").value, qty } });
+      toast(r.mail_error ? `${r.orders.length} order sparad – men mejlet gick inte iväg: ${r.mail_error}` : `${r.orders.length} order sparad och mejlad till ${r.mail_to}`, !!r.mail_error);
+      BUSY = false; await load(CUST.customer_number, WEEK);
+    } catch (e) { BUSY = false; updSum(); toast(e.message, true); }
+  }
+
+  const q = new URLSearchParams(location.search);
+  pickHtml();
+  if (q.get("kund")) load(q.get("kund"), q.get("vecka") || "");
+})();
+</script>
+<script src="/ps-nav.js"></script>
+</body>
+</html>

@@ -173,6 +173,30 @@ def orderdepth(c, today=None, limit=24):
             "rows": out[:limit], "more": max(0, len(out) - limit)}
 
 
+def note_text(src):
+    """All text ur ett sparat artikel- eller kundkort, med riktiga radbrytningar. Kortet ligger som JSON: då läses alla
+    textvärden ut (anteckningar har en nyckel per rad). Går det inte att tolka används texten som den står."""
+    import json
+    if not src:
+        return ""
+    try:
+        d, out = json.loads(src), []
+
+        def walk(v):
+            if isinstance(v, str):
+                out.append(v)
+            elif isinstance(v, dict):
+                for x in v.values():
+                    walk(x)
+            elif isinstance(v, list):
+                for x in v:
+                    walk(x)
+        walk(d)
+        return "\n".join(out).replace("\r", "\n")
+    except (ValueError, TypeError):
+        return str(src).replace("\\r", "\n").replace("\\n", "\n").replace("\\t", " ")
+
+
 def article_flags(c):
     """Uppgifter som står som NYCKEL=värde på artikelkortet i Fortnox (Mattias 2026-12-07): VIP=true = viktig vara att hålla koll på,
     PACK_SIZE=18 = antal per back. Letas upp i hela artikelkortet (detail) och i artikellistans uppgifter, som CATEGORY.
@@ -193,7 +217,7 @@ def article_flags(c):
         for src in (det, raw):
             if not src:
                 continue
-            src = src.replace("\\r", "\n").replace("\\n", "\n").replace("\\t", " ")
+            src = note_text(src)
             if vip is None:
                 m = vip_re.search(src)
                 vip = None if not m else m.group(1).lower() in ("true", "ja", "yes", "1")

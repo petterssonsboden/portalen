@@ -24,6 +24,7 @@
       ["Ringlista", "/ringlista", "calls calls_admin sale", "Dagens kunder att ringa, leveransformer och statistik"],
       ["Säljaraktivitet", "/ringlista#aktivitet", "calls calls_admin sale", "Öppnade kunder, ordrar och ordervärde per säljare"],
       ["Kampanjer", "/kampanj", "calls calls_admin sale mgmt_view manage_users", "Lägg upp kampanjer och följ upp kampanjförsäljningen per vecka, kedja, kund och säljare"],
+      ["Kampanjbeställning", "/bestallning", "calls calls_admin sale mgmt_view manage_users", "Lägg kampanjorder åt en kund: veckans kampanjvaror per leveransdag, mejlas till orderkontoret"],
       ["Ordermejl", "/ordermejl", "calls calls_admin sale manage_users", "Klistra in en kunds mejl och få ett orderförslag"],
       ["Säljinsikter", A + "insights", "sale", "Mönster, tapp och möjligheter per kund"],
       ["Kunder", A + "customers", "sale", "Kundregister, kedjor och kundansvar"],

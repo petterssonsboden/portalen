@@ -1,0 +1,317 @@
+"""Kampanjbeställning i Portalen (Mattias 2026-12-07) – motsvarar kundens beställningssida i gamla B2B-portalen.
+
+En inloggad säljare (senare kunden själv) väljer kund, ser veckans kampanj för kundens prislista och fyller i antal per
+leveransdag. En order sparas per leveransdag, precis som gamla portalen gör.
+
+Regler:
+ * Ordern sparas i Portalen. INGENTING skrivs till Fortnox – det kräver Mattias uttryckliga godkännande och kommer senare.
+   I stället går ett mejl till orderkontoret (standard order@petterssonschark.se) som lägger in ordern.
+ * Priset räknas alltid på servern: ordinarie pris ur kundens prislista × (1 − kampanjrabatt). Klienten kan inte skicka pris.
+ * Kampanjvecka: leveransdag mån–tor hör till den veckans kampanj, fre–sön till nästa veckas (kampanj.camp_week).
+   En kampanjvecka kan alltså beställas till fredagen före t.o.m. torsdagen.
+ * Bara kundens leveransdagar går att välja: DELIVERY_DAYS=Mån, Tis, … i kundens anteckning i Fortnox. Saknas raden gäller mån–fre.
+ * Alla belopp är exkl. moms och utan emballage.
+ * Byggs för att kunna nås publikt senare: behörighet på varje rutt, all indata kontrolleras, dubbelklick ger inte dubbla ordrar.
+"""
+import json
+import re
+from datetime import date, timedelta
+
+import kampanj
+
+srv = None
+PERMS = kampanj.PERMS
+ADMIN = kampanj.ADMIN
+DEFAULT_MAIL = "order@petterssonschark.se"
+WD = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"]
+WD_KEY = {"mån": 0, "man": 0, "mon": 0, "tis": 1, "tue": 1, "ons": 2, "wed": 2, "tor": 3, "tors": 3, "thu": 3, "fre": 4, "fri": 4, "lör": 5, "lor": 5, "sat": 5, "sön": 6, "son": 6, "sun": 6}
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS camp_orders (
+  id INTEGER PRIMARY KEY, token TEXT NOT NULL, customer_number TEXT NOT NULL, customer_name TEXT NOT NULL DEFAULT '', price_list TEXT NOT NULL DEFAULT '',
+  camp_id INTEGER, week_monday TEXT NOT NULL, delivery_date TEXT NOT NULL, our_ref TEXT NOT NULL DEFAULT '', your_ref TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'sparad', total REAL NOT NULL DEFAULT 0, mail_at TEXT, mail_error TEXT NOT NULL DEFAULT '',
+  created_at TEXT, created_by INTEGER, cancelled_at TEXT, cancelled_by INTEGER,
+  UNIQUE(token, delivery_date)
+);
+CREATE TABLE IF NOT EXISTS camp_order_rows (
+  id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES camp_orders(id), article_number TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+  unit TEXT NOT NULL DEFAULT '', qty REAL NOT NULL, list_price REAL, discount_pct REAL NOT NULL DEFAULT 0, price REAL
+);
+CREATE INDEX IF NOT EXISTS camp_orders_cust ON camp_orders(customer_number, week_monday);
+"""
+STATUS = {"sparad": "Sparad i Portalen", "makulerad": "Makulerad"}
+
+
+def init(server_module, c):
+    global srv
+    srv = server_module
+    c.executescript(SCHEMA)
+    c.commit()
+
+
+def note_values(*sources):
+    """NYCKEL=värde ur anteckningen på kund- eller artikelkortet. Anteckningarna har en nyckel per rad (Mattias 2026-12-07);
+    kortet ligger sparat som JSON, så radbrytningar står som \\n. Returnerar {NYCKEL: värde} (första träffen gäller)."""
+    out = {}
+    for src in sources:
+        if not src:
+            continue
+        import signage
+        txt = signage.note_text(src)
+        for m in re.finditer(r"(?<![A-Za-z0-9_])([A-Z][A-Z0-9_]{2,})[ \t]*=[ \t]*([^\n\"]*)", txt):
+            out.setdefault(m.group(1), m.group(2).strip().rstrip(",").strip())
+    return out
+
+
+def delivery_days(notes):
+    """Kundens leveransdagar som veckodagsnummer (0 = måndag). Saknas DELIVERY_DAYS gäller måndag–fredag."""
+    raw = (notes or {}).get("DELIVERY_DAYS")
+    if not raw:
+        return [0, 1, 2, 3, 4], False
+    days = sorted({WD_KEY[t] for t in re.split(r"[,;/\s]+", raw.lower()) if t in WD_KEY})
+    return (days, True) if days else ([0, 1, 2, 3, 4], False)
+
+
+def _customer(c, nr):
+    cols = {r[1] for r in c.execute("PRAGMA table_info(fx_customers)")}
+    r = c.execute("SELECT customer_number, name, city, price_list, active, raw%s FROM fx_customers WHERE customer_number=?" % (", detail" if "detail" in cols else ", NULL"), (nr,)).fetchone()
+    if not r:
+        raise srv.ApiError(404, "Kunden finns inte")
+    notes = note_values(r[6], r[5])
+    days, stated = delivery_days(notes)
+    return {"customer_number": r[0], "name": r[1], "city": r[2] or "", "price_list": r[3] or "", "active": bool(r[4]),
+            "delivery_days": days, "delivery_days_stated": stated, "terminal": notes.get("TERMINAL", "")}
+
+
+def window(monday, days, today):
+    """Leveransdagar som hör till kampanjveckan: fredagen före t.o.m. torsdagen, bara kundens dagar och bara framåt i tiden."""
+    out = []
+    for i in range(-3, 4):
+        d = monday + timedelta(days=i)
+        if d.weekday() in days and d > today and kampanj.camp_week(d) == monday:
+            out.append(d)
+    return out
+
+
+def _rows(c, cust, monday):
+    """Kampanjraderna för kundens prislista den veckan (bara publicerad kampanj), med pris räknat på servern."""
+    r = kampanj._week_camp(c, cust["price_list"], monday) if cust["price_list"] else None
+    if not r or r["status"] != "publicerad":
+        return None, []
+    d = kampanj._camp_dict(c, r, True)
+    try:
+        import signage
+        flags = signage.article_flags(c)
+    except Exception:
+        flags = {}
+    out = []
+    for x in d["rows"]:
+        if not x["active"] or x["net"] is None:
+            continue
+        f = flags.get(x["article"]) or {}
+        out.append({"article": x["article"], "name": x["name"], "unit": x["unit"], "price": x["price"], "discount_pct": x["discount_pct"], "net": x["net"],
+                    "rec_price": x["rec_price"], "min_order": x["min_order"], "pack": f.get("pack") or x["per_back"], "vip": bool(f.get("vip")), "message": x["message"]})
+    return r["id"], out
+
+
+def _order_dict(c, o, rows=True):
+    d = {k: o[k] for k in ("id", "customer_number", "customer_name", "price_list", "week_monday", "delivery_date", "our_ref", "your_ref", "message", "status", "total", "mail_at", "mail_error", "created_at")}
+    d["status_sv"] = STATUS.get(o["status"], o["status"])
+    if rows:
+        d["rows"] = [dict(r) for r in c.execute("SELECT article_number, description, unit, qty, list_price, discount_pct, price FROM camp_order_rows WHERE order_id=? ORDER BY id", (o["id"],))]
+    return d
+
+
+def _monday(q, today):
+    return kampanj._yw(q, kampanj.camp_week(today + timedelta(days=1)))
+
+
+def customers(h, u):
+    """GET /api/kampanjorder/kunder?q= – aktiva kunder att beställa åt. Inga kontaktuppgifter lämnas ut."""
+    words = (h.query.get("q") or "").lower().split()
+    with srv.db_lock:
+        rows = srv.db().execute("SELECT customer_number, name, city, price_list FROM fx_customers WHERE active=1 ORDER BY name COLLATE NOCASE").fetchall()
+    out = [{"customer_number": r[0], "name": r[1], "city": r[2] or "", "price_list": r[3] or ""} for r in rows
+           if all(w in f"{r[1]} {r[0]} {r[2] or ''}".lower() for w in words)]
+    h.send_json({"customers": out[:40], "more": max(0, len(out) - 40)})
+
+
+def basis(h, u):
+    """GET /api/kampanjorder/underlag?kund=NR&vecka=2026-51 – kund, leveransdagar, kampanjrader och redan lagda ordrar."""
+    today = date.today()
+    nr = str(h.query.get("kund") or "").strip()
+    with srv.db_lock:
+        c = srv.db()
+        cust = _customer(c, nr)
+        mon = _monday(h.query.get("vecka"), today)
+        camp_id, rows = _rows(c, cust, mon)
+        days = window(mon, cust["delivery_days"], today)
+        orders = [_order_dict(c, o) for o in c.execute("SELECT * FROM camp_orders WHERE customer_number=? AND week_monday=? ORDER BY delivery_date, id", (nr, mon.isoformat()))]
+    y, w, _ = mon.isocalendar()
+    h.send_json({"customer": cust, "week": {"monday": mon.isoformat(), "year": y, "week": w, "key": "%d-%02d" % (y, w),
+                                             "prev": "%d-%02d" % (mon - timedelta(days=7)).isocalendar()[:2], "next": "%d-%02d" % (mon + timedelta(days=7)).isocalendar()[:2]},
+                 "camp_id": camp_id, "rows": rows, "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days],
+                 "orders": orders, "mail_to": srv.get_setting("ko_order_email", DEFAULT_MAIL), "today": today.isoformat()})
+
+
+def _mail_text(orders):
+    L = []
+    for o in orders:
+        L += [f"KAMPANJORDER från Portalen – nr P{o['id']}", f"Kund: {o['customer_number']} {o['customer_name']}", f"Prislista: {o['price_list']}",
+              f"Leveransdag: {o['delivery_date']}", f"Vår referens: {o['our_ref']}", f"Er referens: {o['your_ref'] or '–'}", f"Meddelande: {o['message'] or '–'}", "",
+              "Art.nr\tBenämning\tAntal\tEnhet\tPris (kampanj, exkl. moms)\tRabatt"]
+        L += [f"{r['article_number']}\t{r['description']}\t{_n(r['qty'])}\t{r['unit']}\t{_n(r['price'], 2)}\t{_n(r['discount_pct'])} %" for r in o["rows"]]
+        L += [f"KORDER\tKampanjmärkning\t1", "", f"Summa exkl. moms: {_n(o['total'], 2)} kr", "", "-" * 50, ""]
+    L += ["Ordern är sparad i Portalen men INTE inlagd i Fortnox. Lägg in den i Fortnox med priserna ovan och raden KORDER.",
+          "En order per leveransdag."]
+    return "\n".join(L)
+
+
+def _n(v, dec=None):
+    if v is None:
+        return ""
+    s = (f"{v:.{dec}f}" if dec is not None else (f"{v:.3f}".rstrip("0").rstrip(".")))
+    return s.replace(".", ",")
+
+
+def _send(c, orders):
+    """Mejl till orderkontoret. Misslyckas det ligger ordern kvar i Portalen och felet visas – ingenting tappas."""
+    to = srv.get_setting("ko_order_email", DEFAULT_MAIL)
+    try:
+        import salj
+        o0 = orders[0]
+        err = salj.send_mail([("Order", to)], f"Kampanjorder {o0['customer_name']} – leverans {', '.join(o['delivery_date'] for o in orders)}", _mail_text(orders))
+    except Exception as e:
+        err = f"Kunde inte skicka: {e.__class__.__name__}"
+    for o in orders:
+        c.execute("UPDATE camp_orders SET mail_at=?, mail_error=? WHERE id=?", (None if err else srv.now(), err or "", o["id"]))
+        o["mail_at"], o["mail_error"] = (None if err else srv.now()), err or ""
+    c.commit()
+    return err
+
+
+def create(h, u):
+    """POST /api/kampanjorder {customer, week, token, your_ref, message, qty: {"2026-12-14": {"1007": 24}}} – en order per leveransdag."""
+    d = h.body()
+    if not isinstance(d, dict) or not isinstance(d.get("qty"), dict):
+        raise srv.ApiError(400, "Ogiltig beställning")
+    token = re.sub(r"[^A-Za-z0-9\-]", "", str(d.get("token") or ""))[:40]
+    if len(token) < 8:
+        raise srv.ApiError(400, "Beställningen saknar kontrollnyckel – ladda om sidan")
+    your_ref, message = srv.txt(d, "your_ref", 50) or "", srv.txt(d, "message", 500) or ""
+    today = date.today()
+    with srv.db_lock:
+        c = srv.db()
+        done = c.execute("SELECT * FROM camp_orders WHERE token=? ORDER BY delivery_date", (token,)).fetchall()
+        if done:  # samma beställning skickad två gånger (dubbelklick, dålig uppkoppling): svara med det som redan sparats
+            h.send_json({"orders": [_order_dict(c, o) for o in done], "duplicate": True, "mail_to": srv.get_setting("ko_order_email", DEFAULT_MAIL)})
+            return
+        cust = _customer(c, str(d.get("customer") or "").strip())
+        if not cust["active"]:
+            raise srv.ApiError(400, "Kunden är inte aktiv i Fortnox")
+        mon = _monday(d.get("week"), today)
+        camp_id, rows = _rows(c, cust, mon)
+        if not rows:
+            raise srv.ApiError(400, "Det finns ingen aktiv kampanj för kundens prislista den veckan")
+        ok_days = {x.isoformat() for x in window(mon, cust["delivery_days"], today)}
+        by_art = {r["article"]: r for r in rows}
+        plan = []
+        for day in sorted(d["qty"]):
+            arts = d["qty"][day]
+            if not isinstance(arts, dict):
+                raise srv.ApiError(400, "Ogiltig beställning")
+            lines = []
+            for art, q in arts.items():
+                if q in (None, "", 0, "0"):
+                    continue
+                try:
+                    q = float(str(q).replace(",", ".").replace(" ", ""))
+                except ValueError:
+                    raise srv.ApiError(400, f"Antal för {art} måste vara en siffra")
+                if q != q or q <= 0 or q > 100000:
+                    raise srv.ApiError(400, f"Antal för {art} måste vara större än 0")
+                r = by_art.get(str(art))
+                if not r:
+                    raise srv.ApiError(400, f"Artikel {art} ligger inte på veckans kampanj för prislistan {cust['price_list']}")
+                if r["min_order"] and q < r["min_order"]:
+                    raise srv.ApiError(400, f"{r['name']}: minsta beställning är {_n(r['min_order'])} {r['unit']}")
+                lines.append((r, q))
+            if not lines:
+                continue
+            if day not in ok_days:
+                raise srv.ApiError(400, f"{day} går inte att beställa till: dagen ligger utanför kampanjveckan, har passerat eller är inte en av kundens leveransdagar")
+            plan.append((day, lines))
+        if not plan:
+            raise srv.ApiError(400, "Fyll i antal på minst en rad")
+        our_ref = (u["display_name"] or u["username"] or "")[:50]
+        ids = []
+        for day, lines in plan:
+            total = round(sum(q * r["net"] for r, q in lines), 2)
+            oid = c.execute("INSERT INTO camp_orders(token, customer_number, customer_name, price_list, camp_id, week_monday, delivery_date, our_ref, your_ref, message, status, total, created_at, created_by) "
+                            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (token, cust["customer_number"], cust["name"], cust["price_list"], camp_id, mon.isoformat(), day, our_ref, your_ref, message,
+                                                                "sparad", total, srv.now(), u["id"])).lastrowid
+            for r, q in lines:
+                c.execute("INSERT INTO camp_order_rows(order_id, article_number, description, unit, qty, list_price, discount_pct, price) VALUES(?,?,?,?,?,?,?,?)",
+                          (oid, r["article"], r["name"], r["unit"], q, r["price"], r["discount_pct"], r["net"]))
+            ids.append(oid)
+        c.commit()
+        orders = [_order_dict(c, c.execute("SELECT * FROM camp_orders WHERE id=?", (i,)).fetchone()) for i in ids]
+        err = _send(c, orders)
+    h.send_json({"orders": orders, "mail_error": err or "", "mail_to": srv.get_setting("ko_order_email", DEFAULT_MAIL)}, 201)
+
+
+def listing(h, u):
+    """GET /api/kampanjorder?vecka=2026-51 – alla kampanjordrar i Portalen för veckan (alla veckor om vecka saknas, senaste 200)."""
+    wk = h.query.get("vecka")
+    with srv.db_lock:
+        c = srv.db()
+        if wk:
+            rows = c.execute("SELECT * FROM camp_orders WHERE week_monday=? ORDER BY delivery_date, id", (kampanj._yw(wk, date.today()).isoformat(),)).fetchall()
+        else:
+            rows = c.execute("SELECT * FROM camp_orders ORDER BY id DESC LIMIT 200").fetchall()
+        h.send_json({"orders": [_order_dict(c, o) for o in rows]})
+
+
+def cancel(h, u, oid):
+    """DELETE /api/kampanjorder/<id> – makulerar ordern i Portalen (raderas aldrig). Den som lade ordern eller en säljledare."""
+    with srv.db_lock:
+        c = srv.db()
+        o = c.execute("SELECT * FROM camp_orders WHERE id=?", (int(oid),)).fetchone()
+        if not o:
+            raise srv.ApiError(404, "Ordern finns inte")
+        if o["created_by"] != u["id"] and not any(srv.can(u, p) for p in ADMIN):
+            raise srv.ApiError(403, "Bara den som lade ordern eller en säljledare kan makulera den")
+        if o["status"] == "makulerad":
+            raise srv.ApiError(409, "Ordern är redan makulerad")
+        c.execute("UPDATE camp_orders SET status='makulerad', cancelled_at=?, cancelled_by=? WHERE id=?", (srv.now(), u["id"], o["id"]))
+        c.commit()
+        od = _order_dict(c, c.execute("SELECT * FROM camp_orders WHERE id=?", (o["id"],)).fetchone())
+        to = srv.get_setting("ko_order_email", DEFAULT_MAIL)
+        try:
+            import salj
+            err = salj.send_mail([("Order", to)], f"MAKULERAD kampanjorder P{od['id']} – {od['customer_name']}, leverans {od['delivery_date']}",
+                                 f"Kampanjorder P{od['id']} för {od['customer_number']} {od['customer_name']} med leveransdag {od['delivery_date']} är makulerad i Portalen av "
+                                 f"{u['display_name'] or u['username']}.\n\nÄr den redan inlagd i Fortnox ska den makuleras där också.")
+        except Exception as e:
+            err = f"Kunde inte skicka: {e.__class__.__name__}"
+    h.send_json({"order": od, "mail_error": err or ""})
+
+
+def resend(h, u, oid):
+    """POST /api/kampanjorder/<id>/mejl – skickar ordermejlet igen (t.ex. när e-posten inte var uppsatt första gången)."""
+    with srv.db_lock:
+        c = srv.db()
+        o = c.execute("SELECT * FROM camp_orders WHERE id=? AND status='sparad'", (int(oid),)).fetchone()
+        if not o:
+            raise srv.ApiError(404, "Ordern finns inte eller är makulerad")
+        od = _order_dict(c, o)
+        err = _send(c, [od])
+    h.send_json({"order": od, "mail_error": err or ""})
+
+
+ROUTES = [("GET", r"/api/kampanjorder/kunder", customers, PERMS),
+          ("GET", r"/api/kampanjorder/underlag", basis, PERMS),
+          ("GET", r"/api/kampanjorder", listing, PERMS),
+          ("POST", r"/api/kampanjorder", create, PERMS),
+          ("POST", r"/api/kampanjorder/(\d+)/mejl", resend, PERMS),
+          ("DELETE", r"/api/kampanjorder/(\d+)", cancel, PERMS)]
