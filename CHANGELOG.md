@@ -1,5 +1,10 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 50)
+- **Viktiga varor i prognosen:** artiklar med `VIP=true` på artikelkortet märks "Viktig", och knappen "Bara viktiga varor" filtrerar både satsvyn och artikelvyn.
+- **Backar:** för styckvaror med `PACK_SIZE` på artikelkortet visas veckans behov även i backar i prognosen, och orderdjupsskärmen får kolumnen Backar och en stjärna på viktiga varor.
+- Test: test_prognos.py och test_signage.py utökade. 34/34 testgrupper gröna.
+
 ## 2026-12-07 (V1, del 49)
 - **Appen heter Portalen** i stället för Lagersaldo (Mattias beslut): sidtitel, rubrik, mejltexter, datapaketets rubrik och skärmarnas sidfot. Lagermodulen heter "Lager" i rubriken. Mappnamn på servern och CSV-filen "Lagersaldo_datum.csv" är oförändrade.
 - Test: 34/34 testgrupper gröna.
