@@ -178,7 +178,10 @@ def article_flags(c):
     PACK_SIZE=18 = antal per back. Letas upp i hela artikelkortet (detail) och i artikellistans uppgifter, som CATEGORY.
     Returnerar {artikel: {"vip": bool, "pack": tal|None}} för artiklar som har någon av uppgifterna."""
     import re
-    vip_re, pack_re = re.compile(r"\bVIP\s*=\s*(true|false|ja|nej|1|0)\b", re.I), re.compile(r"\bPACK_SIZE\s*=\s*(\d+(?:[.,]\d+)?)", re.I)
+    # Artikelkortet ligger sparat som JSON: radbrytningar i anteckningen står som \\n och \\r\\n. De görs om till riktiga
+    # radbrytningar först – annars hittas bara nycklar som står först i anteckningen (fel upptäckt 2026-12-07).
+    vip_re = re.compile(r"(?<![A-Za-z0-9_])VIP\s*=\s*(true|false|ja|nej|yes|no|1|0)(?![A-Za-z0-9_])", re.I)
+    pack_re = re.compile(r"(?<![A-Za-z0-9_])PACK_SIZE\s*=\s*(\d+(?:[.,]\d+)?)", re.I)
     out = {}
     try:
         has_detail = "detail" in {r[1] for r in c.execute("PRAGMA table_info(fx_articles)")}
@@ -190,9 +193,10 @@ def article_flags(c):
         for src in (det, raw):
             if not src:
                 continue
+            src = src.replace("\\r", "\n").replace("\\n", "\n").replace("\\t", " ")
             if vip is None:
                 m = vip_re.search(src)
-                vip = None if not m else m.group(1).lower() in ("true", "ja", "1")
+                vip = None if not m else m.group(1).lower() in ("true", "ja", "yes", "1")
             if pack is None:
                 m = pack_re.search(src)
                 pack = float(m.group(1).replace(",", ".")) if m else None

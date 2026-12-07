@@ -124,6 +124,11 @@ v.executemany("INSERT INTO fx_order_rows VALUES(?,?,?,?,?,?)", [
 kpi._weights = lambda c: {"A1": 0.25, "A2": 1.0}
 fl = signage.article_flags(v)
 chk["artikelkort: VIP=true/false och PACK_SIZE läses var de än står"] = fl["A1"] == {"vip": True, "pack": 18.0} and fl["A2"]["vip"] is True and fl["A3"] == {"vip": False, "pack": 12.0} and "A4" not in fl
+import json as _json
+v.execute("INSERT INTO fx_articles(article_number, description, unit, raw, detail) VALUES('A5','renkorv 250g','st','{}',?)", (_json.dumps({"Note": "CATEGORY=KORV:VILT\r\nVIP=true\r\nPACK_SIZE=18\r\nEAN_BOX=123"}),))
+v.execute("INSERT INTO fx_articles(article_number, description, unit, raw, detail) VALUES('A6','hjortkorv 250g','st','{}',?)", (_json.dumps({"Note": "DELIVERY=X\nVIP=false\nPACK_SIZE=12"}),))
+fl = signage.article_flags(v)
+chk["artikelkort: nycklar på egna rader i anteckningen hittas (radbrytning sparad som \\n i artikelkortet)"] = fl["A5"] == {"vip": True, "pack": 18.0} and fl["A6"] == {"vip": False, "pack": 12.0}
 vv = signage.vip(v, T); D = {x["date"]: {r["article"]: r for r in x["rows"]} for x in vv["days"]}
 chk["viktiga varor: bara VIP=true, per leveransdag i datumordning"] = [x["date"] for x in vv["days"]] == ["2026-12-04", "2026-12-08", "2026-12-09"] and set(D["2026-12-08"]) == {"A1", "A2"}
 chk["viktiga varor: antal, vikt och backar (antal / PACK_SIZE, inte för kg-varor)"] = D["2026-12-08"]["A1"]["qty"] == 27 and D["2026-12-08"]["A1"]["kg"] == 6.75 and D["2026-12-08"]["A1"]["crates"] == 1.5 and D["2026-12-08"]["A2"]["kg"] == 325 and D["2026-12-08"]["A2"]["crates"] is None

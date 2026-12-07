@@ -1,6 +1,6 @@
 {
- "at": "2026-12-07T18:32",
- "seconds": 279,
+ "at": "2026-12-07T18:41",
+ "seconds": 275,
  "passed": 34,
  "failed": 0,
  "results": [
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1828.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-elbmxom3/bk/backup/pre_restore_2026-12-07_1828.db\nÅterställd från /tmp/ps-test-elbmxom3/bk/backup/lager_2026-12-07_1828.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1836.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-2yy40kck/bk/backup/pre_restore_2026-12-07_1836.db\nÅterställd från /tmp/ps-test-2yy40kck/bk/backup/lager_2026-12-07_1836.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-elbmxom3/bk/backup/pre_restore_2026-12-07_1828.db\nÅterställd från /tmp/ps-test-elbmxom3/bk/backup/lager_2026-12-07_1828.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-2yy40kck/bk/backup/pre_restore_2026-12-07_1836.db\nÅterställd från /tmp/ps-test-2yy40kck/bk/backup/lager_2026-12-07_1836.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1828.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-elbmxom3/bk/backup/pre_restore_2026-12-07_1828.db\nÅterställd från /tmp/ps-test-elbmxom3/bk/backup/lager_2026-12-07_1828.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1836.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-2yy40kck/bk/backup/pre_restore_2026-12-07_1836.db\nÅterställd från /tmp/ps-test-2yy40kck/bk/backup/lager_2026-12-07_1836.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
