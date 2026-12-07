@@ -186,7 +186,7 @@ table.nost th{position:static}
     const sel = DP.sections.filter(s => !DPO.off[s.key]).map(s => s.key);
     const url = `/api/datapaket/fil?kundnamn=${DPO.names ? 1 : 0}&saljare=${DPO.sellers ? 1 : 0}&delar=${sel.join(",")}`;
     return `<div class="ps-card" style="margin-bottom:12px"><b>Datapaket för AI (t.ex. Grok)</b>
-        <div class="muted" style="margin:6px 0 10px;line-height:1.55">Skapar <b>en fil</b> med sammanställda siffror ur Lagersaldo. Ladda upp filen i Grok (eller en annan AI) och ställ dina frågor där.
+        <div class="muted" style="margin:6px 0 10px;line-height:1.55">Skapar <b>en fil</b> med sammanställda siffror ur Portalen. Ladda upp filen i Grok (eller en annan AI) och ställ dina frågor där.
           Ingenting öppnas mot internet – filen lämnar bara huset när du själv laddar upp den. Filen är en ögonblicksbild: hämta en ny när du vill ha färska siffror.</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 14px;margin-bottom:10px">${DP.sections.map(s => `<label><input type="checkbox" data-dps="${s.key}" ${DPO.off[s.key] ? "" : "checked"}> ${esc(s.title)}</label>`).join("")}</div>
         <div class="fl" style="margin-bottom:10px"><label><input type="checkbox" id="dpn" ${DPO.names ? "checked" : ""}> Ta med <b>kundnamn</b> (annars bara kundnummer)</label>
@@ -194,7 +194,7 @@ table.nost th{position:static}
         <a class="ps-btn" id="dpGo" href="${url}" style="background:var(--ps-accent,#3b82f6);color:#fff;${sel.length ? "" : "pointer-events:none;opacity:.5"}">Ladda ner datapaketet</a>
         <div class="muted" style="margin-top:10px"><b>Finns aldrig med:</b> ${DP.never.map(esc).join(" · ")}.</div></div>
       <div class="ps-card"><b>Så använder du filen i Grok</b><div class="muted" style="margin-top:6px;line-height:1.6">1. Ladda ner filen här. 2. Öppna Grok och bifoga filen i en ny chatt. 3. Skriv t.ex. <i>"Läs filen. Vilka fem artiklar ska vi höja priset på, och varför?"</i>.
-          Be Grok hänvisa till siffrorna i filen – då ser du om svaret stämmer med Lagersaldo.</div>
+          Be Grok hänvisa till siffrorna i filen – då ser du om svaret stämmer med Portalen.</div>
         ${DP.log.length ? `<table class="t nost" style="margin-top:10px"><thead><tr><th>Hämtad</th><th>Av</th><th>Kundnamn</th><th>Säljarnamn</th><th class="n">Storlek</th></tr></thead><tbody>${DP.log.map(l => `<tr><td>${esc((l.at || "").slice(0, 16).replace("T", " "))}</td><td>${esc(l.username || "")}</td><td>${l.names ? "ja" : "nej"}</td><td>${l.sellers ? "ja" : "nej"}</td><td class="n">${Math.round(l.bytes / 1024)} kB</td></tr>`).join("")}</tbody></table>` : `<div class="muted" style="margin-top:8px">Inget datapaket har hämtats än.</div>`}</div>`;
   }
   // El och frakt: peka ut vilka leverantörer som är el respektive frakt – kostnaden läses sedan ur leverantörsfakturorna

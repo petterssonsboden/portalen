@@ -8,8 +8,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Lagersaldo">
-<title>Lagersaldo</title>
+<meta name="apple-mobile-web-app-title" content="Portalen">
+<title>Portalen</title>
 <link rel="icon" type="image/png" href="/brand/favicon.png">
 <link rel="apple-touch-icon" href="/brand/petterssons-192.png">
 <style>
@@ -603,7 +603,7 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
     <div class="hbar">
       <div class="logo">
         <img src="/brand/petterssons-192.png" alt="Petterssons" width="44" height="44">
-        <span class="appname" id="appName">Lagersaldo</span>
+        <span class="appname" id="appName">Portalen</span>
       </div>
       <div class="modsw hidden" id="modSwitch"><button data-mod="stock" class="on">Lager</button><button data-mod="rec">Recept</button><button data-mod="sale" class="hidden" id="modSale">Sälj</button></div>
       <nav class="tabs" id="tabs">
@@ -1288,7 +1288,7 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
       <select id="isHideSel" style="margin-bottom:14px;max-width:340px"></select>
       <div class="permsec"><h4>AI-motor</h4></div>
       <label class="f">Vilken AI ska svara på AI-knapparna?<select name="provider"><option value="anthropic">Claude (Anthropic)</option><option value="xai">Grok (xAI)</option></select></label>
-      <div class="small muted" style="margin-bottom:10px">Samma underlag skickas oavsett motor. Lagersaldo anropar AI-tjänsten – ingenting öppnas mot internet och AI:n kan inte ändra något.</div>
+      <div class="small muted" style="margin-bottom:10px">Samma underlag skickas oavsett motor. Portalen anropar AI-tjänsten – ingenting öppnas mot internet och AI:n kan inte ändra något.</div>
       <label class="f">xAI API-nyckel (Grok) <span class="small muted" id="isHasX"></span><input type="password" name="xai_key" autocomplete="off" placeholder="xai-… (tomt = behåll)"></label>
       <label class="f">Grok-modell<input type="text" name="xai_model" placeholder="modellnamnet från console.x.ai"></label>
       <div class="small muted" style="margin-bottom:10px">Nyckeln skapas på console.x.ai och sparas bara på servern. Modellnamnet står under Models i samma konsol. När Grok är vald skickas underlaget (kundnamn, produkter, belopp) till xAI i stället för Anthropic. <button type="button" class="linkbtn" id="isClearX">Ta bort xAI-nyckeln</button></div>
@@ -1669,7 +1669,7 @@ function defaultView() {
 function syncModule() {
   $$("#modSwitch button").forEach(b => b.classList.toggle("on", b.dataset.mod === state.module));
   $$("#tabs button").forEach(b => { b.style.display = b.dataset.mod.split(" ").includes(state.module) ? "" : "none"; });
-  $("#appName").textContent = state.module === "rec" ? "Recept" : state.module === "sale" ? "Sälj" : "Lagersaldo";
+  $("#appName").textContent = state.module === "rec" ? "Recept" : state.module === "sale" ? "Sälj" : "Lager";
   $("#tabs").classList.toggle("hidden", $$("#tabs button").filter(b => !b.classList.contains("hidden") && b.style.display !== "none").length < 2);
   setTimeout(tabsOverflow, 50);
 }

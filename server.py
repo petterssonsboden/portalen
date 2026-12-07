@@ -2107,7 +2107,7 @@ def main():
         s.close()
     except OSError:
         ip = "localhost"
-    print(f"Lagersaldo körs. Öppna  http://{ip}:{a.port}  i webbläsaren (Ctrl+C för att stänga).")
+    print(f"Portalen körs. Öppna  http://{ip}:{a.port}  i webbläsaren (Ctrl+C för att stänga).")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

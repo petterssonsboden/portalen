@@ -591,7 +591,7 @@ def api_ask(h, u):
              "underlag_som_saknas": [i["what"] for i in a["inventory"] if i["status"] == "saknas"]}
     import insikter
     try:
-        ans = insikter._ai_call(f"Fråga: {qn}\n\nUnderlag (beräknat i Lagersaldo, JSON):\n{json.dumps(facts, ensure_ascii=False)}", 1500, AI_SYSTEM)
+        ans = insikter._ai_call(f"Fråga: {qn}\n\nUnderlag (beräknat i Portalen, JSON):\n{json.dumps(facts, ensure_ascii=False)}", 1500, AI_SYSTEM)
         err = None
     except srv.ApiError as e:
         ans, err = "", e.msg

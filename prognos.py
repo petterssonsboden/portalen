@@ -158,12 +158,12 @@ def build(c, today=None, offset=1, _inner=False):
             "last_order": last_order,
             "notes": [f"Bas = medianen av samma veckodag de {WEEKS} senaste hela veckorna ({hist_lo.isoformat()} – {hist_hi.isoformat()}), räknat på leveransdag (utleverans från fabriken).",
                       "Säsong = förra årets antal samma kalendervecka delat med förra årets veckosnitt de 8 veckorna innan." if has_ly else
-                      "Säsongsjustering saknas: det finns inga ordrar från samma vecka förra året i Lagersaldo än.",
+                      "Säsongsjustering saknas: det finns inga ordrar från samma vecka förra året i Portalen än.",
                       "Att räkna med = det största av prognos och det som redan är bokat i order. Antal i artikelns Fortnox-enhet.",
                       "Bokat = ordrar som inte är makulerade och inte klara för fakturering. En order som är klar (hänglåset borta) räknas inte, den är redan plockad.",
                       "Satser: behovet räknas om till kg per recept (artikelns vikt × antal). Är lagret live (Fortnox → Försäljning → Dra av sålda artiklar automatiskt) dras färdigvarulagret av per artikel – lagret i dag minus det som väntas gå ut före veckan; annars dras inget av. Resten delas med vad en sats ger. En sats = receptet så som det är inskrivet (summan av ingredienserna) minus tillverkningslättnaden.",
                       "Behovet i satser visas utan avrundning (två decimaler). Kolumnen Tillverka är ett förslag: närmaste halva sats uppåt. Ingenting avrundas i det som sparas.",
-                      "Kampanj: artiklar som ligger på en aktiv kampanj i Lagersaldo den veckan är märkta med kedja och rabatt. Bredvid står vad som brukar säljas på kampanjorder per kampanjvecka. Det läggs inte på behovet automatiskt – ta ställning på mötet.",
+                      "Kampanj: artiklar som ligger på en aktiv kampanj i Portalen den veckan är märkta med kedja och rabatt. Bredvid står vad som brukar säljas på kampanjorder per kampanjvecka. Det läggs inte på behovet automatiskt – ta ställning på mötet.",
                       "Nya kunder och helgdagar som inte fanns förra året syns inte i prognosen – justera för hand på mötet."]}
 
 

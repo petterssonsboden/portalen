@@ -159,7 +159,7 @@ def build(c, names=False, sellers=False, sections=None, today=None):
                     ("mojligheter", f_mojl), ("prognos", f_prognos), ("saljare", f_saljare), ("elfrakt", f_elfrakt)):
         sec(key, dict(SECTIONS)[key], fn)
 
-    head = (f"# Petterssons Charkuteri – datapaket ur Lagersaldo\n\n"
+    head = (f"# Petterssons Charkuteri – datapaket ur Portalen\n\n"
             f"Skapat {datetime.now().strftime('%Y-%m-%d %H:%M')}. Ögonblicksbild – siffrorna gäller det som var hämtat från Fortnox då.\n\n"
             "## Läs detta först\n\n"
             "- Petterssons Charkuteri i Boden tillverkar och säljer chark (korv, skinka, pålägg) till butiker, restauranger och storkök.\n"

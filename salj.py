@@ -588,7 +588,7 @@ def test_mail(h, u):
     to = str(h.body().get("to") or "").strip()
     if not EMAIL_RE.match(to):
         raise srv.ApiError(400, "Ange en giltig e-postadress")
-    err = send_mail([("", to)], "Testmejl från Lagersaldo", "Det här är ett testmejl. E-postinställningarna fungerar.",
+    err = send_mail([("", to)], "Testmejl från Portalen", "Det här är ett testmejl. E-postinställningarna fungerar.",
                     "<p>Det här är ett testmejl. <b>E-postinställningarna fungerar.</b></p>")
     if err:
         raise srv.ApiError(502, err)
@@ -676,7 +676,7 @@ def _after_order(sid):
     notify = _get("notify_email") or _get("reply_to") or _get("from_email")
     if notify:
         send_mail([("", x.strip()) for x in notify.split(",")], f"Ny beställning: {_fmt(s['qty'])} {o['unit']} {o['name']} – {s['customer_name'] or s['email']}",
-                  "\n".join(lines) + fx + "\n\nHantera i Lagersaldo under Sälj → Erbjudanden.", reply_to=s["email"])
+                  "\n".join(lines) + fx + "\n\nHantera i Portalen under Sälj → Erbjudanden.", reply_to=s["email"])
     send_mail([(s["customer_name"], s["email"])], f"Orderbekräftelse: {o['name']}",
               f"Hej!\n\nTack för er beställning. Vi har tagit emot:\n\n{_fmt(s['qty'])} {o['unit']} {o['name']} (art.nr {o['article_number']})"
               f"{', bäst före ' + o['best_before'] if o['best_before'] else ''}\n"

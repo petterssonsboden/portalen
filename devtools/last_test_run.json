@@ -1,6 +1,6 @@
 {
- "at": "2026-12-07T18:12",
- "seconds": 277,
+ "at": "2026-12-07T18:21",
+ "seconds": 279,
  "passed": 34,
  "failed": 0,
  "results": [
@@ -17,7 +17,7 @@
   {
    "test": "Ingen Traceback vid start",
    "ok": true,
-   "detail": "Miljö: Produktion\nLagersaldo körs. Öppna  http://192.0.2.2:8141  i webbläsaren (Ctrl+C för att stänga).\n"
+   "detail": "Miljö: Produktion\nPortalen körs. Öppna  http://192.0.2.2:8141  i webbläsaren (Ctrl+C för att stänga).\n"
   },
   {
    "test": "Utvecklingsmiljö känns igen",
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1808.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-yjqjk561/bk/backup/pre_restore_2026-12-07_1808.db\nÅterställd från /tmp/ps-test-yjqjk561/bk/backup/lager_2026-12-07_1808.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1816.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-gqgso4_i/bk/backup/pre_restore_2026-12-07_1816.db\nÅterställd från /tmp/ps-test-gqgso4_i/bk/backup/lager_2026-12-07_1816.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-yjqjk561/bk/backup/pre_restore_2026-12-07_1808.db\nÅterställd från /tmp/ps-test-yjqjk561/bk/backup/lager_2026-12-07_1808.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-gqgso4_i/bk/backup/pre_restore_2026-12-07_1816.db\nÅterställd från /tmp/ps-test-gqgso4_i/bk/backup/lager_2026-12-07_1816.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1808.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-yjqjk561/bk/backup/pre_restore_2026-12-07_1808.db\nÅterställd från /tmp/ps-test-yjqjk561/bk/backup/lager_2026-12-07_1808.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1816.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-gqgso4_i/bk/backup/pre_restore_2026-12-07_1816.db\nÅterställd från /tmp/ps-test-gqgso4_i/bk/backup/lager_2026-12-07_1816.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
