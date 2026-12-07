@@ -7,7 +7,7 @@ En order räknas till säljaren när säljaren står som Vår referens i Fortnox
 Systemreferenser (B2B) och personer som inte är säljare (Mattias) räknas aldrig – se crm.system_refs().
 
 Allt räknas i Python ur lokal data: fx_orders (Fortnox, bara läsning), rl_contacts (ringlistan) och sa_opens (ny logg:
-en rad första gången en användare öppnar en kund en viss dag). Inga AI-anrop. Ordervärde = fx_orders.total som det står i Fortnox.
+en rad första gången en användare öppnar en kund en viss dag). Inga AI-anrop. Ordervärde = exkl. moms och utan emballage/frakt (signage.order_values).
 """
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -105,7 +105,10 @@ def build(c, today=None, days=14):
         q = "SELECT DISTINCT r.doc FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc WHERE o.order_date>=? AND r.article_number IN (%s)" % ",".join("?" * len(marks))
         kdocs = {r[0] for r in c.execute(q, (los, *marks))}
     unknown = defaultdict(int)
-    for r in c.execute("SELECT doc, order_date, TRIM(COALESCE(our_ref,'')) ref, total FROM fx_orders WHERE cancelled=0 AND order_date>=?", (los,)):
+    import signage
+    val = signage.order_values(c, los)   # exkl. moms, utan emballage och frakt (Mattias 2026-12-07)
+    has_raw = "raw" in {r[1] for r in c.execute("PRAGMA table_info(fx_orders)")}
+    for r in c.execute("SELECT doc, order_date, TRIM(COALESCE(our_ref,'')) ref, total, %s raw FROM fx_orders WHERE cancelled=0 AND order_date>=?" % ("raw" if has_raw else "NULL"), (los,)):
         ref = r["ref"]
         if not ref or crm.is_system_ref(ref, sysr):
             continue
@@ -116,7 +119,7 @@ def build(c, today=None, days=14):
         x = per[name][r["order_date"]]
         k = "korder" if r["doc"] in kdocs else "other"
         x[k + "_n"] += 1
-        x[k + "_value"] += r["total"] or 0
+        x[k + "_value"] += val(r["doc"], r["total"], r["raw"])
 
     wk0 = today - timedelta(days=today.weekday())
     m0 = today.replace(day=1)

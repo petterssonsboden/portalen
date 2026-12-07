@@ -1,12 +1,12 @@
 """Tre skärmvyer som ersätter de gamla skyltarna (Mattias 2026-12-07):
 
-  week        Veckans försäljning – orderingång denna vecka per produktgrupp, vikt, och månaden hittills
+  week        Veckans försäljning – allt som är sålt med leveransdag i veckan (även olevererat) per produktgrupp, vikt, och månaden
   orderdepth  Orderdjup           – kommande ordrar per artikel (antal och kg), leveransdag från i dag och framåt
   sellers     Säljare försäljning – i dag / vecka / månad per Vår referens, delat i K (Korder), Ö (övrigt) och T (totalt)
 
 Allt räknas i Python ur lokal data (Fortnox-ordrar som redan är hämtade). Inga AI-anrop, inga skrivningar, inget anrop till Fortnox.
 Samma regler som övriga säljsiffror: kpi.lines() (makulerade ordrar, Korder-rader och uteslutna artiklar räknas inte i värdet).
-Produktgrupp = lagerkategorin på den lagerartikel som är kopplad till Fortnox-artikeln (sales.groups); saknas koppling: "Okategoriserad".
+Produktgrupp = CATEGORY på artikeln i Fortnox (product_groups); finns ingen sådan alls används lagerkategorin (sales.groups).
 Vikt räknas bara där artikelns vikt är känd – skärmen visar hur stor del av värdet som har vikt.
 """
 from collections import defaultdict
@@ -20,54 +20,44 @@ def _d(s):
         return None
 
 
-KNOWN_GROUPS = {"KORV", "FÄRDIGMAT", "SÄSONG", "KÖTT", "CHARK", "SMÖRGÅSMAT", "HALVFABRIKAT", "HELVARA"}   # namnen på den gamla skylten
-SKIP_FIELDS = {"ArticleNumber", "Description", "Unit", "EAN", "@url"}
-
-
-def _setting(key):
-    """Läser en inställning via den körande servern (modulen körs som __main__ – importeras aldrig om)."""
-    import sys
-    for name in ("__main__", "server"):
-        f = getattr(sys.modules.get(name), "get_setting", None)
-        if f:
-            try:
-                return (f(key, "") or "").strip()
-            except Exception:
-                return ""
-    return ""
+CAT_RE = None
 
 
 def product_groups(c):
-    """Artikel -> produktgrupp ur Fortnox-artikeln (Mattias 2026-12-07: gruppen "finns i artikeln").
-    Vilket fält det är gissas inte: vi letar upp det textfält i de hämtade artiklarna där flest artiklar har ett av de kända
-    gruppnamnen (KORV, FÄRDIGMAT …) och använder sedan det fältets värde för alla artiklar. Inställningen signage_group_field
-    pekar ut fältet direkt om det behövs. Returnerar ({artikel: grupp}, fältnamn eller None)."""
+    """Artikel -> produktgrupp ur Fortnox-artikeln (Mattias 2026-12-07): på artikelkortet står t.ex. CATEGORY=KORV:PARISAREKP.
+    Gruppen är delen före kolon (KORV), delen efter är undergruppen. Texten letas upp i hela artikelkortet (fx_articles.detail,
+    hämtas vid Fortnox-hämtningen) och i artikellistans uppgifter – vilket fält den står i spelar ingen roll.
+    Returnerar ({artikel: grupp}, beskrivning av källan eller None om ingen artikel har CATEGORY)."""
     import json
-    arts = {}
+    import re
+    global CAT_RE
+    CAT_RE = CAT_RE or re.compile(r"CATEGORY\s*=\s*([^:;,\s\"]+)(?::([^;,\s\"]+))?", re.I)
+    out, total, fetched = {}, 0, 0
     try:
-        for nr, raw in c.execute("SELECT article_number, raw FROM fx_articles"):
-            try:
-                d = json.loads(raw or "{}") or {}
-            except ValueError:
-                d = {}
-            if isinstance(d, dict):
-                arts[nr] = d
+        has_detail = "detail" in {r[1] for r in c.execute("PRAGMA table_info(fx_articles)")}
+        rows = c.execute("SELECT article_number, raw, %s FROM fx_articles" % ("detail" if has_detail else "NULL")).fetchall()
     except Exception:
         return {}, None
-    field = _setting("signage_group_field") or None
-    if not field:
-        hits = defaultdict(int)
-        for d in arts.values():
-            for k, v in d.items():
-                if k not in SKIP_FIELDS and isinstance(v, str) and v.strip().upper() in KNOWN_GROUPS:
-                    hits[k] += 1
-        if hits:
-            k, n = max(hits.items(), key=lambda x: x[1])
-            if n >= 3:
-                field = k
-    if not field:
+    for nr, raw, det in rows:
+        total += 1
+        fetched += 1 if det else 0
+        for src in (det, raw):
+            m = CAT_RE.search(src) if src else None
+            if m:
+                out[nr] = m.group(1).strip().upper()
+                break
+    if not out:
         return {}, None
-    return {nr: d[field].strip().upper() for nr, d in arts.items() if isinstance(d.get(field), str) and d[field].strip()}, field
+    return out, f"CATEGORY på artikeln i Fortnox ({len(out)} av {total} artiklar)"
+
+
+def groups_status(c):
+    """Hur långt hämtningen av artikelkort har kommit – visas på skärmen så länge den inte är klar."""
+    try:
+        n, d = c.execute("SELECT COUNT(*), SUM(detail IS NOT NULL) FROM fx_articles WHERE active=1").fetchone()
+        return {"articles": n or 0, "fetched": d or 0}
+    except Exception:
+        return None
 
 
 def week(c, today=None):
@@ -76,6 +66,7 @@ def week(c, today=None):
     today = today or date.today()
     w0 = today - timedelta(days=today.weekday())
     w1, m0 = w0 + timedelta(days=6), today.replace(day=1)
+    m1 = (m0.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)   # månadens sista dag
     grp, field = product_groups(c)
     if not field:
         grp = sales.groups(c)   # reserv: lagerkategorin på den kopplade lagerartikeln
@@ -83,10 +74,10 @@ def week(c, today=None):
     wk = {"value": 0.0, "kg": 0.0, "kg_value": 0.0}
     mo = {"value": 0.0, "kg": 0.0, "kg_value": 0.0}
     for od, dd, doc, cust, art, q, v, kg in kpi.lines(c):
-        d = _d(od)
+        d = _d(dd) or _d(od)   # leveransdag: allt som är sålt för veckan/månaden räknas, även det som inte är levererat än
         if not d:
             continue
-        for lo, hi, acc in ((w0, w1, wk), (m0, today, mo)):
+        for lo, hi, acc in ((w0, w1, wk), (m0, m1, mo)):
             if lo <= d <= hi:
                 acc["value"] += v
                 if kg is not None:
@@ -94,18 +85,18 @@ def week(c, today=None):
                     acc["kg_value"] += v
         if w0 <= d <= w1:
             g[grp.get(art) or ("OKATEGORISERAD" if field else "Okategoriserad")] += v
-    pk = packed(c, m0, today)
+    pk = packed(c, m0, m1)
     cov = lambda a: round(a["kg_value"] / a["value"] * 100) if a["value"] else 0
-    return {"from": w0.isoformat(), "to": w1.isoformat(), "week": w0.isocalendar()[1], "group_field": field,
+    return {"from": w0.isoformat(), "to": w1.isoformat(), "week": w0.isocalendar()[1], "group_field": field, "group_status": groups_status(c),
             "groups": [{"name": k, "value": round(v)} for k, v in sorted(g.items(), key=lambda x: -x[1])],
             "total": round(wk["value"]), "kg": round(wk["kg"]), "kg_coverage": cov(wk),
-            "month": {"value": round(mo["value"]), "kg": round(mo["kg"]), "kg_coverage": cov(mo), "from": m0.isoformat(), **pk}}
+            "month": {"value": round(mo["value"]), "kg": round(mo["kg"]), "kg_coverage": cov(mo), "from": m0.isoformat(), "to": m1.isoformat(), **pk}}
 
 
 def packed(c, lo, hi):
     """Beställd och packad vikt ur orderraderna (Mattias 2026-12-07: "finns i ordern"): beställt antal och levererat antal × artikelns vikt.
     Packad vikt och viktskillnad räknas bara på ordrar som är klara (inte Ej klar, rader hämtade) – innan dess är inget packat.
-    Viktskillnad = packad minus beställd vikt på de klara ordrarna. Ordrar lagda lo–hi (orderdatum), ej makulerade."""
+    Viktskillnad = packad minus beställd vikt på de klara ordrarna. Ordrar med leveransdag lo–hi, ej makulerade."""
     import kpi
     try:
         import insikter
@@ -119,7 +110,8 @@ def packed(c, lo, hi):
             return {k: None for k in out}
         wts, docs = kpi._weights(c), set()
         for r in c.execute("SELECT o.doc, o.not_completed nc, o.rows_fetched rf, r.article_number a, COALESCE(r.ordered,0) q, COALESCE(r.delivered,0) dq FROM fx_order_rows r "
-                           "JOIN fx_orders o ON o.doc=r.doc WHERE o.cancelled=0 AND o.order_date>=? AND o.order_date<=? AND r.article_number<>''", (lo.isoformat(), hi.isoformat())):
+                           "JOIN fx_orders o ON o.doc=r.doc WHERE o.cancelled=0 AND COALESCE(NULLIF(o.delivery_date,''), o.order_date)>=? AND COALESCE(NULLIF(o.delivery_date,''), o.order_date)<=? "
+                           "AND r.article_number<>''", (lo.isoformat(), hi.isoformat())):
             w = wts.get(r["a"])
             if w is None or r["a"] in skip:
                 continue
@@ -177,9 +169,46 @@ def orderdepth(c, today=None, limit=24):
             "rows": out[:limit], "more": max(0, len(out) - limit)}
 
 
+def order_values(c, lo):
+    """Funktion (doc, total, raw) -> ordervärde exkl. moms och utan emballage/frakt (Mattias 2026-12-07).
+    Värdet är summan av orderns räknade rader enligt säljreglerna (kpi.lines: uteslutna artiklar som emballage och frakt, Korder-raden
+    och 0-rader räknas inte) – samma siffror som övriga säljskärmar. Är ordern lagd med priser inkl. moms (VATIncluded) räknas momsen
+    av med orderns egen kvot Net/Total. Har ordern inga rader med pris hämtade än används orderns nettobelopp (Net), annars Total."""
+    import json
+    import kpi
+    los = lo if isinstance(lo, str) else lo.isoformat()
+    sums = defaultdict(float)
+    for od, dd, doc, cust, art, q, v, kg in kpi.lines(c):
+        if (od or "") >= los:
+            sums[doc] += v
+    try:
+        priced = {r[0] for r in c.execute("SELECT DISTINCT r.doc FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc WHERE o.order_date>=? "
+                                          "AND (r.total IS NOT NULL OR r.price IS NOT NULL)", (los,))}
+    except Exception:
+        priced = set()
+
+    def val(doc, total, raw=None):
+        try:
+            o = json.loads(raw) if raw else {}
+        except ValueError:
+            o = {}
+        net, tot = o.get("Net"), o.get("Total")
+        try:
+            net, tot = (float(net) if net not in (None, "") else None), (float(tot) if tot not in (None, "") else None)
+        except (TypeError, ValueError):
+            net = tot = None
+        if doc in priced:
+            v = sums.get(doc, 0.0)
+            if o.get("VATIncluded") in (True, "true") and net and tot:
+                v *= net / tot
+            return v
+        return net if net is not None else (total or 0)
+    return val
+
+
 def sellers(c, today=None):
     """Orderingång per Vår referens: i dag, veckan och månaden, delat i K (order med artikeln Korder) och Ö (övriga).
-    Ordervärde = orderns total i Fortnox. Systemreferenser (B2B) och Mattias visas som egna rader, märkta, och räknas inte som säljare."""
+    Ordervärde exkl. moms och utan emballage/frakt – se order_values. Systemreferenser (B2B) och Mattias visas som egna rader, märkta, och räknas inte som säljare."""
     import crm
     today = today or date.today()
     w0, m0 = today - timedelta(days=today.weekday()), today.replace(day=1)
@@ -196,7 +225,9 @@ def sellers(c, today=None):
                                          % ",".join("?" * len(marks)), (lo, *marks))}
     blank = lambda: {p: {"k": 0.0, "o": 0.0} for p in ("today", "week", "month")}
     per, system = defaultdict(blank), set()
-    for r in c.execute("SELECT doc, order_date, TRIM(COALESCE(our_ref,'')) ref, total FROM fx_orders WHERE cancelled=0 AND order_date>=?", (lo,)):
+    val = order_values(c, lo)
+    has_raw = "raw" in {r[1] for r in c.execute("PRAGMA table_info(fx_orders)")}
+    for r in c.execute("SELECT doc, order_date, TRIM(COALESCE(our_ref,'')) ref, total, %s raw FROM fx_orders WHERE cancelled=0 AND order_date>=?" % ("raw" if has_raw else "NULL"), (lo,)):
         d = _d(r["order_date"])
         if not d or d > today:
             continue
@@ -207,7 +238,7 @@ def sellers(c, today=None):
         else:
             name = rmap.get(crm._norm(ref), ref)
         k = "k" if r["doc"] in kdocs else "o"
-        v = r["total"] or 0
+        v = val(r["doc"], r["total"], r["raw"])
         if d == today:
             per[name]["today"][k] += v
         if d >= w0:

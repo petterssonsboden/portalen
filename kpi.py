@@ -88,16 +88,21 @@ def month_end(d):
 def _weights(c):
     """Artikel -> kg per enhet (bara där det är känt)."""
     out = {}
-    for nr, unit, raw in c.execute("SELECT article_number, unit, raw FROM fx_articles"):
+    has_detail = "detail" in {r[1] for r in c.execute("PRAGMA table_info(fx_articles)")}
+    for nr, unit, raw, det in c.execute("SELECT article_number, unit, raw, %s FROM fx_articles" % ("detail" if has_detail else "NULL")):
         u = (unit or "").strip().lower()
         if u in ("kg", "kilo", "kilogram"):
             out[nr] = 1.0
             continue
-        try:
-            w = (json.loads(raw or "{}") or {}).get("Weight")
-            w = float(w) if w not in (None, "") else 0
-        except (ValueError, TypeError):
-            w = 0
+        w = 0
+        for src in (raw, det):   # artikellistan först, annars hela artikelkortet (där vikten står)
+            try:
+                w = (json.loads(src or "{}") or {}).get("Weight")
+                w = float(w) if w not in (None, "") else 0
+            except (ValueError, TypeError):
+                w = 0
+            if w > 0:
+                break
         if w > 0:
             out[nr] = w / 1000.0  # Fortnox anger vikt i gram
     try:

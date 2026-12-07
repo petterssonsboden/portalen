@@ -215,6 +215,9 @@ def init(server_module, conn):
         conn.execute("ALTER TABLE fx_order_rows ADD COLUMN total REAL")
     if "raw" not in {r[1] for r in conn.execute("PRAGMA table_info(fx_orders)")}:
         conn.execute("ALTER TABLE fx_orders ADD COLUMN raw TEXT")  # hela ordern från Fortnox (JSON)
+    if "detail" not in {r[1] for r in conn.execute("PRAGMA table_info(fx_articles)")}:
+        conn.execute("ALTER TABLE fx_articles ADD COLUMN detail TEXT")       # hela artikelkortet från Fortnox (JSON) – bl.a. anteckningen med CATEGORY=… och vikt
+        conn.execute("ALTER TABLE fx_articles ADD COLUMN detail_at TEXT")
     cc = {r[1] for r in conn.execute("PRAGMA table_info(fx_customers)")}
     if "detail" not in cc:
         conn.execute("ALTER TABLE fx_customers ADD COLUMN detail TEXT")      # hela kundkortet från Fortnox (JSON)
@@ -640,6 +643,9 @@ def _bool(v):
     return 1 if v in (True, "true", "True", 1, "1") else 0
 
 
+ARTICLE_DETAILS_PER_RUN = 800
+
+
 def _sync_articles():
     rows = _pages("/articles", "Articles", {"filter": "active"})
     ts = srv.now()
@@ -663,6 +669,21 @@ def _sync_articles():
         if seen:
             c.execute(f"UPDATE fx_articles SET active=0 WHERE article_number NOT IN ({','.join('?' * len(seen))})", list(seen))
         c.commit()
+        # hela artikelkortet (anteckning med produktkategori, vikt …) – listan ovan innehåller bara grunduppgifterna.
+        # Nya artiklar och de som inte hämtats på 30 dagar, högst ARTICLE_DETAILS_PER_RUN per hämtning. Bara läsning.
+        old = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() - 30 * 86400))
+        todo = [r[0] for r in c.execute("SELECT article_number FROM fx_articles WHERE active=1 AND (detail IS NULL OR detail_at < ?) "
+                                        "ORDER BY detail IS NOT NULL, detail_at", (old,))][:ARTICLE_DETAILS_PER_RUN]
+    for i, nr in enumerate(todo):
+        _progress["text"] = f"Hämtar artikelkort {i + 1} av {len(todo)}…"
+        try:
+            d = api_get(f"/articles/{urllib.parse.quote(nr, safe='')}").get("Article") or {}
+        except Exception:
+            continue
+        if d:
+            with srv.db_lock:
+                srv.db().execute("UPDATE fx_articles SET detail=?, detail_at=? WHERE article_number=?", (json.dumps(d, ensure_ascii=False), srv.now(), nr))
+                srv.db().commit()
     return len(seen)
 
 

@@ -10,25 +10,31 @@ T = date(2026, 12, 9)   # onsdag v50 (7–13 dec)
 chk = {}
 
 # --- Veckans försäljning: kpi.lines ger (orderdatum, leveransdatum, doc, kund, artikel, antal, värde, kg|None)
-kpi.lines = lambda c: [("2026-12-07", "2026-12-08", "A", "1", "F1", 10, 1000.0, 4.5), ("2026-12-09", "2026-12-10", "B", "1", "P1", 5, 500.0, 5.0),
-                       ("2026-12-09", "2026-12-10", "B", "1", "X9", 1, 250.0, None), ("2026-12-02", "2026-12-03", "C", "2", "F1", 20, 2000.0, 9.0),
-                       ("2026-11-30", "2026-12-01", "D", "2", "F1", 99, 9900.0, 44.0), ("2026-12-14", "2026-12-15", "E", "2", "F1", 7, 700.0, 3.0)]
+kpi.lines = lambda c: [("2026-12-04", "2026-12-08", "A", "1", "F1", 10, 1000.0, 4.5),     # lagd förra veckan, levereras i veckan → med
+                       ("2026-12-09", "2026-12-10", "B", "1", "P1", 5, 500.0, 5.0), ("2026-12-09", "2026-12-10", "B", "1", "X9", 1, 250.0, None),
+                       ("2026-12-02", "2026-12-03", "C", "2", "F1", 20, 2000.0, 9.0),      # levererad förra veckan → bara månaden
+                       ("2026-11-27", "2026-11-30", "D", "2", "F1", 99, 9900.0, 44.0),     # november
+                       ("2026-12-09", "2026-12-15", "E", "2", "F1", 7, 700.0, 3.0),        # lagd i dag, levereras nästa vecka → bara månaden
+                       ("2026-12-09", "2027-01-04", "G", "2", "F1", 3, 300.0, 1.0)]        # levereras i januari
 sales.groups = lambda c: {"F1": "Korv", "P1": "Korv"}
 w = signage.week(sqlite3.connect(":memory:"), T)
 chk["vecka: mån–sön, v50"] = w["from"] == "2026-12-07" and w["to"] == "2026-12-13" and w["week"] == 50
-chk["vecka: summeras per produktgrupp, okopplade blir Okategoriserad"] = w["groups"] == [{"name": "Korv", "value": 1500}, {"name": "Okategoriserad", "value": 250}]
-chk["vecka: total och vikt, och hur stor del av värdet som har vikt"] = w["total"] == 1750 and w["kg"] == 10 and w["kg_coverage"] == 86
-chk["månad: 1:a till i dag (inte november, inte nästa vecka)"] = w["month"]["value"] == 3750 and w["month"]["kg"] == 18 and w["month"]["from"] == "2026-12-01"
+chk["vecka: allt med leveransdag i veckan räknas, även det som inte är levererat och det som beställdes tidigare"] = w["total"] == 1750
+chk["vecka: utan CATEGORY någonstans används lagerkategorin, och det syns"] = w["group_field"] is None and w["groups"] == [{"name": "Korv", "value": 1500}, {"name": "Okategoriserad", "value": 250}]
+chk["vecka: vikt, och hur stor del av värdet som har vikt"] = w["kg"] == 10 and w["kg_coverage"] == 86
+chk["månad: hela kalendermånaden på leveransdag, även kommande leveranser"] = w["month"]["value"] == 4450 and w["month"]["kg"] == 22 and w["month"]["from"] == "2026-12-01" and w["month"]["to"] == "2026-12-31"
 
-# produktgrupp ur Fortnox-artikeln: fältet hittas genom de kända gruppnamnen, sedan gäller fältets värde för alla artiklar
-g = sqlite3.connect(":memory:"); g.execute("CREATE TABLE fx_articles(article_number TEXT, raw TEXT)")
-g.executemany("INSERT INTO fx_articles VALUES(?,?)", [("F1", '{"ArticleNumber":"F1","Description":"KORV","StockPlace":"Korv","Note":"x"}'), ("P1", '{"StockPlace":"KORV "}'),
-              ("S1", '{"StockPlace":"säsong"}'), ("X9", '{"StockPlace":"Julbord"}'), ("Z1", '{"StockPlace":""}'), ("Z2", 'trasig json')])
+# produktgrupp: CATEGORY=KORV:PARISAREKP på artikelkortet – gruppen är delen före kolon, oavsett vilket fält texten står i
+g = sqlite3.connect(":memory:"); g.execute("CREATE TABLE fx_articles(article_number TEXT, raw TEXT, detail TEXT, active INTEGER DEFAULT 1)")
+g.executemany("INSERT INTO fx_articles(article_number, raw, detail) VALUES(?,?,?)", [
+    ("F1", '{"ArticleNumber":"F1","Description":"KORV"}', '{"Note":"CATEGORY=KORV:PARISAREKP"}'), ("P1", '{}', '{"Note":"Pall 40\\ncategory = korv:PRINS; EAN ok"}'),
+    ("S1", '{"StockPlace":"CATEGORY=SÄSONG"}', None), ("X9", '{}', '{"Note":"CATEGORY=FÄRDIGMAT:SOPPA","Manufacturer":"x"}'), ("Z1", '{}', '{"Note":"ingen kategori"}'), ("Z2", 'trasig json', None)])
 pg, fld = signage.product_groups(g)
-chk["produktgrupp: fältet hittas (inte benämningen), värdet gäller även grupper vi inte kände till"] = fld == "StockPlace" and pg == {"F1": "KORV", "P1": "KORV", "S1": "SÄSONG", "X9": "JULBORD"}
+chk["produktgrupp: CATEGORY=KORV:PARISAREKP ger gruppen KORV (skiftläge och mellanslag spelar ingen roll)"] = pg == {"F1": "KORV", "P1": "KORV", "S1": "SÄSONG", "X9": "FÄRDIGMAT"} and "4 av 6" in fld
 w2 = signage.week(g, T)
-chk["vecka: grupperas enligt Fortnox-fältet när det finns"] = w2["group_field"] == "StockPlace" and w2["groups"] == [{"name": "KORV", "value": 1500}, {"name": "JULBORD", "value": 250}]
-chk["produktgrupp: hittas inget fält används lagerkategorin och det syns"] = w["group_field"] is None and signage.product_groups(sqlite3.connect(":memory:")) == ({}, None)
+chk["vecka: grupperas enligt CATEGORY, artiklar utan hamnar under OKATEGORISERAD"] = w2["groups"] == [{"name": "KORV", "value": 1500}, {"name": "FÄRDIGMAT", "value": 250}] and "CATEGORY" in w2["group_field"]
+chk["vecka: skärmen ser hur många artikelkort som är hämtade"] = w2["group_status"] == {"articles": 6, "fetched": 4}
+chk["produktgrupp: benämningen KORV räcker inte – bara CATEGORY= räknas"] = signage.product_groups(sqlite3.connect(":memory:")) == ({}, None)
 
 # --- Orderdjup och säljare: riktiga tabeller
 c = sqlite3.connect(":memory:"); c.row_factory = sqlite3.Row
@@ -54,8 +60,8 @@ chk["packat: saknas kolumnerna i äldre data visas inget påhittat"] = signage.p
 c.execute("UPDATE fx_orders SET not_completed=0 WHERE doc IN ('K3','K4')")          # klara ordrar: K3 (20 st 1007 + 3 N1), K4 (500 st 1007)
 c.execute("UPDATE fx_order_rows SET delivered=22 WHERE doc='K3' AND article_number='1007'"); c.execute("UPDATE fx_order_rows SET delivered=490 WHERE doc='K4'")
 c.execute("UPDATE fx_order_rows SET delivered=999 WHERE doc='K1'")                 # Ej klar: levererat antal räknas inte som packat
-pk = signage.packed(c, date(2026, 12, 1), T)
-chk["packat: beställd vikt = beställt antal × vikt, alla ordrar i månaden (inte makulerade, inte Korder, inte utan vikt)"] = pk["ordered_kg"] == 50 + 40 + 10 + 250 + 10 + 5
+pk = signage.packed(c, date(2026, 12, 1), date(2026, 12, 31))
+chk["packat: beställd vikt = beställt antal × vikt, alla ordrar i månaden (inte makulerade, inte Korder, inte utan vikt)"] = pk["ordered_kg"] == 50 + 40 + 10 + 250 + 10 + 5 + 5   # även K8: lagd i november, levereras i december
 chk["packat: packad vikt och viktskillnad bara på klara ordrar (levererat − beställt)"] = pk["packed_kg"] == 11 + 245 and pk["diff_kg"] == 1 - 5 and pk["packed_orders"] == 2
 d = signage.orderdepth(c, T)
 R = {r["article"]: r for r in d["rows"]}
@@ -71,6 +77,7 @@ c.execute("UPDATE fx_orders SET not_completed=1 WHERE doc='K3'"); d = signage.or
 chk["orderdjup: artikel utan vikt visas utan gissad vikt"] = R["N1"]["kg"] is None and d["no_weight"] == 1
 chk["orderdjup: störst vikt först, Korder är ingen produkt"] = [r["article"] for r in d["rows"]] == ["1007", "007", "N1"]
 c.execute("UPDATE fx_orders SET not_completed=0 WHERE doc='K3'")
+kpi.lines = lambda c: []   # raderna i den här databasen saknar pris – då gäller orderns belopp
 s = signage.sellers(c, T)
 S = {r["seller"]: r for r in s["rows"]}
 f = S["Felicia Nilsson"]
@@ -80,6 +87,20 @@ chk["säljare: makulerad order räknas inte"] = f["month"]["t"] < 99999
 chk["säljare: order från förra månaden räknas inte"] = "Okänd Olle" not in S
 chk["säljare: B2B och Mattias visas för sig, märkta som ej säljare och sist"] = S["B2B"]["system"] and S["Mattias Vestberg"]["system"] and not f["system"] and [r["system"] for r in s["rows"]] == [False, False, True, True]
 chk["säljare: summarad"] = s["total"]["today"] == {"k": 1000, "o": 1300, "t": 2300} and s["total"]["month"]["t"] == 6400 + 300 + 900 + 700
+# ordervärde: exkl. moms och utan emballage
+v = sqlite3.connect(":memory:"); v.row_factory = sqlite3.Row
+v.executescript("""CREATE TABLE fx_orders(doc TEXT, order_date TEXT, cancelled INTEGER DEFAULT 0, total REAL, our_ref TEXT, raw TEXT);
+CREATE TABLE fx_order_rows(doc TEXT, article_number TEXT, description TEXT, ordered REAL, price REAL, total REAL); CREATE TABLE crm_sellers(name TEXT, refs TEXT);""")
+v.executemany("INSERT INTO fx_orders VALUES(?,?,0,?,?,?)", [("V1", "2026-12-09", 1220, "Felicia", '{"Total": 1220, "Net": 1100, "VATIncluded": false}'),     # 1000 varor + 100 emballage + moms
+              ("V2", "2026-12-09", 1120, "Felicia", '{"Total": 1120, "Net": 1000, "VATIncluded": true}'),                                                 # priser inkl. moms
+              ("V3", "2026-12-09", 560, "Felicia", '{"Total": 560, "Net": 500}'), ("V4", "2026-12-09", 336, "Felicia", None)])                           # rader utan pris · inget alls hämtat
+v.executemany("INSERT INTO fx_order_rows VALUES(?,?,?,?,?,?)", [("V1", "F1", "Falukorv", 10, 100, 1000), ("V1", "601", "SRS back", 2, 50, 100), ("V2", "F1", "Falukorv", 10, 112, 1120), ("V3", "F1", "Falukorv", 5, None, None)])
+kpi.lines = lambda c: [("2026-12-09", "2026-12-10", "V1", "1", "F1", 10, 1000.0, None), ("2026-12-09", "2026-12-10", "V2", "1", "F1", 10, 1120.0, None)]   # emballageraden 601 är redan bortsorterad av säljreglerna
+ov = signage.order_values(v, "2026-12-01")
+chk["ordervärde: emballage och moms räknas inte (1 220 kr på ordern blir 1 000)"] = ov("V1", 1220, '{"Total": 1220, "Net": 1100, "VATIncluded": false}') == 1000
+chk["ordervärde: order med priser inkl. moms räknas om till exkl. moms"] = round(ov("V2", 1120, '{"Total": 1120, "Net": 1000, "VATIncluded": true}')) == 1000
+chk["ordervärde: saknas radpriser används orderns nettobelopp, i sista hand totalen"] = ov("V3", 560, '{"Total": 560, "Net": 500}') == 500 and ov("V4", 336, None) == 336
+chk["säljare: summan på skärmen är exkl. moms och utan emballage"] = signage.sellers(v, T)["rows"][0]["today"]["t"] == 1000 + 1000 + 500 + 336
 src = open(os.path.join(SRC, "signage.py"), encoding="utf-8").read()
 chk["ingen AI, inget Fortnox-anrop, inga skrivningar"] = not any(x in src for x in ("_ai_call", "urlopen", "INSERT", "UPDATE", "DELETE"))
 

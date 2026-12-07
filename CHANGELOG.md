@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 39)
+- **Veckans försäljning räknas på leveransdag:** allt som är sålt med leveransdag i veckan (mån–sön) är med, även det som inte är levererat än. Månadstotalen gäller hela kalendermånaden på samma sätt. Exkl. moms och utan emballage. *Dagens orderingång* uppe till höger är kvar och visar det som faktiskt sålts i dag.
+- **Produktgrupp = CATEGORY på artikeln i Fortnox** (t.ex. `CATEGORY=KORV:PARISAREKP` ger gruppen KORV). Hela artikelkortet hämtas nu från Fortnox (bara läsning, högst 800 kort per hämtning), så första gången kan det ta ett par hämtningar innan alla grupper finns. Skärmen visar hur många artikelkort som är hämtade.
+- **Säljare försäljning och Säljaraktivitet: ordervärde exkl. moms och utan emballage/frakt.** Tidigare användes orderns totalbelopp (inkl. moms och emballage). Nu summeras orderns räknade rader enligt säljreglerna.
+- **Artikelvikt:** vikten läses även från artikelkortet när den saknas i artikellistan.
+- **Tester:** test_signage.py utökad, run_tests.py 31/31.
+
 ## 2026-12-07 (V1, del 38)
 - **Skärmen Veckans försäljning – produktgrupp ur Fortnox-artikeln:** gruppen (KORV, FÄRDIGMAT, SÄSONG …) läses från artikeln i Fortnox. Vilket fält det är letas upp automatiskt bland de hämtade artikeluppgifterna och står utskrivet på skärmen; hittas inget används lagerkategorin och det står också utskrivet.
 - **Beställd vikt, packad vikt och viktskillnad** för månaden räknas ur orderraderna (beställt och levererat antal × artikelns vikt). Packat och skillnad räknas bara på klara ordrar.
