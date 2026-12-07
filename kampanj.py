@@ -354,7 +354,173 @@ def camp_articles(h, u):
                      for r in c.execute("SELECT article_number, description, unit, sales_price FROM fx_articles WHERE active=1 ORDER BY description")])
 
 
+# ---------------------------------------------------------------------- veckovy (enkel administration)
+# Mattias 2026-12-07: det första gränssnittet (välj kampanj, öppna, spara) var för svårt. Så här vill han ha det, som i B2B-portalen:
+# välj prislista och veckor, alla veckor ligger under varandra som ett kalkylblad, man skriver direkt i de gula rutorna och
+# det sparas på en gång. En artikel läggs till genom att skriva artikelnumret på sista raden. Veckan finns utan att man "skapar" den.
+def _yw(s, default):
+    """'2026-50' -> måndagen i den veckan."""
+    try:
+        y, w = str(s).replace("V", "").replace("v", "").split("-")
+        return date.fromisocalendar(int(y), int(w), 1)
+    except Exception:
+        return default
+
+
+def _week_camp(c, pl, mon, create_by=None):
+    r = c.execute("SELECT * FROM camp WHERE price_list=? AND date_from=? ORDER BY id LIMIT 1", (pl, mon.isoformat())).fetchone()
+    if not r and create_by is not None:
+        cid = c.execute("INSERT INTO camp(name, price_list, date_from, date_to, status, note, created_at, created_by, updated_at, updated_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                        (f"Vecka {mon.isocalendar()[1]}", pl, mon.isoformat(), (mon + timedelta(days=4)).isoformat(), "publicerad", "", srv.now(), create_by, srv.now(), create_by)).lastrowid
+        r = c.execute("SELECT * FROM camp WHERE id=?", (cid,)).fetchone()
+    return r
+
+
+def _art_info(c):
+    """Vikt (gram) ur artikelkortet och senast använda 'antal i back' per artikel – fylls i automatiskt på nya rader."""
+    import json
+    w = {}
+    try:
+        has = "detail" in {r[1] for r in c.execute("PRAGMA table_info(fx_articles)")}
+        for nr, raw, det in c.execute("SELECT article_number, raw, %s FROM fx_articles" % ("detail" if has else "NULL")):
+            for src in (det, raw):
+                try:
+                    v = (json.loads(src or "{}") or {}).get("Weight")
+                    if v not in (None, "") and float(v) > 0:
+                        w[nr] = float(v)
+                        break
+                except (ValueError, TypeError):
+                    pass
+    except Exception:
+        pass
+    back = {r[0]: (r[1], r[2]) for r in c.execute("SELECT article_number, per_back, min_order FROM camp_rows WHERE per_back IS NOT NULL OR min_order IS NOT NULL ORDER BY id")}
+    return w, back
+
+
+def weeks_get(h, u):
+    """GET /api/kampanjer/veckor?lista=ICA&fran=2026-50&till=2027-03 – alla veckor i intervallet, med eller utan kampanj."""
+    q = h.query
+    today = date.today()
+    mon0 = today - timedelta(days=today.weekday())
+    with srv.db_lock:
+        c = srv.db()
+        try:
+            lists = sorted({r[0] for r in c.execute("SELECT DISTINCT price_list FROM fx_prices WHERE price_list<>''")} |
+                           {r[0] for r in c.execute("SELECT DISTINCT price_list FROM fx_customers WHERE price_list<>''")} |
+                           {r[0] for r in c.execute("SELECT DISTINCT price_list FROM camp")})
+        except Exception:
+            lists = sorted({r[0] for r in c.execute("SELECT DISTINCT price_list FROM camp")})
+        pl = str(q.get("lista") or "").strip() or (lists[0] if lists else "")
+        f, t = _yw(q.get("fran"), mon0), _yw(q.get("till"), mon0 + timedelta(weeks=7))
+        if t < f:
+            f, t = t, f
+        t = min(t, f + timedelta(weeks=26))
+        weights, back = _art_info(c)
+        out, w = [], f
+        while w <= t:
+            r = _week_camp(c, pl, w)
+            d = _camp_dict(c, r, True) if r else {"id": None, "rows": [], "status": "publicerad"}
+            for x in d["rows"]:
+                x["weight"] = weights.get(x["article"])
+            y, wn, _ = w.isocalendar()
+            out.append({"monday": w.isoformat(), "to": (w + timedelta(days=4)).isoformat(), "year": y, "week": wn, "id": d["id"], "active": d["status"] == "publicerad",
+                        "ended": d["status"] == "avslutad", "rows": d["rows"]})
+            w += timedelta(weeks=1)
+        yw = lambda d_: "%d-%02d" % d_.isocalendar()[:2]
+        h.send_json({"price_list": pl, "price_lists": lists, "from": yw(f), "to": yw(t), "weeks": out, "can_edit": any(srv.can(u, p) for p in ADMIN),
+                     "defaults": {a: {"per_back": v[0], "min_order": v[1]} for a, v in back.items()}})
+
+
+def row_put(h, u):
+    """Sparar EN rad direkt (en ruta ändrad). Body: {lista, monday, article, discount_pct|price, rec_price, min_order, per_back, message}.
+    Veckans kampanj skapas om den inte finns. Anges price räknas rabatten ut mot ordinarie pris i prislistan – priset i Fortnox ändras aldrig."""
+    d = h.body()
+    pl, mon, art = str(d.get("lista") or "").strip(), _d(str(d.get("monday") or "")), str(d.get("article") or "").strip()
+    if not pl or not mon or not art:
+        raise srv.ApiError(400, "Prislista, vecka och artikel behövs")
+    mon = mon - timedelta(days=mon.weekday())
+    with srv.db_lock:
+        c = srv.db()
+        a = c.execute("SELECT article_number, sales_price FROM fx_articles WHERE article_number=?", (art,)).fetchone()
+        if not a:
+            raise srv.ApiError(400, f"Artikel {art} finns inte bland Fortnox-artiklarna")
+        ordp = _prices(c, pl).get(art, (a["sales_price"] or None, None))[0]
+        cur_camp = _week_camp(c, pl, mon)
+        cur = c.execute("SELECT * FROM camp_rows WHERE camp_id=? AND article_number=?", (cur_camp["id"], art)).fetchone() if cur_camp else None
+        v = {k: (cur[k] if cur else None) for k in ("discount_pct", "rec_price", "min_order", "per_back", "message")}
+        if not cur:   # ny rad: antal i back och min order som artikeln hade senast
+            last = c.execute("SELECT per_back, min_order FROM camp_rows WHERE article_number=? ORDER BY id DESC LIMIT 1", (art,)).fetchone()
+            if last:
+                v["per_back"], v["min_order"] = last["per_back"], last["min_order"]
+        if "price" in d and d["price"] not in (None, ""):
+            p = _num(d["price"], "Pris", 0, 1000000)
+            if not ordp:
+                raise srv.ApiError(400, f"Artikel {art} saknar ordinarie pris i prislistan {pl} – ange rabatten i procent i stället")
+            if p > ordp:
+                raise srv.ApiError(400, f"Kampanjpriset {p:g} är högre än ordinarie pris {ordp:g}")
+            v["discount_pct"] = round((1 - p / ordp) * 100, 4)
+        elif "discount_pct" in d:
+            v["discount_pct"] = _num(d["discount_pct"], "Rabatt", 0, 100) or 0
+        for k, lbl in (("rec_price", "Förslag brutto"), ("min_order", "Min order"), ("per_back", "Antal i back")):
+            if k in d:
+                v[k] = _num(d[k], lbl, 0, 1000000)
+        if "message" in d:
+            v["message"] = str(d["message"] or "").strip()[:200]
+        camp = cur_camp or _week_camp(c, pl, mon, create_by=u["id"])
+        if cur:
+            c.execute("UPDATE camp_rows SET discount_pct=?, rec_price=?, min_order=?, per_back=?, message=? WHERE id=?",
+                      (v["discount_pct"] or 0, v["rec_price"], v["min_order"], v["per_back"], v["message"] or "", cur["id"]))
+        else:
+            n = c.execute("SELECT COALESCE(MAX(sort),-1)+1 FROM camp_rows WHERE camp_id=?", (camp["id"],)).fetchone()[0]
+            c.execute("INSERT INTO camp_rows(camp_id, article_number, discount_pct, rec_price, min_order, per_back, message, sort) VALUES(?,?,?,?,?,?,?,?)",
+                      (camp["id"], art, v["discount_pct"] or 0, v["rec_price"], v["min_order"], v["per_back"], v["message"] or "", n))
+        c.execute("UPDATE camp SET updated_at=?, updated_by=? WHERE id=?", (srv.now(), u["id"], camp["id"]))
+        c.commit()
+        weights, _ = _art_info(c)
+        row = next(x for x in _camp_dict(c, c.execute("SELECT * FROM camp WHERE id=?", (camp["id"],)).fetchone(), True)["rows"] if x["article"] == art)
+        row["weight"] = weights.get(art)
+        h.send_json({"id": camp["id"], "row": row})
+
+
+def row_delete(h, u):
+    """DELETE /api/kampanjer/rad?id=<kampanj>&artikel=<nr>"""
+    with srv.db_lock:
+        c = srv.db()
+        c.execute("DELETE FROM camp_rows WHERE camp_id=? AND article_number=?", (int(h.query.get("id") or 0), str(h.query.get("artikel") or "")))
+        c.commit()
+    h.send_json({"ok": True})
+
+
+def week_action(h, u):
+    """POST /api/kampanjer/vecka {lista, monday, active?: bool, copy_prev?: true} – aktiv av/på, eller kopiera förra veckans rader hit."""
+    d = h.body()
+    pl, mon = str(d.get("lista") or "").strip(), _d(str(d.get("monday") or ""))
+    if not pl or not mon:
+        raise srv.ApiError(400, "Prislista och vecka behövs")
+    mon = mon - timedelta(days=mon.weekday())
+    with srv.db_lock:
+        c = srv.db()
+        camp = _week_camp(c, pl, mon, create_by=u["id"])
+        if d.get("copy_prev"):
+            prev = _week_camp(c, pl, mon - timedelta(weeks=1))
+            if not prev or not c.execute("SELECT 1 FROM camp_rows WHERE camp_id=?", (prev["id"],)).fetchone():
+                raise srv.ApiError(400, "Förra veckan har ingen kampanj att kopiera")
+            if c.execute("SELECT 1 FROM camp_rows WHERE camp_id=?", (camp["id"],)).fetchone():
+                raise srv.ApiError(400, "Veckan har redan artiklar – ta bort dem först om du vill kopiera")
+            c.execute("INSERT INTO camp_rows(camp_id, article_number, discount_pct, rec_price, min_order, per_back, message, sort) "
+                      "SELECT ?, article_number, discount_pct, rec_price, min_order, per_back, message, sort FROM camp_rows WHERE camp_id=?", (camp["id"], prev["id"]))
+        if "active" in d:
+            c.execute("UPDATE camp SET status=? WHERE id=?", ("publicerad" if d["active"] else "utkast", camp["id"]))
+        c.execute("UPDATE camp SET updated_at=?, updated_by=? WHERE id=?", (srv.now(), u["id"], camp["id"]))
+        c.commit()
+    h.send_json({"ok": True, "id": camp["id"]})
+
+
 ROUTES = [("GET", r"/api/kampanj", api, PERMS),
+          ("GET", r"/api/kampanjer/veckor", weeks_get, PERMS),
+          ("PUT", r"/api/kampanjer/rad", row_put, ADMIN),
+          ("DELETE", r"/api/kampanjer/rad", row_delete, ADMIN),
+          ("POST", r"/api/kampanjer/vecka", week_action, ADMIN),
           ("GET", r"/api/kampanjer", camp_list, PERMS),
           ("GET", r"/api/kampanjer/artiklar", camp_articles, PERMS),
           ("GET", r"/api/kampanjer/(\d+)", camp_get, PERMS),

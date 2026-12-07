@@ -97,15 +97,44 @@ try:
         A("PUT", f"/api/kampanjer/{k['id']}", {"status": "publicerad"})
         chk["registret: publicerad kampanj går inte att ta bort, utkast går"] = A("DELETE", f"/api/kampanjer/{k['id']}")[0] == 400 and A("DELETE", f"/api/kampanjer/{kc['id']}")[0] == 200
         chk["registret: fel datum stoppas"] = A("POST", "/api/kampanjer", {"name": "X", "price_list": "KTLISTA", "date_from": "2026-12-28", "date_to": "2026-12-20"})[0] == 400
-        pg.goto(B + "/kampanj"); pg.wait_for_timeout(1500); pg.click("[data-tab=reg]"); pg.wait_for_timeout(1200)
-        pg.locator(".cl", has_text="Vecka 52 test").first.click(); pg.wait_for_timeout(1200)
-        chk["registret: sidan visar kampanjen med uträknat netto"] = "18,81" in pg.inner_text("#cRows") and pg.input_value("#cName") == "Vecka 52 test"
-        pg.locator('tr[data-a="KT1"] [data-f=discount_pct]').fill("5"); pg.wait_for_timeout(200)
-        chk["registret: nettot räknas om direkt när rabatten ändras (19,00 − 5 % = 18,05)"] = pg.inner_text('tr[data-a="KT1"] .net') == "18,05"
-        pg.click("#cSave"); pg.wait_for_timeout(1500)
-        chk["registret: Spara sparar ändringen"] = A("GET", f"/api/kampanjer/{k['id']}")[1]["rows"][0]["discount_pct"] == 5
-        chk["registret: inga JS-fel"] = not errs
         A("PUT", f"/api/kampanjer/{k['id']}", {"status": "avslutad"})
+        # ---- veckovyn: enkel administration, varje ruta sparas direkt
+        import time as _t
+        PL = "KTV%d" % (_t.time() % 100000)   # egen prislista per körning
+        db = _s.connect(os.path.join(os.environ.get("PS_TEST_DIR", "/tmp/ip/live"), "lager.db"), timeout=20)
+        db.execute("INSERT OR REPLACE INTO fx_prices(price_list, article_number, from_qty, price) VALUES(?,'KT1',0,19.00)", (PL,))
+        db.execute("INSERT OR REPLACE INTO fx_prices(price_list, article_number, from_qty, price) VALUES(?,'KT2',0,109.00)", (PL,)); db.commit(); db.close()
+        st, v = A("GET", f"/api/kampanjer/veckor?lista={PL}&fran=2027-02&till=2027-04")
+        chk["veckovy: veckorna finns utan att man skapar dem (v2–v4, tomma)"] = st == 200 and [x["week"] for x in v["weeks"]] == [2, 3, 4] and all(x["id"] is None and x["rows"] == [] for x in v["weeks"]) and v["weeks"][0]["monday"] == "2027-01-11"
+        st, o = A("PUT", "/api/kampanjer/rad", {"lista": PL, "monday": "2027-01-11", "article": "KT1"})
+        chk["veckovy: första artikeln skapar veckans kampanj, aktiv direkt"] = st == 200 and o["row"]["price"] == 19 and o["row"]["net"] == 19 and A("GET", f"/api/kampanjer/veckor?lista={PL}&fran=2027-02&till=2027-02")[1]["weeks"][0]["active"]
+        st, o = A("PUT", "/api/kampanjer/rad", {"lista": PL, "monday": "2027-01-11", "article": "KT1", "discount_pct": "5", "per_back": 50, "min_order": 25})
+        chk["veckovy: en ruta sparas åt gången (rabatt 5 % → 18,05)"] = st == 200 and o["row"]["net"] == 18.05 and o["row"]["per_back"] == 50
+        st, o = A("PUT", "/api/kampanjer/rad", {"lista": PL, "monday": "2027-01-11", "article": "KT1", "price": "18,81"})
+        chk["veckovy: skriver man priset räknas rabatten ut (18,81 av 19,00 = 1 %)"] = st == 200 and o["row"]["net"] == 18.81 and round(o["row"]["discount_pct"], 2) == 1.0 and o["row"]["per_back"] == 50
+        chk["veckovy: pris över ordinarie pris stoppas, okänd artikel stoppas"] = A("PUT", "/api/kampanjer/rad", {"lista": PL, "monday": "2027-01-11", "article": "KT1", "price": 25})[0] == 400 and A("PUT", "/api/kampanjer/rad", {"lista": PL, "monday": "2027-01-11", "article": "NEJ"})[0] == 400
+        st, o2 = A("PUT", "/api/kampanjer/rad", {"lista": PL, "monday": "2027-01-18", "article": "KT1"})
+        chk["veckovy: antal i back och min order följer med artikeln till nästa vecka"] = o2["row"]["per_back"] == 50 and o2["row"]["min_order"] == 25 and o2["row"]["discount_pct"] == 0
+        chk["veckovy: kopiera förra veckan stoppas om veckan redan har artiklar"] = A("POST", "/api/kampanjer/vecka", {"lista": PL, "monday": "2027-01-18", "copy_prev": True})[0] == 400
+        chk["veckovy: kopiera förra veckan till en tom vecka"] = A("DELETE", f"/api/kampanjer/rad?id={o2['id']}&artikel=KT1")[0] == 200 and A("POST", "/api/kampanjer/vecka", {"lista": PL, "monday": "2027-01-18", "copy_prev": True})[0] == 200 \
+            and round(A("GET", f"/api/kampanjer/veckor?lista={PL}&fran=2027-03&till=2027-03")[1]["weeks"][0]["rows"][0]["discount_pct"], 2) == 1.0
+        A("POST", "/api/kampanjer/vecka", {"lista": PL, "monday": "2027-01-18", "active": False})
+        chk["veckovy: Aktiv går att slå av"] = A("GET", f"/api/kampanjer/veckor?lista={PL}&fran=2027-03&till=2027-03")[1]["weeks"][0]["active"] is False
+        # i webbläsaren
+        pg.goto(B + "/kampanj"); pg.wait_for_timeout(1500); pg.click("[data-tab=reg]"); pg.wait_for_timeout(1200)
+        pg.select_option("#fLista", PL); pg.wait_for_timeout(900); pg.fill("#fFran", "2027-02"); pg.press("#fFran", "Tab"); pg.wait_for_timeout(900); pg.fill("#fTill", "2027-04"); pg.press("#fTill", "Tab"); pg.wait_for_timeout(1200)
+        W2, W4 = '.wk[data-m="2027-01-11"]', '.wk[data-m="2027-01-25"]'
+        chk["veckovy: sidan visar veckorna under varandra med gula rutor"] = pg.locator("#reg .wk").count() == 3 and pg.input_value(f'{W2} tr[data-a="KT1"] [data-f=price]') == "18,81" and pg.locator("td.y").count() > 5
+        pg.fill(f"{W4} .add", "KT2"); pg.press(f"{W4} .add", "Tab"); pg.wait_for_timeout(1300)
+        chk["veckovy: skriv artikelnummer på sista raden – artikeln läggs till"] = pg.locator(f'{W4} tr[data-a="KT2"]').count() == 1 and "109,00" in pg.inner_text(f'{W4} tr[data-a="KT2"]')
+        pg.fill(f'{W4} tr[data-a="KT2"] [data-f=discount_pct]', "5"); pg.press(f'{W4} tr[data-a="KT2"] [data-f=discount_pct]', "Tab"); pg.wait_for_timeout(1000)
+        chk["veckovy: rabatten sparas när man lämnar rutan och priset räknas ut (103,55)"] = pg.input_value(f'{W4} tr[data-a="KT2"] [data-f=price]') == "103,55" \
+            and A("GET", f"/api/kampanjer/veckor?lista={PL}&fran=2027-04&till=2027-04")[1]["weeks"][0]["rows"][0]["discount_pct"] == 5
+        pg.fill(f'{W4} tr[data-a="KT2"] [data-f=rec_price]', "139"); pg.press(f'{W4} tr[data-a="KT2"] [data-f=rec_price]', "Tab"); pg.wait_for_timeout(1000)
+        chk["veckovy: Kampanj netto % räknas ut från Förslag brutto (139 → 16,56)"] = pg.inner_text(f'{W4} tr[data-a="KT2"] .mar') == "16,56"
+        pg.on("dialog", lambda d: d.accept()); pg.click(f'{W4} tr[data-a="KT2"] [data-del]'); pg.wait_for_timeout(900)
+        chk["veckovy: × tar bort artikeln ur veckan"] = pg.locator(f'{W4} tr[data-a="KT2"]').count() == 0 and A("GET", f"/api/kampanjer/veckor?lista={PL}&fran=2027-04&till=2027-04")[1]["weeks"][0]["rows"] == []
+        chk["registret: inga JS-fel"] = not errs
         if errs: print("JS-fel:", errs[:3])
         b.close()
 except Exception as e:

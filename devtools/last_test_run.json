@@ -1,6 +1,6 @@
 {
- "at": "2026-12-07T17:20",
- "seconds": 269,
+ "at": "2026-12-07T17:34",
+ "seconds": 275,
  "passed": 34,
  "failed": 0,
  "results": [
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1716.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-26rfsi7s/bk/backup/pre_restore_2026-12-07_1716.db\nÅterställd från /tmp/ps-test-26rfsi7s/bk/backup/lager_2026-12-07_1716.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1729.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-rf4951x3/bk/backup/pre_restore_2026-12-07_1729.db\nÅterställd från /tmp/ps-test-rf4951x3/bk/backup/lager_2026-12-07_1729.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-26rfsi7s/bk/backup/pre_restore_2026-12-07_1716.db\nÅterställd från /tmp/ps-test-26rfsi7s/bk/backup/lager_2026-12-07_1716.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-rf4951x3/bk/backup/pre_restore_2026-12-07_1729.db\nÅterställd från /tmp/ps-test-rf4951x3/bk/backup/lager_2026-12-07_1729.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1716.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-26rfsi7s/bk/backup/pre_restore_2026-12-07_1716.db\nÅterställd från /tmp/ps-test-26rfsi7s/bk/backup/lager_2026-12-07_1716.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1729.db\nVERIFY True OK – 96 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 96 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-rf4951x3/bk/backup/pre_restore_2026-12-07_1729.db\nÅterställd från /tmp/ps-test-rf4951x3/bk/backup/lager_2026-12-07_1729.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -162,7 +162,7 @@
   {
    "test": "Kampanjuppföljning (test_kampanj.py)",
    "ok": true,
-   "detail": " okänd artikel, dubblett och orimlig rabatt stoppas\nOK   registret: ett stoppat sparande lämnar raderna orörda\nOK   registret: kopiera till ny vecka tar med artiklar och rabatter\nOK   registret: publicerad kampanj går inte att ta bort, utkast går\nOK   registret: fel datum stoppas\nOK   registret: sidan visar kampanjen med uträknat netto\nOK   registret: nettot räknas om direkt när rabatten ändras (19,00 − 5 % = 18,05)\nOK   registret: Spara sparar ändringen\nOK   registret: inga JS-fel\nRESULTAT: OK\n"
+   "detail": "toppas om veckan redan har artiklar\nOK   veckovy: kopiera förra veckan till en tom vecka\nOK   veckovy: Aktiv går att slå av\nOK   veckovy: sidan visar veckorna under varandra med gula rutor\nOK   veckovy: skriv artikelnummer på sista raden – artikeln läggs till\nOK   veckovy: rabatten sparas när man lämnar rutan och priset räknas ut (103,55)\nOK   veckovy: Kampanj netto % räknas ut från Förslag brutto (139 → 16,56)\nOK   veckovy: × tar bort artikeln ur veckan\nOK   registret: inga JS-fel\nRESULTAT: OK\n"
   },
   {
    "test": "Leveransformer – ändra flera (test_leverans_bulk.py)",

@@ -1,5 +1,11 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 46)
+- **Enklare kampanjadministration – veckovy som i B2B-portalen:** välj prislista och veckor (Från/Till ÅÅÅÅ-VV). Alla veckor ligger under varandra som ett kalkylblad. Skriv direkt i de gula rutorna – varje ruta sparas när du lämnar den. Ange *Pris* eller *Rab %*, den andra räknas ut. Ny artikel: skriv artikelnumret på sista raden i veckan. Veckan behöver inte skapas först, och *Aktiv* slås av och på med en bock.
+- *Antal i back* och *Min order* följer med artikeln från förra gången den var på kampanj. *Vikt* och *Ord pris* hämtas från Fortnox. *Kopiera förra veckan hit* fyller en tom vecka. Enter går till nästa rad.
+- Det tidigare gränssnittet (välj kampanj, öppna, spara) är borttaget.
+- **Tester:** test_kampanj.py 44 kontroller, run_tests.py 34/34.
+
 ## 2026-12-07 (V1, del 45)
 - **Lägg upp kampanjer i Lagersaldo (Sälj → Kampanjer → fliken *Kampanjer – lägg upp och ändra*):** en kampanj per vecka och prislista. Lägg till artiklar, ange rabatt i procent, rekommenderat utpris, minsta order, antal i back och meddelande. Ordinarie pris hämtas från prislistan i Fortnox och ändras aldrig härifrån; kampanjnetto och butikens marginal räknas ut direkt. *Kopiera till ny vecka* tar med artiklar och rabatter. Status utkast, publicerad eller avslutad; bara utkast går att ta bort.
 - **Det här är steg 1:** kampanjerna sparas i Lagersaldo men skapar inga ordrar och skickar ingenting till Fortnox. Beställning och order kommer i nästa steg, mot ett testbolag först.
