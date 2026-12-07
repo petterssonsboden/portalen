@@ -102,6 +102,26 @@ chk["störst behov först"] = [r["article"] for r in d["rows"]][0] == "F1"
 d0 = prognos.build(c, today=TODAY, offset=0)
 chk["denna vecka går att välja"] = d0["week"] == 50 and d0["from"] == "2026-12-07"
 src = open(os.path.join(SRC, "prognos.py"), encoding="utf-8").read()
+# kampanjer i prognosen: aktiva kampanjer i Lagersaldo för veckan märks på raden, med vad kampanjorder brukar ge
+c.executescript("""CREATE TABLE camp(id INTEGER PRIMARY KEY, price_list TEXT, date_from TEXT, status TEXT);
+CREATE TABLE camp_rows(camp_id INTEGER, article_number TEXT, discount_pct REAL);""")
+c.executemany("INSERT INTO camp VALUES(?,?,?,?)", [(1, "ICA", "2026-12-14", "publicerad"), (2, "COOP", "2026-12-14", "publicerad"), (3, "WILLYS", "2026-12-14", "utkast"), (4, "ICA", "2026-12-21", "publicerad")])
+c.executemany("INSERT INTO camp_rows VALUES(?,?,?)", [(1, "F1", 5), (2, "F1", 3), (3, "P1", 9), (4, "J1", 5), (1, "Z9", 5)])
+c.execute("INSERT INTO fx_articles(article_number,description,unit) VALUES('Z9','Kampanjnyhet','st')")
+for doc, dd, q in (("KA", "2026-11-24", 60), ("KB", "2026-12-01", 100), ("KC", "2026-12-02", 20)):   # kampanjordrar (KORDER) v48 och v49
+    c.execute("INSERT INTO fx_orders VALUES(?,?,?,0)", (doc, "2026-11-01", dd)); c.execute("INSERT INTO fx_order_rows VALUES(?,'Z9',?)", (doc, q)); c.execute("INSERT INTO fx_order_rows VALUES(?,'KORDER',1)", (doc,))
+kd = prognos.build(c, today=TODAY, offset=1)
+KR = {r["article"]: r for r in kd["rows"]}
+chk["kampanj: artikeln märks med kedjor och rabatt för veckans aktiva kampanjer"] = KR["F1"]["campaign"]["lists"] == [{"list": "COOP", "discount_pct": 3}, {"list": "ICA", "discount_pct": 5}]
+chk["kampanj: utkast och andra veckor märks inte"] = KR["P1"]["campaign"] is None and KR["J1"]["campaign"] is None
+chk["kampanj: behovet ändras inte av kampanjen"] = KR["F1"]["forecast"] == R["F1"]["forecast"] and KR["F1"]["need"] == R["F1"]["need"]
+chk["kampanj: artikel på kampanj utan prognos listas för sig"] = [x["article"] for x in kd["campaign_only"]] == ["Z9"] and kd["campaign_articles"] == 2
+chk["kampanj: vad kampanjorder brukar ge (snitt per kampanjvecka: 60 och 120 → 90, 2 veckor)"] = kd["campaign_only"][0]["avg_qty"] == 90 and kd["campaign_only"][0]["weeks"] == 2
+kb = {x["name"]: x for x in kd["recipes"]["recipes"]}
+chk["kampanj: syns även på artikeln under receptet"] = kb["Falukorv"]["articles"][0]["campaign"]["lists"][0]["list"] == "COOP"
+c.executescript("DROP TABLE camp; DROP TABLE camp_rows; DELETE FROM fx_orders WHERE doc IN ('KA','KB','KC'); DELETE FROM fx_order_rows WHERE doc IN ('KA','KB','KC'); DELETE FROM fx_articles WHERE article_number='Z9';")
+chk["kampanj: utan kampanjregister fungerar prognosen som förut"] = prognos.build(c, today=TODAY, offset=1)["rows"][0].get("campaign") is None
+
 # klara ordrar (hänglåset borta) räknas inte som bokat
 c2 = sqlite3.connect(":memory:"); c2.row_factory = sqlite3.Row
 c2.executescript("""CREATE TABLE fx_articles(article_number TEXT, description TEXT, unit TEXT, raw TEXT);

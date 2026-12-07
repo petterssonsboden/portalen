@@ -161,6 +161,48 @@ def build(c, today=None, week=None):
     return out
 
 
+def for_forecast(c, monday, today=None):
+    """Underlag till produktionsprognosen (Mattias 2026-12-07: "kampanjerna borde synas i prognosen").
+    Returnerar {artikel: {"lists": [{"list", "discount_pct"}], "avg_qty": snitt per kampanjvecka, "weeks": antal veckor}}:
+      lists   – kedjor (prislistor) där artikeln ligger på en AKTIV kampanj i Lagersaldo den veckan
+      avg_qty – vad som brukar säljas på kampanjorder (raden KORDER) per kampanjvecka, de veckor artikeln haft kampanjorder
+                bland de åtta senaste kampanjveckorna. Fakta ur ordrarna – läggs aldrig på behovet automatiskt.
+    Tom dict om kampanjregistret saknas."""
+    out = {}
+    try:
+        for r in c.execute("SELECT r.article_number a, k.price_list pl, r.discount_pct d FROM camp_rows r JOIN camp k ON k.id=r.camp_id "
+                           "WHERE k.status='publicerad' AND k.date_from=? ORDER BY k.price_list", (monday.isoformat(),)):
+            out.setdefault(r["a"], {"lists": [], "avg_qty": None, "weeks": 0})["lists"].append({"list": r["pl"], "discount_pct": r["d"]})
+    except Exception:
+        return {}
+    if not out:
+        return out
+    try:
+        import insikter
+        marks = list(insikter._mark_articles(c, "korder", "korder"))
+    except Exception:
+        marks = []
+    if not marks:
+        return out
+    cur = camp_week(today or date.today())
+    lo = cur - timedelta(weeks=BACK)
+    q, arts = ",".join("?" * len(marks)), list(out)
+    per = defaultdict(lambda: defaultdict(float))
+    try:
+        for r in c.execute(f"SELECT o.delivery_date dd, r.article_number a, SUM(COALESCE(r.ordered,0)) q FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc "
+                           f"WHERE o.cancelled=0 AND o.delivery_date>=? AND r.article_number IN ({','.join('?' * len(arts))}) "
+                           f"AND o.doc IN (SELECT doc FROM fx_order_rows WHERE article_number IN ({q})) GROUP BY 1, 2", ((lo - timedelta(days=3)).isoformat(), *arts, *marks)):
+            d = _d(r["dd"])
+            if d and lo <= camp_week(d) < cur and r["q"]:
+                per[r["a"]][camp_week(d)] += r["q"]
+    except Exception:
+        return out
+    for a, wk in per.items():
+        out[a]["weeks"] = len(wk)
+        out[a]["avg_qty"] = round(sum(wk.values()) / len(wk), 1)
+    return out
+
+
 def api(h, u):
     with srv.db_lock:
         out = build(srv.db(), week=h.query.get("vecka"))

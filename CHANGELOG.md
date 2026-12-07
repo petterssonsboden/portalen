@@ -1,5 +1,11 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 47)
+- **Kampanjer syns i produktionsprognosen:** artiklar som ligger på en aktiv kampanj i Lagersaldo den veckan märks med kedja och rabatt, både i vyn per artikel och under receptet i satsvyn. Bredvid står vad som brukar säljas på kampanjorder per kampanjvecka (ur ordrar med raden KORDER, de åtta senaste kampanjveckorna). Volymen läggs inte på behovet automatiskt – ni tar ställning på mötet.
+- Artiklar som ligger på kampanj men saknar prognos listas för sig.
+- Gäller kampanjer som är upplagda och aktiva i Lagersaldo – kampanjer som bara finns i B2B-portalen syns inte.
+- **Tester:** test_prognos.py utökad, run_tests.py 34/34.
+
 ## 2026-12-07 (V1, del 46)
 - **Enklare kampanjadministration – veckovy som i B2B-portalen:** välj prislista och veckor (Från/Till ÅÅÅÅ-VV). Alla veckor ligger under varandra som ett kalkylblad. Skriv direkt i de gula rutorna – varje ruta sparas när du lämnar den. Ange *Pris* eller *Rab %*, den andra räknas ut. Ny artikel: skriv artikelnumret på sista raden i veckan. Veckan behöver inte skapas först, och *Aktiv* slås av och på med en bock.
 - *Antal i back* och *Min order* följer med artikeln från förra gången den var på kampanj. *Vikt* och *Ord pris* hämtas från Fortnox. *Kopiera förra veckan hit* fyller en tom vecka. Enter går till nästa rad.

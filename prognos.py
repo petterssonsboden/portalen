@@ -130,6 +130,16 @@ def build(c, today=None, offset=1, _inner=False):
     rows.sort(key=lambda r: -r["need"])
     if _inner:
         return {"days": days, "rows": rows}
+    # Kampanjer som ligger aktiva i Lagersaldo den veckan – visas på raden, läggs inte på behovet automatiskt
+    try:
+        import kampanj
+        camps = kampanj.for_forecast(c, wk, today)
+    except Exception:
+        camps = {}
+    for r in rows:
+        r["campaign"] = camps.get(r["article"])
+    listed = {r["article"] for r in rows}
+    camp_only = [{"article": a, "name": arts.get(a, (a, ""))[0], "unit": arts.get(a, (a, ""))[1], **v} for a, v in camps.items() if a not in listed]
     # Det som väntas lämna lagret FÖRE perioden satserna ska täcka: från i dag fram till veckans start (kommande veckor),
     # och för innevarande vecka räknas bara behovet från i dag – det som redan gått ut är redan draget från lagret.
     before, remain = defaultdict(float), None
@@ -144,7 +154,7 @@ def build(c, today=None, offset=1, _inner=False):
     return {"week": iw, "year": iy, "from": wk.isoformat(), "to": days[-1].isoformat(), "offset": offset,
             "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days],
             "show_weekend": any(r["days"][5]["need"] or r["days"][6]["need"] for r in rows),
-            "rows": rows, "recipes": batches, "history": {"from": hist_lo.isoformat(), "to": hist_hi.isoformat(), "weeks": WEEKS}, "has_last_year": has_ly,
+            "rows": rows, "recipes": batches, "campaign_articles": len(camps), "campaign_only": camp_only, "history": {"from": hist_lo.isoformat(), "to": hist_hi.isoformat(), "weeks": WEEKS}, "has_last_year": has_ly,
             "last_order": last_order,
             "notes": [f"Bas = medianen av samma veckodag de {WEEKS} senaste hela veckorna ({hist_lo.isoformat()} – {hist_hi.isoformat()}), räknat på leveransdag (utleverans från fabriken).",
                       "Säsong = förra årets antal samma kalendervecka delat med förra årets veckosnitt de 8 veckorna innan." if has_ly else
@@ -153,7 +163,8 @@ def build(c, today=None, offset=1, _inner=False):
                       "Bokat = ordrar som inte är makulerade och inte klara för fakturering. En order som är klar (hänglåset borta) räknas inte, den är redan plockad.",
                       "Satser: behovet räknas om till kg per recept (artikelns vikt × antal). Är lagret live (Fortnox → Försäljning → Dra av sålda artiklar automatiskt) dras färdigvarulagret av per artikel – lagret i dag minus det som väntas gå ut före veckan; annars dras inget av. Resten delas med vad en sats ger. En sats = receptet så som det är inskrivet (summan av ingredienserna) minus tillverkningslättnaden.",
                       "Behovet i satser visas utan avrundning (två decimaler). Kolumnen Tillverka är ett förslag: närmaste halva sats uppåt. Ingenting avrundas i det som sparas.",
-                      "Kampanjer, nya kunder och helgdagar som inte fanns förra året syns inte i prognosen – justera för hand på mötet."]}
+                      "Kampanj: artiklar som ligger på en aktiv kampanj i Lagersaldo den veckan är märkta med kedja och rabatt. Bredvid står vad som brukar säljas på kampanjorder per kampanjvecka. Det läggs inte på behovet automatiskt – ta ställning på mötet.",
+                      "Nya kunder och helgdagar som inte fanns förra året syns inte i prognosen – justera för hand på mötet."]}
 
 
 def stock_live():
@@ -229,7 +240,7 @@ def _batches(c, rows, before=None, remain=None):
         x["net_kg"] += (need - used) * kg
         x["articles"].append({"article": r["article"], "name": r["name"], "need": need, "unit": r["unit"], "kg_per_unit": kg, "kg_source": src,
                               "kg": need * kg, "booked": r.get("booked") or 0, "stock": st, "before": before.get(r["article"], 0.0), "stock_used": used, "net": need - used,
-                              "confidence": r["confidence"], "shared": r["article"] in multi})
+                              "confidence": r["confidence"], "shared": r["article"] in multi, "campaign": r.get("campaign")})
     out = []
     for x in rec.values():
         y = x["batch_weight"] * (1 - x["reduction"] / 100)
