@@ -66,6 +66,7 @@
     if (ra) { ra.classList.toggle("hidden", !(g === "modified" && can("manage_users") && R.list.length)); ra.textContent = `Återställ alla ${R.list.length} till original`; }
   }
   function renderList() {
+    if ($("#rCostPdf")) $("#rCostPdf").classList.toggle("hidden", !canCost());
     const box = $("#rList");
     if (!R.list.length) { box.innerHTML = `<div class="empty">Inga recept</div>`; return; }
     const gname = id => (R.meta.groups.find(g => g.id === id) || {}).name;
@@ -94,6 +95,8 @@
     b.textContent = `Skriv ut ${R.sel.size} satsningslist${R.sel.size === 1 ? "a" : "or"}`;
   }
   $("#rMulti").onchange = e => { R.multi = e.target.checked; if (!R.multi) R.sel.clear(); renderList(); updMulti(); };
+  // Recepturkostnad för alla recept (bara admin ser priser): egen utskriftssida som sparas som PDF
+  if ($("#rCostPdf")) $("#rCostPdf").onclick = () => window.open("/recipe-costs.html", "_blank");
   $("#rMultiPrint").onclick = () => {
     if (!R.sel.size) return;
     window.open("/recipe-print.html?" + new URLSearchParams({ ids: [...R.sel].join(","), type: "batch", full: $("#rMultiFull").value }), "_blank");

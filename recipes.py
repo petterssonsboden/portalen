@@ -870,6 +870,22 @@ def list_recipes(h, u):
     h.send_json(out)
 
 
+def cost_export(h, u):
+    """Recepturkostnad för alla recept (Mattias 2026-12-07) – underlag till utskriftssidan /recipe-costs.html som sparas som PDF.
+    Bara för den som får se priser och kalkyler i recepten. Dolda recept och gamla original är inte med; ?grupp= begränsar."""
+    if not _costs(u):
+        raise srv.ApiError(403, "Recepturkostnaden visas bara för administratörer")
+    g = h.query.get("grupp") or ""
+    with srv.db_lock:
+        c = srv.db()
+        sql, args = "SELECT r.id FROM r_recipes r WHERE r.active=1 AND r.hidden=0 AND COALESCE(r.archived,0)=0", []
+        if g.isdigit():
+            sql += " AND EXISTS (SELECT 1 FROM r_recipe_groups WHERE recipe_id=r.id AND group_id=?)"
+            args.append(int(g))
+        ids = [r[0] for r in c.execute(sql + " ORDER BY r.name COLLATE NOCASE", args)]
+        h.send_json({"recipes": [_recipe_full(c, rid, True) for rid in ids], "at": srv.now()})
+
+
 def get_recipe(h, u, rid):
     with srv.db_lock:
         _check_visible(srv.db(), rid, u)
@@ -1318,6 +1334,7 @@ VIEW = ("rec_view", "rec_edit", "rec_ingredients")
 ROUTES = [
     ("GET", r"/api/rec/meta", meta, VIEW),
     ("GET", r"/api/rec/recipes", list_recipes, VIEW),
+    ("GET", r"/api/rec/kostnader", cost_export, VIEW),
     ("GET", r"/api/rec/recipes/(\d+)", get_recipe, VIEW),
     ("POST", r"/api/rec/recipes", create_recipe, "rec_edit"),
     ("PUT", r"/api/rec/recipes/(\d+)", update_recipe, "rec_edit"),

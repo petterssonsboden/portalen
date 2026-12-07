@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recepturkostnad – alla recept</title>
+<style>
+@page{size:A4 landscape;margin:10mm 10mm 12mm}
+:root{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1d1d1b;font-size:9.5pt}
+*{box-sizing:border-box}
+body{margin:0;background:#eceae5}
+.bar{position:sticky;top:0;z-index:5;background:#1d1d1b;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar button,.bar select,.bar label{font:inherit;font-size:13px}
+.bar button{background:#c8102e;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font-weight:600}
+.bar button.g{background:#444}
+.bar select{padding:6px 8px;border-radius:6px;border:0}
+.bar .grow{flex:1}
+.page{background:#fff;max-width:297mm;margin:14px auto;padding:12mm 10mm;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+.head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1d1d1b;padding-bottom:8px;margin-bottom:10px}
+.head img{height:52px}
+.kind{font-size:8.5pt;letter-spacing:.12em;text-transform:uppercase;color:#666}
+h1{font-family:Georgia,"Palatino Linotype",serif;font-size:19pt;margin:2px 0 3px}
+.meta{color:#555;font-size:9pt}
+table{width:100%;border-collapse:collapse}
+th,td{padding:3.5px 6px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}
+th{font-size:8pt;text-transform:uppercase;letter-spacing:.04em;color:#555;border-bottom:1.5px solid #1d1d1b;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.s{font-weight:700}
+tr.grp td{background:#f2f0ea;font-weight:700;border-bottom:1px solid #bbb}
+tr.sub td{border-bottom:0;color:#444;font-size:8.5pt;padding-top:1px;padding-bottom:1px}
+tr.sub td:first-child{padding-left:18px}
+tr.sublast td{border-bottom:1px solid #ddd;padding-bottom:5px}
+.warn{color:#b3261e;font-size:8.5pt}
+.note{margin-top:10px;color:#555;font-size:8.5pt;line-height:1.5}
+tfoot td{font-weight:700;border-top:1.5px solid #1d1d1b;border-bottom:0}
+thead{display:table-header-group}
+tr{break-inside:avoid}
+.err{padding:30px;text-align:center;color:#b3261e}
+@media print{body{background:#fff}.bar{display:none}.page{box-shadow:none;margin:0;padding:0;max-width:none}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <button type="button" id="print">Skriv ut / spara som PDF</button>
+  <select id="grp" title="Receptgrupp"><option value="">Alla grupper</option></select>
+  <select id="sort" title="Sortering"><option value="name">Sortera: namn</option><option value="group">Sortera: grupp</option><option value="cost">Sortera: självkostnad</option><option value="margin">Sortera: marginal %</option></select>
+  <label><input type="checkbox" id="det"> Visa råvarorna under varje recept</label>
+  <span class="grow"></span><button type="button" class="g" onclick="window.close()">Stäng</button>
+</div>
+<div class="page" id="page"><div class="err">Laddar…</div></div>
+<script src="/recipecalc.js"></script>
+<script>
+"use strict";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f1 = new Intl.NumberFormat("sv-SE", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const f2 = new Intl.NumberFormat("sv-SE", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const f3 = new Intl.NumberFormat("sv-SE", {minimumFractionDigits: 0, maximumFractionDigits: 3});
+const $ = s => document.querySelector(s);
+const get = u => fetch(u, {credentials: "same-origin"}).then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; });
+let META, DATA, ROWS = [];
+
+function calc() {
+  const ing = new Map(META.ingredients.map(i => [i.id, i])), grp = new Map(META.ingredient_groups.map(g => [g.id, g]));
+  const gname = new Map(META.groups.map(g => [g.id, g.name]));
+  ROWS = DATA.recipes.map(r => {
+    const total = (r.lines || []).reduce((a, l) => a + (+l.weight || 0), 0);
+    const c = RecipeCalc.compute(r, ing, grp, { weight: total || r.batch_weight || 100, mode: "raw" });
+    return { r, c, C: c.cost, total, groups: (r.groups || []).map(id => gname.get(id)).filter(Boolean) };
+  });
+}
+
+function render() {
+  const g = $("#grp").value, sort = $("#sort").value, det = $("#det").checked;
+  let rows = ROWS.filter(x => !g || (x.r.groups || []).includes(+g));
+  const by = { name: (a, b) => a.r.name.localeCompare(b.r.name, "sv"), cost: (a, b) => b.C.cost_per_kg - a.C.cost_per_kg, margin: (a, b) => a.C.margin_pct - b.C.margin_pct,
+               group: (a, b) => (a.groups[0] || "ööö").localeCompare(b.groups[0] || "ööö", "sv") || a.r.name.localeCompare(b.r.name, "sv") };
+  rows = rows.slice().sort(by[sort]);
+  const miss = rows.filter(x => x.C.missing.length).length, empty = rows.filter(x => !x.total).length;
+  const cols = 10;
+  let body = "", last = null;
+  for (const x of rows) {
+    const C = x.C, r = x.r;
+    if (sort === "group") { const gn = x.groups[0] || "Utan grupp"; if (gn !== last) { body += `<tr class="grp"><td colspan="${cols}">${esc(gn)}</td></tr>`; last = gn; } }
+    body += `<tr><td><b>${esc(r.name)}</b>${r.customer ? ` <span style="color:#666">· ${esc(r.customer)}</span>` : ""}${!x.total ? ` <span class="warn">· receptet saknar rader</span>` : ""}${C.missing.length ? `<div class="warn">Pris saknas: ${esc(C.missing.join(", "))}</div>` : ""}</td>
+      <td class="n">${f2.format(C.raw_per_kg)}</td><td class="n">${f2.format(C.casing)}</td><td class="n">${f2.format(C.work)}</td><td class="n">${f2.format(C.pack)}</td><td class="n">${f2.format(C.other)}</td>
+      <td class="n s">${f2.format(C.cost_per_kg)}</td><td class="n">${f2.format(C.margin)}</td><td class="n s">${f2.format(C.price_per_kg)}</td><td class="n">${f1.format(C.margin_pct)} %</td></tr>`;
+    if (det && x.total) {
+      const ls = x.c.lines.filter(l => l.weight > 0);
+      body += ls.map((l, i) => `<tr class="sub${i === ls.length - 1 ? " sublast" : ""}"><td>${esc(l.name)} <span style="color:#777">· ${f3.format(l.weight)} kg${l.price != null && l.price ? " × " + f2.format(l.price) + " kr/kg" : ""}</span></td>
+        <td class="n">${l.price != null && l.price ? f2.format(l.cost / (x.c.final || 1)) : `<span class="warn">pris saknas</span>`}</td><td colspan="${cols - 2}"></td></tr>`).join("");
+    }
+  }
+  const gsel = $("#grp").selectedOptions[0];
+  $("#page").innerHTML = `<div class="head"><div><div class="kind">Recepturkostnad</div><h1>${g ? esc(gsel.textContent) : "Alla recept"}</h1>
+      <div class="meta">${rows.length} recept · kr per kg färdig vara, exkl. moms · utskrivet ${esc((DATA.at || "").slice(0, 16))}</div></div>
+      <img src="/brand/petterssons.png" alt="Petterssons Charkuteri"></div>
+    ${rows.length ? `<table><thead><tr><th>Recept</th><th class="n">Råvaror</th><th class="n">Tarm</th><th class="n">Arbete</th><th class="n">Förpackning</th><th class="n">Övrigt material</th><th class="n">Självkostnad</th><th class="n">Marginal kr</th><th class="n">Pris kr/kg</th><th class="n">Marginal</th></tr></thead><tbody>${body}</tbody></table>` : `<div class="err">Inga recept att visa.</div>`}
+    <div class="note">Självkostnad = råvaror + tarm + arbete + förpackning + övrigt material, per kg färdig vara efter lättnad. Pris = självkostnad + marginal. Marginal % = marginal / pris.
+      Råvarupriserna är de som gäller i Portalen just nu. Material per förpackning (film, etikett, tråg) ligger på den sålda artikeln och ingår inte här.
+      ${miss ? `<br><span class="warn">${miss} recept har råvaror utan pris – de räknas som 0 kr och självkostnaden blir för låg.</span>` : ""}${empty ? `<br><span class="warn">${empty} recept saknar rader.</span>` : ""}</div>`;
+  document.title = "Recepturkostnad " + (g ? gsel.textContent + " " : "") + (DATA.at || "").slice(0, 10);
+}
+
+(async () => {
+  try {
+    [META, DATA] = await Promise.all([get("/api/rec/meta"), get("/api/rec/kostnader")]);
+    $("#grp").insertAdjacentHTML("beforeend", META.groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join(""));
+    const q = new URLSearchParams(location.search);
+    if (q.get("grupp")) $("#grp").value = q.get("grupp");
+    if (q.get("detalj") === "1") $("#det").checked = true;
+    calc(); render();
+    ["grp", "sort", "det"].forEach(id => $("#" + id).onchange = render);
+    $("#print").onclick = () => window.print();
+  } catch (e) { $("#page").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+})();
+</script>
+</body>
+</html>
