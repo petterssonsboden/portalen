@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Logga in – Petterssons Charkuteri</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.box{max-width:400px;margin:8vh auto 0;padding:0 16px}.box img{height:84px;display:block;margin:0 auto 14px}
+h1{font-size:22px;text-align:center;margin:0 0 4px}.s{text-align:center;color:var(--ps-sec);margin-bottom:18px}
+label{display:block;font-size:12.5px;color:var(--ps-sec);margin:12px 0 4px}input{width:100%}
+.err{color:var(--ps-neg);min-height:20px;margin-top:10px;font-size:14px}.hint{color:var(--ps-sec);font-size:12.5px;margin-top:14px;line-height:1.5}
+button{width:100%;margin-top:16px;justify-content:center}
+</style>
+</head>
+<body class="ps">
+<div class="box">
+  <img src="/brand/petterssons.png" alt="Petterssons Charkuteri">
+  <h1>Beställning</h1><div class="s" id="sub">Logga in med ert kundnummer</div>
+  <form class="ps-card" id="f" autocomplete="on">
+    <div id="login">
+      <label for="u">Kundnummer</label><input class="ps-in" id="u" name="username" inputmode="text" autocomplete="username" required>
+      <label for="p">Lösenord</label><input class="ps-in" id="p" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <div id="chg" style="display:none">
+      <label for="n1">Nytt lösenord (minst 10 tecken)</label><input class="ps-in" id="n1" type="password" autocomplete="new-password" minlength="10">
+      <label for="n2">Nytt lösenord en gång till</label><input class="ps-in" id="n2" type="password" autocomplete="new-password" minlength="10">
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <button type="submit" class="ps-btn primary" id="go">Logga in</button>
+  </form>
+  <div class="hint">Saknar ni inloggning eller har glömt lösenordet? Kontakta er säljare på Petterssons Charkuteri, så får ni ett nytt.</div>
+</div>
+<script>
+(async () => {
+  const $ = s => document.querySelector(s);
+  const api = async (u, m, b) => { const r = await fetch(u, { method: m || "GET", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: b ? JSON.stringify(b) : undefined });
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+  let OLD = "", MODE = "login";
+  const change = (first) => { MODE = "chg"; $("#login").style.display = "none"; $("#chg").style.display = ""; $("#go").textContent = "Spara nytt lösenord";
+    $("#sub").textContent = first ? "Välj ett eget lösenord innan ni går vidare" : "Byt lösenord"; $("#n1").focus(); };
+  const go = me => { if (me.must_change) return change(true); location.href = me.customer_number ? "/bestallning" : "/?app=1"; };
+  try { const me = await api("/api/me"); if (location.hash === "#byt") { OLD = null; change(false); $("#chg").insertAdjacentHTML("afterbegin", `<label for="o">Nuvarande lösenord</label><input class="ps-in" id="o" type="password" autocomplete="current-password">`); } else go(me); } catch (e) { /* inte inloggad */ }
+  $("#f").onsubmit = async ev => {
+    ev.preventDefault(); $("#err").textContent = ""; $("#go").disabled = true;
+    try {
+      if (MODE === "login") { OLD = $("#p").value; go(await api("/api/login", "POST", { username: $("#u").value.trim(), password: OLD })); }
+      else {
+        if ($("#n1").value !== $("#n2").value) throw new Error("Lösenorden är inte lika");
+        await api("/api/me/password", "POST", { old: OLD === null ? $("#o").value : OLD, new: $("#n1").value });
+        location.href = "/bestallning";
+      }
+    } catch (e) { $("#err").textContent = e.message; }
+    $("#go").disabled = false;
+  };
+})();
+</script>
+</body>
+</html>

@@ -83,11 +83,62 @@ try:
         st, x = A("DELETE", f"/api/kampanjorder/{oid}"); st2, _ = A("DELETE", f"/api/kampanjorder/{oid}")
         chk["makulera: ordern markeras makulerad (raderas inte), andra gången nekas"] = st == 200 and x["order"]["status"] == "makulerad" and st2 == 409 and db.execute("SELECT COUNT(*) FROM camp_orders").fetchone()[0] == n0 + 3
         # behörighet
-        g = A("POST", "/api/permgroups", {"name": "Kampanjordertest lager", "perms": ["stock_view"]})[1]["id"]
-        A("POST", "/api/users", {"username": "kotest", "display_name": "Ko Test", "password": "Kotest12345", "group_ids": [g]})
+        import time as _t
+        tag = str(int(_t.time()) % 1000000)
+        g = A("POST", "/api/permgroups", {"name": "Kampanjordertest lager " + tag, "perms": ["stock_view"]})[1]["id"]
+        A("POST", "/api/users", {"username": "kotest" + tag, "display_name": "Ko Test", "password": "Kotest12345", "group_ids": [g]})
         p2 = b.new_context().new_page(); p2.goto(B + "/?app=1"); A2 = lambda m, u, body=None: p2.evaluate(P, [m, u, body])
-        A2("POST", "/api/login", {"username": "kotest", "password": "Kotest12345"}); A2("POST", "/api/me/password", {"old": "Kotest12345", "new": "Kotest123456"})
+        A2("POST", "/api/login", {"username": "kotest" + tag, "password": "Kotest12345"}); A2("POST", "/api/me/password", {"old": "Kotest12345", "new": "Kotest123456"})
         chk["behörighet: användare utan säljbehörighet når varken kunder, underlag eller order"] = [A2("GET", "/api/kampanjorder/kunder")[0], A2("GET", "/api/kampanjorder/underlag?kund=KO1")[0], A2("POST", "/api/kampanjorder", body)[0], A2("DELETE", f"/api/kampanjorder/{oid}")[0]] == [403, 403, 403, 403]
+        # ---- kundinloggning: kundnummer som användarnamn, lösenord i Portalens databas, flera inloggningar per butik
+        db.execute("DELETE FROM users WHERE customer_number IN ('KO1','KO2')"); db.commit()
+        st, a1 = A("POST", "/api/kampanjorder/kundkonto", {"customer": "KO1", "name": "Anna i kassan"}); st2, a2 = A("POST", "/api/kampanjorder/kundkonto", {"customer": "KO1", "name": "Bertil"})
+        chk["kundkonto: första inloggningen heter kundnumret, nästa KO1-2; engångslösenord 12 tecken visas en gång"] = st == 201 and st2 == 201 and a1["username"] == "KO1" and a2["username"] == "KO1-2" and len(a1["password"]) == 12 and len(a2["accounts"]) == 2
+        row = db.execute("SELECT pw_hash, must_change, customer_number, role FROM users WHERE username='KO1'").fetchone()
+        chk["kundkonto: lösenordet sparas som hash i Portalens databas, aldrig i klartext"] = row[0].startswith("pbkdf2$") and a1["password"] not in row[0] and row[1] == 1 and row[2] == "KO1"
+        chk["kundkonto: kund utan säljledarbehörighet kan inte skapa konton"] = A2("POST", "/api/kampanjorder/kundkonto", {"customer": "KO1"})[0] == 403
+        kc = b.new_context(viewport={"width": 1200, "height": 900}); kp = kc.new_page(); kerr = []; kp.on("pageerror", lambda e: kerr.append(str(e)))
+        kp.goto(B + "/kund"); K = lambda m, u, body=None: kp.evaluate(P, [m, u, body])
+        st, me = K("POST", "/api/login", {"username": "KO1", "password": a1["password"]})
+        chk["kund: loggar in med kundnumret och måste byta lösenord först"] = st == 200 and me["must_change"] is True and me["customer_number"] == "KO1" and me["perms"] == [] and K("GET", "/api/kampanjorder/underlag")[0] == 403
+        weak = [K("POST", "/api/me/password", {"old": a1["password"], "new": x})[0] for x in ("kort123", "1234567890123", "KO1")]
+        chk["kund: svaga lösenord avvisas (kort, bara siffror, kundnumret)"] = weak == [400, 400, 400]
+        chk["kund: byter till eget lösenord"] = K("POST", "/api/me/password", {"old": a1["password"], "new": "Kvantum-korv-2026"})[0] == 200
+        st, kd = K("GET", f"/api/kampanjorder/underlag?kund=KO2&vecka={wk}")
+        chk["kund: ser alltid bara sin egen kund, även om adressen pekar på en annan"] = st == 200 and kd["customer"]["customer_number"] == "KO1" and kd["customer_mode"] is True and kd["accounts"] is None and kd["mail_to"] == ""
+        blocked = [K("GET", u)[0] for u in ("/api/kampanjorder/kunder", "/api/kampanjorder", "/api/items", "/api/systemstatus", "/api/notiser", "/api/rec/meta", "/api/kampanj", "/api/fortnox/progress", "/api/users")]
+        chk["kund: når inget annat i Portalen – inte kundsök, lager, recept, status, notiser eller användare"] = blocked == [403] * 9
+        if blocked != [403] * 9: print("kundens åtkomst:", blocked)
+        kp.goto(B + "/?app=1"); kp.wait_for_timeout(1500); u1 = kp.url; kp.goto(B + "/kampanj"); kp.wait_for_timeout(1200); u2 = kp.url; kp.goto(B + "/ledning"); kp.wait_for_timeout(1200); u3 = kp.url
+        chk["kund: Portalens sidor skickar kunden till beställningssidan"] = all(u.split("?")[0].endswith("/bestallning") for u in (u1, u2, u3))
+        ktxt0 = kp.inner_text("body")
+        chk["kund: vecka utan kampanj visar ett enkelt besked utan prislistans namn"] = "KOTEST" not in ktxt0
+        kp.goto(f"{B}/bestallning?vecka={wk}"); kp.wait_for_timeout(2000)
+        ktxt = kp.inner_text("body")
+        chk["kund: sidan visar egen butik och kampanj utan kundsök, prislista, meny eller länkar in i Portalen"] = "Testbutiken Kvantum" in ktxt and "Testkorv 250g" in ktxt and "Byt kund" not in ktxt and "Till appen" not in ktxt and "KOTEST" not in ktxt and "Logga ut" in ktxt and kp.locator("#psNavB").count() == 0 and "Kundens inloggningar" not in ktxt
+        kp.screenshot(path="/tmp/kund_bestallning.png", full_page=True)
+        st, ko_ = K("POST", "/api/kampanjorder", {"customer": "KO2", "week": wk, "token": "tok-kund-00001", "qty": {days[0]: {"KOA2": 7}}})
+        mine = (ko_ or {}).get("orders", [{}])[0]
+        chk["kund: order läggs på egen kund med vår referens B2B, er referens = personens namn"] = st == 201 and mine["customer_number"] == "KO1" and mine["our_ref"] == "B2B" and mine["your_ref"] == "Anna i kassan" and mine["total"] == 7 * 76
+        db.execute("INSERT INTO camp_orders(token, customer_number, customer_name, week_monday, delivery_date, status, total) VALUES('tok-annan-kund','KO2','Butik utan lista',?,?,'sparad',0)", (mon.isoformat(), days[0])); db.commit()
+        other = db.execute("SELECT id FROM camp_orders WHERE token='tok-annan-kund'").fetchone()[0]
+        chk["kund: kan makulera egen order men inte en annan kunds"] = K("DELETE", f"/api/kampanjorder/{other}")[0] == 404 and K("DELETE", f"/api/kampanjorder/{mine['id']}")[0] == 200
+        # spärr per konto (kundnummer går att gissa)
+        k2 = b.new_context().new_page(); k2.goto(B + "/kund"); L2 = lambda pw: k2.evaluate(P, ["POST", "/api/login", {"username": "KO1-2", "password": pw}])[0]
+        codes = [L2("fel-%d" % i) for i in range(5)] + [L2(a2["password"])]
+        chk["kund: efter 5 fel spärras kontot i 15 minuter, även med rätt lösenord"] = codes == [401] * 5 + [429]
+        # nytt lösenord från säljledaren avslutar kundens pågående inloggning
+        uid = db.execute("SELECT id FROM users WHERE username='KO1'").fetchone()[0]
+        st, rs = A("PUT", f"/api/kampanjorder/kundkonto/{uid}", {"reset": True})
+        chk["kundkonto: nytt engångslösenord avslutar pågående inloggning"] = st == 200 and len(rs["password"]) == 12 and K("GET", "/api/me")[0] == 401
+        st, _ = A("PUT", f"/api/kampanjorder/kundkonto/{uid}", {"active": False})
+        chk["kundkonto: avstängd inloggning går inte att använda"] = st == 200 and K("POST", "/api/login", {"username": "KO1", "password": rs["password"]})[0] == 401
+        pg.goto(f"{B}/bestallning?kund=KO1&vecka={wk}"); pg.wait_for_timeout(2000)
+        chk["sidan: säljledaren ser kundens inloggningar och kan skapa nya"] = "Kundens inloggningar" in pg.inner_text("body") and "KO1-2" in pg.inner_text("body") and pg.locator("#anew").count() == 1
+        chk["inga JS-fel i kundens vy"] = not kerr
+        if kerr: print("JS-fel kund:", kerr[:3])
+        db.execute("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE customer_number IN ('KO1','KO2'))"); db.execute("DELETE FROM users WHERE customer_number IN ('KO1','KO2')")
+        db.execute("DELETE FROM camp_orders WHERE token='tok-annan-kund'"); db.commit()
         chk["inga JS-fel"] = not errs
         if errs: print("JS-fel:", errs[:3])
         b.close()

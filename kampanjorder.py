@@ -46,7 +46,113 @@ def init(server_module, c):
     global srv
     srv = server_module
     c.executescript(SCHEMA)
+    if "customer_number" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
+        c.execute("ALTER TABLE users ADD COLUMN customer_number TEXT")  # kundinloggning: kontot hör till en kund i Fortnox
     c.commit()
+
+
+# ====================================================================== kundinloggning
+# Mattias 2026-12-07: kunden loggar in med sitt kundnummer från Fortnox (t.ex. 30016). Lösenordet sparas i Portalens databas
+# (som hash, aldrig i klartext och aldrig i Fortnox). En butik kan ha flera inloggningar: den första heter kundnumret,
+# nästa 30016-2, 30016-3 … med var sitt namn och lösenord, så att det syns vem som lade ordern.
+# Ett kundkonto har inga behörigheter i Portalen. Servern släpper bara fram rutterna i CUSTOMER_OK och beställningssidan,
+# och kunden ser bara sin egen kund, sin kampanjlista och sina egna ordrar.
+_fail = {}  # user_id -> (antal, första tid)
+STATIC_OK = ("/bestallning", "/kampanjorder", "/kampanjorder.html", "/kund", "/kund.html", "/favicon.ico", "/ps-ui.css")
+
+
+def is_customer(u):
+    """Kundnumret om användaren är en kundinloggning, annars None."""
+    try:
+        return (u["customer_number"] or None) if u is not None and "customer_number" in u.keys() else None
+    except Exception:
+        return None
+
+
+def locked(uid):
+    import time
+    n, first = _fail.get(uid, (0, 0))
+    return n >= 5 and time.time() - first < 900
+
+
+def failed(uid):
+    import time
+    n, first = _fail.get(uid, (0, time.time()))
+    if time.time() - first >= 900:
+        n, first = 0, time.time()
+    _fail[uid] = (n + 1, first)
+
+
+def cleared(uid):
+    _fail.pop(uid, None)
+
+
+def static_blocked(h, path):
+    """Sant när en inloggad kund försöker öppna en annan sida än sin egen. Bilder och logga under /brand/ släpps fram."""
+    if path in STATIC_OK or path.startswith("/brand/") or "lager_session" not in str(h.headers.get("Cookie", "")):
+        return False
+    return bool(is_customer(h.current_user()))
+
+
+def _own(u):
+    return is_customer(u)
+
+
+def _accounts(c, nr):
+    return [{"id": r["id"], "username": r["username"], "name": r["display_name"], "active": bool(r["active"]), "must_change": bool(r["must_change"]), "last_seen": r["last_seen"] or ""}
+            for r in c.execute("SELECT id, username, display_name, active, must_change, last_seen FROM users WHERE customer_number=? AND COALESCE(deleted,0)=0 ORDER BY id", (nr,))]
+
+
+def _temp_pw():
+    import secrets
+    return "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(12))
+
+
+def account_create(h, u):
+    """POST /api/kampanjorder/kundkonto {customer, name} – ny inloggning för kunden. Engångslösenordet visas en gång och måste bytas."""
+    d = h.body()
+    nr = str(d.get("customer") or "").strip()
+    name = srv.txt(d, "name", 80) or ""
+    with srv.db_lock:
+        c = srv.db()
+        cust = _customer(c, nr)
+        if not cust["active"]:
+            raise srv.ApiError(400, "Kunden är inte aktiv i Fortnox")
+        n = c.execute("SELECT COUNT(*) FROM users WHERE customer_number=?", (nr,)).fetchone()[0]
+        if n >= 20:
+            raise srv.ApiError(400, "Kunden har redan 20 inloggningar")
+        username, i = nr, 1
+        while c.execute("SELECT 1 FROM users WHERE username=?", (username,)).fetchone():
+            i += 1
+            username = f"{nr}-{i}"
+        pw = _temp_pw()
+        c.execute("INSERT INTO users(username, display_name, role, pw_hash, must_change, active, created_at, customer_number) VALUES(?,?,?,?,1,1,?,?)",
+                  (username, name or cust["name"], "user", srv.hash_pw(pw), srv.now(), nr))
+        c.commit()
+        acc = _accounts(c, nr)
+    h.send_json({"username": username, "password": pw, "accounts": acc}, 201)
+
+
+def account_update(h, u, uid):
+    """PUT /api/kampanjorder/kundkonto/<id> {reset: true} | {active: false} – nytt engångslösenord eller stäng av/slå på."""
+    d = h.body()
+    with srv.db_lock:
+        c = srv.db()
+        r = c.execute("SELECT * FROM users WHERE id=? AND COALESCE(customer_number,'')<>''", (int(uid),)).fetchone()
+        if not r:
+            raise srv.ApiError(404, "Kundinloggningen finns inte")
+        pw = None
+        if d.get("reset"):
+            pw = _temp_pw()
+            c.execute("UPDATE users SET pw_hash=?, must_change=1 WHERE id=?", (srv.hash_pw(pw), r["id"]))
+            cleared(r["id"])
+        if "active" in d:
+            c.execute("UPDATE users SET active=? WHERE id=?", (1 if d.get("active") else 0, r["id"]))
+        if pw or "active" in d:
+            c.execute("DELETE FROM sessions WHERE user_id=?", (r["id"],))  # alla pågående inloggningar på kontot avslutas
+        c.commit()
+        acc = _accounts(c, r["customer_number"])
+    h.send_json({"username": r["username"], "password": pw, "accounts": acc})
 
 
 def note_values(*sources):
@@ -139,7 +245,8 @@ def customers(h, u):
 def basis(h, u):
     """GET /api/kampanjorder/underlag?kund=NR&vecka=2026-51 – kund, leveransdagar, kampanjrader och redan lagda ordrar."""
     today = date.today()
-    nr = str(h.query.get("kund") or "").strip()
+    own = _own(u)
+    nr = own or str(h.query.get("kund") or "").strip()  # en kund ser alltid bara sin egen kund, vad adressen än säger
     with srv.db_lock:
         c = srv.db()
         cust = _customer(c, nr)
@@ -147,11 +254,13 @@ def basis(h, u):
         camp_id, rows = _rows(c, cust, mon)
         days = window(mon, cust["delivery_days"], today)
         orders = [_order_dict(c, o) for o in c.execute("SELECT * FROM camp_orders WHERE customer_number=? AND week_monday=? ORDER BY delivery_date, id", (nr, mon.isoformat()))]
+        accounts = _accounts(c, nr) if not own and any(srv.can(u, p) for p in ADMIN) else None
     y, w, _ = mon.isocalendar()
     h.send_json({"customer": cust, "week": {"monday": mon.isoformat(), "year": y, "week": w, "key": "%d-%02d" % (y, w),
                                              "prev": "%d-%02d" % (mon - timedelta(days=7)).isocalendar()[:2], "next": "%d-%02d" % (mon + timedelta(days=7)).isocalendar()[:2]},
                  "camp_id": camp_id, "rows": rows, "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days],
-                 "orders": orders, "mail_to": srv.get_setting("ko_order_email", DEFAULT_MAIL), "today": today.isoformat()})
+                 "orders": orders, "mail_to": "" if own else srv.get_setting("ko_order_email", DEFAULT_MAIL), "today": today.isoformat(),
+                 "customer_mode": bool(own), "accounts": accounts, "me": u["display_name"] or u["username"]})
 
 
 def _mail_text(orders):
@@ -206,7 +315,8 @@ def create(h, u):
         if done:  # samma beställning skickad två gånger (dubbelklick, dålig uppkoppling): svara med det som redan sparats
             h.send_json({"orders": [_order_dict(c, o) for o in done], "duplicate": True, "mail_to": srv.get_setting("ko_order_email", DEFAULT_MAIL)})
             return
-        cust = _customer(c, str(d.get("customer") or "").strip())
+        own = _own(u)
+        cust = _customer(c, own or str(d.get("customer") or "").strip())
         if not cust["active"]:
             raise srv.ApiError(400, "Kunden är inte aktiv i Fortnox")
         mon = _monday(d.get("week"), today)
@@ -243,7 +353,9 @@ def create(h, u):
             plan.append((day, lines))
         if not plan:
             raise srv.ApiError(400, "Fyll i antal på minst en rad")
-        our_ref = (u["display_name"] or u["username"] or "")[:50]
+        our_ref = "B2B" if own else (u["display_name"] or u["username"] or "")[:50]  # som gamla portalen: B2B när kunden själv beställer
+        if own and not your_ref:
+            your_ref = (u["display_name"] or "")[:50]
         ids = []
         for day, lines in plan:
             total = round(sum(q * r["net"] for r, q in lines), 2)
@@ -279,7 +391,10 @@ def cancel(h, u, oid):
         o = c.execute("SELECT * FROM camp_orders WHERE id=?", (int(oid),)).fetchone()
         if not o:
             raise srv.ApiError(404, "Ordern finns inte")
-        if o["created_by"] != u["id"] and not any(srv.can(u, p) for p in ADMIN):
+        own = _own(u)
+        if own and o["customer_number"] != own:
+            raise srv.ApiError(404, "Ordern finns inte")
+        if not own and o["created_by"] != u["id"] and not any(srv.can(u, p) for p in ADMIN):
             raise srv.ApiError(403, "Bara den som lade ordern eller en säljledare kan makulera den")
         if o["status"] == "makulerad":
             raise srv.ApiError(409, "Ordern är redan makulerad")
@@ -314,4 +429,7 @@ ROUTES = [("GET", r"/api/kampanjorder/kunder", customers, PERMS),
           ("GET", r"/api/kampanjorder", listing, PERMS),
           ("POST", r"/api/kampanjorder", create, PERMS),
           ("POST", r"/api/kampanjorder/(\d+)/mejl", resend, PERMS),
-          ("DELETE", r"/api/kampanjorder/(\d+)", cancel, PERMS)]
+          ("DELETE", r"/api/kampanjorder/(\d+)", cancel, PERMS),
+          ("POST", r"/api/kampanjorder/kundkonto", account_create, ADMIN),
+          ("PUT", r"/api/kampanjorder/kundkonto/(\d+)", account_update, ADMIN)]
+CUSTOMER_OK = (basis, create, cancel)  # det enda en kundinloggning når, utöver /api/me, lösenordsbyte och utloggning

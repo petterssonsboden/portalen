@@ -800,6 +800,12 @@ class Handler(BaseHTTPRequestHandler):
             if not path.startswith("/api/"):
                 if method != "GET":
                     raise ApiError(405, "Metod ej tillåten")
+                if kampanjorder.static_blocked(self, path):  # kundinloggning: bara beställningssidan, aldrig resten av Portalen
+                    self.send_response(302)
+                    self.send_header("Location", "/bestallning")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 return self.serve_static(path)
             # undantag: e-postprogrammens "avregistrera med ett klick" (RFC 8058) skickar en vanlig POST utan vårt huvud
             one_click = method == "POST" and re.fullmatch(r"/api/bestall/[A-Za-z0-9_\-]{10,60}/avregistrera", path or "")
@@ -821,7 +827,10 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiError(401, "Inte inloggad")
                     if user["must_change"] and fn.__name__ not in ("me", "change_password", "logout"):
                         raise ApiError(403, "Du måste byta lösenord först")
-                    if role != "any":
+                    if kampanjorder.is_customer(user):  # kundinloggning: bara egna beställningsrutter, oavsett ruttens behörighet
+                        if fn not in kampanjorder.CUSTOMER_OK and fn.__name__ not in ("me", "change_password", "logout"):
+                            raise ApiError(403, "Kundinloggningen når bara beställningssidan")
+                    elif role != "any":
                         allowed = (role,) if isinstance(role, str) else role
                         allowed = ["manage_users" if a == "admin" else a for a in allowed]
                         ps = perms_of(user)
@@ -852,6 +861,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/kampanj.html"
         if path in ("/bestallning", "/kampanjorder"):
             path = "/kampanjorder.html"
+        if path == "/kund":
+            path = "/kund.html"
         if path in ("/dolj", "/skarmar/dolj"):  # mobilsida: visa bara loggan på alla skärmar
             path = "/dolj.html"
         if path == "/admin/ledning":
@@ -903,8 +914,12 @@ class Handler(BaseHTTPRequestHandler):
             u = db().execute("SELECT * FROM users WHERE username=? AND active=1",
                              (txt(d, "username", 60),)).fetchone()
         agent = str(self.headers.get("User-Agent") or "")[:200]
+        if u and kampanjorder.is_customer(u) and kampanjorder.locked(u["id"]):  # kundnummer går att gissa: spärr per konto, inte bara per adress
+            raise ApiError(429, "För många misslyckade försök på det här kontot. Vänta 15 minuter eller be Petterssons om ett nytt lösenord.")
         if not u or not check_pw(str(d.get("password") or ""), u["pw_hash"]):
             login_failures[ip] = (cnt + 1, first)
+            if u and kampanjorder.is_customer(u):
+                kampanjorder.failed(u["id"])
             with db_lock:
                 db().execute("INSERT INTO login_log(user_id,username,ts,ip,ok,agent) VALUES(?,?,?,?,0,?)",
                              (u["id"] if u else None, txt(d, "username", 60), now(), ip, agent))
@@ -912,6 +927,7 @@ class Handler(BaseHTTPRequestHandler):
             time.sleep(0.5)
             raise ApiError(401, "Fel användarnamn eller lösenord")
         login_failures.pop(ip, None)
+        kampanjorder.cleared(u["id"])
         tok = secrets.token_urlsafe(32)
         with db_lock:
             c = db()
@@ -1052,6 +1068,7 @@ class Handler(BaseHTTPRequestHandler):
             names = {r[0]: r[1] for r in db().execute("SELECT id, name FROM perm_groups")}
         d["group_name"] = " + ".join(names[g] for g in groups_of(u) if g in names)
         d["env"] = env.NAME
+        d["customer_number"] = kampanjorder.is_customer(u) or ""
         return d
 
     def me(self, u):
@@ -1064,6 +1081,8 @@ class Handler(BaseHTTPRequestHandler):
         new = str(d.get("new") or "")
         if len(new) < 8:
             raise ApiError(400, "Nytt lösenord måste ha minst 8 tecken")
+        if kampanjorder.is_customer(u) and (len(new) < 10 or new == u["username"] or new.isdigit()):
+            raise ApiError(400, "Lösenordet måste ha minst 10 tecken och får inte vara bara siffror eller kundnumret")
         with db_lock:
             db().execute("UPDATE users SET pw_hash=?, must_change=0 WHERE id=?", (hash_pw(new), u["id"]))
             db().commit()
