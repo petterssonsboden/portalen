@@ -129,13 +129,26 @@ def build(c, today=None, offset=1, _inner=False):
                       "Säsong = förra årets antal samma kalendervecka delat med förra årets veckosnitt de 8 veckorna innan." if has_ly else
                       "Säsongsjustering saknas: det finns inga ordrar från samma vecka förra året i Lagersaldo än.",
                       "Att räkna med = det största av prognos och det som redan är bokat i order. Antal i artikelns Fortnox-enhet.",
-                      "Satser: behovet räknas om till kg per recept (artikelns vikt × antal). Färdigvarulagret dras av per artikel – lagret i dag minus det som väntas gå ut före veckan. Resten delas med vad en sats ger (satsvikt minus svinn).",
+                      "Satser: behovet räknas om till kg per recept (artikelns vikt × antal). Är lagret live (Fortnox → Försäljning → Dra av sålda artiklar automatiskt) dras färdigvarulagret av per artikel – lagret i dag minus det som väntas gå ut före veckan; annars dras inget av. Resten delas med vad en sats ger. En sats = receptet så som det är inskrivet (summan av ingredienserna) minus tillverkningslättnaden.",
                       "Behovet i satser visas utan avrundning (två decimaler). Kolumnen Tillverka är ett förslag: närmaste halva sats uppåt. Ingenting avrundas i det som sparas.",
                       "Kampanjer, nya kunder och helgdagar som inte fanns förra året syns inte i prognosen – justera för hand på mötet."]}
 
 
+def stock_live():
+    """Lagret räknas som live först när "Dra av sålda artiklar automatiskt" är ikryssad (Fortnox → Försäljning).
+    Innan dess stämmer inte saldona på färdigvaror och får inte dras av från behovet (Mattias 2026-12-07)."""
+    try:
+        import fortnox
+        return bool(fortnox.sales_on())
+    except Exception:
+        return False
+
+
 def _stock(c):
-    """Färdigvarulager per Fortnox-artikel i SÅLDA enheter: lagersaldo / antal lagerenheter per såld enhet. Minussaldo räknas som 0."""
+    """Färdigvarulager per Fortnox-artikel i SÅLDA enheter: lagersaldo / antal lagerenheter per såld enhet. Minussaldo räknas som 0.
+    None om lagret inte är live."""
+    if not stock_live():
+        return None
     out = defaultdict(float)
     try:
         for r in c.execute("SELECT fx_article, quantity, fx_factor FROM items WHERE active=1 AND fx_article IS NOT NULL AND fx_article<>''"):
@@ -149,12 +162,15 @@ def _batches(c, rows, before=None, remain=None):
     """Räknar om prognosen till satser per recept (Mattias 2026-12-07: "vi gör våra korvar i hela eller halva satser").
     Artikel → recept via receptets Fortnox-koppling (r_recipe_fx). Vikt per såld enhet: kg-artikel = 1, inskriven vikt på
     kopplingen, Fortnox vikt eller vikten i benämningen (samma regel som receptkalkylen, recipes._unit_kg).
-    En sats ger satsvikt × (1 − svinn %). Antal satser avrundas UPPÅT till närmaste halva sats.
+    En sats ger receptets summa × (1 − lättnad %). Inget avrundas; "batches" är ett förslag (närmaste halva sats uppåt).
     Returnerar None om receptregistret saknas."""
     try:
         import math
         import recipes
-        links = c.execute("SELECT l.recipe_id, l.article_number, l.kg, l.kg_set, a.unit, a.description, a.raw, r.name, r.batch_weight, r.reduction "
+        # En sats = receptet så som det är inskrivet, dvs. summan av receptets rader (Mattias 2026-12-07).
+        # Fältet "standardsatsvikt" på receptet används bara om receptet saknar rader.
+        links = c.execute("SELECT l.recipe_id, l.article_number, l.kg, l.kg_set, a.unit, a.description, a.raw, r.name, r.batch_weight AS std_weight, r.reduction, "
+                          "(SELECT SUM(COALESCE(x.weight,0)) FROM r_lines x WHERE x.recipe_id=r.id) AS line_sum "
                           "FROM r_recipe_fx l JOIN r_recipes r ON r.id=l.recipe_id LEFT JOIN fx_articles a ON a.article_number=l.article_number ORDER BY l.recipe_id").fetchall()
     except Exception:
         return None
@@ -175,7 +191,9 @@ def _batches(c, rows, before=None, remain=None):
         if not kg:
             no_kg.append({"article": r["article"], "name": r["name"], "need": r["need"], "unit": r["unit"], "recipe": l["name"]})
             continue
-        x = rec.setdefault(l["recipe_id"], {"recipe_id": l["recipe_id"], "name": l["name"], "batch_weight": l["batch_weight"] or 0, "reduction": l["reduction"] or 0,
+        x = rec.setdefault(l["recipe_id"], {"recipe_id": l["recipe_id"], "name": l["name"], "batch_weight": l["line_sum"] or l["std_weight"] or 0,
+                                            "batch_source": "receptet" if l["line_sum"] else "standardsatsvikt" if l["std_weight"] else "", "std_weight": l["std_weight"] or 0,
+                                            "reduction": l["reduction"] or 0,
                                             "days": [0.0] * 7, "kg": 0.0, "stock_kg": 0.0, "net_kg": 0.0, "articles": []})
         for i, d in enumerate(r["days"]):
             x["days"][i] += d["need"] * kg

@@ -11,6 +11,7 @@ c.executescript("""CREATE TABLE fx_articles(article_number TEXT, description TEX
 CREATE TABLE fx_orders(doc TEXT, order_date TEXT, delivery_date TEXT, cancelled INTEGER DEFAULT 0);
 CREATE TABLE fx_order_rows(doc TEXT, article_number TEXT, ordered REAL);
 CREATE TABLE r_recipes(id INTEGER PRIMARY KEY, name TEXT, batch_weight REAL, reduction REAL);
+CREATE TABLE r_lines(recipe_id INTEGER, weight REAL);
 CREATE TABLE r_recipe_fx(recipe_id INTEGER, article_number TEXT, kg REAL DEFAULT 1, kg_set INTEGER DEFAULT 0);""")
 c.executemany("INSERT INTO r_recipes VALUES(?,?,?,?)", [(1, "Falukorv", 100, 10), (2, "Prinskorv", 50, 0), (3, "Utan satsvikt", 0, 0)])
 c.executemany("INSERT INTO r_recipe_fx VALUES(?,?,?,?)", [(1, "F1", 1, 0), (2, "P1", 1, 0), (2, "S1", 1, 0), (3, "N1", 0.3, 1)])
@@ -60,7 +61,13 @@ chk["satser: en sats ger satsvikt minus svinn, förslaget är närmaste halva sa
 pk = B["Prinskorv"]  # P1 är kg-artikel: 80 kg; S1 saknar vikt → listas, räknas inte. 80/50 = 1,6 → 2 satser
 chk["satser: kg-artikel räknas rakt av, 1,6 satser blir 2"] = pk["kg"] == 80 and pk["batches"] == 2 and pk["days"][3] == 80
 chk["satser: artikel utan vikt listas och gissas inte"] = [a["article"] for a in d["recipes"]["no_kg"]] == ["S1"]
-chk["satser: recept utan satsvikt flaggas"] = B["Utan satsvikt"]["batches"] is None and B["Utan satsvikt"]["kg"] == 9
+chk["satser: recept utan rader och utan satsvikt flaggas"] = B["Utan satsvikt"]["batches"] is None and B["Utan satsvikt"]["kg"] == 9
+chk["satser: utan rader används receptets standardsatsvikt"] = fk["batch_source"] == "standardsatsvikt" and fk["batch_weight"] == 100
+c.executemany("INSERT INTO r_lines VALUES(?,?)", [(2, 30), (2, 9.5), (2, 0.5), (3, 20)])   # Prinskorv inskrivet som 40 kg (standardsatsvikt 50), "Utan satsvikt" 20 kg
+ls = {x["name"]: x for x in prognos._batches(c, d["rows"])["recipes"]}
+chk["satser: en sats = receptet som det är inskrivet (summan av raderna), inte standardsatsvikten"] = ls["Prinskorv"]["batch_weight"] == 40 and ls["Prinskorv"]["batch_source"] == "receptet" and ls["Prinskorv"]["batches_exact"] == 2 and ls["Prinskorv"]["std_weight"] == 50
+chk["satser: recept utan standardsatsvikt räknas ändå när raderna finns"] = ls["Utan satsvikt"]["yield_kg"] == 20 and ls["Utan satsvikt"]["batches_exact"] == 0.45 and ls["Utan satsvikt"]["batches"] == 0.5
+c.execute("DELETE FROM r_lines")
 chk["satser: artiklar utan recept listas"] = {a["article"] for a in d["recipes"]["no_link"]} == {"J1"}
 chk["lager: utan lagerkoppling dras inget av"] = d["recipes"]["has_stock"] is False and fk["stock_kg"] == 0 and fk["net_kg"] == 85.5
 row = lambda art, need: [{"article": art, "name": art, "unit": "kg", "need": need, "confidence": "hög", "days": [{"need": need}] + [{"need": 0}] * 6}]
@@ -72,6 +79,9 @@ chk["inget avrundas i beräkningen (33,333… kg behålls)"] = abs(third["kg"] -
 c.executescript("CREATE TABLE items(id INTEGER PRIMARY KEY, name TEXT, quantity REAL, fx_article TEXT, fx_factor REAL, active INTEGER DEFAULT 1);")
 c.executemany("INSERT INTO items(name,quantity,fx_article,fx_factor,active) VALUES(?,?,?,?,?)",
               [("Prinskorv lager", 30, "P1", 1, 1), ("Prinskorv lager 2", 10, "P1", 1, 1), ("Falukorv kartong", 500, "F1", 10, 1), ("Borttagen", 999, "P1", 1, 0), ("Minus", -50, "P1", 1, 1)])
+off = prognos._batches(c, row("P1", 60))
+chk["lager: dras INTE av förrän lagret är live (bocken Dra av sålda artiklar automatiskt)"] = off["has_stock"] is False and off["recipes"][0]["stock_kg"] == 0 and off["recipes"][0]["net_kg"] == 60
+prognos.stock_live = lambda: True
 st = prognos._batches(c, row("P1", 60))["recipes"][0]
 chk["lager: saldot dras av (flera lagerartiklar summeras, borttagna och minussaldo räknas inte)"] = st["stock_kg"] == 40 and st["net_kg"] == 20 and st["batches_exact"] == 0.4 and st["batches"] == 0.5
 st = prognos._batches(c, row("P1", 60), before={"P1": 25})["recipes"][0]
@@ -90,7 +100,7 @@ chk["störst behov först"] = [r["article"] for r in d["rows"]][0] == "F1"
 d0 = prognos.build(c, today=TODAY, offset=0)
 chk["denna vecka går att välja"] = d0["week"] == 50 and d0["from"] == "2026-12-07"
 src = open(os.path.join(SRC, "prognos.py"), encoding="utf-8").read()
-chk["ingen AI, inget Fortnox-anrop, inga skrivningar"] = not any(x in src for x in ("_ai_call", "fortnox.", "INSERT", "UPDATE", "DELETE"))
+chk["ingen AI, inget Fortnox-anrop, inga skrivningar"] = not any(x in src for x in ("_ai_call", "fortnox._http", "fortnox.api", "urlopen", "INSERT", "UPDATE", "DELETE"))
 
 try:
     from playwright.sync_api import sync_playwright
