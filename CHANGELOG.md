@@ -1,5 +1,10 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 52)
+- **Recepturkostnad för alla recept som PDF:** ny knapp "Recepturkostnad (PDF)" under Recept (bara för administratörer). Sidan listar alla recept med råvaror, tarm, arbete, förpackning, övrigt material, självkostnad, marginal och pris per kg färdig vara – räknat av samma kalkyl som i receptet. Välj grupp, sortering och om råvarorna ska visas under varje recept, och tryck "Skriv ut / spara som PDF". Recept med råvaror utan pris markeras rött. Dolda recept och gamla original är inte med.
+- **Att göra-listan:** ny rubrik "Arbeta vidare när Fortnox är nere" med fem uppgifter (varning, orderkö, plocklista, etiketter, avstämning).
+- Test: ny testgrupp test_receptkostnad.py. 35/35 testgrupper gröna.
+
 ## 2026-12-07 (V1, del 51)
 - **Rättat: viktiga varor hittades inte.** `VIP` och `PACK_SIZE` lästes bara när de stod först i artikelns anteckning. Anteckningarna har en nyckel per rad, och radbrytningen tolkades fel. Nu hittas nycklarna på vilken rad som helst. Påverkar skärmen Veckans viktiga varor, märkningen i prognosen och backar.
 - Test: nytt fall med flera rader i anteckningen. 34/34 testgrupper gröna.
