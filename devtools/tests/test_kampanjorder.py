@@ -28,7 +28,7 @@ chk["förslag: antal = en back för styckvaror, minsta order annars, aldrig unde
 ksrc = open(os.path.join(SRC, "kampanj.py"), encoding="utf-8").read()
 chk["kampanjregistret hämtar antal i back från artikelkortets PACK_SIZE"] = "_pack_sizes" in ksrc and 'x["per_back"] = packs[x["article"]]' in ksrc
 src = open(os.path.join(SRC, "kampanjorder.py"), encoding="utf-8").read()
-chk["modulen skriver aldrig till Fortnox: enda anropet är att läsa följesedeln (preview, inte print som markerar ordern som skickad)"] = "api_post" not in src and src.count("fortnox.api_") == 1 and 'fortnox.api_get_raw("/orders/%s/preview"' in src and "/print" not in src.replace("/print INTE", "")
+chk["modulen anropar aldrig Fortnox (ingen skrivning, ingen läsning) – även följesedeln görs ur Portalens kopia"] = "import fortnox" not in src and "api_post" not in src and "fortnox.api_" not in src
 
 try:
     from playwright.sync_api import sync_playwright
@@ -136,7 +136,8 @@ try:
         ocols = [r[1] for r in db.execute("PRAGMA table_info(fx_orders)")]
         for doc, cn, dd, canc, nc, inv in (("KOH1", "KO1", "2026-11-10", 0, 0, "501"), ("KOH2", "KO1", "2026-11-24", 0, 1, ""), ("KOH3", "KO2", "2026-11-12", 0, 0, ""), ("KOH4", "KO1", "2026-11-17", 0, 0, "")):
             db.execute("INSERT INTO fx_orders(doc, customer_number, customer_name, order_date, delivery_date, cancelled, not_completed, invoice_ref, delivery_state, rows_fetched, raw) VALUES(?,?,?,?,?,?,?,?,'',1,?)",
-                       (doc, cn, "x", "2026-11-01", dd, canc, nc, inv, json.dumps({"YourReference": "Anna", "Remarks": "INTERN ANTECKNING"})))
+                       (doc, cn, "x", "2026-11-01", dd, canc, nc, inv, json.dumps({"YourReference": "Anna", "Remarks": "INTERN ANTECKNING", "CustomerName": "TESTBUTIKEN KVANTUM", "DeliveryName": "TESTBUTIKEN KVANTUM",
+                                                                                 "DeliveryAddress1": "Testgatan 1", "DeliveryZipCode": "961 73", "DeliveryCity": "TESTKÖPING", "TermsOfDelivery": "", "WayOfDelivery": "EU"})))
         db.executemany("INSERT INTO fx_order_rows(doc, article_number, description, ordered, delivered, unit, price, total) VALUES(?,?,?,?,?,?,?,?)", [
             ("KOH1", "KOA1", "Testkorv 250g", 10, 10, "st", 96.0, 960.0), ("KOH1", "600", "Emballage back", 2, 2, "st", 50.0, 100.0), ("KOH1", "KORDER", "Korder", 1, 1, "st", 0.0, 0.0), ("KOH2", "KOA2", "Testskinka 500g", 5, 0, "st", 76.0, 380.0), ("KOH3", "KOA1", "Testkorv 250g", 99, 99, "st", 1.0, 99.0)])
         db.execute("UPDATE fx_orders SET our_ref='Felicia Nilsson' WHERE doc='KOH1'")
@@ -149,13 +150,30 @@ try:
         chk["historik: vår referens visas, kampanjorder (raden KORDER) märks och KORDER-raden visas inte som orderrad"] = HO["KOH1"]["our_ref"] == "Felicia Nilsson" and HO["KOH1"]["campaign"] is True and HO["KOH2"]["campaign"] is False and [r["article"] for r in HO["KOH1"]["rows"]] == ["KOA1", "600"] and hs["campaign_orders"] == 1 and hs["all"] == 3
         st, hc = K("GET", "/api/kampanjorder/historik?kampanj=1")
         chk["historik: filtret Kampanjorder visar bara kampanjordrarna"] = st == 200 and [o["doc"] for o in hc["orders"]] == ["KOH1"] and hc["total"] == 1
-        sl = [K("GET", "/api/kampanjorder/foljesedel/KOH3")[0], K("GET", "/api/kampanjorder/foljesedel/FINNSINTE")[0], K("GET", "/api/kampanjorder/foljesedel/KOH1")[0]]
-        chk["följesedel: annan kunds order och okänd order ger 404; egen order hämtas från Fortnox (spärrat i testmiljön → 502, inget påhittat)"] = sl == [404, 404, 502]
+        db.execute("CREATE TABLE IF NOT EXISTS fx_wayofdelivery (code TEXT PRIMARY KEY, description TEXT NOT NULL DEFAULT '', fetched_at TEXT)")
+        db.execute("INSERT OR REPLACE INTO fx_wayofdelivery(code, description) VALUES('EU','EGEN UTKÖRNING')"); db.execute("UPDATE fx_articles SET raw=? WHERE article_number='KOA1'", (json.dumps({"Weight": 250}),))
+        db.execute("INSERT INTO fx_order_rows(doc, article_number, description, ordered, delivered, unit, price, total) VALUES('KOH1','054','HÄSTINNANLÅR CA 2500G',3,2.88,'kg',229.0,659.52)")
+        db.execute("INSERT INTO fx_order_rows(doc, article_number, description, ordered, delivered, unit, price, total) VALUES('KOH1','525','Selma har exp. din order idag !',0,0,'per',0,0)")
+        db.execute("UPDATE fx_order_rows SET delivered=9 WHERE doc='KOH1' AND article_number='KOA1'"); db.commit()
+        st, fs = K("GET", "/api/kampanjorder/foljesedel/KOH1")
+        chk["följesedel: annan kunds order och okänd order ger 404"] = [K("GET", "/api/kampanjorder/foljesedel/KOH3")[0], K("GET", "/api/kampanjorder/foljesedel/FINNSINTE")[0]] == [404, 404]
+        chk["följesedel: leverantör, mottagare, referenser, leveransdatum och leveransform som i Fortnox-mallen"] = st == 200 and fs["supplier"]["org"] == "556508-1428" and fs["receiver"] == ["TESTBUTIKEN KVANTUM", "Att: TESTBUTIKEN KVANTUM", "Testgatan 1", "961 73 TESTKÖPING"] and fs["our_ref"] == "Felicia Nilsson" and fs["your_ref"] == "Anna" and fs["delivery_date"] == "2026-11-10" and fs["way"] == "EGEN UTKÖRNING"
+        FR = [(r["article"], r["qty"], r["price"], r["packaging"]) for r in fs["rows"]]
+        chk["följesedel: levererat antal och pris per rad, emballage märkt, KORDER-raden inte utskriven men ordern märkt som kampanj"] = FR == [("KOA1", 9, 96.0, False), ("600", 2, 50.0, True), ("054", 2.88, 229.0, False)] and fs["done"] is True and fs["campaign"] is True
+        chk["följesedel: totalvikt = kg-rader + styck × artikelvikt, emballage räknas inte (9 × 0,25 + 2,88 = 5,13 kg)"] = fs["kg"] == 5.13 and fs["no_weight"] == 0
+        chk["följesedel: varor och emballage summeras var för sig, exkl. moms (864 + 659,52 = 1 523,52 · emballage 100)"] = fs["goods"] == 1523.52 and fs["packaging"] == 100.0 and fs["sum"] == 1623.52
+        chk["följesedel: textrad på ordern blir ett meddelande, inte en varurad"] = fs["messages"] == ["Selma har exp. din order idag !"]
+        st, fs2 = K("GET", "/api/kampanjorder/foljesedel/KOH2")
+        chk["följesedel: order som inte är klar visar beställt antal och säger det"] = st == 200 and fs2["done"] is False and fs2["rows"][0]["qty"] == 5
+        kp.goto(f"{B}/foljesedel?order=KOH1"); kp.wait_for_timeout(1500); ft = kp.inner_text("#page")
+        ftl = ft.lower().replace("\u00a0", " ")
+        chk["följesedel: sidan ritas för kunden – rubrik, mottagare, leverantör, vikt, rader, avvikelse mot beställt, meddelande, summor och kvittensrad"] = all(x in ftl for x in ("följesedel", "#koh1", "kampanjorder", "mottagare", "leverantör", "certifierad ip livsmedel", "5,13 kg", "96,00", "229,00", "levererat", "beställt 10", "selma har exp", "1 523,52", "summa exkl. moms", "1 623,52", "mottaget av", "kundnummer")) and "intern" not in ftl
+        kp.screenshot(path="/tmp/foljesedel.png", full_page=True)
         kp.goto(f"{B}/bestallning"); kp.wait_for_timeout(1800); kp.locator('[data-tab="hist"]').click(); kp.wait_for_timeout(1200)
         kp.locator('tr[data-h="KOH1"]').click(); kp.wait_for_timeout(400)
         ht = kp.inner_text("body")
-        chk["historik: fliken Orderhistorik visar orderna och raderna i kundens vy"] = "KOH1" in ht and "KOH2" in ht and "KOH3" not in ht and "Emballage back" in ht and "960,00" in ht
-        chk["historik: sidan visar vår referens, etiketten Kampanj, filterknappen och länken Följesedel"] = "Felicia Nilsson" in ht and "Kampanj" in ht and "Kampanjorder (1)" in ht and kp.locator('a[data-slip][href="/api/kampanjorder/foljesedel/KOH1"]').count() == 1
+        chk["historik: fliken Orderhistorik visar orderna och raderna i kundens vy"] = "KOH1" in ht and "KOH2" in ht and "KOH3" not in ht and "Emballage back" in ht and "619,52" in ht
+        chk["historik: sidan visar vår referens, etiketten Kampanj, filterknappen och länken Följesedel"] = "Felicia Nilsson" in ht and "Kampanj" in ht and "Kampanjorder (1)" in ht and kp.locator('a[data-slip][href="/foljesedel?order=KOH1"]').count() == 1
         kp.screenshot(path="/tmp/kund_historik.png", full_page=True)
         db.execute("DELETE FROM fx_order_rows WHERE doc IN ('KOH1','KOH2','KOH3','KOH4')"); db.execute("DELETE FROM fx_orders WHERE doc IN ('KOH1','KOH2','KOH3','KOH4')"); db.commit()
         kp.goto(B + "/?app=1"); kp.wait_for_timeout(1500); u1 = kp.url; kp.goto(B + "/kampanj"); kp.wait_for_timeout(1200); u2 = kp.url; kp.goto(B + "/ledning"); kp.wait_for_timeout(1200); u3 = kp.url

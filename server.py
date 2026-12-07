@@ -863,6 +863,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/kampanjorder.html"
         if path == "/kund":
             path = "/kund.html"
+        if path == "/foljesedel":
+            path = "/foljesedel.html"
         if path in ("/dolj", "/skarmar/dolj"):  # mobilsida: visa bara loggan på alla skärmar
             path = "/dolj.html"
         if path == "/admin/ledning":

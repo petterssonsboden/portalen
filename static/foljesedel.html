@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Följesedel</title>
+<style>
+@page{size:A4;margin:12mm 12mm 14mm}
+:root{--red:#c8102e;--ink:#1d1d1b;--mut:#6b6b66;--line:#dcd9d2;--soft:#f6f4ef;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);font-size:10.5pt}
+*{box-sizing:border-box}
+body{margin:0;background:#eceae5}
+.bar{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center}
+.bar button{font:inherit;font-size:13px;background:var(--red);color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font-weight:600}.bar button.g{background:#444}.bar .grow{flex:1}
+.page{background:#fff;max-width:210mm;min-height:285mm;margin:14px auto;padding:12mm;box-shadow:0 2px 12px rgba(0,0,0,.15);display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:center;padding-bottom:5mm;border-bottom:2.5px solid var(--red)}
+.top img{height:24mm}
+.tt{text-align:right}.tt .k{font-size:9pt;letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+h1{font-family:Georgia,"Palatino Linotype",serif;font-size:25pt;margin:0;font-weight:700;line-height:1.1}
+.pill{display:inline-block;background:#fff3c4;border:1px solid #e9c94f;color:#6a5200;border-radius:99px;padding:1px 9px;font-size:8.5pt;font-weight:700;margin-top:1.5mm}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:0;background:var(--soft);border-radius:2.5mm;margin:5mm 0;overflow:hidden}
+.facts div{padding:2.6mm 3.5mm;border-left:1px solid #fff}.facts div:first-child{border-left:0}
+.lb{font-size:7.5pt;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);display:block;margin-bottom:.6mm}
+.facts b{font-size:13pt}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:5mm;margin-bottom:5mm}
+.card{border:1px solid var(--line);border-radius:2.5mm;padding:3mm 3.5mm;line-height:1.42}
+.card .nm{font-weight:700;font-size:11.5pt}
+.card .ref{margin-top:2mm;padding-top:2mm;border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:.4mm 3mm;font-size:9.5pt}.card .ref span{color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:10pt}
+th{font-size:7.5pt;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);text-align:left;padding:1.6mm 2mm;border-bottom:1.5px solid var(--ink);white-space:nowrap}
+td{padding:1.5mm 2mm;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even) td{background:#fbfaf7}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.a{color:var(--mut);white-space:nowrap}td.q{font-weight:700}
+tr.emb td{color:var(--mut)}
+.diff{color:var(--red);font-size:8.5pt;display:block}
+tr{break-inside:avoid}thead{display:table-header-group}
+.below{display:grid;grid-template-columns:1fr 72mm;gap:6mm;margin-top:5mm;break-inside:avoid}
+.msg{background:var(--soft);border-left:3px solid var(--red);border-radius:0 2mm 2mm 0;padding:2.5mm 3.5mm;margin-bottom:3mm}
+.sum{border:1px solid var(--line);border-radius:2.5mm;overflow:hidden}.sum div{display:flex;justify-content:space-between;padding:1.8mm 3.5mm;border-bottom:1px solid var(--line)}
+.sum div:last-child{border-bottom:0;background:var(--ink);color:#fff;font-weight:700;font-size:11.5pt}.sum span{color:var(--mut)}.sum div:last-child span{color:#fff}
+.note{font-size:8.5pt;color:var(--mut);margin-top:2mm;line-height:1.45}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin-top:12mm;break-inside:avoid}.sign div{border-top:1px solid var(--ink);padding-top:1.2mm;font-size:8.5pt;color:var(--mut)}
+.foot{margin-top:auto;padding-top:5mm;font-size:8.5pt;color:var(--mut);display:flex;justify-content:space-between;gap:6mm;flex-wrap:wrap;border-top:1px solid var(--line)}
+.foot b{color:var(--ink)}
+.err{padding:30px;text-align:center;color:#b3261e}
+.void{border:2px solid #b3261e;color:#b3261e;font-weight:700;padding:2mm 3mm;margin-bottom:4mm;text-align:center;border-radius:2mm}
+@media print{body{background:#fff}.bar{display:none}.page{box-shadow:none;margin:0;padding:0;max-width:none;min-height:267mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media(max-width:700px){.facts{grid-template-columns:1fr 1fr}.two,.below{grid-template-columns:1fr}.page{padding:6mm}}
+</style>
+</head>
+<body>
+<div class="bar"><button type="button" id="print">Skriv ut / spara som PDF</button><span class="grow"></span><button type="button" class="g" onclick="window.close()">Stäng</button></div>
+<div class="page" id="page"><div class="err">Laddar…</div></div>
+<script>
+"use strict";
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const $ = s => document.querySelector(s);
+  const f2 = new Intl.NumberFormat("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), fq = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 2 });
+  const p2 = v => v == null || v === "" ? "" : f2.format(v), qn = v => v == null ? "" : fq.format(v);
+  const WD = ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"];
+  const day = s => { const d = new Date(s + "T12:00:00"); return isNaN(d) ? "" : WD[d.getDay()]; };
+  const doc = new URLSearchParams(location.search).get("order") || "";
+  try {
+    const r = await fetch("/api/kampanjorder/foljesedel/" + encodeURIComponent(doc), { credentials: "same-origin" });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 401) { location.href = "/kund"; return; }
+    if (!r.ok) throw new Error(d.error || "Fel " + r.status);
+    const s = d.supplier, crates = d.rows.filter(x => x.packaging).reduce((a, x) => a + (x.qty || 0), 0);
+    const diff = x => d.done && !x.packaging && x.ordered && Math.abs(x.delivered - x.ordered) > 0.005 && !/^(kg|kilo)$/i.test(x.unit) ? `<span class="diff">beställt ${qn(x.ordered)}</span>` : "";
+    $("#page").innerHTML = `${d.cancelled ? `<div class="void">ORDERN ÄR MAKULERAD</div>` : ""}
+      <div class="top"><img src="/brand/petterssons.png" alt="Petterssons Charkuteri"><div class="tt"><div class="k">Följesedel</div><h1>#${esc(d.doc)}</h1>${d.campaign ? `<span class="pill">Kampanjorder</span>` : ""}</div></div>
+      <div class="facts"><div><span class="lb">Leveransdatum</span><b>${esc(d.delivery_date)}</b><span style="display:block;color:var(--mut);font-size:9pt">${esc(day(d.delivery_date))}</span></div>
+        <div><span class="lb">Total vikt</span><b>${p2(d.kg)} kg</b></div>
+        <div><span class="lb">${crates ? "Emballage" : "Artiklar"}</span><b>${crates ? qn(crates) + " st" : d.items}</b>${crates ? `<span style="display:block;color:var(--mut);font-size:9pt">${d.items} artiklar</span>` : ""}</div>
+        <div><span class="lb">Leveransform</span><b style="font-size:11pt">${esc(d.way || "–")}</b>${d.terms ? `<span style="display:block;color:var(--mut);font-size:9pt">${esc(d.terms)}</span>` : ""}</div></div>
+      <div class="two">
+        <div class="card"><span class="lb">Mottagare</span><div class="nm">${esc(d.receiver[0] || "")}</div>${d.receiver.slice(1).map(x => `<div>${esc(x)}</div>`).join("")}
+          <div class="ref"><span>Kundnummer</span><b>${esc(d.customer_number)}</b><span>Er referens</span><b>${esc(d.your_ref || "–")}</b></div></div>
+        <div class="card"><span class="lb">Leverantör</span><div class="nm">${esc(s.name)}</div><div>${esc(s.address)}, ${esc(s.zip_city)}</div><div>Tel ${esc(s.phone)} · ${esc(s.email)}</div>
+          <div class="ref"><span>Vår referens</span><b>${esc(d.our_ref || "–")}</b><span>Orderdatum</span><b>${esc(d.order_date || "–")}</b></div></div>
+      </div>
+      <table><thead><tr><th>Art.nr</th><th>Benämning</th><th class="n">${d.done ? "Levererat" : "Beställt"}</th><th>Enhet</th><th class="n">Pris</th><th class="n">Summa</th></tr></thead>
+        <tbody>${d.rows.map(x => `<tr class="${x.packaging ? "emb" : ""}"><td class="a">${esc(x.article)}</td><td>${esc(x.name)}</td><td class="n q">${qn(x.qty)}${diff(x)}</td><td>${esc(x.unit)}</td><td class="n">${p2(x.price)}</td><td class="n">${x.total ? p2(x.total) : ""}</td></tr>`).join("")}</tbody></table>
+      <div class="below"><div>${d.messages.map(m => `<div class="msg">${esc(m)}</div>`).join("")}
+          <div class="note">Priser i kronor exkl. moms.${d.done ? "" : " Ordern är inte färdigpackad än – antalen är det som är beställt, och vikt och summa kan ändras."}${d.no_weight ? ` Vikten saknas för ${d.no_weight} rad${d.no_weight === 1 ? "" : "er"} och ingår inte i totalvikten.` : ""}</div></div>
+        <div class="sum"><div><span>Varor</span><b>${p2(d.goods)}</b></div>${d.packaging ? `<div><span>Emballage</span><b>${p2(d.packaging)}</b></div>` : ""}<div><span>Summa exkl. moms</span><b>${p2(d.sum)} kr</b></div></div></div>
+      <div class="sign"><div>Mottaget av (namn)</div><div>Datum och signatur</div></div>
+      <div class="foot"><span><b>${esc(s.name)}</b> · Org.nr ${esc(s.org)}</span><span>${esc(s.address)}, ${esc(s.zip_city)}</span><span>${esc(s.cert)}</span></div>`;
+    document.title = "Följesedel " + d.doc;
+    $("#print").onclick = () => window.print();
+  } catch (e) { $("#page").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+})();
+</script>
+</body>
+</html>

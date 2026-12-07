@@ -62,7 +62,7 @@ def init(server_module, c):
 # Ett kundkonto har inga behörigheter i Portalen. Servern släpper bara fram rutterna i CUSTOMER_OK och beställningssidan,
 # och kunden ser bara sin egen kund, sin kampanjlista och sina egna ordrar.
 _fail = {}  # user_id -> (antal, första tid)
-STATIC_OK = ("/bestallning", "/kampanjorder", "/kampanjorder.html", "/kund", "/kund.html", "/favicon.ico", "/ps-ui.css")
+STATIC_OK = ("/bestallning", "/kampanjorder", "/kampanjorder.html", "/kund", "/kund.html", "/foljesedel", "/foljesedel.html", "/favicon.ico", "/ps-ui.css")
 
 
 def is_customer(u):
@@ -412,41 +412,88 @@ def _korder(c):
         return {"KORDER"}
 
 
-_slip_rate = {}  # user_id -> tider
+SLIP_DEFAULTS = {"name": "Petterssons Charkuteri i Boden AB", "org": "556508-1428", "address": "Gjutvägen 2", "zip_city": "96138 Boden",
+                 "phone": "0921-56086", "email": "info@petterssonschark.se", "cert": "Certifierad IP LIVSMEDEL"}
 
 
 def slip(h, u, doc):
-    """GET /api/kampanjorder/foljesedel/<ordernr> – orderns utskrift som PDF direkt från Fortnox (Mattias 2026-12-07).
-    Bara läsning: Fortnox /orders/<nr>/preview, som till skillnad från /print INTE markerar ordern som utskriven/skickad.
-    Fortnox väljer utskriftsmallen som är satt på ordern – vill man ha "Följesedel med pris" ska den mallen vara orderns mall
-    i Fortnox. Portalen ändrar aldrig mallen (det vore en skrivning). En kund når bara sina egna order; högst 10 utskrifter i minuten."""
-    import time
+    """GET /api/kampanjorder/foljesedel/<ordernr> – underlag till Portalens egen följesedel med pris (Mattias 2026-12-07).
+    Uppställd som Fortnox-mallen "Följesedel med pris" (exempel: följesedel 15482): leverantör, mottagare, referenser, total vikt,
+    leveransdatum, leveransform och raderna Produktnr · Produktbeskrivning · Enhet · Levererat · Pris.
+    Allt hämtas ur Portalens kopia av ordern – inget anrop till Fortnox, så utskriften fungerar även när Fortnox är nere.
+    En kund når bara sina egna order. Raden KORDER (vår egen kampanjmärkning) skrivs inte ut."""
+    import kpi
     own = _own(u)
     doc = str(doc)
     with srv.db_lock:
-        o = srv.db().execute("SELECT customer_number, cancelled FROM fx_orders WHERE doc=?", (doc,)).fetchone()
-    if not o or (own and o["customer_number"] != own):
-        raise srv.ApiError(404, "Ordern finns inte")
-    now = time.time()
-    hits = [t for t in _slip_rate.get(u["id"], []) if now - t < 60]
-    if len(hits) >= 10:
-        raise srv.ApiError(429, "För många utskrifter på kort tid – vänta en minut")
-    _slip_rate[u["id"]] = hits + [now]
-    try:
-        import urllib.parse
-        import fortnox
-        data, ctype = fortnox.api_get_raw("/orders/%s/preview" % urllib.parse.quote(doc, safe=""))
-    except Exception as e:
-        raise srv.ApiError(502, "Följesedeln kunde inte hämtas från Fortnox just nu" + ("" if own else f": {str(e)[:200]}"))
-    if not data or data[:4] != b"%PDF":
-        raise srv.ApiError(502, "Fortnox lämnade ingen utskrift för ordern")
-    h.send_response(200)
-    h.send_header("Content-Type", "application/pdf")
-    h.send_header("Content-Length", str(len(data)))
-    h.send_header("Cache-Control", "no-store")
-    h.send_header("Content-Disposition", 'inline; filename="foljesedel-%s.pdf"' % re.sub(r"[^A-Za-z0-9_-]", "", doc))
-    h.end_headers()
-    h.wfile.write(data)
+        c = srv.db()
+        ocols = {r[1] for r in c.execute("PRAGMA table_info(fx_orders)")}
+        o = c.execute("SELECT doc, customer_number, customer_name, order_date, delivery_date, cancelled, %s nc, %s rf, %s oref, %s raw FROM fx_orders WHERE doc=?" % (
+            "not_completed" if "not_completed" in ocols else "1", "rows_fetched" if "rows_fetched" in ocols else "0",
+            "COALESCE(our_ref,'')" if "our_ref" in ocols else "''", "raw" if "raw" in ocols else "NULL"), (doc,)).fetchone()
+        if not o or (own and o["customer_number"] != own):
+            raise srv.ApiError(404, "Ordern finns inte")
+        try:
+            raw = json.loads(o["raw"] or "{}") or {}
+        except ValueError:
+            raw = {}
+        marks = _korder(c)
+        rcols = {r[1] for r in c.execute("PRAGMA table_info(fx_order_rows)")}
+        rows = c.execute("SELECT article_number a, description t, unit, COALESCE(ordered,0) q, %s dq, %s price FROM fx_order_rows WHERE doc=? ORDER BY id"
+                         % ("COALESCE(delivered,0)" if "delivered" in rcols else "0", "price" if "price" in rcols else "NULL"), (doc,)).fetchall()
+        wts = kpi._weights(c)
+        wod_code = str(raw.get("WayOfDelivery") or "").strip()
+        try:
+            w = c.execute("SELECT description FROM fx_wayofdelivery WHERE code=?", (wod_code,)).fetchone() if wod_code else None
+        except Exception:
+            w = None
+        cust = c.execute("SELECT name, delivery_address, delivery_zip, delivery_city, address, zip, city FROM fx_customers WHERE customer_number=?", (o["customer_number"],)).fetchone()
+        sup = {k: srv.get_setting("slip_" + k, v) for k, v in SLIP_DEFAULTS.items()}
+    done = bool(o["rf"]) and not o["nc"]   # klar för fakturering: då är levererat antal det som faktiskt packats
+    try:   # emballage, frakt m.m. enligt systemets regler – summeras för sig, aldrig i varuvärdet
+        import insikter
+        rules = insikter.get_rules()
+        exc = insikter.excluder(rules)
+        words = [x.lower() for x in rules.get("exclude_words", insikter.DEFAULT_RULES["exclude_words"]) if x]
+    except Exception:
+        exc, words = (lambda a: False), ["emballage"]
+    out, msgs, kg, no_w, goods, pack, campaign = [], [], 0.0, 0, 0.0, 0.0, False
+    for r in rows:
+        if r["a"] in marks:
+            campaign = True
+            continue
+        qty = r["dq"] if done else r["q"]
+        unit = (r["unit"] or "").strip()
+        price = r["price"]
+        if not (r["q"] or r["dq"]) and not price:   # textrad på ordern (t.ex. "… har exp. din order idag!") – skrivs som meddelande
+            if (r["t"] or "").strip():
+                msgs.append((r["t"] or "").strip())
+            continue
+        emb = bool(r["a"]) and (exc(r["a"]) or any(x in (r["t"] or "").lower() for x in words) or unit.lower() == "emb")
+        total = round((qty or 0) * (price or 0), 2)
+        if emb:
+            pack += total
+        else:
+            goods += total
+            if unit.lower() in ("kg", "kilo"):
+                kg += qty or 0
+            elif r["a"] in wts:
+                kg += (qty or 0) * wts[r["a"]]
+            elif qty and (price or 0) > 0:
+                no_w += 1
+        out.append({"article": r["a"] or "", "name": r["t"] or "", "unit": unit, "qty": qty, "ordered": r["q"], "delivered": r["dq"], "price": price, "total": total, "packaging": emb})
+    g = lambda *ks: next((str(raw.get(k)).strip() for k in ks if raw.get(k) not in (None, "")), "")
+    name = g("CustomerName") or o["customer_name"] or (cust["name"] if cust else "")
+    zc = " ".join(x for x in (g("DeliveryZipCode") or g("ZipCode") or (cust and (cust["delivery_zip"] or cust["zip"])) or "",
+                              g("DeliveryCity") or g("City") or (cust and (cust["delivery_city"] or cust["city"])) or "") if x)
+    recv = [name] + ([f"Att: {g('DeliveryName')}"] if g("DeliveryName") else []) + [x for x in (
+        g("DeliveryAddress1") or g("Address1") or (cust and (cust["delivery_address"] or cust["address"])) or "", g("DeliveryAddress2") or g("Address2"), zc) if x]
+    h.send_json({"doc": o["doc"], "cancelled": bool(o["cancelled"]), "done": done, "supplier": sup, "receiver": recv, "customer_number": o["customer_number"],
+                 "order_date": o["order_date"] or "", "campaign": campaign, "messages": msgs, "goods": round(goods, 2), "packaging": round(pack, 2), "sum": round(goods + pack, 2),
+                 "items": sum(1 for x in out if not x["packaging"]),
+                 "our_ref": o["oref"] or g("OurReference"), "your_ref": g("YourReference"), "delivery_date": o["delivery_date"] or "",
+                 "terms": g("TermsOfDelivery"), "way": (w["description"] if w and w["description"] else wod_code),
+                 "kg": round(kg, 2), "no_weight": no_w, "rows": out})
 
 
 def _mail_text(orders):
