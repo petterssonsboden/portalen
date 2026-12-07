@@ -1,5 +1,11 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 45)
+- **Lägg upp kampanjer i Lagersaldo (Sälj → Kampanjer → fliken *Kampanjer – lägg upp och ändra*):** en kampanj per vecka och prislista. Lägg till artiklar, ange rabatt i procent, rekommenderat utpris, minsta order, antal i back och meddelande. Ordinarie pris hämtas från prislistan i Fortnox och ändras aldrig härifrån; kampanjnetto och butikens marginal räknas ut direkt. *Kopiera till ny vecka* tar med artiklar och rabatter. Status utkast, publicerad eller avslutad; bara utkast går att ta bort.
+- **Det här är steg 1:** kampanjerna sparas i Lagersaldo men skapar inga ordrar och skickar ingenting till Fortnox. Beställning och order kommer i nästa steg, mot ett testbolag först.
+- Behörighet att lägga upp: Ringlista administratör, Ledning eller Admin. Säljare kan se kampanjerna.
+- **Tester:** test_kampanj.py utökad till 34 kontroller, run_tests.py 34/34.
+
 ## 2026-12-07 (V1, del 44)
 - **Kampanjuppföljning (ny sida /kampanj, i menyn under Sälj):** kampanjförsäljning per kampanjvecka – kronor, kg, ordrar och kunder. Per kedja (prislista), vem som lade ordern (kunden själv via B2B eller vilken säljare), vilka kunder som köpt, vilka som brukar köpa men inte gjort det den här veckan, och artiklarna mot snittet de åtta veckorna före. Tryck på en vecka för att se den.
 - **Så räknas det:** kampanjorder = order med raden KORDER. Avgång måndag–torsdag hör till veckans kampanj, fredag–söndag till nästa veckas (levereras till butik på måndagen). Exkl. moms och utan emballage. Bara läsning.

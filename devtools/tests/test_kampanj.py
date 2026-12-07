@@ -57,7 +57,8 @@ chk["annan vecka går att välja (v49)"] = d2["week"]["nr"] == 49 and d2["week"]
 insikter._mark_articles = lambda c, a, b: set()
 chk["saknas artikeln KORDER sägs det, inget räknas"] = kampanj.build(c, T)["has_mark"] is False
 src = open(os.path.join(SRC, "kampanj.py"), encoding="utf-8").read()
-chk["ingen AI, inget Fortnox-anrop, inga skrivningar"] = not any(x in src for x in ("_ai_call", "urlopen", "INSERT", "UPDATE", "DELETE"))
+import re
+chk["ingen AI, inget Fortnox-anrop, inga skrivningar i Fortnox-tabellerna"] = not any(x in src for x in ("_ai_call", "urlopen", "api_get", "api_post")) and not re.search(r"(INSERT INTO|UPDATE|DELETE FROM)\s+(fx_|items|r_)", src)
 try:
     from playwright.sync_api import sync_playwright
     B = "http://127.0.0.1:8099"
@@ -70,8 +71,41 @@ try:
         chk["API:t svarar"] = st == 200 and "weeks" in j
         pg.goto(B + "/kampanj"); pg.wait_for_timeout(2000)
         txt = pg.inner_text("body")
-        chk["sidan går att öppna utan JS-fel"] = "Kampanjuppföljning" in txt and ("Kampanjveckor" in txt or "KORDER" in txt) and not errs
+        chk["sidan går att öppna utan JS-fel"] = "Kampanjer" in txt and ("Kampanjveckor" in txt or "KORDER" in txt) and not errs
         chk["menyn finns på sidan"] = pg.locator("#psNavB").count() == 1
+        # ---- kampanjregistret: lägg upp, ändra, kopiera, ta bort (testkopians databas via API – inga Fortnox-anrop)
+        import sqlite3 as _s
+        db = _s.connect(os.path.join(os.environ.get("PS_TEST_DIR", "/tmp/ip/live"), "lager.db"), timeout=20)
+        db.execute("INSERT OR REPLACE INTO fx_articles(article_number, description, unit, sales_price, active) VALUES('KT1','Kampanjtestkorv 300 g','st',20,1)")
+        db.execute("INSERT OR REPLACE INTO fx_articles(article_number, description, unit, sales_price, active) VALUES('KT2','Kampanjtestsylta','kg',109,1)")
+        db.execute("INSERT OR REPLACE INTO fx_prices(price_list, article_number, from_qty, price) VALUES('KTLISTA','KT1',0,19.00)"); db.commit(); db.close()
+        A = lambda m, u, body=None: pg.evaluate(P2, [m, u, body])
+        st, lst = A("GET", "/api/kampanjer")
+        chk["registret: prislistor från Fortnox går att välja"] = st == 200 and "KTLISTA" in lst["price_lists"] and lst["can_edit"]
+        st, k = A("POST", "/api/kampanjer", {"name": "Vecka 52 test", "price_list": "KTLISTA", "date_from": "2026-12-21", "date_to": "2026-12-25"})
+        chk["registret: ny kampanj skapas som utkast"] = st == 201 and k["status"] == "utkast" and k["week"] == 52
+        st, k2 = A("PUT", f"/api/kampanjer/{k['id']}", {"rows": [{"article": "KT1", "discount_pct": "1", "rec_price": "22", "min_order": 25, "per_back": 50, "message": "Julvecka"}, {"article": "KT2", "discount_pct": 5}]})
+        r1, r2 = k2["rows"]
+        chk["registret: ordinarie pris från prislistan, kampanjnetto = pris minus rabatt (19,00 − 1 % = 18,81)"] = st == 200 and r1["price"] == 19 and r1["price_source"] == "prislista" and r1["net"] == 18.81
+        chk["registret: marginal vid rek. utpris räknas på pris exkl. 12 % moms (22,00 → 4,24 %)"] = r1["margin_pct"] == 4.24
+        chk["registret: artikel utan pris i listan visar artikelpriset och märks"] = r2["price"] == 109 and r2["price_source"] == "artikelpris" and r2["net"] == 103.55
+        chk["registret: okänd artikel, dubblett och orimlig rabatt stoppas"] = A("PUT", f"/api/kampanjer/{k['id']}", {"rows": [{"article": "FINNSINTE"}]})[0] == 400 \
+            and A("PUT", f"/api/kampanjer/{k['id']}", {"rows": [{"article": "KT1"}, {"article": "KT1"}]})[0] == 400 and A("PUT", f"/api/kampanjer/{k['id']}", {"rows": [{"article": "KT1", "discount_pct": 150}]})[0] == 400
+        chk["registret: ett stoppat sparande lämnar raderna orörda"] = len(A("GET", f"/api/kampanjer/{k['id']}")[1]["rows"]) == 2
+        st, kc = A("POST", "/api/kampanjer", {"name": "Vecka 53 test", "price_list": "KTLISTA", "date_from": "2026-12-28", "date_to": "2027-01-01", "copy_from": k["id"]})
+        chk["registret: kopiera till ny vecka tar med artiklar och rabatter"] = st == 201 and [(x["article"], x["discount_pct"]) for x in kc["rows"]] == [("KT1", 1), ("KT2", 5)] and kc["status"] == "utkast"
+        A("PUT", f"/api/kampanjer/{k['id']}", {"status": "publicerad"})
+        chk["registret: publicerad kampanj går inte att ta bort, utkast går"] = A("DELETE", f"/api/kampanjer/{k['id']}")[0] == 400 and A("DELETE", f"/api/kampanjer/{kc['id']}")[0] == 200
+        chk["registret: fel datum stoppas"] = A("POST", "/api/kampanjer", {"name": "X", "price_list": "KTLISTA", "date_from": "2026-12-28", "date_to": "2026-12-20"})[0] == 400
+        pg.goto(B + "/kampanj"); pg.wait_for_timeout(1500); pg.click("[data-tab=reg]"); pg.wait_for_timeout(1200)
+        pg.locator(".cl", has_text="Vecka 52 test").first.click(); pg.wait_for_timeout(1200)
+        chk["registret: sidan visar kampanjen med uträknat netto"] = "18,81" in pg.inner_text("#cRows") and pg.input_value("#cName") == "Vecka 52 test"
+        pg.locator('tr[data-a="KT1"] [data-f=discount_pct]').fill("5"); pg.wait_for_timeout(200)
+        chk["registret: nettot räknas om direkt när rabatten ändras (19,00 − 5 % = 18,05)"] = pg.inner_text('tr[data-a="KT1"] .net') == "18,05"
+        pg.click("#cSave"); pg.wait_for_timeout(1500)
+        chk["registret: Spara sparar ändringen"] = A("GET", f"/api/kampanjer/{k['id']}")[1]["rows"][0]["discount_pct"] == 5
+        chk["registret: inga JS-fel"] = not errs
+        A("PUT", f"/api/kampanjer/{k['id']}", {"status": "avslutad"})
         if errs: print("JS-fel:", errs[:3])
         b.close()
 except Exception as e:

@@ -5,7 +5,7 @@
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Kampanjuppföljning – Petterssons 4.0</title>
+<title>Kampanjer – Petterssons 4.0</title>
 <link rel="icon" href="/brand/favicon.png">
 <link rel="stylesheet" href="/ps-ui.css">
 <style>
@@ -15,14 +15,22 @@ table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase}td.n,th.n
 tr.sel td{background:rgba(94,159,232,.14)}tr.wk{cursor:pointer}tr.fut td{color:var(--ps-sec)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.two{grid-template-columns:1fr}}
 .up{color:var(--ps-pos)}.down{color:var(--ps-neg)}
+.reg>div{min-width:0}.reg{display:grid;grid-template-columns:300px 1fr;gap:14px;align-items:start}@media(max-width:1000px){.reg{grid-template-columns:1fr}}
+.cl{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--ps-line);padding:9px 6px;font:inherit;color:inherit;cursor:pointer}.cl:hover,.cl.on{background:rgba(94,159,232,.14)}
+.cl small{display:block;color:var(--ps-sec);font-size:12px}.hd{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:10px;margin-bottom:12px}@media(max-width:900px){.hd{grid-template-columns:1fr 1fr}}
+.hd label{display:block;font-size:11.5px;color:var(--ps-sec);text-transform:uppercase;letter-spacing:.05em}.hd .ps-in{width:100%;margin-top:3px}
+table.e .ps-in{padding:5px 7px;width:84px;text-align:right}table.e .ps-in.msg{width:150px;text-align:left}table.e td{vertical-align:middle}
 </style>
 </head>
 <body class="ps">
 <div class="ps-wrap">
-  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Kampanjuppföljning</h1><div class="s" id="sub">Laddar…</div></div>
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Kampanjer</h1><div class="s" id="sub">Laddar…</div></div>
     <div class="ps-grow"></div><a class="ps-btn" href="/ringlista#aktivitet">Säljaraktivitet</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="ps-chips" style="margin-bottom:14px"><button type="button" class="ps-chip on" data-tab="follow">Uppföljning</button><button type="button" class="ps-chip" data-tab="reg">Kampanjer – lägg upp och ändra</button></div>
   <div id="body"></div>
+  <div id="reg" style="display:none"></div>
 </div>
+<div class="ps-toast" id="toast"></div>
 <script>
 (async () => {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -67,6 +75,93 @@ tr.sel td{background:rgba(94,159,232,.14)}tr.wk{cursor:pointer}tr.fut td{color:v
   }
   function isoWeek(s) { const d = new Date(s + "T12:00:00"), t = new Date(d); t.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const j = new Date(t.getFullYear(), 0, 4); return 1 + Math.round(((t - j) / 864e5 - 3 + ((j.getDay() + 6) % 7)) / 7); }
   load();
+
+  // ============================================================ Kampanjer – lägg upp och ändra
+  const api = async (m, u, b) => { const r = await fetch(u, { method: m, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: b ? JSON.stringify(b) : undefined });
+    let j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && j.error) || "Fel " + r.status); return j; };
+  const toast = (t, bad) => { const el = $("#toast"); el.textContent = t; el.style.borderColor = bad ? "var(--ps-neg)" : ""; el.classList.add("on"); setTimeout(() => el.classList.remove("on"), 2600); };
+  const d2 = v => v == null || v === "" ? "" : (+v).toLocaleString("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const numIn = v => v == null ? "" : String(v).replace(".", ",");
+  const R = { list: null, cur: null, arts: [], dirty: false };
+  document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+    if (R.dirty && b.dataset.tab === "follow" && !confirm("Du har osparade ändringar i kampanjen. Lämna ändå?")) return;
+    document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x === b));
+    $("#body").style.display = b.dataset.tab === "follow" ? "" : "none"; $("#reg").style.display = b.dataset.tab === "reg" ? "" : "none";
+    if (b.dataset.tab === "reg" && !R.list) regLoad(); if (b.dataset.tab === "follow") load();
+  });
+  async function regLoad(openId) {
+    try { R.list = await api("GET", "/api/kampanjer"); if (openId) await regOpen(openId); else { R.cur = null; regDraw(); } } catch (e) { $("#reg").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; }
+  }
+  async function regOpen(id) {
+    if (R.dirty && !confirm("Du har osparade ändringar. Byta kampanj ändå?")) return;
+    R.cur = await api("GET", "/api/kampanjer/" + id); R.dirty = false;
+    try { R.arts = await api("GET", "/api/kampanjer/artiklar?lista=" + encodeURIComponent(R.cur.price_list)); } catch (e) { R.arts = []; }
+    regDraw();
+  }
+  const pill = s => `<span class="ps-pill ${s === "publicerad" ? "green" : s === "avslutad" ? "grey" : "yellow"}">${esc(R.list.status[s] || s)}</span>`;
+  function nextMonday() { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d; }
+  const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  function regDraw() {
+    const L = R.list, c = R.cur, ed = L.can_edit;
+    const lists = L.price_lists.length ? L.price_lists : [...new Set(L.campaigns.map(x => x.price_list))];
+    const listSel = (id, val) => `<select class="ps-in" id="${id}" ${ed ? "" : "disabled"}>${[...new Set([val, ...lists].filter(Boolean))].map(p => `<option ${p === val ? "selected" : ""}>${esc(p)}</option>`).join("") || `<option value="">(inga prislistor hämtade)</option>`}</select>`;
+    $("#reg").innerHTML = `<div class="reg">
+      <div class="ps-card"><h2>Kampanjer</h2>
+        ${ed ? `<button class="ps-btn primary" id="cNew" style="width:100%;justify-content:center;margin-bottom:8px">+ Ny kampanj</button>` : ""}
+        ${L.campaigns.map(x => `<button class="cl ${c && c.id === x.id ? "on" : ""}" data-c="${x.id}"><b>${esc(x.name)}</b> ${pill(x.status)}<small>${esc(x.price_list)} · ${dm(x.date_from)}–${dm(x.date_to)} · ${x.rows_n} artiklar</small></button>`).join("") || `<div class="muted">Inga kampanjer upplagda än.</div>`}</div>
+      <div>${!c ? `<div class="ps-card"><h2>Lägg upp en kampanj</h2><div class="muted">Välj en kampanj till vänster${ed ? " eller tryck <b>+ Ny kampanj</b>" : ""}. En kampanj gäller en vecka och en prislista (t.ex. ICA eller Coop).<br><br>
+          Ordinarie pris hämtas från prislistan i Fortnox och ändras aldrig härifrån. Du anger rabatten i procent, så räknas kampanjnetto ut.<br><br>
+          Det här är första steget: kampanjerna läggs upp och sparas här. Beställning och order till Fortnox är inte inkopplat än – kunder och säljare lägger fortfarande kampanjordrar i B2B-portalen.</div></div>` : `
+        <div class="ps-card">
+          <div class="hd"><div><label>Namn</label><input class="ps-in" id="cName" value="${esc(c.name)}" maxlength="120" ${ed ? "" : "disabled"}></div>
+            <div><label>Prislista</label>${listSel("cList", c.price_list)}</div>
+            <div><label>Från och med</label><input class="ps-in" type="date" id="cFrom" value="${esc(c.date_from)}" ${ed ? "" : "disabled"}></div>
+            <div><label>Till och med</label><input class="ps-in" type="date" id="cTo" value="${esc(c.date_to)}" ${ed ? "" : "disabled"}></div>
+            <div><label>Status</label><select class="ps-in" id="cStatus" ${ed ? "" : "disabled"}>${Object.entries(L.status).map(([k, v]) => `<option value="${k}" ${c.status === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div></div>
+          <div class="wrap"><table class="t e"><thead><tr><th>Art.nr</th><th>Produkt</th><th class="n">Ord. pris</th><th class="n">Rabatt %</th><th class="n">Kampanjnetto</th><th class="n">Rek. utpris</th><th class="n">Marginal %</th><th class="n">Min order</th><th class="n">Antal i back</th><th>Meddelande</th><th></th></tr></thead>
+            <tbody id="cRows">${c.rows.map(rowHtml).join("") || `<tr><td colspan="11" class="muted">Inga artiklar än – lägg till nedan.</td></tr>`}</tbody></table></div>
+          ${ed ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center"><input class="ps-in" id="cAdd" list="cArts" placeholder="+ Lägg till artikel (sök nummer eller namn)…" style="flex:1;min-width:240px"><datalist id="cArts">${R.arts.map(a => `<option value="${esc(a.article)} – ${esc(a.name)}">`).join("")}</datalist>
+            <button class="ps-btn primary" id="cSave">Spara</button><button class="ps-btn" id="cCopy" title="Skapa nästa veckas kampanj med samma artiklar och rabatter">Kopiera till ny vecka</button>${c.status === "utkast" ? `<button class="ps-btn" id="cDel" style="color:var(--ps-neg)">Ta bort</button>` : ""}</div>` : ""}
+          <div class="muted" style="margin-top:10px">Ordinarie pris kommer från prislistan <b>${esc(c.price_list)}</b> i Fortnox${c.rows.some(r => r.price_source === "artikelpris") ? " – artiklar märkta <i>artikelpris</i> saknas i prislistan och visar artikelns grundpris" : ""}. Kampanjnetto = ordinarie pris minus rabatten. Marginal = butikens marginal vid rekommenderat utpris (utpriset räknas inkl. 12 % moms). Inget skickas till Fortnox.</div>
+        </div>`}</div></div>`;
+    document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => regOpen(+b.dataset.c).catch(e => toast(e.message, true)));
+    if ($("#cNew")) $("#cNew").onclick = regNew;
+    if (!c || !ed) return;
+    const mark = () => { R.dirty = true; };
+    ["cName", "cList", "cFrom", "cTo", "cStatus"].forEach(i => $("#" + i).oninput = mark);
+    $("#cRows").oninput = e => { const tr = e.target.closest("tr[data-a]"); if (!tr) return; mark(); const r = c.rows.find(x => x.article === tr.dataset.a), f = e.target.dataset.f; r[f] = e.target.value; calc(r); tr.querySelector(".net").textContent = d2(r.net) || "–"; tr.querySelector(".mar").textContent = r.margin_pct == null ? "–" : d2(r.margin_pct); };
+    $("#cRows").onclick = e => { const b = e.target.closest("[data-del]"); if (!b) return; c.rows = c.rows.filter(x => x.article !== b.dataset.del); mark(); regDraw(); R.dirty = true; };
+    $("#cAdd").onchange = e => { const nr = e.target.value.split(" – ")[0].trim(), a = R.arts.find(x => x.article === nr); if (!a) { if (nr) toast("Hittar ingen artikel med det numret", true); return; }
+      if (c.rows.some(x => x.article === nr)) { toast("Artikeln finns redan i kampanjen", true); e.target.value = ""; return; }
+      c.rows.push(calc({ article: a.article, name: a.name, unit: a.unit, price: a.price, price_source: a.in_list ? "prislista" : "artikelpris", discount_pct: "", rec_price: "", min_order: "", per_back: "", message: "", active: true })); regDraw(); R.dirty = true; $("#cAdd").focus(); };
+    $("#cSave").onclick = () => save().catch(e => toast(e.message, true));
+    $("#cCopy").onclick = async () => { try { if (R.dirty) await save(); const f = new Date(c.date_from + "T12:00:00"), t = new Date(c.date_to + "T12:00:00"); f.setDate(f.getDate() + 7); t.setDate(t.getDate() + 7);
+      const n = await api("POST", "/api/kampanjer", { name: "Vecka " + isoWeek(iso(f)), price_list: c.price_list, date_from: iso(f), date_to: iso(t), copy_from: c.id }); toast("Kopierad till " + n.name + " – som utkast"); await regLoad(n.id); } catch (e) { toast(e.message, true); } };
+    if ($("#cDel")) $("#cDel").onclick = async () => { if (!confirm(`Ta bort kampanjen ${c.name}?`)) return; try { await api("DELETE", "/api/kampanjer/" + c.id); R.dirty = false; toast("Kampanjen togs bort"); await regLoad(); } catch (e) { toast(e.message, true); } };
+  }
+  const pn = v => { const x = parseFloat(String(v ?? "").replace(",", ".").replace(/\s/g, "")); return isNaN(x) ? null : x; };
+  function calc(r) { const p = r.price, d = pn(r.discount_pct) || 0, rec = pn(r.rec_price); r.net = p == null ? null : Math.round(p * (1 - d / 100) * 100) / 100; const ex = rec ? rec / 1.12 : null; r.margin_pct = ex && r.net != null ? Math.round((ex - r.net) / ex * 10000) / 100 : null; return r; }
+  function rowHtml(r) {
+    const ed = R.list.can_edit, inp = (f, w) => `<input class="ps-in ${f === "message" ? "msg" : ""}" data-f="${f}" value="${esc(f === "message" ? r[f] || "" : numIn(r[f]))}" ${f === "message" ? `maxlength="200"` : `inputmode="decimal"`} ${ed ? "" : "disabled"}>`;
+    return `<tr data-a="${esc(r.article)}"><td>${esc(r.article)}</td><td>${esc(r.name)}${r.active === false ? ` <span class="ps-pill red">inaktiv i Fortnox</span>` : ""} <span class="muted">${esc(r.unit || "")}</span></td>
+      <td class="n">${r.price == null ? `<span class="ps-pill red">pris saknas</span>` : d2(r.price)}${r.price_source === "artikelpris" ? `<div class="muted">artikelpris</div>` : ""}</td><td class="n">${inp("discount_pct")}</td><td class="n"><b class="net">${d2(r.net) || "–"}</b></td>
+      <td class="n">${inp("rec_price")}</td><td class="n mar">${r.margin_pct == null ? "–" : d2(r.margin_pct)}</td><td class="n">${inp("min_order")}</td><td class="n">${inp("per_back")}</td><td>${inp("message")}</td>
+      <td>${ed ? `<button class="ps-btn sm" data-del="${esc(r.article)}" title="Ta bort artikeln ur kampanjen">×</button>` : ""}</td></tr>`;
+  }
+  async function save() {
+    const c = R.cur;
+    const out = await api("PUT", "/api/kampanjer/" + c.id, { name: $("#cName").value, price_list: $("#cList").value, date_from: $("#cFrom").value, date_to: $("#cTo").value, status: $("#cStatus").value,
+      rows: c.rows.map(r => ({ article: r.article, discount_pct: r.discount_pct, rec_price: r.rec_price, min_order: r.min_order, per_back: r.per_back, message: r.message })) });
+    R.dirty = false; toast("Kampanjen sparades"); await regLoad(out.id);
+  }
+  async function regNew() {
+    if (R.dirty && !confirm("Du har osparade ändringar. Skapa ny ändå?")) return;
+    const f = nextMonday(), t = new Date(f); t.setDate(f.getDate() + 4);
+    const pl = (R.cur && R.cur.price_list) || R.list.price_lists[0] || "";
+    if (!pl) { toast("Inga prislistor är hämtade från Fortnox än – tryck Hämta nu under Fortnox → Anslutning", true); return; }
+    try { const n = await api("POST", "/api/kampanjer", { name: "Vecka " + isoWeek(iso(f)), price_list: pl, date_from: iso(f), date_to: iso(t) }); R.dirty = false; toast("Ny kampanj skapad som utkast"); await regLoad(n.id); } catch (e) { toast(e.message, true); }
+  }
+  window.addEventListener("beforeunload", e => { if (R.dirty) { e.preventDefault(); e.returnValue = ""; } });
 })();
 </script>
 <script src="/ps-status.js"></script>
