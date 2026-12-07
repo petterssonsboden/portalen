@@ -1,5 +1,9 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 41)
+- **Dölj skärmarna (ny mobilsida /dolj):** öppnar du länken döljs alla informationsskärmar och temperaturskylten direkt – de visar bara loggan tills du trycker *Visa skärmarna igen*. Skärmarna reagerar inom cirka 5 sekunder, och inga siffror skickas från servern medan de är dolda. Kräver inloggning och behörigheten Skärmar, Ledning eller Admin. Finns även i menyn (System → Dölj skärmarna), där inget döljs förrän du trycker.
+- **Tester:** ny test_dolj.py (15 kontroller), run_tests.py 32/32.
+
 ## 2026-12-07 (V1, del 40)
 - **Samma regel i hela systemet: belopp räknas utan moms och utan emballage** (Mattias 2026-12-07). En gemensam funktion (`signage.doc_values`) räknar ordervärdet ur orderraderna enligt säljreglerna. Den används nu även i Kontrollcentrets orderkontroll (ordervärde mot kundens vanliga) och i ringlistans orderhistorik, som tidigare visade orderns totalbelopp inkl. moms och emballage. Säljarskärmen och Säljaraktivitet använder samma funktion.
 - **Tester:** test_signage.py utökad, run_tests.py 31/31.

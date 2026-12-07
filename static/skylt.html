@@ -61,6 +61,20 @@ function layout(n, cols) {
   const h = H / best.r;
   g.style.setProperty("--fv", Math.max(18, h * 0.42) + "px"); g.style.setProperty("--fn", Math.max(12, h * 0.14) + "px"); g.style.setProperty("--fs", Math.max(10, h * 0.09) + "px");
 }
+
+// "Dölj skärmarna" (mobilsidan /dolj): bara loggan visas tills någon trycker på Visa igen. Frågar servern var 4:e sekund.
+const HIDE = { on: false, el: null };
+function hideScreen(on) {
+  if (on === HIDE.on) return;
+  HIDE.on = on;
+  if (on) {
+    HIDE.el = document.createElement("div"); HIDE.el.id = "hideAll";
+    HIDE.el.style.cssText = "position:fixed;inset:0;z-index:99999;background:#101722;display:flex;align-items:center;justify-content:center";
+    HIDE.el.innerHTML = `<img src="/brand/petterssons-white-192.png" alt="Petterssons" style="width:min(38vw,60vh);height:auto">`;
+    document.body.appendChild(HIDE.el);
+  } else { HIDE.el && HIDE.el.remove(); HIDE.el = null; load(); }
+}
+setInterval(async () => { try { const r = await fetch("/api/display/dold", { cache: "no-store" }); if (r.ok) hideScreen(!!(await r.json()).hidden); } catch (e) {} }, 4000);
 async function load() {
   let d;
   try {
@@ -68,6 +82,7 @@ async function load() {
     d = await r.json();
     if (!r.ok) throw new Error(d.error || r.status);
   } catch (e) { $("#status").innerHTML = `<span class="err">Ingen kontakt med servern (${esc(e.message)}) – försöker igen</span>`; return; }
+  if (d.hidden) { hideScreen(true); return; }
   $("#title").textContent = d.title; document.title = d.title + " – Petterssons Charkuteri";
   const L = d.locations || [];
   if (!L.length) { $("#grid").innerHTML = `<div class="msg">${esc(d.error || "Inga mätplatser att visa")}</div>`; $("#status").textContent = ""; return; }

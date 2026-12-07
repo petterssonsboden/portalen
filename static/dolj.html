@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101722">
+<title>Dölj skärmarna – Petterssons</title>
+<link rel="icon" href="/brand/favicon.png">
+<style>
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:#101722;color:#fff;font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px calc(20px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));text-align:center}
+img{width:96px;height:96px}
+h1{font-size:26px;margin:0;line-height:1.2}
+#state{font-size:15px;color:#A6B5C8;min-height:42px;max-width:340px}
+button{appearance:none;border:0;border-radius:22px;width:min(100%,360px);min-height:132px;padding:20px;font:800 24px/1.2 inherit;color:#fff;cursor:pointer;touch-action:manipulation}
+button.show{background:#2f9e62}button.hide{background:#d2322d}button:disabled{opacity:.5}
+button small{display:block;font-weight:500;font-size:14px;opacity:.9;margin-top:6px}
+a{color:#7cb7ff;font-size:15px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.err{color:#FF7A7A}
+</style>
+</head>
+<body>
+<img src="/brand/petterssons-white-192.png" alt="Petterssons">
+<h1 id="head">Skärmarna</h1>
+<div id="state">Kontrollerar…</div>
+<button id="btn" class="hide" disabled>…</button>
+<a href="/?app=1">Till Lagersaldo</a>
+<script>
+// Mobilsida (Mattias 2026-12-07): öppnar man länken /dolj döljs alla skärmar direkt – de visar bara loggan tills man trycker på
+// "Visa skärmarna igen". Med /dolj#status öppnas sidan utan att något döljs (så kommer man hit från menyn).
+const $ = s => document.querySelector(s);
+const api = async (m, b) => {
+  const r = await fetch("/api/display/dolj", { method: m, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: b ? JSON.stringify(b) : undefined });
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = new Error((j && j.error) || "Fel " + r.status); e.status = r.status; throw e; }
+  return j;
+};
+function draw(s) {
+  const b = $("#btn"); b.disabled = false;
+  $("#head").innerHTML = s.hidden ? `<span class="dot" style="background:#FF7A7A"></span>Skärmarna är dolda` : `<span class="dot" style="background:#55DC96"></span>Skärmarna visas`;
+  $("#state").textContent = s.hidden ? `Alla skärmar visar bara loggan${s.by ? " · dolda av " + s.by : ""}${s.at ? " " + s.at.slice(11, 16) : ""}.` : "Alla skärmar visar sitt vanliga innehåll.";
+  b.className = s.hidden ? "show" : "hide";
+  b.innerHTML = s.hidden ? `Visa skärmarna igen<small>Innehållet kommer tillbaka inom några sekunder</small>` : `Dölj alla skärmar<small>Bara loggan visas tills du trycker igen</small>`;
+  b.onclick = async () => { b.disabled = true; try { draw(await api("POST", { on: !s.hidden })); } catch (e) { fail(e); } };
+}
+function fail(e) {
+  $("#btn").disabled = true;
+  $("#state").innerHTML = e.status === 401 ? `<span class="err">Du är inte inloggad.</span> <a href="/?app=1">Logga in</a> och öppna sedan länken igen.`
+    : e.status === 403 ? `<span class="err">Du saknar behörighet att dölja skärmarna.</span>` : `<span class="err">Det gick inte: ${String(e.message).replace(/[<>&]/g, "")}</span>`;
+}
+(async () => {
+  try {
+    const auto = location.hash !== "#status";
+    draw(auto ? await api("POST", { on: true }) : await api("GET"));
+    if (auto) history.replaceState(null, "", "/dolj#status");   // laddar man om sidan döljs inget på nytt
+  } catch (e) { fail(e); }
+})();
+</script>
+</body>
+</html>

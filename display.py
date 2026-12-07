@@ -286,8 +286,47 @@ def pair(h, u):
                 headers={"Set-Cookie": f"{COOKIE}={tok}; Path=/api/display; HttpOnly; SameSite=Strict; Max-Age=315360000{secure}"})
 
 
+# ------------------------------------------------------------------ dölj alla skärmar (besök)
+HIDE_PERMS = ("display_admin", "mgmt_view", "manage_users")
+
+
+def hidden():
+    """Sant när alla skärmar ska visa bara loggan (Mattias 2026-12-07: när konkurrenter eller andra besökare kommer förbi)."""
+    try:
+        return srv.get_setting("disp_hidden", "") == "1"
+    except Exception:
+        return False
+
+
+def hide_public(h, u):
+    """Skärmarna frågar var 4:e sekund. Svarar bara ja eller nej – inga uppgifter om vem eller varför."""
+    h.send_json({"hidden": hidden()})
+
+
+def _hide_state():
+    return {"hidden": hidden(), "by": srv.get_setting("disp_hidden_by", ""), "at": srv.get_setting("disp_hidden_at", "")}
+
+
+def hide_get(h, u):
+    h.send_json(_hide_state())
+
+
+def hide_set(h, u):
+    on = bool((h.body() or {}).get("on"))
+    with srv.db_lock:
+        c = srv.db()
+        for k, v in (("disp_hidden", "1" if on else ""), ("disp_hidden_by", (u["display_name"] if "display_name" in u.keys() else "") or u["username"]), ("disp_hidden_at", srv.now())):
+            c.execute("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, v))
+        c.commit()
+    print(f"Skärmar: {'dolda' if on else 'visas igen'} av {u['username']}")
+    h.send_json(_hide_state())
+
+
 def data(h, u):
     """Skärmens data. Kiosk: enhetscookie. Förhandsgranskning: inloggad användare + ?preview=<profil>."""
+    if hidden():   # inga siffror lämnar servern medan skärmarna är dolda
+        h.send_json({"hidden": True})
+        return
     qs = getattr(h, "query", {}) or {}
     with srv.db_lock:
         c = srv.db()
@@ -419,6 +458,9 @@ def device_update(h, u, did):
 ROUTES = [
     ("POST", r"/api/display/pair", pair, None),
     ("GET", r"/api/display/data", data, None),
+    ("GET", r"/api/display/dold", hide_public, None),
+    ("GET", r"/api/display/dolj", hide_get, HIDE_PERMS),
+    ("POST", r"/api/display/dolj", hide_set, HIDE_PERMS),
     ("GET", r"/api/display/admin", admin_list, "display_admin"),
     ("POST", r"/api/display/profiles", profile_save, "display_admin"),
     ("PUT", r"/api/display/profiles/(\d+)", profile_update, "display_admin"),

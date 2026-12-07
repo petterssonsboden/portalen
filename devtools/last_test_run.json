@@ -1,7 +1,7 @@
 {
- "at": "2026-12-07T16:23",
- "seconds": 232,
- "passed": 31,
+ "at": "2026-12-07T16:31",
+ "seconds": 255,
+ "passed": 32,
  "failed": 0,
  "results": [
   {
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1619.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-0cvrjc6m/bk/backup/pre_restore_2026-12-07_1619.db\nÅterställd från /tmp/ps-test-0cvrjc6m/bk/backup/lager_2026-12-07_1619.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1626.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-n9h8hto1/bk/backup/pre_restore_2026-12-07_1626.db\nÅterställd från /tmp/ps-test-n9h8hto1/bk/backup/lager_2026-12-07_1626.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-0cvrjc6m/bk/backup/pre_restore_2026-12-07_1619.db\nÅterställd från /tmp/ps-test-0cvrjc6m/bk/backup/lager_2026-12-07_1619.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-n9h8hto1/bk/backup/pre_restore_2026-12-07_1626.db\nÅterställd från /tmp/ps-test-n9h8hto1/bk/backup/lager_2026-12-07_1626.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1619.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-0cvrjc6m/bk/backup/pre_restore_2026-12-07_1619.db\nÅterställd från /tmp/ps-test-0cvrjc6m/bk/backup/lager_2026-12-07_1619.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1626.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-n9h8hto1/bk/backup/pre_restore_2026-12-07_1626.db\nÅterställd från /tmp/ps-test-n9h8hto1/bk/backup/lager_2026-12-07_1626.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -148,6 +148,11 @@
    "test": "Skärmar: veckans försäljning, orderdjup, säljare (test_signage.py)",
    "ok": true,
    "detail": "ervärde: emballage och moms räknas inte (1 220 kr på ordern blir 1 000)\nOK   ordervärde: order med priser inkl. moms räknas om till exkl. moms\nOK   ordervärde: saknas radpriser används orderns nettobelopp, i sista hand totalen\nOK   säljare: summan på skärmen är exkl. moms och utan emballage\nOK   ingen AI, inget Fortnox-anrop, inga skrivningar\nOK   vyerna finns att välja i skärmprofilerna\nOK   två nya färdiga mallar finns\nOK   förhandsgranskning ritar Veckans försäljning utan JS-fel\nRESULTAT: OK\n"
+  },
+  {
+   "test": "Dölj skärmarna (test_dolj.py)",
+   "ok": true,
+   "detail": "örrän man trycker\nOK   länken /dolj döljer alla skärmar direkt\nOK   sidan är mobilanpassad: stor knapp, ingen sidledsrullning\nOK   skärmen visar bara loggan inom några sekunder\nOK   inga siffror lämnar servern medan skärmarna är dolda\nOK   ladda om sidan ändrar ingenting\nOK   knappen visar skärmarna igen\nOK   skärmen får tillbaka innehållet av sig själv\nOK   knappen döljer igen\nOK   …och visar igen (testet lämnar skärmarna synliga)\nOK   även temperaturskylten döljs\nOK   inga JS-fel\nRESULTAT: OK\n"
   },
   {
    "test": "Leveransformer – ändra flera (test_leverans_bulk.py)",

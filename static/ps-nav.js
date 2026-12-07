@@ -29,7 +29,8 @@
       ["Säljare", A + "sellers", "sale", "Säljare och referenser"],
       ["Rabatter", A + "discounts", "sale", "Rabatter per kund och säljare"],
       ["Erbjudanden", A + "offers", "sale", "Aktuella erbjudanden"],
-      ["Skärmar och mål", A + "screens", "display_admin budget_admin", "Informationsskärmar, temperaturskylt och budget"]]],
+      ["Skärmar och mål", A + "screens", "display_admin budget_admin", "Informationsskärmar, temperaturskylt och budget"],
+      ["Dölj skärmarna", "/dolj#status", "display_admin mgmt_view manage_users", "Visa bara loggan på alla skärmar när besökare kommer"]]],
     ["Ekonomi och ledning", [
       ["Ledning", "/admin/ledning", "mgmt_view", "Nyckeltal, orderingång och fakturerat"],
       ["Budget och prognos", "/admin/budget", "mgmt_view budget_admin", "Budget, utfall och prognos"],

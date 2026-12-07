@@ -844,6 +844,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/index.html"
         if path == "/display" or path.startswith("/display/"):  # informationsskärmar (kiosk-PC)
             path = "/display.html"
+        if path in ("/dolj", "/skarmar/dolj"):  # mobilsida: visa bara loggan på alla skärmar
+            path = "/dolj.html"
         if path == "/admin/ledning":
             path = "/ledning.html"
         if path == "/admin/development":

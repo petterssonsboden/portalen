@@ -140,6 +140,13 @@ def data(h, u):
     if not secrets.compare_digest(str(h.query.get("k") or ""), _get("token")):
         raise srv.ApiError(403, "Fel eller gammal skyltlänk")
     _last_view["at"] = time.time()
+    try:   # "Dölj skärmarna": bara loggan visas, inga värden skickas
+        import display
+        if display.hidden():
+            h.send_json({"hidden": True})
+            return
+    except Exception:
+        pass
     c = fetch()
     v = _view_settings()
     pos = {x: i for i, x in enumerate(v["order"])}

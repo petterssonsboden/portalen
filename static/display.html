@@ -128,6 +128,21 @@ svg{display:block;width:100%;height:100%;overflow:visible}
     else { st.className = "st"; t.textContent = `Live · uppdaterad ${hm}${sync}`; }
   }
 
+
+  // "Dölj skärmarna" (mobilsidan /dolj): bara loggan visas tills någon trycker på Visa igen. Frågar servern var 4:e sekund.
+  const HIDE = { on: false, el: null };
+  function hideScreen(on) {
+    if (on === HIDE.on) return;
+    HIDE.on = on;
+    if (on) {
+      HIDE.el = document.createElement("div"); HIDE.el.id = "hideAll";
+      HIDE.el.style.cssText = "position:fixed;inset:0;z-index:99999;background:#101722;display:flex;align-items:center;justify-content:center";
+      HIDE.el.innerHTML = `<img src="/brand/petterssons-white-192.png" alt="Petterssons" style="width:min(38vw,60vh);height:auto">`;
+      document.body.appendChild(HIDE.el);
+    } else { HIDE.el && HIDE.el.remove(); HIDE.el = null; load(); }
+  }
+  setInterval(async () => { try { const r = await fetch("/api/display/dold", { cache: "no-store" }); if (r.ok) hideScreen(!!(await r.json()).hidden); } catch (e) {} }, 4000);
+
   // hämta data – vid fel behålls senast verifierade data (aldrig nollor)
   async function load() {
     try {
@@ -135,6 +150,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
       if (r.status === 401 && !PREVIEW) { $("#pairing").classList.add("on"); schedule(15); return; }
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || r.status);
+      if (d.hidden) { hideScreen(true); schedule(15); return; }
       $("#pairing").classList.remove("on");
       if (d.unassigned) { $("#stage").innerHTML = `<div class="empty" style="padding:4vh">Skärmen <b>${esc(d.device)}</b> är kopplad men har ingen skärmprofil. Välj profil under Sälj → Skärmar.</div>`; schedule(30); return; }
       const first = !S.d; S.d = d; S.ok = Date.now(); S.fail = 0;
