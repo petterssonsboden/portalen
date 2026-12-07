@@ -1,7 +1,7 @@
 {
- "at": "2026-12-07T10:29",
- "seconds": 189,
- "passed": 25,
+ "at": "2026-12-07T12:15",
+ "seconds": 192,
+ "passed": 26,
  "failed": 0,
  "results": [
   {
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1026.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-26b4k9fz/bk/backup/pre_restore_2026-12-07_1026.db\nÅterställd från /tmp/ps-test-26b4k9fz/bk/backup/lager_2026-12-07_1026.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1212.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-55fcl_q5/bk/backup/pre_restore_2026-12-07_1212.db\nÅterställd från /tmp/ps-test-55fcl_q5/bk/backup/lager_2026-12-07_1212.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-26b4k9fz/bk/backup/pre_restore_2026-12-07_1026.db\nÅterställd från /tmp/ps-test-26b4k9fz/bk/backup/lager_2026-12-07_1026.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-55fcl_q5/bk/backup/pre_restore_2026-12-07_1212.db\nÅterställd från /tmp/ps-test-55fcl_q5/bk/backup/lager_2026-12-07_1212.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1026.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-26b4k9fz/bk/backup/pre_restore_2026-12-07_1026.db\nÅterställd från /tmp/ps-test-26b4k9fz/bk/backup/lager_2026-12-07_1026.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1212.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-55fcl_q5/bk/backup/pre_restore_2026-12-07_1212.db\nÅterställd från /tmp/ps-test-55fcl_q5/bk/backup/lager_2026-12-07_1212.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -120,6 +120,11 @@
    "detail": "rn begränsas till ×4\nOK   artikel utan förra året får ingen säsongsjustering\nOK   varannan vecka: snittet används och säkerheten är medel\nOK   ny artikel som bara är bokad visas med låg säkerhet\nOK   Korder är ingen produkt\nOK   störst behov först\nOK   denna vecka går att välja\nOK   ingen AI, inget Fortnox-anrop, inga skrivningar\nOK   sidan visar artikeln med 60 på tisdagen\nOK   byte av vecka fungerar\nOK   behörigheten Prognos räcker – och ger inte Lönsamhet\nOK   sidan: inga JS-fel\nRESULTAT: OK\n"
   },
   {
+   "test": "Grok som AI-motor (test_grok.py)",
+   "ok": true,
+   "detail": "ald\nOK   Grok utan nyckel: tydligt fel, inget anrop\nOK   Grok utan modellnamn: tydligt fel – modellen gissas aldrig\nOK   nyckeln visas aldrig, bara att den finns\nOK   frågan går till xAI:s chat completions med Bearer-nyckel\nOK   modell, systemtext och fråga skickas\nOK   svaret visas\nOK   fel från xAI visas begripligt\nOK   byter man tillbaka till Claude går inget till xAI\nOK   inställningsrutan har val av motor, xAI-nyckel och modell\nOK   xAI-nyckeln går att ta bort\nOK   inga JS-fel\nRESULTAT: OK\n"
+  },
+  {
    "test": "Leveransformer – ändra flera (test_leverans_bulk.py)",
    "ok": true,
    "detail": "as med tydligt fel (400/404)\nOK  felaktigt anrop lämnar inga halva ändringar\nOK  ändringen loggas med värdena före\nOK  översikten 'Ändra flera samtidigt' visas\nOK  formkorten är hopfällda (mindre att skrolla)\nOK  panelen visas när former valts\nOK  UI: sparar ledtid och intern stopptid på båda\nOK  UI: Gamma (inte vald) orörd\nOK  länk i översikten öppnar formens kort\nOK  frivilliga tider visas när formen har sådana\nOK  Spara stopptider på ett kort behåller alla tider\nOK  inga JavaScript-fel\n21/21\n"
@@ -127,7 +132,7 @@
   {
    "test": "Ringlista (test_ringlista.py)",
    "ok": true,
-   "detail": "450, 'avg_order': 2450, 'value_per_contact': 1225, 'attempts_per_customer': 3, 'pitched': 1, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 8 ['Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet']\nkal [{'id': 2, 'customer': 'Aktivitetskund AB', 'label': '', 'form': '–'}, {'id': 3, 'customer': 'Aktivitetskund 2 AB', 'label': '', 'form': '–'}]\nprof 235\nblå profiler 35\nbulk {'ok': True, 'changed': 2}\naudit 2\nfilter blå 35\nerrs []\n"
+   "detail": "rs': 2, 'order_value': 2450, 'avg_order': 2450, 'value_per_contact': 1225, 'attempts_per_customer': 3, 'pitched': 1, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 2 ['Ringtiden ligger för nära orderstoppet', 'Ojämn arbetsbelastning: Tisdag, Torsdag har många kunder']\nkal [{'id': 2, 'customer': 'Aktivitetskund AB', 'label': '', 'form': '–'}, {'id': 3, 'customer': 'Aktivitetskund 2 AB', 'label': '', 'form': '–'}]\nprof 235\nblå profiler 35\nbulk {'ok': True, 'changed': 2}\naudit 2\nfilter blå 35\nerrs []\n"
   }
  ]
 }

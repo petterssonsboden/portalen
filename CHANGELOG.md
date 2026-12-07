@@ -1,5 +1,8 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 27)
+- **Grok (xAI) som valbar AI-motor:** under AI-inställningarna (Sälj → Insikter → Inställningar) väljer du om AI-knapparna ska besvaras av Claude eller Grok. Egen xAI-nyckel och modellnamn. Samma underlag och samma regler oavsett motor. Lagersaldo anropar xAI – ingenting öppnas mot internet, och AI:n kan inte ändra något. Standard är fortfarande Claude.
+
 ## 2026-12-07 (V1, del 26 – arbetspass, installerad 2026-12-07 10:40)
 - **Drift – omstart efter installation:** ny ruta *Programfiler och omstart* under Utvecklingscentret → Drift. Visar när appen startades, om nya programfiler (.py) väntar på omstart och vilka, knappen *Starta om nu* och valet *Automatisk omstart efter installation*: *På natten (00–05)* (standard), *När ingen sparat något på 10 min* eller *Bara med knappen*. Notis *Nya programfiler väntar på omstart* när något installerats; den stängs efter omstarten.
 - **Säker omstart:** de nya filerna provstartas i en separat process först. Startar de inte görs ingen omstart, appen kör vidare med de gamla filerna och en notis (hög) skapas. Ingen omstart medan en säkerhetskopia tas eller en skrivning pågår. Loggen visar vem/vad som begärde omstarten och vilka filer som var nya.

@@ -33,7 +33,7 @@
     else if (months < 12) warn.push(`Bara ${months} månaders orderhistorik – analysen blir bättre med minst ett år.` + (can("manage_users") ? ` <button type="button" class="linkbtn" data-set>Hämta äldre ordrar</button>` : ""));
     if (st.missing_price) warn.push(`${st.missing_price} äldre ordrar saknar kundens eget pris – de hämtas om från Fortnox vid nästa hämtning. Tills dess räknas de med standardpriset.`);
     if (st.pending_rows) warn.push(`${st.pending_rows} ordrar väntar på att deras rader hämtas från Fortnox – analysen uppdateras när de är klara.`);
-    if (!d.settings.has_ai_key) warn.push(`AI-knapparna kräver en Anthropic API-nyckel.` + (can("manage_users") ? ` <button type="button" class="linkbtn" data-set>Lägg in nyckel</button>` : " Be en administratör lägga in den."));
+    if (!d.settings.has_ai_key) warn.push(`AI-knapparna kräver en AI-nyckel (Claude eller Grok).` + (can("manage_users") ? ` <button type="button" class="linkbtn" data-set>Lägg in nyckel</button>` : " Be en administratör lägga in den."));
     $("#inWarn").classList.toggle("hidden", !warn.length); $("#inWarn").innerHTML = warn.join("<br>");
     // en rad per butik: alla produkter samlade
     const group = (list, val) => {
@@ -384,7 +384,8 @@
   function openSet() {
     const f = $("#isForm"), s = (I.d && I.d.settings) || {}; $("#isErr").textContent = "";
     f.history_from.value = s.history_from || (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 2); return d.toISOString().slice(0, 10); })();
-    f.ai_key.value = ""; f.model.value = s.model || ""; $("#isHas").textContent = s.has_ai_key ? "(sparad)" : "";
+    f.ai_key.value = ""; f.model.value = s.model || ""; $("#isHas").textContent = (s.has_claude_key != null ? s.has_claude_key : s.has_ai_key) ? "(sparad)" : "";
+    f.provider.value = s.provider || "anthropic"; f.xai_key.value = ""; f.xai_model.value = s.xai_model || ""; $("#isHasX").textContent = s.has_xai_key ? "(sparad)" : "";
     const ru = s.rules || { variants: [], rules: [] };
     f.variants.value = (ru.variants || []).join(", ");
     f.ex_words.value = (ru.exclude_words || []).join(", "); f.ex_arts.value = (ru.exclude_articles || []).join(", "); f.ex_zero.checked = ru.exclude_zero !== false;
@@ -427,8 +428,11 @@
         exclude_articles: split(f.ex_arts.value), exclude_zero: f.ex_zero.checked, hidden_customers: (I.hid || []).map(h => h.customer_number),
         seasons: (I.sea || []).filter(r => String(r.article).trim()).map(r => ({ article: String(r.article).trim(), from: +r.from, to: +r.to })), rules: I.rules.filter(r => r.match.trim()).map(r => ({ match: r.match.trim(), only: split(r.only), deny: split(r.deny) })) } };
     if (f.ai_key.value.trim()) body.ai_key = f.ai_key.value.trim();
+    body.provider = f.provider.value; body.xai_model = f.xai_model.value.trim();
+    if (f.xai_key.value.trim()) body.xai_key = f.xai_key.value.trim();
     try { await api("/api/insikter/settings", { method: "PUT", body }); $("#dlgInSet").close(); toast("Sparat"); window.openInsights(); }
     catch (err) { $("#isErr").textContent = err.message; }
   });
+  $("#isClearX").onclick = async () => { if (!confirm("Ta bort xAI-nyckeln?")) return; try { await api("/api/insikter/settings", { method: "PUT", body: { clear_xai_key: true } }); $("#isHasX").textContent = ""; toast("xAI-nyckeln är borttagen"); } catch (err) { toast(err.message, true); } };
   $("#isClear").onclick = async () => { if (!confirm("Ta bort AI-nyckeln?")) return; try { await api("/api/insikter/settings", { method: "PUT", body: { clear_ai_key: true } }); $("#isHas").textContent = ""; toast("Nyckeln togs bort"); window.openInsights(); } catch (e) { toast(e.message, true); } };
 })();

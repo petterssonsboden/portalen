@@ -854,7 +854,8 @@ def overview(h, u):
     h.send_json({"stats": {**a["stats"], "pending_rows": pend, "missing_price": nopr}, "stopped": a["stopped"][:60], "seasonal": a["seasonal"][:60], "lost": a["lost"][:40],
                  "declining": a["declining"][:40], "trends": a["trends"], "due": a["due"][:40], "cross_top": a["cross_top"][:60],
                  "customers": sorted(({"customer_number": k, "customer": v} for k, v in a["cust_name"].items()), key=lambda x: x["customer"].lower()),
-                 "settings": {"history_from": srv.get_setting("fx_ord_history_from", ""), "has_ai_key": bool(_get("key")),
+                 "settings": {"history_from": srv.get_setting("fx_ord_history_from", ""), "has_ai_key": has_key(), "provider": provider(), "has_claude_key": bool(_get("key")), "has_xai_key": bool(_get("xkey")),
+                              "xai_model": _get("xmodel"), "ai_name": "Grok" if provider() == "xai" else "Claude",
                               "model": _get("model") or "claude-sonnet-5-5", "rules": get_rules(), "hidden_customers": hid}, "comp": comp})
 
 
@@ -934,6 +935,19 @@ def settings_put(h, u):
         _set(key="")
     if "model" in d:
         _set(model=str(d.get("model") or "").strip()[:60])
+    if d.get("xai_key"):
+        k = str(d["xai_key"]).strip()
+        if len(k) < 20 or " " in k or k.startswith("sk-ant"):
+            raise srv.ApiError(400, "Det ser inte ut som en xAI-nyckel (skapas på console.x.ai och börjar oftast med xai-)")
+        _set(xkey=k[:300])
+    if d.get("clear_xai_key"):
+        _set(xkey="")
+    if "xai_model" in d:
+        _set(xmodel=str(d.get("xai_model") or "").strip()[:60])
+    if "provider" in d:
+        if d["provider"] not in ("anthropic", "xai"):
+            raise srv.ApiError(400, "Okänd AI-motor")
+        _set(provider=d["provider"])
     return overview(h, u)
 
 
@@ -945,7 +959,53 @@ SYSTEM = ("Du är en erfaren säljcoach för Petterssons Charkuteri, en charkute
           "Skriv försiktigt när underlaget är litet. Följ sortimentsreglerna i datan: föreslå aldrig en artikel som kunden inte får köpa.")
 
 
+def provider():
+    """Vilken AI-motor som används: 'anthropic' (Claude, standard) eller 'xai' (Grok). Väljs under AI-inställningarna."""
+    return "xai" if _get("provider") == "xai" else "anthropic"
+
+
+def has_key():
+    return bool(_get("xkey") if provider() == "xai" else _get("key"))
+
+
+def model_name():
+    return (_get("xmodel") or "Grok (modell saknas)") if provider() == "xai" else (_get("model") or "claude-sonnet-5-5")
+
+
+def _ai_call_xai(prompt, max_tokens, system):
+    """Grok via xAI:s API (OpenAI-kompatibelt: POST /v1/chat/completions, Authorization: Bearer). Samma underlag och samma
+    systemtext som för Claude – bara motorn byts. Appen anropar xAI; ingenting öppnas mot internet."""
+    key, model = _get("xkey"), _get("xmodel")
+    if not key:
+        raise srv.ApiError(400, "Ingen xAI-nyckel inlagd – lägg in en API-nyckel för Grok under AI-inställningarna")
+    if not model:
+        raise srv.ApiError(400, "Ange vilken Grok-modell som ska användas under AI-inställningarna (namnet står i xAI:s konsol)")
+    body = json.dumps({"model": model, "max_tokens": max_tokens,
+                       "messages": [{"role": "system", "content": system or SYSTEM}, {"role": "user", "content": prompt}]}).encode()
+    base = srv.get_setting("ai_xbase", "") or "https://api.x.ai"
+    req = urllib.request.Request(base.rstrip("/") + "/v1/chat/completions", data=body, method="POST",
+                                 headers={"Authorization": "Bearer " + key, "content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            d = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try:
+            er = json.loads(e.read())
+            msg = er.get("error") if isinstance(er.get("error"), str) else (er.get("error") or {}).get("message", "")
+        except Exception:
+            msg = ""
+        raise srv.ApiError(502, f"Grok (xAI) svarade {e.code}{': ' + str(msg)[:300] if msg else ''}")
+    except Exception as e:
+        raise srv.ApiError(502, f"Kunde inte nå Grok (xAI): {e.__class__.__name__}")
+    try:
+        return (d["choices"][0]["message"]["content"] or "").strip()
+    except (KeyError, IndexError, TypeError):
+        raise srv.ApiError(502, "Grok (xAI) svarade i ett oväntat format")
+
+
 def _ai_call(prompt, max_tokens=1400, system=None):
+    if provider() == "xai":
+        return _ai_call_xai(prompt, max_tokens, system)
     key = _get("key")
     if not key:
         raise srv.ApiError(400, "Ingen AI-nyckel inlagd – lägg in en Anthropic API-nyckel under Inställningar")
@@ -1095,7 +1155,7 @@ def ai(h, u):
             prompt = ("Gör en prioriterad säljplan för den här veckan: de 8–10 viktigaste samtalen/mejlen att göra, i ordning, med kund, "
                       "vad det gäller och vad man ska erbjuda. Avsluta med 2–3 övergripande mönster du ser.\n\nData (JSON):\n" + json.dumps(data, ensure_ascii=False))
     text = _ai_call(prompt)
-    h.send_json({"text": text, "model": _get("model") or "claude-sonnet-5-5"})
+    h.send_json({"text": text, "model": model_name()})
 
 
 ADMIN = "manage_users"
