@@ -1,5 +1,9 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 51)
+- **Rättat: viktiga varor hittades inte.** `VIP` och `PACK_SIZE` lästes bara när de stod först i artikelns anteckning. Anteckningarna har en nyckel per rad, och radbrytningen tolkades fel. Nu hittas nycklarna på vilken rad som helst. Påverkar skärmen Veckans viktiga varor, märkningen i prognosen och backar.
+- Test: nytt fall med flera rader i anteckningen. 34/34 testgrupper gröna.
+
 ## 2026-12-07 (V1, del 50)
 - **Viktiga varor i prognosen:** artiklar med `VIP=true` på artikelkortet märks "Viktig", och knappen "Bara viktiga varor" filtrerar både satsvyn och artikelvyn.
 - **Backar:** för styckvaror med `PACK_SIZE` på artikelkortet visas veckans behov även i backar i prognosen, och orderdjupsskärmen får kolumnen Backar och en stjärna på viktiga varor.
