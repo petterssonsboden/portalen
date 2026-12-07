@@ -5,7 +5,7 @@
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Kampanjbeställning – Portalen</title>
+<title>Beställ kampanjer – Portalen</title>
 <link rel="icon" href="/brand/favicon.png">
 <link rel="stylesheet" href="/ps-ui.css">
 <style>
@@ -16,7 +16,13 @@ td.y{background:rgba(255,236,130,.28);padding:3px 4px!important;text-align:cente
 input.q{width:70px;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-weight:600;text-align:right;padding:6px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
 input.q:focus{outline:none;border-color:var(--ps-neu);background:var(--ps-in)}input.q.bad{border-color:var(--ps-neg)}
 th.d{text-align:center}th.d b{display:block;font-size:13px;color:var(--ps-text,inherit)}
-.cust{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.hit{padding:8px 10px;border-bottom:1px solid var(--ps-line);cursor:pointer}.hit:hover{background:rgba(94,159,232,.12)}
+.cust{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ks{position:relative;flex:1;min-width:240px;max-width:560px}.ks input{width:100%}
+.ksl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--ps-card,#fff);border:1px solid var(--ps-line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:340px;overflow:auto;display:none}.ksl.on{display:block}
+.hit{padding:8px 10px;border-bottom:1px solid var(--ps-line);cursor:pointer}.hit:last-child{border-bottom:0}.hit:hover,.hit.on{background:rgba(94,159,232,.16)}.hit mark{background:none;color:inherit;font-weight:800;text-decoration:underline}
+.upw{border:1px solid var(--ps-line);border-radius:10px;padding:10px 12px;margin-top:8px}.upw.on{border-color:var(--ps-neu);box-shadow:inset 3px 0 0 var(--ps-neu)}
+.upr{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 18px;margin-top:6px;font-size:13px}.upr div{display:flex;gap:8px;align-items:baseline;border-bottom:1px dotted var(--ps-line);padding:2px 0}.upr div span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.upr b{font-variant-numeric:tabular-nums}
+#cname{cursor:pointer}
 .sum{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:12px}.sum b{font-size:18px}
 .old{text-decoration:line-through;color:var(--ps-sec)}
 .ord{border:1px solid var(--ps-line);border-radius:10px;padding:10px 12px;margin-top:8px}.ord.x{opacity:.55}
@@ -28,7 +34,7 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
 </head>
 <body class="ps">
 <div class="ps-wrap">
-  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Kampanjbeställning</h1><div class="s" id="sub">Välj kund</div></div>
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Beställ kampanjer</h1><div class="s" id="sub">Välj kund</div></div>
     <div class="ps-grow"></div><span id="hdr" style="display:flex;gap:8px;flex-wrap:wrap"><a class="ps-btn" href="/kampanj">Kampanjer</a><a class="ps-btn" href="/?app=1">← Till appen</a></span></div>
   <div class="ps-card" id="pick"></div>
   <div id="body"></div>
@@ -45,29 +51,44 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
   const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: o.body ? JSON.stringify(o.body) : undefined });
     const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/kund"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
   const newToken = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2, 12));
-  let CUST = null, WEEK = "", D = null, QTY = {}, TOKEN = newToken(), BUSY = false, ME = null, NEWPW = null, TAB = "order", H = null, HOPEN = null, HCAMP = false;
+  let CUST = null, WEEK = "", D = null, QTY = {}, TOKEN = newToken(), BUSY = false, ME = null, TAB = "order", H = null, HOPEN = null, HCAMP = false;
   const KUND = () => !!(ME && ME.customer_number);
   const num = v => { const x = parseFloat(String(v).replace(",", ".").replace(/\s/g, "")); return isFinite(x) ? x : NaN; };
 
+  let EDIT = false;   // kunden byts på plats i samma ruta – ingen ny sida (Mattias 2026-12-07)
   function pickHtml() {
-    $("#pick").innerHTML = CUST ? `<div class="cust"><div><b style="font-size:16px">${esc(CUST.name)}</b> <span class="muted">${esc(CUST.customer_number)}${CUST.city ? " · " + esc(CUST.city) : ""}</span></div>
-        ${KUND() ? "" : `<span class="ps-pill blue">Prislista ${esc(CUST.price_list || "saknas")}</span>`}<div class="ps-grow"></div>${KUND() ? "" : `<button type="button" class="ps-btn" id="change">Byt kund</button>`}</div>`
-      : `<h2>Vilken kund beställer?</h2><input class="ps-in" id="cq" placeholder="Sök kund – namn, kundnummer eller ort" style="width:100%;max-width:520px" autocomplete="off"><div id="hits" style="margin-top:8px"></div>`;
-    if (CUST && KUND()) return;
-    if (CUST) $("#change").onclick = () => { NEWPW = null; CUST = null; D = null; QTY = {}; history.replaceState(null, "", location.pathname); $("#body").innerHTML = ""; $("#sub").textContent = "Välj kund"; pickHtml(); };
-    else { const q = $("#cq"); let t; q.oninput = () => { clearTimeout(t); t = setTimeout(search, 180); }; q.focus(); search(); }
+    if (CUST && KUND()) { $("#pick").innerHTML = `<div class="cust"><div><b style="font-size:16px">${esc(CUST.name)}</b> <span class="muted">${esc(CUST.customer_number)}${CUST.city ? " · " + esc(CUST.city) : ""}</span></div></div>`; return; }
+    if (CUST && !EDIT) {
+      $("#pick").innerHTML = `<div class="cust"><div id="cname" title="Klicka för att byta kund"><b style="font-size:16px">${esc(CUST.name)}</b> <span class="muted">${esc(CUST.customer_number)}${CUST.city ? " · " + esc(CUST.city) : ""}</span></div>
+        <span class="ps-pill blue">Prislista ${esc(CUST.price_list || "saknas")}</span><div class="ps-grow"></div>${D && D.can_accounts ? `<a class="ps-btn" id="acclink" href="/admin/kundinloggningar?kund=${encodeURIComponent(CUST.customer_number)}">Inloggningar</a>` : ""}<button type="button" class="ps-btn" id="change">Byt kund</button></div>`;
+      $("#change").onclick = $("#cname").onclick = () => { EDIT = true; pickHtml(); };
+      return;
+    }
+    $("#pick").innerHTML = `${CUST ? "" : "<h2>Vilken kund beställer?</h2>"}<div class="cust"><div class="ks"><input class="ps-in" id="cq" placeholder="Sök kund – namn, kundnummer eller ort" autocomplete="off" role="combobox" aria-controls="hits"><div class="ksl" id="hits"></div></div>
+      ${CUST ? `<span class="muted">byter från ${esc(CUST.name)}</span><div class="ps-grow"></div><button type="button" class="ps-btn" id="cancel">Avbryt</button>` : ""}</div>`;
+    const stop = () => { EDIT = false; pickHtml(); };
+    if (CUST) $("#cancel").onclick = stop;
+    custSearch($("#cq"), $("#hits"), c => { EDIT = false; load(c.customer_number, CUST ? WEEK : ""); }, CUST ? stop : null);
   }
-  async function search() {
-    const q = $("#cq"); if (!q) return;
-    try { const r = await api("/api/kampanjorder/kunder?q=" + encodeURIComponent(q.value));
-      $("#hits").innerHTML = r.customers.map(c => `<div class="hit" data-c="${esc(c.customer_number)}"><b>${esc(c.name)}</b> <span class="muted">${esc(c.customer_number)}${c.city ? " · " + esc(c.city) : ""}${c.price_list ? " · prislista " + esc(c.price_list) : ""}</span></div>`).join("")
-        + (r.more ? `<div class="muted" style="padding:8px 10px">${r.more} kunder till – skriv mer för att hitta rätt</div>` : "") || `<div class="muted">Ingen kund matchar.</div>`;
-      document.querySelectorAll(".hit").forEach(e => e.onclick = () => load(e.dataset.c, ""));
-    } catch (e) { toast(e.message, true); }
+
+  // Smart kundsök: förslag direkt under fältet medan man skriver. Pil upp/ned + Enter väljer, Esc avbryter. Ingen ny sida.
+  function custSearch(inp, list, onPick, onCancel) {
+    let hits = [], at = 0, t, seq = 0;
+    const mark = (s, ws) => { let h = esc(s); ws.forEach(w => { if (w) h = h.replace(new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")(?![^<]*>)", "ig"), "<mark>$1</mark>"); }); return h; };
+    const draw = (more) => { const ws = inp.value.trim().split(/\s+/).map(esc);
+      list.innerHTML = hits.map((c, i) => `<div class="hit ${i === at ? "on" : ""}" data-i="${i}"><b>${mark(c.name, ws)}</b> <span class="muted">${mark(c.customer_number, ws)}${c.city ? " · " + mark(c.city, ws) : ""}${c.price_list ? " · prislista " + esc(c.price_list) : ""}</span></div>`).join("")
+        + (more ? `<div class="muted" style="padding:8px 10px">${more} kunder till – skriv mer för att hitta rätt</div>` : "") || `<div class="muted" style="padding:8px 10px">Ingen kund matchar.</div>`;
+      list.classList.add("on");
+      list.querySelectorAll(".hit").forEach(e => e.onmousedown = ev => { ev.preventDefault(); onPick(hits[+e.dataset.i]); }); };
+    const run = async () => { const my = ++seq; try { const r = await api("/api/kampanjorder/kunder?q=" + encodeURIComponent(inp.value)); if (my !== seq) return; hits = r.customers.slice(0, 8); at = 0; draw(r.more + Math.max(0, r.customers.length - 8)); } catch (e) { toast(e.message, true); } };
+    inp.oninput = () => { clearTimeout(t); t = setTimeout(run, 150); };
+    inp.onkeydown = e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (hits.length) { at = (at + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length; draw(0); const o = list.querySelector(".hit.on"); if (o) o.scrollIntoView({ block: "nearest" }); } }
+      else if (e.key === "Enter") { e.preventDefault(); if (hits[at]) onPick(hits[at]); } else if (e.key === "Escape") { list.classList.remove("on"); if (onCancel) onCancel(); } };
+    inp.onfocus = run; inp.onblur = () => setTimeout(() => list.classList.remove("on"), 150);
+    inp.focus();
   }
 
   async function load(nr, week, keepPw) {
-    if (!keepPw) NEWPW = null;
     try { D = await api(`/api/kampanjorder/underlag?kund=${encodeURIComponent(nr)}${week ? "&vecka=" + encodeURIComponent(week) : ""}`); }
     catch (e) { toast(e.message, true); return; }
     if (!CUST || CUST.customer_number !== D.customer.customer_number) { H = null; TAB = "order"; }
@@ -90,7 +111,7 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
   function render() {
     const W = D.week, wd = D.customer.delivery_days.map(i => ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"][i]).join(", ");
     $("#sub").textContent = KUND() ? `Kampanjvecka ${W.week} · inloggad som ${D.me}` : `Vecka ${W.week} · prislista ${D.customer.price_list || "saknas"}`;
-    const tabs = `<div class="ps-chips" style="margin:14px 0 0"><button type="button" class="ps-chip ${TAB === "order" ? "on" : ""}" data-tab="order">Beställ kampanj</button><button type="button" class="ps-chip ${TAB === "hist" ? "on" : ""}" data-tab="hist">Orderhistorik</button></div>`;
+    const tabs = `<div class="ps-chips" style="margin:14px 0 0"><button type="button" class="ps-chip ${TAB === "order" ? "on" : ""}" data-tab="order">Beställ kampanjer</button><button type="button" class="ps-chip ${TAB === "hist" ? "on" : ""}" data-tab="hist">Orderhistorik</button></div>`;
     if (TAB === "hist") { $("#body").innerHTML = tabs + histHtml(); bindTabs(); bindHist(); return; }
     const nav = `<div class="ps-chips" style="margin:14px 0">${W.prev ? `<button type="button" class="ps-chip" data-wk="${W.prev}">← Vecka före</button>` : ""}<button type="button" class="ps-chip on">Kampanjvecka ${W.week}, ${W.year}</button><button type="button" class="ps-chip" data-wk="${W.next}">Vecka efter →</button></div>`;
     let main;
@@ -116,22 +137,17 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
           <span class="muted">${esc(o.our_ref)}${o.your_ref ? " · er ref " + esc(o.your_ref) : ""} · ${f2.format(o.total)} kr</span><div class="ps-grow"></div>
           ${o.status === "sparad" && !o.mail_at && !KUND() ? `<button type="button" class="ps-btn" data-mail="${o.id}">Skicka mejlet igen</button>` : ""}${o.status === "sparad" ? `<button type="button" class="ps-btn" data-del="${o.id}">Makulera</button>` : ""}</div>
         <div class="muted" style="margin-top:4px">${o.rows.map(r => `${f1.format(r.qty)} ${esc(r.unit || "st")} ${esc(r.description)} à ${f2.format(r.price)}`).join(" · ")}${o.message ? `<br>Meddelande: ${esc(o.message)}` : ""}${o.status === "sparad" && !o.mail_at && o.mail_error && !KUND() ? `<br><span style="color:var(--ps-neg)">${esc(o.mail_error)}</span>` : ""}</div></div>`).join("")}</div>` : "";
-    const acc = D.accounts ? `<div class="ps-card" style="margin-top:12px"><h2>Kundens inloggningar</h2>
-        <div class="muted" style="margin-bottom:6px">Kunden loggar in på <b>/kund</b> med användarnamnet nedan och ser bara sin egen butik och sin kampanjlista. Engångslösenordet visas en gång och måste bytas vid första inloggningen. Personal som byter butik får en ny inloggning i den nya butiken, och den gamla stängs av.</div>
-        ${NEWPW ? `<div class="ord" style="border-color:var(--ps-pos)"><b>Lämna till kunden:</b> användarnamn <b id="npu">${esc(NEWPW.username)}</b> · engångslösenord <b id="npp" style="font-family:monospace;font-size:16px">${esc(NEWPW.password)}</b> <span class="muted">– visas bara nu</span></div>` : ""}
-        ${D.accounts.map(a => `<div class="ord ${a.active ? "" : "x"}"><div class="cust"><b>${esc(a.username)}</b><span class="muted">${esc(a.name)}</span><input class="ps-in" data-amail="${a.id}" value="${esc(a.email)}" placeholder="e-post för utskick" style="width:230px" maxlength="120">${a.email && !a.mail_ok ? `<span class="ps-pill grey">vill inte ha utskick</span>` : ""}<span class="ps-pill ${a.active ? (a.must_change ? "yellow" : "green") : "grey"}">${a.active ? (a.must_change ? "Har inte loggat in än" : "Aktiv") : "Avstängd"}</span>
-          ${a.last_seen ? `<span class="muted">senast inne ${esc(a.last_seen.slice(0, 16))}</span>` : ""}<div class="ps-grow"></div><button type="button" class="ps-btn" data-areset="${a.id}">Nytt lösenord</button><button type="button" class="ps-btn" data-aact="${a.id}" data-on="${a.active ? 0 : 1}">${a.active ? "Stäng av" : "Slå på"}</button></div></div>`).join("") || `<div class="muted">Kunden har ingen inloggning än.</div>`}
-        <div class="cust" style="margin-top:10px"><input class="ps-in" id="aname" maxlength="80" placeholder="Namn på personen eller butiken (valfritt)" style="flex:1;min-width:200px"><input class="ps-in" id="amail" maxlength="120" placeholder="E-post (valfritt)" style="flex:1;min-width:200px"><button type="button" class="ps-btn" id="anew">+ Ny inloggning</button></div></div>` : "";
+    const UP = D.upcoming || [];
+    const upc = `<div class="ps-card" style="margin-top:14px" id="upc"><h2>Kommande kampanjer</h2>${UP.length ? UP.map(w => `<div class="upw ${w.key === W.key ? "on" : ""}" data-upw="${w.key}"><div class="cust"><b>Vecka ${w.week}</b><span class="muted">leverans ${dm(w.from)}–${dm(w.to)} · ${w.rows.length} var${w.rows.length === 1 ? "a" : "or"}</span>
+          ${w.ordered ? `<span class="ps-pill green">${w.ordered} order lagd${w.ordered === 1 ? "" : "a"}</span>` : ""}<div class="ps-grow"></div>
+          ${w.key === W.key ? `<span class="ps-pill blue">Visas nedan</span>` : w.days ? `<button type="button" class="ps-btn" data-wk="${w.key}">Beställ</button>` : `<span class="muted">inga leveransdagar kvar</span>`}</div>
+        <div class="upr">${w.rows.map(r => `<div><span title="${esc(r.name)}">${r.vip ? "★ " : ""}${esc(r.name)}</span><b>${f2.format(r.net)}</b><span class="muted">−${f1.format(r.discount_pct)} %</span></div>`).join("")}</div></div>`).join("")
+      : `<div class="muted">${KUND() ? "Det finns inga kommande kampanjer upplagda för er butik just nu." : D.customer.price_list ? `Inga publicerade kampanjer de närmaste veckorna för prislistan ${esc(D.customer.price_list)}.` : "Kunden har ingen prislista i Fortnox."}</div>`}</div>`;
     const mine = D.my_contact ? `<div class="ps-card" style="margin-top:12px"><h2>Era uppgifter</h2><div class="cust"><label class="muted" style="flex:1;min-width:220px">E-post<input class="ps-in" id="mymail" value="${esc(D.my_contact.email)}" maxlength="120" style="width:100%"></label>
         <label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="myok" ${D.my_contact.mail_ok ? "checked" : ""}> Jag vill ha kampanjutskick från Petterssons</label><button type="button" class="ps-btn" id="mysave">Spara</button></div></div>` : "";
-    $("#body").innerHTML = tabs + nav + main + ords + acc + mine;
+    $("#body").innerHTML = tabs + upc + nav + main + ords + mine;
     if ($("#mysave")) $("#mysave").onclick = async () => { try { D.my_contact = await api("/api/kampanjorder/mina-uppgifter", { method: "PUT", body: { email: $("#mymail").value, mail_ok: $("#myok").checked } }); toast("Sparat"); } catch (e) { toast(e.message, true); } };
     bindTabs();
-    const accDo = async (fn) => { try { const r = await fn(); NEWPW = r.password ? { username: r.username, password: r.password } : null; await load(CUST.customer_number, WEEK, true); } catch (e) { toast(e.message, true); } };
-    if ($("#anew")) $("#anew").onclick = () => accDo(() => api("/api/kampanjorder/kundkonto", { method: "POST", body: { customer: CUST.customer_number, name: $("#aname").value, email: $("#amail").value } }));
-    document.querySelectorAll("[data-amail]").forEach(i => i.onchange = async () => { try { await api("/api/kampanjorder/kundkonto/" + i.dataset.amail, { method: "PUT", body: { email: i.value } }); toast("E-posten är sparad"); } catch (e) { toast(e.message, true); } });
-    document.querySelectorAll("[data-areset]").forEach(b => b.onclick = () => { if (confirm("Skapa ett nytt engångslösenord? Det gamla slutar gälla direkt.")) accDo(() => api("/api/kampanjorder/kundkonto/" + b.dataset.areset, { method: "PUT", body: { reset: true } })); });
-    document.querySelectorAll("[data-aact]").forEach(b => b.onclick = () => accDo(() => api("/api/kampanjorder/kundkonto/" + b.dataset.aact, { method: "PUT", body: { active: b.dataset.on === "1" } })));
     document.querySelectorAll("[data-wk]").forEach(b => b.onclick = () => load(CUST.customer_number, b.dataset.wk));
     document.querySelectorAll("input.q").forEach(i => i.oninput = () => {
       const v = i.value.trim(), q = num(v), bad = v !== "" && !(q > 0); i.classList.toggle("bad", bad);

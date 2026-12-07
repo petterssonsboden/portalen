@@ -24,7 +24,7 @@
       ["Ringlista", "/ringlista", "calls calls_admin sale", "Dagens kunder att ringa, leveransformer och statistik"],
       ["Säljaraktivitet", "/ringlista#aktivitet", "calls calls_admin sale", "Öppnade kunder, ordrar och ordervärde per säljare"],
       ["Kampanjer", "/kampanj", "calls calls_admin sale mgmt_view manage_users", "Lägg upp kampanjer och följ upp kampanjförsäljningen per vecka, kedja, kund och säljare"],
-      ["Kampanjbeställning", "/bestallning", "calls calls_admin sale mgmt_view manage_users", "Lägg kampanjorder åt en kund: veckans kampanjvaror per leveransdag, mejlas till orderkontoret"],
+      ["Beställ kampanjer", "/bestallning", "calls calls_admin sale mgmt_view manage_users", "Lägg kampanjorder åt en kund: alla kommande kampanjer, varor per leveransdag, mejlas till orderkontoret"],
       ["Ordermejl", "/ordermejl", "calls calls_admin sale manage_users", "Klistra in en kunds mejl och få ett orderförslag"],
       ["Säljinsikter", A + "insights", "sale", "Mönster, tapp och möjligheter per kund"],
       ["Kunder", A + "customers", "sale", "Kundregister, kedjor och kundansvar"],
@@ -46,6 +46,7 @@
     ["System", [
       ["Fortnox", A + "fortnox", "manage_users manage_stock rec_ingredients fx_invoices fx_customers", "Anslutning, hämtning och register"],
       ["Användare och behörigheter", A + "users", "manage_users", "Användare, grupper och behörighetsöversikt"],
+      ["Kundinloggningar", "/admin/kundinloggningar", "calls_admin mgmt_view manage_users", "Kundernas inloggningar till beställningssidan: skapa, nytt lösenord, stäng av, e-post för utskick"],
       ["Systemöversikt", "/admin/systemoversikt", "manage_users", "Hela systemet på en sida: funktioner, dataflöden, Fortnox, behörigheter, säkerhet och moduler"],
       ["Utvecklingscenter", "/admin/development", "manage_users", "Vad som är byggt, testat och på gång"],
       ["Drift och omstart", "/admin/development#drift", "manage_users", "Säkerhetskopior, programfiler och Starta om nu"]]]];

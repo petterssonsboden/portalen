@@ -120,6 +120,21 @@ def _temp_pw():
     return "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(12))
 
 
+def accounts(h, u):
+    """GET /api/kampanjorder/kundkonton[?kund=NR] – en kunds inloggningar, eller alla kunder som har inloggning. Bara säljledning/admin."""
+    nr = str(h.query.get("kund") or "").strip()
+    with srv.db_lock:
+        c = srv.db()
+        if nr:
+            cust = _customer(c, nr)
+            h.send_json({"customer": {"customer_number": cust["customer_number"], "name": cust["name"], "city": cust["city"], "active": cust["active"]}, "accounts": _accounts(c, nr)})
+            return
+        rows = c.execute("SELECT u.customer_number nr, COALESCE(f.name,'') name, COALESCE(f.city,'') city, COUNT(*) n, SUM(CASE WHEN u.active=1 THEN 1 ELSE 0 END) act, "
+                         "SUM(CASE WHEN COALESCE(u.email,'')<>'' THEN 1 ELSE 0 END) mails, MAX(COALESCE(u.last_seen,'')) seen FROM users u LEFT JOIN fx_customers f ON f.customer_number=u.customer_number "
+                         "WHERE COALESCE(u.customer_number,'')<>'' AND COALESCE(u.deleted,0)=0 GROUP BY u.customer_number ORDER BY name COLLATE NOCASE").fetchall()
+    h.send_json({"customers": [{"customer_number": r["nr"], "name": r["name"], "city": r["city"], "accounts": r["n"], "active": r["act"] or 0, "emails": r["mails"] or 0, "last_seen": r["seen"] or ""} for r in rows]})
+
+
 def account_create(h, u):
     """POST /api/kampanjorder/kundkonto {customer, name} – ny inloggning för kunden. Engångslösenordet visas en gång och måste bytas."""
     d = h.body()
@@ -232,17 +247,22 @@ def window(monday, days, today):
     return out
 
 
-def _rows(c, cust, monday):
+def _flags(c):
+    try:
+        import signage
+        return signage.article_flags(c)
+    except Exception:
+        return {}
+
+
+def _rows(c, cust, monday, flags=None):
     """Kampanjraderna för kundens prislista den veckan (bara publicerad kampanj), med pris räknat på servern."""
     r = kampanj._week_camp(c, cust["price_list"], monday) if cust["price_list"] else None
     if not r or r["status"] != "publicerad":
         return None, []
     d = kampanj._camp_dict(c, r, True)
-    try:
-        import signage
-        flags = signage.article_flags(c)
-    except Exception:
-        flags = {}
+    if flags is None:
+        flags = _flags(c)
     out = []
     for x in d["rows"]:
         if not x["active"] or x["net"] is None:
@@ -269,6 +289,29 @@ def _monday(q, today, own=None):
     return mon
 
 
+UPCOMING_WEEKS = 9  # innevarande kampanjvecka och åtta framåt – samma gräns som en kund får bläddra
+
+
+def upcoming(c, cust, today, flags=None):
+    """Alla kommande kampanjveckor för kundens prislista på ett ställe (Mattias 2026-12-07): vecka, leveransperiod, varor och kampanjpris,
+    hur många leveransdagar som går att beställa till och om kunden redan har lagt order. Bara publicerade kampanjer."""
+    if not cust["price_list"]:
+        return []
+    flags = _flags(c) if flags is None else flags
+    first, out = kampanj.camp_week(today + timedelta(days=1)), []
+    for i in range(UPCOMING_WEEKS):
+        mon = first + timedelta(weeks=i)
+        _, rows = _rows(c, cust, mon, flags)
+        if not rows:
+            continue
+        y, w, _ = mon.isocalendar()
+        n = c.execute("SELECT COUNT(*) FROM camp_orders WHERE customer_number=? AND week_monday=? AND status<>'makulerad'", (cust["customer_number"], mon.isoformat())).fetchone()[0]
+        out.append({"key": "%d-%02d" % (y, w), "week": w, "year": y, "monday": mon.isoformat(), "from": (mon - timedelta(days=3)).isoformat(), "to": (mon + timedelta(days=3)).isoformat(),
+                    "days": len(window(mon, cust["delivery_days"], today)), "ordered": n,
+                    "rows": [{"article": r["article"], "name": r["name"], "unit": r["unit"], "net": r["net"], "discount_pct": r["discount_pct"], "vip": r["vip"]} for r in rows]})
+    return out
+
+
 def customers(h, u):
     """GET /api/kampanjorder/kunder?q= – aktiva kunder att beställa åt. Inga kontaktuppgifter lämnas ut."""
     words = (h.query.get("q") or "").lower().split()
@@ -288,18 +331,23 @@ def basis(h, u):
         c = srv.db()
         cust = _customer(c, nr)
         mon = _monday(h.query.get("vecka"), today, own)
-        camp_id, rows = _rows(c, cust, mon)
+        flags = _flags(c)
+        camp_id, rows = _rows(c, cust, mon, flags)
+        upc = upcoming(c, cust, today, flags)
+        if not rows and upc and not (h.query.get("vecka") or "").strip():  # ingen vecka vald och ingen kampanj just nu: öppna närmaste vecka som har en
+            mon = date.fromisoformat(upc[0]["monday"])
+            camp_id, rows = _rows(c, cust, mon, flags)
         days = window(mon, cust["delivery_days"], today)
         sugg = suggestions(c, nr, rows, today)
         orders = [_order_dict(c, o) for o in c.execute("SELECT * FROM camp_orders WHERE customer_number=? AND week_monday=? ORDER BY delivery_date, id", (nr, mon.isoformat()))]
-        accounts = _accounts(c, nr) if not own and any(srv.can(u, p) for p in ADMIN) else None
+        can_acc = not own and any(srv.can(u, p) for p in ADMIN)  # inloggningarna sköts på en egen sida som bara säljledning/admin når
         mine = c.execute("SELECT email, mail_ok FROM users WHERE id=?", (u["id"],)).fetchone() if own else None
     y, w, _ = mon.isocalendar()
     h.send_json({"customer": cust, "week": {"monday": mon.isoformat(), "year": y, "week": w, "key": "%d-%02d" % (y, w),
                                              "prev": "" if own and mon <= kampanj.camp_week(today + timedelta(days=1)) else "%d-%02d" % (mon - timedelta(days=7)).isocalendar()[:2], "next": "%d-%02d" % (mon + timedelta(days=7)).isocalendar()[:2]},
                  "camp_id": camp_id, "rows": rows, "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days],
                  "orders": orders, "mail_to": "" if own else srv.get_setting("ko_order_email", DEFAULT_MAIL), "today": today.isoformat(),
-                 "customer_mode": bool(own), "accounts": accounts, "me": u["display_name"] or u["username"], "suggestions": sugg,
+                 "customer_mode": bool(own), "can_accounts": can_acc, "upcoming": upc, "me": u["display_name"] or u["username"], "suggestions": sugg,
                  "my_contact": {"email": mine["email"] or "", "mail_ok": bool(mine["mail_ok"])} if mine else None})
 
 
@@ -682,6 +730,7 @@ ROUTES = [("GET", r"/api/kampanjorder/kunder", customers, PERMS),
           ("POST", r"/api/kampanjorder", create, PERMS),
           ("POST", r"/api/kampanjorder/(\d+)/mejl", resend, PERMS),
           ("DELETE", r"/api/kampanjorder/(\d+)", cancel, PERMS),
+          ("GET", r"/api/kampanjorder/kundkonton", accounts, ADMIN),
           ("POST", r"/api/kampanjorder/kundkonto", account_create, ADMIN),
           ("PUT", r"/api/kampanjorder/kundkonto/(\d+)", account_update, ADMIN),
           ("PUT", r"/api/kampanjorder/mina-uppgifter", my_contact, PERMS)]

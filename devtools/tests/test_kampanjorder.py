@@ -127,7 +127,7 @@ try:
         chk["kund: kan inte titta på veckor bakåt i tiden, och har ingen knapp för det"] = st0 == 200 and kd0["week"]["monday"] == kampanj.camp_week(today + timedelta(days=1)).isoformat() and kd0["week"]["prev"] == ""
         st0, mc = K("PUT", "/api/kampanjorder/mina-uppgifter", {"email": "anna@testbutiken.example", "mail_ok": True}); st1, _ = K("PUT", "/api/kampanjorder/mina-uppgifter", {"email": "inte en adress"})
         chk["kund: kan ange egen e-post för utskick; felaktig adress avvisas"] = st0 == 200 and mc["email"] == "anna@testbutiken.example" and st1 == 400
-        chk["kund: ser alltid bara sin egen kund, även om adressen pekar på en annan"] = st == 200 and kd["customer"]["customer_number"] == "KO1" and kd["customer_mode"] is True and kd["accounts"] is None and kd["mail_to"] == ""
+        chk["kund: ser alltid bara sin egen kund, även om adressen pekar på en annan"] = st == 200 and kd["customer"]["customer_number"] == "KO1" and kd["customer_mode"] is True and "accounts" not in kd and kd["can_accounts"] is False and kd["mail_to"] == ""
         blocked = [K("GET", u)[0] for u in ("/api/kampanjorder/kunder", "/api/kampanjorder", "/api/items", "/api/systemstatus", "/api/notiser", "/api/rec/meta", "/api/kampanj", "/api/fortnox/progress", "/api/users")]
         chk["kund: når inget annat i Portalen – inte kundsök, lager, recept, status, notiser eller användare"] = blocked == [403] * 9
         if blocked != [403] * 9: print("kundens åtkomst:", blocked)
@@ -167,13 +167,25 @@ try:
         st, fs2 = K("GET", "/api/kampanjorder/foljesedel/KOH2")
         chk["följesedel: order som inte är klar visar beställt antal och säger det"] = st == 200 and fs2["done"] is False and fs2["rows"][0]["qty"] == 5
         chk["följesedel: mottagare = bara leveransadressen, en gång; namnet från leveransadressen, annars kundens namn; postadressen skrivs inte ut"] = fs2["receiver"] == ["TESTBUTIKEN KVANTUM AB", "Testgatan 1", "961 73 TESTKÖPING"] and "Postbox" not in json.dumps(fs, ensure_ascii=False) + json.dumps(fs2, ensure_ascii=False)
-        kp.goto(f"{B}/foljesedel?order=KOH1"); kp.wait_for_timeout(1500); ft = kp.inner_text("#page")
+        kp.goto(f"{B}/foljesedel?order=KOH1"); kp.wait_for_timeout(1800); ft = kp.inner_text("#pages")
         ftl = ft.lower().replace("\u00a0", " ")
         chk["följesedel: sidan ritas för kunden – rubrik, mottagare, leverantör, vikt, rader, meddelande, summor med moms, telefon och ordermejl i sidfoten; beställt antal skrivs aldrig ut på en klar order"] = all(x in ftl for x in ("följesedel", "#koh1", "kampanjorder", "mottagare", "leverantör", "certifierad ip livsmedel", "5,13 kg", "96,00", "229,00", "levererat", "selma har exp", "0921-56086", "order@petterssonschark.se", "1 523,52", "summa exkl. moms", "1 623,52", "kundnummer", "moms", "194,82", "summa inkl. moms", "1 818,00")) and "intern" not in ftl and "mottaget av" not in ftl and "beställt" not in ftl and "info@petterssonschark.se" not in ftl and all("ordered" not in r for r in fs["rows"])
         fsrc = open(os.path.join(SRC, "static", "foljesedel.html"), encoding="utf-8").read()
-        chk["följesedel: utskriften är tonersnål (inga fyllda ytor), har sidnumrering och ingen kvittensrad"] = "background:transparent!important" in fsrc and 'counter(page) " av " counter(pages)' in fsrc and "print-color-adjust:exact" not in fsrc and "Mottaget av" not in fsrc
+        chk["följesedel: utskriften är tonersnål (inga fyllda ytor utom arket), har sidnumrering och ingen kvittensrad"] = "Sida ${i} av ${n}" in fsrc and "print-color-adjust:exact" not in fsrc and "Mottaget av" not in fsrc and fsrc.count("background:") <= 8 and "sida 1 av 1" in ftl
+        # lång order: delas på flera A4-ark med rubrikrad, sidfot och sidnummer på varje, och ingenting hamnar utanför arket
+        db.execute("INSERT INTO fx_orders(doc, customer_number, customer_name, order_date, delivery_date, cancelled, not_completed, invoice_ref, delivery_state, rows_fetched, raw) VALUES('KOH5','KO1','x','2026-11-01','2026-11-20',0,0,'','',1,'{}')")
+        db.executemany("INSERT INTO fx_order_rows(doc, article_number, description, ordered, delivered, unit, price, total) VALUES('KOH5',?,?,10,10,'st',25.5,255.0)", [(str(5000 + i), f"TESTPRODUKT NUMMER {i} MED ETT GANSKA LÅNGT NAMN 500 GR KP" + (" SOM BRYTS PÅ FLERA RADER I TABELLEN FÖR ATT TESTA HÖJDEN" if i % 9 == 0 else "")) for i in range(80)]); db.commit()
+        kp.goto(f"{B}/foljesedel?order=KOH5"); kp.wait_for_timeout(2000)
+        info = kp.evaluate("""()=>{const sh=[...document.querySelectorAll('.sheet')];return {n:sh.length, rows:sh.reduce((a,x)=>a+x.querySelectorAll('tbody tr').length,0), heads:sh.filter(x=>x.querySelector('thead')).length,
+          foots:sh.map(x=>x.querySelector('.foot').innerText.replace(/\s+/g,' ')), over:sh.filter(x=>{const f=x.querySelector('.foot').getBoundingClientRect().top; return [...x.querySelectorAll('tbody tr, .below')].some(e=>e.getBoundingClientRect().bottom>f+1)}).length, sums:document.querySelectorAll('.sum').length}}""")
+        chk["lång order (80 rader): delas på flera A4-ark, alla rader med, rubrikrad och sidfot med 'Sida x av y' på varje ark, inget skrivs över sidfoten, summan en gång"] = info["n"] >= 3 and info["rows"] == 80 and info["heads"] >= info["n"] - 1 and all(f"Sida {i + 1} av {info['n']}" in f and "0921-56086" in f for i, f in enumerate(info["foots"])) and info["over"] == 0 and info["sums"] == 1
+        if info["over"] or info["rows"] != 80: print("ark:", info)
+        pdf = kp.pdf(path="/tmp/foljesedel_lang.pdf", prefer_css_page_size=True, print_background=False)
+        import re as _re
+        chk["lång order: utskriften får lika många sidor som arken på skärmen"] = len(_re.findall(rb"/Type\s*/Page[^s]", pdf)) == info["n"]
+        db.execute("DELETE FROM fx_order_rows WHERE doc='KOH5'"); db.execute("DELETE FROM fx_orders WHERE doc='KOH5'"); db.commit()
         kp.screenshot(path="/tmp/foljesedel.png", full_page=True)
-        kp.goto(f"{B}/foljesedel?order=KOH2"); kp.wait_for_timeout(1200); ob = kp.inner_text("#page").lower()
+        kp.goto(f"{B}/foljesedel?order=KOH2"); kp.wait_for_timeout(1500); ob = kp.inner_text("#pages").lower()
         chk["order under arbete visas som Orderbekräftelse, inte Följesedel, med beställt antal"] = "orderbekräftelse" in ob and "följesedel\n" not in ob and "beräknad vikt" in ob and "beställt" in ob and kp.title().startswith("Orderbekräftelse")
         kp.screenshot(path="/tmp/orderbekraftelse.png", full_page=True)
         kp.goto(f"{B}/bestallning"); kp.wait_for_timeout(1800); kp.locator('[data-tab="hist"]').click(); kp.wait_for_timeout(1200)
@@ -210,7 +222,34 @@ try:
         pg.goto(f"{B}/bestallning?kund=KO1&vecka={wk}"); pg.wait_for_timeout(2000)
         st, am = A("PUT", f"/api/kampanjorder/kundkonto/{uid}", {"email": "butik@testbutiken.example"})
         chk["kundkonto: e-post per inloggning sparas av säljledaren"] = st == 200 and any(x["email"] == "butik@testbutiken.example" for x in am["accounts"])
-        chk["sidan: säljledaren ser kundens inloggningar och kan skapa nya"] = "Kundens inloggningar" in pg.inner_text("body") and "KO1-2" in pg.inner_text("body") and pg.locator("#anew").count() == 1
+        # Mattias 2026-12-07: sidan heter Beställ kampanjer, kunden byts på plats med smart sök, alla kommande kampanjer på ett ställe,
+        # och kundens inloggningar ligger på en egen sida som bara säljledning/admin når
+        body = pg.inner_text("body"); st, bd = A("GET", f"/api/kampanjorder/underlag?kund=KO1&vecka={wk}")
+        chk["sidan heter Beställ kampanjer och inloggningarna ligger inte längre här (bara en länk för den som får)"] = "Beställ kampanjer" in body and "Kundens inloggningar" not in body and pg.locator("#anew").count() == 0 and pg.locator("#acclink").count() == 1 and "accounts" not in bd and bd["can_accounts"] is True
+        upw = [w for w in bd["upcoming"] if w["key"] == wk]
+        chk["kommande kampanjer: veckan finns med varor, kampanjpris, leveransdagar och lagda ordrar – och visas på sidan"] = len(upw) == 1 and {r["article"] for r in upw[0]["rows"]} >= {"KOA1", "KOA2"} and all(r["net"] > 0 for r in upw[0]["rows"]) and upw[0]["ordered"] >= 1 and "Kommande kampanjer" in body and pg.locator(f'[data-upw="{wk}"]').count() == 1 and "Testkorv 250g" in pg.inner_text("#upc")
+        st, b0 = A("GET", "/api/kampanjorder/underlag?kund=KO1")
+        chk["kommande kampanjer: utan vald vecka öppnas närmaste vecka som har en kampanj"] = st == 200 and (bool(b0["rows"]) or not b0["upcoming"])
+        url0 = pg.url; pg.locator("#change").click(); pg.wait_for_timeout(200)
+        pg.locator("#cq").fill("utan lista"); pg.wait_for_timeout(700)
+        hit = pg.locator("#hits .hit"); n_hit = hit.count(); same = pg.url == url0 and "Testkorv 250g" in pg.inner_text("#body")
+        pg.locator("#cq").press("Enter"); pg.wait_for_timeout(1500)
+        chk["byt kund: sökfält med förslag på samma sida (ingen ny sida), Enter väljer första förslaget"] = n_hit == 1 and same and "Butik utan lista" in pg.inner_text("#pick") and "kund=KO2" in pg.url and pg.locator("#cq").count() == 0
+        pg.locator("#cname").click(); pg.wait_for_timeout(200); pg.locator("#cq").press("Escape"); pg.wait_for_timeout(200)
+        chk["byt kund: Esc avbryter och kunden står kvar"] = "Butik utan lista" in pg.inner_text("#pick") and pg.locator("#cq").count() == 0
+        pg.goto(f"{B}/admin/kundinloggningar"); pg.wait_for_timeout(1500); ov = pg.inner_text("body")
+        chk["kundinloggningar: egen sida med alla kunder som har inloggning"] = "Kunder som har inloggning" in ov and "Testbutiken Kvantum" in ov and pg.locator('tr[data-c="KO1"]').count() == 1
+        pg.locator('tr[data-c="KO1"]').click(); pg.wait_for_timeout(1200); at = pg.inner_text("body")
+        chk["kundinloggningar: kundens inloggningar visas och nya kan skapas"] = "KO1-2" in at and pg.locator("#anew").count() == 1 and "butik@testbutiken.example" in pg.locator('[data-amail]').first.input_value()
+        pg.locator("#aname").fill("Ny i charken"); pg.locator("#anew").click(); pg.wait_for_timeout(1200)
+        chk["kundinloggningar: ny inloggning skapas och engångslösenordet visas en gång"] = pg.locator("#npu").inner_text() == "KO1-3" and len(pg.locator("#npp").inner_text()) == 12
+        st, la = A("GET", "/api/kampanjorder/kundkonton?kund=KO1")
+        nu = db.execute("SELECT id FROM users WHERE username='KO1-3'").fetchone()[0]; kc = b.new_context(); k3 = kc.new_page(); k3.goto(B + "/kund")
+        l3 = k3.evaluate(P, ["POST", "/api/login", {"username": "KO1-3", "password": pg.locator("#npp").inner_text()}])[0]
+        g1 = k3.evaluate(P, ["GET", "/api/kampanjorder/kundkonton", None])[0]; g2 = k3.evaluate(P, ["GET", "/api/kampanjorder/kundkonton?kund=KO1", None])[0]; g3 = k3.evaluate(P, ["POST", "/api/kampanjorder/kundkonto", {"customer": "KO1"}])[0]
+        k3.goto(B + "/admin/kundinloggningar"); k3.wait_for_timeout(1200)
+        chk["kundinloggningar: en inloggad kund når varken sidan eller funktionerna bakom den"] = l3 == 200 and g1 == 403 and g2 == 403 and g3 == 403 and "/kundinloggningar" not in k3.url and "Kunder som har inloggning" not in k3.inner_text("body") and st == 200 and len(la["accounts"]) == 3
+        kc.close()
         chk["inga JS-fel i kundens vy"] = not kerr
         if kerr: print("JS-fel kund:", kerr[:3])
         db.execute("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE customer_number IN ('KO1','KO2'))"); db.execute("DELETE FROM users WHERE customer_number IN ('KO1','KO2')")

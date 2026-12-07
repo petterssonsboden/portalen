@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kundinloggningar – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:12.5px}h2{font-size:16px;margin:0 0 8px}
+.cust{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ks{position:relative;flex:1;min-width:240px;max-width:560px}.ks input{width:100%}
+.ksl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--ps-card,#fff);border:1px solid var(--ps-line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:340px;overflow:auto;display:none}.ksl.on{display:block}
+.hit{padding:8px 10px;border-bottom:1px solid var(--ps-line);cursor:pointer}.hit:last-child{border-bottom:0}.hit:hover,.hit.on{background:rgba(94,159,232,.16)}.hit mark{background:none;color:inherit;font-weight:800;text-decoration:underline}
+.upw{border:1px solid var(--ps-line);border-radius:10px;padding:10px 12px;margin-top:8px}.upw.on{border-color:var(--ps-neu);box-shadow:inset 3px 0 0 var(--ps-neu)}
+.upr{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 18px;margin-top:6px;font-size:13px}.upr div{display:flex;gap:8px;align-items:baseline;border-bottom:1px dotted var(--ps-line);padding:2px 0}.upr div span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.upr b{font-variant-numeric:tabular-nums}
+#cname{cursor:pointer}
+.ord{border:1px solid var(--ps-line);border-radius:10px;padding:10px 12px;margin-top:8px}.ord.x{opacity:.55}
+table.t{width:100%;border-collapse:collapse;font-size:14px}table.t th,table.t td{padding:7px 8px;border-bottom:1px solid var(--ps-line);text-align:left}table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase}
+table.t tbody tr{cursor:pointer}table.t tbody tr:hover{background:rgba(94,159,232,.12)}td.n,th.n{text-align:right}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Kundinloggningar</h1><div class="s">Kundernas inloggningar till beställningssidan – syns bara för säljledning och administratörer</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/bestallning">Beställ kampanjer</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="ps-card" id="pick"></div>
+  <div id="body"></div>
+</div>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "ps-toast on"; e.style.borderColor = bad ? "var(--ps-neg)" : ""; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "ps-toast", 4500); };
+  const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+  let CUST = null, ACC = [], NEWPW = null;
+
+  // Smart kundsök: förslag direkt under fältet medan man skriver. Pil upp/ned + Enter väljer, Esc avbryter. Ingen ny sida.
+  function custSearch(inp, list, onPick, onCancel) {
+    let hits = [], at = 0, t, seq = 0;
+    const mark = (s, ws) => { let h = esc(s); ws.forEach(w => { if (w) h = h.replace(new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")(?![^<]*>)", "ig"), "<mark>$1</mark>"); }); return h; };
+    const draw = (more) => { const ws = inp.value.trim().split(/\s+/).map(esc);
+      list.innerHTML = hits.map((c, i) => `<div class="hit ${i === at ? "on" : ""}" data-i="${i}"><b>${mark(c.name, ws)}</b> <span class="muted">${mark(c.customer_number, ws)}${c.city ? " · " + mark(c.city, ws) : ""}${c.price_list ? " · prislista " + esc(c.price_list) : ""}</span></div>`).join("")
+        + (more ? `<div class="muted" style="padding:8px 10px">${more} kunder till – skriv mer för att hitta rätt</div>` : "") || `<div class="muted" style="padding:8px 10px">Ingen kund matchar.</div>`;
+      list.classList.add("on");
+      list.querySelectorAll(".hit").forEach(e => e.onmousedown = ev => { ev.preventDefault(); onPick(hits[+e.dataset.i]); }); };
+    const run = async () => { const my = ++seq; try { const r = await api("/api/kampanjorder/kunder?q=" + encodeURIComponent(inp.value)); if (my !== seq) return; hits = r.customers.slice(0, 8); at = 0; draw(r.more + Math.max(0, r.customers.length - 8)); } catch (e) { toast(e.message, true); } };
+    inp.oninput = () => { clearTimeout(t); t = setTimeout(run, 150); };
+    inp.onkeydown = e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (hits.length) { at = (at + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length; draw(0); const o = list.querySelector(".hit.on"); if (o) o.scrollIntoView({ block: "nearest" }); } }
+      else if (e.key === "Enter") { e.preventDefault(); if (hits[at]) onPick(hits[at]); } else if (e.key === "Escape") { list.classList.remove("on"); if (onCancel) onCancel(); } };
+    inp.onfocus = run; inp.onblur = () => setTimeout(() => list.classList.remove("on"), 150);
+    inp.focus();
+  }
+
+  function pick() {
+    $("#pick").innerHTML = `<h2>${CUST ? "Byt kund" : "Vilken kund gäller det?"}</h2><div class="cust"><div class="ks"><input class="ps-in" id="cq" placeholder="Sök kund – namn, kundnummer eller ort" autocomplete="off"><div class="ksl" id="hits"></div></div>${CUST ? `<button type="button" class="ps-btn" id="all">Visa alla med inloggning</button>` : ""}</div>`;
+    if (CUST) $("#all").onclick = () => { CUST = null; NEWPW = null; history.replaceState(null, "", location.pathname); pick(); overview(); };
+    custSearch($("#cq"), $("#hits"), c => open(c.customer_number));
+  }
+  async function overview() {
+    try { const r = await api("/api/kampanjorder/kundkonton");
+      $("#body").innerHTML = `<div class="ps-card" style="margin-top:12px"><h2>Kunder som har inloggning</h2>${r.customers.length ? `<table class="t"><thead><tr><th>Kund</th><th>Kundnr</th><th>Ort</th><th class="n">Inloggningar</th><th class="n">Aktiva</th><th class="n">Med e-post</th><th>Senast inne</th></tr></thead><tbody>
+        ${r.customers.map(c => `<tr data-c="${esc(c.customer_number)}"><td><b>${esc(c.name || "(finns inte i Fortnox)")}</b></td><td>${esc(c.customer_number)}</td><td>${esc(c.city)}</td><td class="n">${c.accounts}</td><td class="n">${c.active}</td><td class="n">${c.emails}</td><td>${esc((c.last_seen || "–").slice(0, 16))}</td></tr>`).join("")}</tbody></table>`
+        : `<div class="muted">Ingen kund har någon inloggning än. Sök upp en kund ovan för att skapa den första.</div>`}</div>`;
+      document.querySelectorAll("tr[data-c]").forEach(t => t.onclick = () => open(t.dataset.c));
+    } catch (e) { $("#body").innerHTML = `<div class="ps-card" style="margin-top:12px">${esc(e.message)}</div>`; }
+  }
+  async function open(nr, keep) {
+    if (!keep) NEWPW = null;
+    try { const r = await api("/api/kampanjorder/kundkonton?kund=" + encodeURIComponent(nr)); CUST = r.customer; ACC = r.accounts; } catch (e) { toast(e.message, true); return; }
+    history.replaceState(null, "", location.pathname + "?kund=" + encodeURIComponent(nr)); pick(); $("#cq").blur(); render();
+  }
+  function render() {
+    $("#body").innerHTML = `<div class="ps-card" style="margin-top:12px"><div class="cust"><h2 style="margin:0">${esc(CUST.name)}</h2><span class="muted">${esc(CUST.customer_number)}${CUST.city ? " · " + esc(CUST.city) : ""}</span>${CUST.active ? "" : `<span class="ps-pill red">Inte aktiv i Fortnox</span>`}<div class="ps-grow"></div><a class="ps-btn" href="/bestallning?kund=${encodeURIComponent(CUST.customer_number)}">Beställ åt kunden</a></div>
+        <div class="muted" style="margin:6px 0">Kunden loggar in på <b>/kund</b> med användarnamnet nedan och ser bara sin egen butik och sin kampanjlista. Engångslösenordet visas en gång och måste bytas vid första inloggningen. Personal som byter butik får en ny inloggning i den nya butiken, och den gamla stängs av.</div>
+        ${NEWPW ? `<div class="ord" style="border-color:var(--ps-pos)"><b>Lämna till kunden:</b> användarnamn <b id="npu">${esc(NEWPW.username)}</b> · engångslösenord <b id="npp" style="font-family:monospace;font-size:16px">${esc(NEWPW.password)}</b> <span class="muted">– visas bara nu</span></div>` : ""}
+        ${ACC.map(a => `<div class="ord ${a.active ? "" : "x"}"><div class="cust"><b>${esc(a.username)}</b><span class="muted">${esc(a.name)}</span><input class="ps-in" data-amail="${a.id}" value="${esc(a.email)}" placeholder="e-post för utskick" style="width:230px" maxlength="120">${a.email && !a.mail_ok ? `<span class="ps-pill grey">vill inte ha utskick</span>` : ""}<span class="ps-pill ${a.active ? (a.must_change ? "yellow" : "green") : "grey"}">${a.active ? (a.must_change ? "Har inte loggat in än" : "Aktiv") : "Avstängd"}</span>
+          ${a.last_seen ? `<span class="muted">senast inne ${esc(a.last_seen.slice(0, 16))}</span>` : ""}<div class="ps-grow"></div><button type="button" class="ps-btn" data-areset="${a.id}">Nytt lösenord</button><button type="button" class="ps-btn" data-aact="${a.id}" data-on="${a.active ? 0 : 1}">${a.active ? "Stäng av" : "Slå på"}</button></div></div>`).join("") || `<div class="muted">Kunden har ingen inloggning än.</div>`}
+        <div class="cust" style="margin-top:10px"><input class="ps-in" id="aname" maxlength="80" placeholder="Namn på personen eller butiken (valfritt)" style="flex:1;min-width:200px"><input class="ps-in" id="amail" maxlength="120" placeholder="E-post (valfritt)" style="flex:1;min-width:200px"><button type="button" class="ps-btn primary" id="anew">+ Ny inloggning</button></div></div>`;
+    const run = async fn => { try { const r = await fn(); NEWPW = r.password ? { username: r.username, password: r.password } : null; ACC = r.accounts; render(); } catch (e) { toast(e.message, true); } };
+    $("#anew").onclick = () => run(() => api("/api/kampanjorder/kundkonto", { method: "POST", body: { customer: CUST.customer_number, name: $("#aname").value, email: $("#amail").value } }));
+    document.querySelectorAll("[data-amail]").forEach(i => i.onchange = async () => { try { await api("/api/kampanjorder/kundkonto/" + i.dataset.amail, { method: "PUT", body: { email: i.value } }); toast("E-posten är sparad"); } catch (e) { toast(e.message, true); } });
+    document.querySelectorAll("[data-areset]").forEach(b => b.onclick = () => { if (confirm("Skapa ett nytt engångslösenord? Det gamla slutar gälla direkt.")) run(() => api("/api/kampanjorder/kundkonto/" + b.dataset.areset, { method: "PUT", body: { reset: true } })); });
+    document.querySelectorAll("[data-aact]").forEach(b => b.onclick = () => run(() => api("/api/kampanjorder/kundkonto/" + b.dataset.aact, { method: "PUT", body: { active: b.dataset.on === "1" } })));
+  }
+  let me; try { me = await api("/api/me"); } catch (e) { return; }
+  const sc = document.createElement("script"); sc.src = "/ps-nav.js"; document.body.appendChild(sc);
+  const perms = me.permissions || me.perms || [];
+  const nr = new URLSearchParams(location.search).get("kund");
+  pick(); if (nr) open(nr); else { $("#cq").blur(); overview(); }
+})();
+</script>
+</body>
+</html>

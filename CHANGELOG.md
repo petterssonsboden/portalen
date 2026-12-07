@@ -1,5 +1,20 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 – del 59: följesedel på riktiga A4-sidor, Beställ kampanjer, kundinloggningar på egen sida
+
+- **Följesedel och orderbekräftelse** (samma sida, samma sidfot): dokumentet byggs nu som riktiga A4-ark, både på skärmen och i utskriften.
+  En lång order delas på flera sidor med rubrikrad överst och en likadan sidfot längst ned på varje sida: företag · org.nr · certifiering,
+  telefon · order-mejl, och "Sida x av y" till höger. Summan står en gång, på sista sidan. Knappraden visar antal sidor.
+- **Beställ kampanjer** (f.d. Kampanjbeställning): "Byt kund" öppnar ett sökfält på plats med förslag medan man skriver
+  (pil upp/ned, Enter, Esc) – ingen ny sida, och vald vecka behålls. Nytt kort **Kommande kampanjer** visar alla publicerade
+  kampanjveckor för kundens prislista (nio veckor framåt) med varor, kampanjpris, rabatt och om order redan är lagd.
+  Utan vald vecka öppnas närmaste vecka som har en kampanj.
+- **Kundinloggningar** har flyttat till en egen sida, /admin/kundinloggningar (System → Kundinloggningar), som bara säljledning och
+  administratörer når: översikt över alla kunder med inloggning, skapa, nytt lösenord, stäng av, e-post. Ny funktion
+  GET /api/kampanjorder/kundkonton (samma behörighet). En inloggad kund når varken sidan eller funktionerna (testat).
+- Tester: lång order (80 rader) delas på ark utan att något skrivs över sidfoten och PDF:en får lika många sidor; byt kund på plats;
+  kommande kampanjer; kundinloggningssidan och spärren för kunder. 37/37 grupper godkända.
+
 ## 2026-12-07 (V1, del 58)
 - **Systemöversikt (Administration → Systemöversikt, /admin/systemoversikt) – första versionen.** En levande kartläggning som läses ur systemet självt varje gång sidan öppnas: alla API-funktioner ur serverns ruttlista, alla sidor, alla databastabeller, alla Fortnox-anrop, externa adresser, bakgrundsjobb och AI-anrop ur källkoden. 16 undersidor: Översikt, Alla sidor och funktioner (sökbart register med filter och export till Excel/CSV), Systemkarta (klickbar, zoom och filter), Dataflöden, Fortnoxintegration (egen ruta för det som kan ändra i Fortnox), Externa integrationer, Databaser och lagring, Behörigheter och åtkomst (matris), Automatiseringar, AI-användning, Säkerhet och risker, Systemberoenden, Moduler och driftsättning, Granskningsmatris, Ändringshistorik och Utvecklingsstatus.
 - Varje uppgift är märkt **auto** (läst ur kod/databas), **manuell** (registret i sysmap.py) eller **ej verifierad**. Inget gissas, och inga lösenord, nycklar eller tokens visas. Bara administratörer når sidan.
