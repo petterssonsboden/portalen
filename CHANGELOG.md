@@ -1,5 +1,11 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 48)
+- **Ny skärm: Veckans viktiga varor.** Artiklar med `VIP=true` på artikelkortet i Fortnox listas per leveransdag med antal, backar och vikt – samma uppställning som skärmen i gamla B2B-portalen. Med är allt som ligger på order och inte är klart (hänglåset kvar), även försenade leveransdagar, som markeras röda. Backar räknas som antal / `PACK_SIZE` för styckvaror. Färdig skärmmall "Produktionen – veckans viktiga varor" läggs upp vid omstart; vyn går också att lägga in i andra skärmprofiler.
+- Läser bara från Fortnox. Inga priser eller belopp visas på skärmen.
+- Test: test_signage.py utökad (VIP/PACK_SIZE på artikelkortet, per leveransdag, klara/makulerade/fakturerade räknas inte). 34/34 testgrupper gröna.
+- **Säkerhetsgranskning genomförd** (ingen kod ändrad): 15 verifierade brister, 0 kritiska, 4 höga. Rapport och åtgärdsplan väntar på Mattias beslut.
+
 ## 2026-12-07 (V1, del 47)
 - **Kampanjer syns i produktionsprognosen:** artiklar som ligger på en aktiv kampanj i Lagersaldo den veckan märks med kedja och rabatt, både i vyn per artikel och under receptet i satsvyn. Bredvid står vad som brukar säljas på kampanjorder per kampanjvecka (ur ordrar med raden KORDER, de åtta senaste kampanjveckorna). Volymen läggs inte på behovet automatiskt – ni tar ställning på mötet.
 - Artiklar som ligger på kampanj men saknar prognos listas för sig.
