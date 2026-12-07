@@ -1,5 +1,14 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 60: Beställ kampanjer – alla kampanjveckor på samma sida
+
+- Kortet "Kommande kampanjer" (del 59) är borttaget. I stället visas **alla kommande kampanjveckor under varandra**, var och en med sin
+  vanliga tabell med gula antalsrutor per leveransdag och "Redan lagt". Man fyller i alla veckor och skickar allt med ett tryck;
+  summan räknas över alla veckor. Servern får en sändning per vecka (egen kontrollnyckel per vecka, pris räknas per vecka).
+- Varje vecka har rubriken "Kampanjvecka N · leverans fre d/m – tor d/m", så att det syns att kampanjveckan går fredag–torsdag.
+- Vecka bakåt (bara personal) nås med "← Visa veckan före". Adressen innehåller vecka bara när en vecka är uttryckligen vald.
+- Test: två kampanjveckor fylls i och skickas på en gång, en order per vecka/leveransdag med rätt veckopris. 37/37 godkända.
+
 ## 2026-12-07 – del 59: följesedel på riktiga A4-sidor, Beställ kampanjer, kundinloggningar på egen sida
 
 - **Följesedel och orderbekräftelse** (samma sida, samma sidfot): dokumentet byggs nu som riktiga A4-ark, både på skärmen och i utskriften.

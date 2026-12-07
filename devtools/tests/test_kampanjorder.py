@@ -225,11 +225,29 @@ try:
         # Mattias 2026-12-07: sidan heter Beställ kampanjer, kunden byts på plats med smart sök, alla kommande kampanjer på ett ställe,
         # och kundens inloggningar ligger på en egen sida som bara säljledning/admin når
         body = pg.inner_text("body"); st, bd = A("GET", f"/api/kampanjorder/underlag?kund=KO1&vecka={wk}")
-        chk["sidan heter Beställ kampanjer och inloggningarna ligger inte längre här (bara en länk för den som får)"] = "Beställ kampanjer" in body and "Kundens inloggningar" not in body and pg.locator("#anew").count() == 0 and pg.locator("#acclink").count() == 1 and "accounts" not in bd and bd["can_accounts"] is True
-        upw = [w for w in bd["upcoming"] if w["key"] == wk]
-        chk["kommande kampanjer: veckan finns med varor, kampanjpris, leveransdagar och lagda ordrar – och visas på sidan"] = len(upw) == 1 and {r["article"] for r in upw[0]["rows"]} >= {"KOA1", "KOA2"} and all(r["net"] > 0 for r in upw[0]["rows"]) and upw[0]["ordered"] >= 1 and "Kommande kampanjer" in body and pg.locator(f'[data-upw="{wk}"]').count() == 1 and "Testkorv 250g" in pg.inner_text("#upc")
+        chk["sidan heter Beställ kampanjer och inloggningarna ligger inte längre här (bara en länk för den som får)"] = "Beställ kampanjer" in body and "Kundens inloggningar" not in body and pg.locator("#anew").count() == 0 and pg.locator("#acclink").count() == 1 and "accounts" not in bd and bd["can_accounts"] is True and "Kommande kampanjer" not in body
+        upw = [w for w in bd["weeks"] if w["key"] == wk]
+        chk["alla kampanjveckor: veckan finns med varor, kampanjpris, leveransdagar och lagda ordrar"] = len(upw) == 1 and {r["article"] for r in upw[0]["rows"]} == {"KOA1", "KOA2"} and all(r["net"] > 0 for r in upw[0]["rows"]) and len(upw[0]["days"]) == 2 and len(upw[0]["orders"]) >= 1
         st, b0 = A("GET", "/api/kampanjorder/underlag?kund=KO1")
-        chk["kommande kampanjer: utan vald vecka öppnas närmaste vecka som har en kampanj"] = st == 200 and (bool(b0["rows"]) or not b0["upcoming"])
+        chk["alla kampanjveckor: utan vald vecka öppnas närmaste vecka som har en kampanj"] = st == 200 and (bool(b0["rows"]) or not b0["weeks"])
+        # två kampanjveckor: båda fylls i på samma sida och skickas på en gång (Mattias 2026-12-07)
+        mon2 = mon + timedelta(days=7); wk2 = "%d-%02d" % mon2.isocalendar()[:2]
+        cid2 = db.execute("INSERT INTO camp(name,price_list,date_from,date_to,status,note) VALUES('Test v2','KOTEST',?,?,'publicerad','')", (mon2.isoformat(), (mon2 + timedelta(days=4)).isoformat())).lastrowid
+        db.execute("INSERT INTO camp_rows(camp_id,article_number,discount_pct,sort) VALUES(?,?,?,1)", (cid2, "KOA2", 10)); db.commit()
+        n_before = db.execute("SELECT COUNT(*) FROM camp_orders WHERE customer_number='KO1'").fetchone()[0]
+        pg.goto(f"{B}/bestallning?kund=KO1"); pg.wait_for_timeout(2200)
+        secs = pg.locator(".wkh").count(); nq = pg.locator("input.q").count()
+        pg.locator(f'input.q[data-d="{days[1]}"][data-a="KOA2"]').fill("5"); d2 = mon2.isoformat()
+        pg.locator(f'input.q[data-d="{d2}"][data-a="KOA2"]').fill("3"); pg.wait_for_timeout(300); st_txt = pg.inner_text("#sumtxt")
+        pg.locator("#send").click(); pg.wait_for_timeout(700)
+        if pg.locator("#up[open]").count(): pg.locator("#upno").click()
+        pg.wait_for_timeout(3000)
+        new = db.execute("SELECT week_monday, delivery_date, total FROM camp_orders WHERE customer_number='KO1' ORDER BY id DESC LIMIT ?", (max(0, db.execute("SELECT COUNT(*) FROM camp_orders WHERE customer_number='KO1'").fetchone()[0] - n_before),)).fetchall()
+        chk["alla kampanjveckor på en sida: två veckor visas med var sin tabell, summan räknas över båda (5×76 + 3×72 = 596,00)"] = secs == 2 and nq == 6 and "596,00" in st_txt and "2 order" in st_txt
+        chk["alla kampanjveckor: ett tryck lägger en order per vecka/leveransdag med rätt veckopris"] = sorted((r[0], r[1], r[2]) for r in new) == sorted([(mon.isoformat(), days[1], 380.0), (mon2.isoformat(), d2, 216.0)])
+        if len(new) != 2: print("nya ordrar:", [tuple(r) for r in new], st_txt, pg.inner_text("#toast"))
+        db.execute("DELETE FROM camp_rows WHERE camp_id=?", (cid2,)); db.execute("DELETE FROM camp WHERE id=?", (cid2,)); db.commit()
+        pg.goto(f"{B}/bestallning?kund=KO1&vecka={wk}"); pg.wait_for_timeout(1800)
         url0 = pg.url; pg.locator("#change").click(); pg.wait_for_timeout(200)
         pg.locator("#cq").fill("utan lista"); pg.wait_for_timeout(700)
         hit = pg.locator("#hits .hit"); n_hit = hit.count(); same = pg.url == url0 and "Testkorv 250g" in pg.inner_text("#body")

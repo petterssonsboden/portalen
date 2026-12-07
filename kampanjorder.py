@@ -292,23 +292,23 @@ def _monday(q, today, own=None):
 UPCOMING_WEEKS = 9  # innevarande kampanjvecka och åtta framåt – samma gräns som en kund får bläddra
 
 
-def upcoming(c, cust, today, flags=None):
-    """Alla kommande kampanjveckor för kundens prislista på ett ställe (Mattias 2026-12-07): vecka, leveransperiod, varor och kampanjpris,
-    hur många leveransdagar som går att beställa till och om kunden redan har lagt order. Bara publicerade kampanjer."""
-    if not cust["price_list"]:
-        return []
+def weeks(c, cust, today, flags=None, also=None):
+    """Alla kommande kampanjveckor för kundens prislista, var och en med komplett beställningsunderlag, så att hela beställningen
+    kan fyllas i på en gång (Mattias 2026-12-07). Bara publicerade kampanjer. `also` är en uttryckligen vald vecka som alltid tas med."""
     flags = _flags(c) if flags is None else flags
-    first, out = kampanj.camp_week(today + timedelta(days=1)), []
-    for i in range(UPCOMING_WEEKS):
-        mon = first + timedelta(weeks=i)
-        _, rows = _rows(c, cust, mon, flags)
-        if not rows:
+    first, nr, out = kampanj.camp_week(today + timedelta(days=1)), cust["customer_number"], []
+    mons = [first + timedelta(weeks=i) for i in range(UPCOMING_WEEKS)]
+    if also and also not in mons:
+        mons.append(also)
+    for mon in sorted(mons):
+        camp_id, rows = _rows(c, cust, mon, flags)
+        if not rows and mon != also:
             continue
         y, w, _ = mon.isocalendar()
-        n = c.execute("SELECT COUNT(*) FROM camp_orders WHERE customer_number=? AND week_monday=? AND status<>'makulerad'", (cust["customer_number"], mon.isoformat())).fetchone()[0]
+        orders = [_order_dict(c, o) for o in c.execute("SELECT * FROM camp_orders WHERE customer_number=? AND week_monday=? ORDER BY delivery_date, id", (nr, mon.isoformat()))]
         out.append({"key": "%d-%02d" % (y, w), "week": w, "year": y, "monday": mon.isoformat(), "from": (mon - timedelta(days=3)).isoformat(), "to": (mon + timedelta(days=3)).isoformat(),
-                    "days": len(window(mon, cust["delivery_days"], today)), "ordered": n,
-                    "rows": [{"article": r["article"], "name": r["name"], "unit": r["unit"], "net": r["net"], "discount_pct": r["discount_pct"], "vip": r["vip"]} for r in rows]})
+                    "camp_id": camp_id, "rows": rows, "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in window(mon, cust["delivery_days"], today)],
+                    "orders": orders, "suggestions": suggestions(c, nr, rows, today)})
     return out
 
 
@@ -333,9 +333,10 @@ def basis(h, u):
         mon = _monday(h.query.get("vecka"), today, own)
         flags = _flags(c)
         camp_id, rows = _rows(c, cust, mon, flags)
-        upc = upcoming(c, cust, today, flags)
-        if not rows and upc and not (h.query.get("vecka") or "").strip():  # ingen vecka vald och ingen kampanj just nu: öppna närmaste vecka som har en
-            mon = date.fromisoformat(upc[0]["monday"])
+        explicit = bool((h.query.get("vecka") or "").strip())
+        wks = weeks(c, cust, today, flags, mon if explicit else None)
+        if not rows and wks and not explicit:  # ingen vecka vald och ingen kampanj just nu: närmaste vecka som har en
+            mon = date.fromisoformat(wks[0]["monday"])
             camp_id, rows = _rows(c, cust, mon, flags)
         days = window(mon, cust["delivery_days"], today)
         sugg = suggestions(c, nr, rows, today)
@@ -347,7 +348,7 @@ def basis(h, u):
                                              "prev": "" if own and mon <= kampanj.camp_week(today + timedelta(days=1)) else "%d-%02d" % (mon - timedelta(days=7)).isocalendar()[:2], "next": "%d-%02d" % (mon + timedelta(days=7)).isocalendar()[:2]},
                  "camp_id": camp_id, "rows": rows, "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days],
                  "orders": orders, "mail_to": "" if own else srv.get_setting("ko_order_email", DEFAULT_MAIL), "today": today.isoformat(),
-                 "customer_mode": bool(own), "can_accounts": can_acc, "upcoming": upc, "me": u["display_name"] or u["username"], "suggestions": sugg,
+                 "customer_mode": bool(own), "can_accounts": can_acc, "weeks": wks, "me": u["display_name"] or u["username"], "suggestions": sugg,
                  "my_contact": {"email": mine["email"] or "", "mail_ok": bool(mine["mail_ok"])} if mine else None})
 
 
