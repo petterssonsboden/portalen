@@ -1158,6 +1158,7 @@
       syncIngPrice();
     });
     $("#ingDel").classList.toggle("hidden", !i || i.used > 0);
+    $("#ingCopy").classList.toggle("hidden", !i || !i.id);
     $("#ingActiveWrap").classList.toggle("hidden", !i);
     syncIngPrice();
     $("#dlgIng").showModal();
@@ -1274,6 +1275,17 @@
       if (state.view === "ingmissing") renderIngMissing();
     } catch (err) { $("#ingErr").textContent = err.message; }
   });
+  // Kopiera (Mattias 2026-12-07): fyller dialogen med samma uppgifter som en NY ingrediens. Inget sparas förrän man trycker Spara,
+  // och originalet ändras aldrig. Namn, näringsvärden, allergener, pris och kopplingar följer med – ändra det som skiljer.
+  $("#ingCopy").onclick = () => {
+    const src = editIng; if (!src) return;
+    openIng({ ...src, id: null, name: src.name + " (kopia)", used: 0, active: true });
+    editIng = null;
+    $("#ingTitle").textContent = "Ny ingrediens";
+    $("#ingUsed").innerHTML = `Kopia av <b>${esc(src.name)}</b> – sparas som en ny ingrediens. Originalet ändras inte.`;
+    $("#ingDel").classList.add("hidden"); $("#ingCopy").classList.add("hidden"); $("#ingActiveWrap").classList.add("hidden");
+    const n = $("#ingForm").name; n.focus(); n.select();
+  };
   $("#ingDel").onclick = async () => {
     if (!confirm(`Ta bort ${editIng.name}?`)) return;
     try { await api("/api/rec/ingredients/" + editIng.id, { method: "DELETE" }); $("#dlgIng").close(); toast("Ingrediensen togs bort"); await loadMeta(); renderIngredients(); }

@@ -1,5 +1,9 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 42)
+- **Kopiera ingrediens:** ny knapp *Kopiera* i ingrediensdialogen (Recept → Ingredienser → öppna en ingrediens). Dialogen fylls med samma uppgifter som en ny ingrediens – namn med "(kopia)", näringsvärden, allergener, pris och kopplingar. Inget sparas förrän du trycker Spara, och originalet ändras inte.
+- **Tester:** ny test_ingcopy.py (9 kontroller), run_tests.py 33/33.
+
 ## 2026-12-07 (V1, del 41)
 - **Dölj skärmarna (ny mobilsida /dolj):** öppnar du länken döljs alla informationsskärmar och temperaturskylten direkt – de visar bara loggan tills du trycker *Visa skärmarna igen*. Skärmarna reagerar inom cirka 5 sekunder, och inga siffror skickas från servern medan de är dolda. Kräver inloggning och behörigheten Skärmar, Ledning eller Admin. Finns även i menyn (System → Dölj skärmarna), där inget döljs förrän du trycker.
 - **Tester:** ny test_dolj.py (15 kontroller), run_tests.py 32/32.

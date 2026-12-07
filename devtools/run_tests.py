@@ -216,6 +216,7 @@ def t_live(tmp):
         t_suite("Gemensam meny (test_nav.py)", "test_nav.py")
         t_suite("Skärmar: veckans försäljning, orderdjup, säljare (test_signage.py)", "test_signage.py")
         t_suite("Dölj skärmarna (test_dolj.py)", "test_dolj.py")
+        t_suite("Kopiera ingrediens (test_ingcopy.py)", "test_ingcopy.py")
         t_suite("Leveransformer – ändra flera (test_leverans_bulk.py)", "test_leverans_bulk.py")
         if not os.path.exists("/tmp/ringx_test.xlsx") and os.environ.get("RINGX"):
             shutil.copy(os.environ["RINGX"], "/tmp/ringx_test.xlsx")
