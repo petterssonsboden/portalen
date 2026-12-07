@@ -1,5 +1,11 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 56)
+- **Orderhistoriken:** läget heter nu "Klar för fakturering" i stället för "Levererad". Kolumnen "Vår referens" är tillagd.
+- **Kampanjorder i historiken:** order med raden KORDER märks med etiketten "Kampanj", och knapparna "Alla order" / "Kampanjorder" filtrerar listan. KORDER-raden visas inte som orderrad för kunden.
+- **Följesedel:** knappen "Följesedel" på varje order öppnar orderns utskrift som PDF direkt från Fortnox. Bara läsning (Fortnox förhandsvisning, som inte markerar ordern som utskriven). Fortnox använder den utskriftsmall som är satt på ordern – "Följesedel med pris" ska alltså vara orderns mall i Fortnox; Portalen ändrar aldrig mallen. En kund når bara sina egna order.
+- Test: test_kampanjorder.py utökad. 36/36 testgrupper gröna. Följesedeln är inte provad mot riktiga Fortnox (spärrat i testmiljön).
+
 ## 2026-12-07 (V1, del 55)
 - **Orderhistorik för kunden:** ny flik "Orderhistorik" bredvid "Beställ kampanj" på beställningssidan. Kundens order ur Fortnox (Portalens kopia), nyast först, med leveransdag, er referens, läge och rader. Varuvärdet är exkl. moms och utan emballage. Kunden ser bara sina egna order; inga interna anteckningar lämnas ut. Säljare ser samma flik för vald kund.
 - **Merförsäljning:** när man trycker "Lägg kampanjorder" visas först högst tre förslag på kampanjvaror som inte ligger i ordern – "1 back …" till kampanjpris. Förslagen räknas ur kundens egen orderhistorik (det ni brukar köpa, sedan nyheter med viktiga varor först). Inget läggs till utan en bock, och ingen AI gissar priser.
