@@ -1,7 +1,7 @@
 {
- "at": "2026-12-07T12:15",
- "seconds": 192,
- "passed": 26,
+ "at": "2026-12-07T12:25",
+ "seconds": 198,
+ "passed": 27,
  "failed": 0,
  "results": [
   {
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1212.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-55fcl_q5/bk/backup/pre_restore_2026-12-07_1212.db\nÅterställd från /tmp/ps-test-55fcl_q5/bk/backup/lager_2026-12-07_1212.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1222.db\nVERIFY True OK – 91 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 91 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-5sqcihqm/bk/backup/pre_restore_2026-12-07_1222.db\nÅterställd från /tmp/ps-test-5sqcihqm/bk/backup/lager_2026-12-07_1222.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-55fcl_q5/bk/backup/pre_restore_2026-12-07_1212.db\nÅterställd från /tmp/ps-test-55fcl_q5/bk/backup/lager_2026-12-07_1212.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 91 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-5sqcihqm/bk/backup/pre_restore_2026-12-07_1222.db\nÅterställd från /tmp/ps-test-5sqcihqm/bk/backup/lager_2026-12-07_1222.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1212.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-55fcl_q5/bk/backup/pre_restore_2026-12-07_1212.db\nÅterställd från /tmp/ps-test-55fcl_q5/bk/backup/lager_2026-12-07_1212.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1222.db\nVERIFY True OK – 91 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 91 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-5sqcihqm/bk/backup/pre_restore_2026-12-07_1222.db\nÅterställd från /tmp/ps-test-5sqcihqm/bk/backup/lager_2026-12-07_1222.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -123,6 +123,11 @@
    "test": "Grok som AI-motor (test_grok.py)",
    "ok": true,
    "detail": "ald\nOK   Grok utan nyckel: tydligt fel, inget anrop\nOK   Grok utan modellnamn: tydligt fel – modellen gissas aldrig\nOK   nyckeln visas aldrig, bara att den finns\nOK   frågan går till xAI:s chat completions med Bearer-nyckel\nOK   modell, systemtext och fråga skickas\nOK   svaret visas\nOK   fel från xAI visas begripligt\nOK   byter man tillbaka till Claude går inget till xAI\nOK   inställningsrutan har val av motor, xAI-nyckel och modell\nOK   xAI-nyckeln går att ta bort\nOK   inga JS-fel\nRESULTAT: OK\n"
+  },
+  {
+   "test": "Datapaket för AI (test_datapaket.py)",
+   "ok": true,
+   "detail": "inledningen förklarar siffrorna och säger att inget ska hittas på\nOK   utan kundnamn: inga kundnamn i filen\nOK   kontaktuppgifter finns aldrig med\nOK   med kundnamn: fortfarande inga kontaktuppgifter\nOK   inga recept eller nycklar i filen\nOK   valda avsnitt: bara det som kryssats i\nOK   varje export loggas med vem och vilka val\nOK   utan behörigheten Lönsamhet går filen inte att hämta\nOK   fliken Datapaket visas med knapp och logg\nOK   val av kundnamn ändrar länken\nOK   inga JS-fel\nRESULTAT: OK\n"
   },
   {
    "test": "Leveransformer – ändra flera (test_leverans_bulk.py)",

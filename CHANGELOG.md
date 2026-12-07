@@ -1,5 +1,8 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 28)
+- **Lönsamhet → Datapaket (ny flik):** skapar en fil (.md) med sammanställda siffror – nyckeltal, fakturerat per månad, bokförd bruttovinst, artiklar, kunder, möjligheter, produktionsprognos, säljaraktivitet, el och frakt – som laddas upp i Grok eller en annan AI. Kundnamn och säljarnamn bara om det kryssas i. Kontaktuppgifter, recept, nycklar och kundanteckningar finns aldrig med. Varje export loggas. Inget öppnas mot internet. Ny tabell `dp_log`.
+
 ## 2026-12-07 (V1, del 27)
 - **Grok (xAI) som valbar AI-motor:** under AI-inställningarna (Sälj → Insikter → Inställningar) väljer du om AI-knapparna ska besvaras av Claude eller Grok. Egen xAI-nyckel och modellnamn. Samma underlag och samma regler oavsett motor. Lagersaldo anropar xAI – ingenting öppnas mot internet, och AI:n kan inte ändra något. Standard är fortfarande Claude.
 

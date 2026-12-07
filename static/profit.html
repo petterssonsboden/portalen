@@ -54,7 +54,7 @@ table.nost th{position:static}
     $("#sub").textContent = `Fakturerat ${t.from} – ${t.to}${t.annualized ? " (uppräknat till helår)" : ""} · kalkylerad bruttovinst (redovisad finns under Bokföring) · ändrar aldrig priser`;
     render();
   }
-  const tabs = () => [["oversikt", "Översikt"], ["mojligheter", `Möjligheter (${D.opportunities.length})`], ["lista", `Förbättringslista (${L.items.length})`], ["topp", "Toppprodukter"], ["artiklar", "Artiklar"], ["kunder", "Kunder"], ["simulering", "Simulering"], ["bokforing", "Bokföring"], ["elfrakt", "El och frakt"], ["fraga", "Fråga AI"], ["underlag", "Underlag"]];
+  const tabs = () => [["oversikt", "Översikt"], ["mojligheter", `Möjligheter (${D.opportunities.length})`], ["lista", `Förbättringslista (${L.items.length})`], ["topp", "Toppprodukter"], ["artiklar", "Artiklar"], ["kunder", "Kunder"], ["simulering", "Simulering"], ["bokforing", "Bokföring"], ["elfrakt", "El och frakt"], ["fraga", "Fråga AI"], ["datapaket", "Datapaket"], ["underlag", "Underlag"]];
 
   // Återkoppling [11]: "Varifrån kommer bruttomarginalen? Känns låg utifrån den jag inventerat fram."
   function explainCard(t) {
@@ -144,6 +144,7 @@ table.nost th{position:static}
       <div class="muted">AI:n får bara de beräknade siffrorna nedan (inga kontaktuppgifter) och ska ange underlag och osäkerhet. Beslut tar du.</div></div><div id="aOut">${askOut()}</div>`;
     if (T === "bokforing") h = bkHtml();
     if (T === "elfrakt") h = csHtml();
+    if (T === "datapaket") h = dpHtml();
     if (T === "underlag") h = `<div class="ps-card"><table class="t"><thead><tr><th>Kostnad / uppgift</th><th>Status</th><th>Källa</th><th>Detalj</th></tr></thead><tbody>${D.inventory.map(i => `<tr><td>${esc(i.what)}</td><td class="st-${esc(i.status)}"><b>${esc(i.status)}</b></td><td>${esc(i.source)}</td><td class="muted">${esc(i.detail)}</td></tr>`).join("")}</tbody></table>
       <div class="muted" style="margin-top:8px">Kostnad per artikel tas i ordningen receptkalkyl → lagerpris → Fortnox inköpspris. Receptkalkyl = standardkostnad; lagerpris och inköpspris = uppskattad kostnad. Faktisk kostnad per batch kräver produktionsmodulen. Frågor om saknat underlag ligger i din beslutskö.</div></div>`;
     $("#body").innerHTML = h;
@@ -174,6 +175,26 @@ table.nost th{position:static}
         <div class="muted" style="margin-top:6px">Klicka på ett belopp för att se kontona bakom. Fakturerat i rött = mer än 5 % skillnad mot bokförd nettoomsättning (t.ex. periodiseringar, frakt, öresavrundning). Kalkylerad = steg 1 på fakturerade artiklar med känd kostnad.</div></div>` : ""}
       <div id="bkDet">${BKD ? `<div class="ps-card" style="margin-top:12px"><b>${esc((BK.map.find(g => g.key === BKD.group) || {}).label || BKD.group)} ${esc(BKD.period)}</b><table class="t"><tbody>${BKD.rows.map(r => `<tr><td>${esc(r.account)}</td><td>${esc(r.name)}</td><td class="n">${kr(r.amount)}</td></tr>`).join("") || "<tr><td>Inga konton</td></tr>"}</tbody></table></div>` : ""}</div>
       ${BK.unmapped.length ? `<div class="ps-card" style="margin-top:12px"><b>Konton utanför indelningen</b> (ingår inte i modellen)<table class="t"><tbody>${BK.unmapped.map(r => `<tr><td>${esc(r.account)}</td><td>${esc(r.name)}</td><td class="n">${kr(r.amount)}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+  }
+  // Datapaket: en fil med sammanställda siffror som laddas upp i en AI-tjänst (t.ex. Grok). Inget öppnas mot internet.
+  let DP = null, DPO = { names: false, sellers: false, off: {} };
+  async function dpLoad() { try { DP = await api("/api/datapaket"); } catch (e) { DP = { error: e.message }; } if (T === "datapaket") render(); }
+  function dpHtml() {
+    if (!DP) { dpLoad(); return `<div class="ps-card muted">Hämtar…</div>`; }
+    if (DP.error) return `<div class="ps-err">${esc(DP.error)}</div>`;
+    const sel = DP.sections.filter(s => !DPO.off[s.key]).map(s => s.key);
+    const url = `/api/datapaket/fil?kundnamn=${DPO.names ? 1 : 0}&saljare=${DPO.sellers ? 1 : 0}&delar=${sel.join(",")}`;
+    return `<div class="ps-card" style="margin-bottom:12px"><b>Datapaket för AI (t.ex. Grok)</b>
+        <div class="muted" style="margin:6px 0 10px;line-height:1.55">Skapar <b>en fil</b> med sammanställda siffror ur Lagersaldo. Ladda upp filen i Grok (eller en annan AI) och ställ dina frågor där.
+          Ingenting öppnas mot internet – filen lämnar bara huset när du själv laddar upp den. Filen är en ögonblicksbild: hämta en ny när du vill ha färska siffror.</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 14px;margin-bottom:10px">${DP.sections.map(s => `<label><input type="checkbox" data-dps="${s.key}" ${DPO.off[s.key] ? "" : "checked"}> ${esc(s.title)}</label>`).join("")}</div>
+        <div class="fl" style="margin-bottom:10px"><label><input type="checkbox" id="dpn" ${DPO.names ? "checked" : ""}> Ta med <b>kundnamn</b> (annars bara kundnummer)</label>
+          <label><input type="checkbox" id="dps" ${DPO.sellers ? "checked" : ""}> Ta med <b>säljarnas namn</b> (annars Säljare 1, 2, 3)</label></div>
+        <a class="ps-btn" id="dpGo" href="${url}" style="background:var(--ps-accent,#3b82f6);color:#fff;${sel.length ? "" : "pointer-events:none;opacity:.5"}">Ladda ner datapaketet</a>
+        <div class="muted" style="margin-top:10px"><b>Finns aldrig med:</b> ${DP.never.map(esc).join(" · ")}.</div></div>
+      <div class="ps-card"><b>Så använder du filen i Grok</b><div class="muted" style="margin-top:6px;line-height:1.6">1. Ladda ner filen här. 2. Öppna Grok och bifoga filen i en ny chatt. 3. Skriv t.ex. <i>"Läs filen. Vilka fem artiklar ska vi höja priset på, och varför?"</i>.
+          Be Grok hänvisa till siffrorna i filen – då ser du om svaret stämmer med Lagersaldo.</div>
+        ${DP.log.length ? `<table class="t nost" style="margin-top:10px"><thead><tr><th>Hämtad</th><th>Av</th><th>Kundnamn</th><th>Säljarnamn</th><th class="n">Storlek</th></tr></thead><tbody>${DP.log.map(l => `<tr><td>${esc((l.at || "").slice(0, 16).replace("T", " "))}</td><td>${esc(l.username || "")}</td><td>${l.names ? "ja" : "nej"}</td><td>${l.sellers ? "ja" : "nej"}</td><td class="n">${Math.round(l.bytes / 1024)} kB</td></tr>`).join("")}</tbody></table>` : `<div class="muted" style="margin-top:8px">Inget datapaket har hämtats än.</div>`}</div>`;
   }
   // El och frakt: peka ut vilka leverantörer som är el respektive frakt – kostnaden läses sedan ur leverantörsfakturorna
   let CS = null, CSQ = "", CSALL = false;
@@ -242,7 +263,10 @@ table.nost th{position:static}
   async function ask(qn) { ASK = { loading: true }; $("#aOut").innerHTML = askOut(); try { ASK = await api("/api/lonsamhet/fraga", { method: "POST", body: { question: qn } }); } catch (e) { ASK = { error: e.message }; } $("#aOut").innerHTML = askOut(); }
 
   document.addEventListener("input", e => { if (e.target.id === "csq") { CSQ = e.target.value; const p = e.target.selectionStart; render(); const n = $("#csq"); if (n) { n.focus(); n.setSelectionRange(p, p); } } });
-  document.addEventListener("change", e => { if (e.target.id === "csall") { CSALL = e.target.checked; render(); } });
+  document.addEventListener("change", e => { if (e.target.id === "csall") { CSALL = e.target.checked; render(); }
+    if (e.target.id === "dpn") { DPO.names = e.target.checked; render(); } if (e.target.id === "dps") { DPO.sellers = e.target.checked; render(); }
+    if (e.target.dataset && e.target.dataset.dps) { DPO.off[e.target.dataset.dps] = !e.target.checked; render(); } });
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#dpGo")) setTimeout(dpLoad, 2500); });
   document.addEventListener("click", async e => {
     const tb = e.target.closest("[data-t]"); if (tb) { location.hash = tb.dataset.t; return; }
     const cs = e.target.closest("[data-cs]");
