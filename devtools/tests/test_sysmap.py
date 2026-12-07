@@ -12,6 +12,11 @@ PUBLIC_OK = {"POST /api/login", "POST /api/logout", "POST /api/reset/request", "
 FX_WRITE_OK = {"salj._create_fortnox_order POST /orders"}
 HOSTS_OK = {"api.fortnox.se", "apps.fortnox.se", "api.anthropic.com", "api.x.ai", "api.celsiview.se", "bestall.petterssonscharkuteri.se", "(e-postserver enligt inställning)"}
 CUSTOMER_OK = {"GET /api/kampanjorder/underlag", "POST /api/kampanjorder", "DELETE /api/kampanjorder/<id>", "GET /api/kampanjorder/historik", "GET /api/kampanjorder/foljesedel/<x>", "PUT /api/kampanjorder/mina-uppgifter"}
+import glob, re
+_known = set(re.findall(r'^    "(\w+)": \("', open(os.path.join(SRC, "sysmap.py"), encoding="utf-8").read(), re.M))
+_files = {os.path.basename(f)[:-3] for f in glob.glob(os.path.join(SRC, "*.py"))}
+chk["KONTROLL: varje programfil hör till en modul i registret (ny fil utan modul stoppar installationen)"] = _files <= _known
+if not _files <= _known: print("filer utan modul:", sorted(_files - _known))
 try:
     from playwright.sync_api import sync_playwright
     B = "http://127.0.0.1:8099"

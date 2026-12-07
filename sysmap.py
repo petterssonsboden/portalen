@@ -71,6 +71,8 @@ MODULES = {
     "xlsxio": ("Kärna och lager", "Läsa och skriva Excel", "Driftsatt"),
     "env": ("Systemadministration", "Miljö: produktion eller utveckling, spärrar", "Driftsatt"),
     "sysmap": ("Systemadministration", "Systemöversikt (den här kartläggningen)", "Under testning"),
+    "devcenter": ("Systemadministration", "Utvecklingscentret: drift, tester och loggar", "Driftsatt"),
+    "mgmt": ("Ledningsdashboard", "Ledningsvyn: försäljning, mål och lönsamhet för ledningen", "Under testning"),
 }
 # Bakgrundsjobb: "fil:funktion" -> (namn, vad, när, läser, ändrar, externt, kan stoppas, inställning med senaste körning)
 JOBS = {

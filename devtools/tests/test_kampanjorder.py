@@ -173,11 +173,14 @@ try:
         fsrc = open(os.path.join(SRC, "static", "foljesedel.html"), encoding="utf-8").read()
         chk["följesedel: utskriften är tonersnål (inga fyllda ytor), har sidnumrering och ingen kvittensrad"] = "background:transparent!important" in fsrc and 'counter(page) " av " counter(pages)' in fsrc and "print-color-adjust:exact" not in fsrc and "Mottaget av" not in fsrc
         kp.screenshot(path="/tmp/foljesedel.png", full_page=True)
+        kp.goto(f"{B}/foljesedel?order=KOH2"); kp.wait_for_timeout(1200); ob = kp.inner_text("#page").lower()
+        chk["order under arbete visas som Orderbekräftelse, inte Följesedel, med beställt antal"] = "orderbekräftelse" in ob and "följesedel\n" not in ob and "beräknad vikt" in ob and "beställt" in ob and kp.title().startswith("Orderbekräftelse")
+        kp.screenshot(path="/tmp/orderbekraftelse.png", full_page=True)
         kp.goto(f"{B}/bestallning"); kp.wait_for_timeout(1800); kp.locator('[data-tab="hist"]').click(); kp.wait_for_timeout(1200)
         kp.locator('tr[data-h="KOH1"]').click(); kp.wait_for_timeout(400)
         ht = kp.inner_text("body")
         chk["historik: fliken Orderhistorik visar orderna och raderna i kundens vy"] = "KOH1" in ht and "KOH2" in ht and "KOH3" not in ht and "Emballage back" in ht and "619,52" in ht
-        chk["historik: sidan visar vår referens, etiketten Kampanj, filterknappen och länken Följesedel"] = "Felicia Nilsson" in ht and "Kampanj" in ht and "Kampanjorder (1)" in ht and kp.locator('a[data-slip][href="/foljesedel?order=KOH1"]').count() == 1
+        chk["historik: sidan visar vår referens, etiketten Kampanj, filterknappen och länken Följesedel"] = "Felicia Nilsson" in ht and "Kampanj" in ht and "Kampanjorder (1)" in ht and kp.locator('a[data-slip][href="/foljesedel?order=KOH1"]').inner_text() == "Följesedel" and kp.locator('a[data-slip][href="/foljesedel?order=KOH2"]').inner_text() == "Orderbekräftelse"
         kp.screenshot(path="/tmp/kund_historik.png", full_page=True)
         db.execute("DELETE FROM fx_order_rows WHERE doc IN ('KOH1','KOH2','KOH3','KOH4')"); db.execute("DELETE FROM fx_orders WHERE doc IN ('KOH1','KOH2','KOH3','KOH4')"); db.commit()
         kp.goto(B + "/?app=1"); kp.wait_for_timeout(1500); u1 = kp.url; kp.goto(B + "/kampanj"); kp.wait_for_timeout(1200); u2 = kp.url; kp.goto(B + "/ledning"); kp.wait_for_timeout(1200); u3 = kp.url

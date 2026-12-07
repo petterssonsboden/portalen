@@ -78,9 +78,9 @@ tr{break-inside:avoid}thead{display:table-header-group}
     const hasVat = d.done && d.fx_total != null && d.fx_vat != null;   // moms visas bara när ordern är klar och Fortnox har räknat den
     const s = d.supplier, crates = d.rows.filter(x => x.packaging).reduce((a, x) => a + (x.qty || 0), 0);
     $("#page").innerHTML = `${d.cancelled ? `<div class="void">ORDERN ÄR MAKULERAD</div>` : ""}
-      <div class="top"><img src="/brand/petterssons.png" alt="Petterssons Charkuteri"><div class="tt"><div class="k">Följesedel</div><h1>#${esc(d.doc)}</h1>${d.campaign ? `<span class="pill">Kampanjorder</span>` : ""}</div></div>
+      <div class="top"><img src="/brand/petterssons.png" alt="Petterssons Charkuteri"><div class="tt"><div class="k">${d.done ? "Följesedel" : "Orderbekräftelse"}</div><h1>#${esc(d.doc)}</h1>${d.campaign ? `<span class="pill">Kampanjorder</span>` : ""}</div></div>
       <div class="facts"><div><span class="lb">Leveransdatum</span><b>${esc(d.delivery_date)}</b><span style="display:block;color:var(--mut);font-size:9pt">${esc(day(d.delivery_date))}</span></div>
-        <div><span class="lb">Total vikt</span><b>${p2(d.kg)} kg</b></div>
+        <div><span class="lb">${d.done ? "Total vikt" : "Beräknad vikt"}</span><b>${p2(d.kg)} kg</b></div>
         <div><span class="lb">${crates ? "Emballage" : "Artiklar"}</span><b>${crates ? qn(crates) + " st" : d.items}</b>${crates ? `<span style="display:block;color:var(--mut);font-size:9pt">${d.items} artiklar</span>` : ""}</div>
         <div><span class="lb">Leveransform</span><b style="font-size:11pt">${esc(d.way || "–")}</b>${d.terms ? `<span style="display:block;color:var(--mut);font-size:9pt">${esc(d.terms)}</span>` : ""}</div></div>
       <div class="two">
@@ -92,12 +92,12 @@ tr{break-inside:avoid}thead{display:table-header-group}
       <table><thead><tr><th>Art.nr</th><th>Benämning</th><th class="n">${d.done ? "Levererat" : "Beställt"}</th><th>Enhet</th><th class="n">Pris</th><th class="n">Summa</th></tr></thead>
         <tbody>${d.rows.map(x => `<tr class="${x.packaging ? "emb" : ""}"><td class="a">${esc(x.article)}</td><td>${esc(x.name)}</td><td class="n q">${qn(x.qty)}</td><td>${esc(x.unit)}</td><td class="n">${p2(x.price)}</td><td class="n">${x.total ? p2(x.total) : ""}</td></tr>`).join("")}</tbody></table>
       <div class="below"><div>${d.messages.map(m => `<div class="msg">${esc(m)}</div>`).join("")}
-          <div class="note">${d.vat_included ? "Priserna på raderna är inkl. moms." : "Priser på raderna i kronor exkl. moms."}${hasVat ? " Moms och summa inkl. moms är hämtade från ordern i Fortnox." : ""}${d.done ? "" : " Ordern är inte färdigpackad än – antalen är det som är beställt, och vikt och summa kan ändras."}${d.no_weight ? ` Vikten saknas för ${d.no_weight} rad${d.no_weight === 1 ? "" : "er"} och ingår inte i totalvikten.` : ""}</div></div>
+          <div class="note">${d.vat_included ? "Priserna på raderna är inkl. moms." : "Priser på raderna i kronor exkl. moms."}${hasVat ? " Moms och summa inkl. moms är hämtade från ordern i Fortnox." : ""}${d.done ? "" : " Det här är en orderbekräftelse: antalen är det som är beställt. Vikt och summa blir klara när ordern är packad – då finns följesedeln här."}${d.no_weight ? ` Vikten saknas för ${d.no_weight} rad${d.no_weight === 1 ? "" : "er"} och ingår inte i totalvikten.` : ""}</div></div>
         <div class="sum"><div><span>Varor</span><b>${p2(d.goods)}</b></div>${d.packaging ? `<div><span>Emballage</span><b>${p2(d.packaging)}</b></div>` : ""}
           ${hasVat ? `<div><span>Summa exkl. moms</span><b>${p2(d.fx_net != null ? d.fx_net : d.sum)}</b></div><div><span>Moms</span><b>${p2(d.fx_vat)}</b></div><div><span>Summa inkl. moms</span><b>${p2(d.fx_total)} kr</b></div>`
             : `<div><span>Summa exkl. moms</span><b>${p2(d.sum)} kr</b></div>`}</div></div>
       <div class="foot"><span><b>${esc(s.name)}</b> · Org.nr ${esc(s.org)}</span><span>Tel <b>${esc(s.phone)}</b></span><span><b>${esc(s.order_email)}</b></span><span>${esc(s.cert)}</span></div>`;
-    document.title = "Följesedel " + d.doc;
+    document.title = (d.done ? "Följesedel " : "Orderbekräftelse ") + d.doc;   // en order under arbete är en orderbekräftelse, inte en följesedel (Mattias 2026-12-07)
     $("#print").onclick = () => window.print();
   } catch (e) { $("#page").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 })();

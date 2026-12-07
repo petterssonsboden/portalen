@@ -22,7 +22,7 @@ table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;white-spa
 code{font-size:12px;background:rgba(128,128,128,.12);padding:1px 5px;border-radius:5px;word-break:break-all}
 .st{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .ok{background:#3ecf8e}.part{background:#e8b33d}.act{background:#ef5b5b}.na{background:#c9c9c9}.un{background:transparent;border:1px solid #999}
-svg#map{width:100%;height:68vh;border:1px solid var(--ps-line);border-radius:12px;background:var(--ps-card,#fff);cursor:grab;touch-action:none}
+svg#map{width:100%;height:68vh;min-height:420px;border:1px solid var(--ps-line);border-radius:12px;background:var(--ps-card,#fff);cursor:grab;touch-action:none}
 svg#map text{font:12px system-ui,sans-serif;fill:currentColor;pointer-events:none}svg#map .nd{cursor:pointer}svg#map .nd rect{stroke-width:1.5}svg#map .ed{fill:none;stroke-width:1.6;cursor:pointer;opacity:.75}svg#map .ed:hover{stroke-width:4;opacity:1}
 svg#map .dim{opacity:.12}.det{border:1px solid var(--ps-line);border-radius:12px;padding:12px 14px;margin-top:10px;min-height:60px}
 .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;margin:8px 0}.leg i{display:inline-block;width:22px;height:4px;vertical-align:middle;margin-right:5px}.leg b{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
@@ -155,7 +155,7 @@ pre.log{white-space:pre-wrap;font:12.5px/1.5 system-ui,sans-serif;max-height:60v
     D.fortnox.calls.forEach(x => { const m = (D.modules.find(y => y.files.includes(x.file)) || {}).module; if (m && mods[m]) { if (x.kind === "läser") mods[m].fxr = mods[m].fxr || 1; else mods[m].fxw = mods[m].fxw || 1; } });
     const jobMods = new Set(D.jobs.map(j => j.module));
     const left = [{ id: "u_pub", name: "Besökare utan inloggning", c: "#3ecf8e" }, { id: "u_ext", name: "Kunder (kundinloggning)", c: "#3ecf8e" }, { id: "u_kiosk", name: "Kioskskärmar", c: "#5e9fe8" }, { id: "u_int", name: "Personal", c: "#5e9fe8" }, { id: "u_adm", name: "Ledning och administratörer", c: "#9b7be0" }];
-    const right = [{ id: "d_db", name: "Portalens databas", c: "#5e9fe8" }, { id: "d_fx", name: "Fortnox", c: "#f08a24" }, { id: "d_ai", name: "AI (Claude, Grok)", c: "#9b7be0" }, { id: "d_mail", name: "E-post (SMTP)", c: "#5e9fe8" }, { id: "d_cv", name: "Celsiview", c: "#5e9fe8" }, ...D.planned.map((p, i) => ({ id: "p" + i, name: p.name, c: "#bbb", planned: p }))];
+    const right = [{ id: "d_db", name: "Portalens databas", c: "#5e9fe8" }, { id: "d_fx", name: "Fortnox", c: "#f08a24" }, { id: "d_ai", name: "AI (Claude, Grok)", c: "#9b7be0" }, { id: "d_mail", name: "E-post (SMTP)", c: "#5e9fe8" }, { id: "d_cv", name: "Celsiview", c: "#5e9fe8" }, ...D.planned.map((p, i) => ({ id: "p" + i, name: p.name, c: "#bbbbbb", planned: p }))];
     const ml = Object.values(mods).sort((a, b) => a.name.localeCompare(b.name, "sv"));
     const col = (l, x, gap) => l.forEach((n, i) => { n.x = x; n.y = 40 + i * gap; });
     const H = Math.max(ml.length * 46, right.length * 58, 420) + 60; col(left, 30, (H - 80) / left.length); col(ml, 420, 46); col(right, 860, (H - 80) / right.length);
@@ -177,8 +177,8 @@ pre.log{white-space:pre-wrap;font:12.5px/1.5 system-ui,sans-serif;max-height:60v
     const col3 = { read: "#5e9fe8", write: "#f08a24", risk: "#e5484d" }, W = 250, Hh = 34;
     const act = new Set(); E.filter(show).forEach(e => { act.add(e.a); act.add(e.b); });
     const path = e => { const a = N[e.a], b = N[e.b]; let x1 = a.x + W, y1 = a.y + Hh / 2, x2 = b.x, y2 = b.y + Hh / 2; if (a.x > b.x) { x1 = a.x; x2 = b.x + W; } const mx = (x1 + x2) / 2; return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`; };
-    const fill = n => n.mod ? (n.mod.pub || n.mod.ext ? "#3ecf8e" : n.mod.adm === n.mod.n ? "#9b7be0" : !n.mod.status.startsWith("Driftsatt") ? "#bbb" : "#5e9fe8") : n.c;
-    svg.setAttribute("viewBox", `0 0 1140 ${H}`);
+    const fill = n => n.mod ? (n.mod.pub || n.mod.ext ? "#3ecf8e" : n.mod.adm === n.mod.n ? "#9b7be0" : !n.mod.status.startsWith("Driftsatt") ? "#bbbbbb" : "#5e9fe8") : n.c;
+    svg.setAttribute("viewBox", `0 0 1140 ${H}`); svg.style.height = Math.round(H * (svg.clientWidth || 1140) / 1140) + "px";
     svg.innerHTML = `<defs>${Object.entries(col3).map(([k, c]) => `<marker id="ar_${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join("")}</defs>
       <g id="vp" transform="translate(${VIEW.x},${VIEW.y}) scale(${VIEW.k})"><text x="30" y="22" style="font-weight:700">Vem som når systemet</text><text x="420" y="22" style="font-weight:700">Moduler</text><text x="860" y="22" style="font-weight:700">Datakällor och externa tjänster</text>
       ${E.map((e, i) => `<path class="ed ${show(e) ? "" : "dim"}" d="${path(e)}" stroke="${col3[e.kind]}" marker-end="url(#ar_${e.kind})" data-e="${i}"/>`).join("")}
