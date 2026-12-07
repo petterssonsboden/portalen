@@ -208,6 +208,7 @@ def t_live(tmp):
         t_suite("Ändringsförslag på artiklar (test_itemprop.py)", "test_itemprop.py")
         t_suite("Ordermejl → orderutkast (test_ordermejl.py)", "test_ordermejl.py")
         t_suite("Säljaraktivitet (test_saljaktivitet.py)", "test_saljaktivitet.py")
+        t_suite("El- och fraktleverantörer (test_costsup.py)", "test_costsup.py")
         t_suite("Leveransformer – ändra flera (test_leverans_bulk.py)", "test_leverans_bulk.py")
         if not os.path.exists("/tmp/ringx_test.xlsx") and os.environ.get("RINGX"):
             shutil.copy(os.environ["RINGX"], "/tmp/ringx_test.xlsx")

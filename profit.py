@@ -356,6 +356,11 @@ def inventory(c, a):
     inv_all = q("SELECT COUNT(*) FROM fx_cinvoices WHERE cancelled=0")
     s = t["sources"]
     st = lambda ok, part=False: "finns" if ok else ("delvis" if part else "saknas")
+    try:
+        import costsup
+        _cs = costsup.summary(c)
+    except Exception:
+        _cs = {"el": 0, "frakt": 0}
     return [
         {"what": "Nettoomsättning", "status": st(inv_rows > 0 and inv_rows == inv_all, inv_rows > 0), "source": "Fortnox kundfakturor med rader",
          "detail": f"{inv_rows} av {inv_all} fakturor har rader hämtade"},
@@ -370,9 +375,10 @@ def inventory(c, a):
         {"what": "Produktionsutbyte / viktförlust", "status": st(False, s["recipe"] > 0), "source": "Receptets reduktion (%)", "detail": "Standardvärde i receptet, inte uppmätt per batch"},
         {"what": "Direkt personalkostnad", "status": st(False, s["recipe"] > 0), "source": "Recept: arbetskostnad per kg (schablon)", "detail": "Faktisk tid per batch saknas"},
         {"what": "Maskinkostnad", "status": "saknas", "source": "–", "detail": "Behöver timkostnad per maskin – se beslutskön"},
-        {"what": "Energikostnad", "status": "saknas", "source": "Leverantörsfakturor (el) + fördelningsnyckel", "detail": "Se beslutskön"},
+        {"what": "Energikostnad", "status": "delvis" if _cs["el"] else "saknas", "source": "Leverantörsfakturor (el) + fördelningsnyckel",
+         "detail": f"{_cs['el']} elleverantörer utpekade under fliken El och frakt – visas per månad, inte fördelad på artiklar" if _cs["el"] else "Peka ut elleverantörerna under fliken El och frakt"},
         {"what": "Fraktkostnad", "status": "delvis", "source": "Fakturerad frakt finns; kostnaden finns i leverantörsfakturor",
-         "detail": "Kräver att transportörernas fakturor pekas ut – se beslutskön"},
+         "detail": f"{_cs['frakt']} transportörer utpekade under fliken El och frakt – visas per månad, inte fördelad på kunder" if _cs["frakt"] else "Peka ut transportörerna under fliken El och frakt"},
         {"what": "Övervikt i färdigförpackningar", "status": "saknas", "source": "Våg/etikettskrivare", "detail": "Kräver vågdata per förpackning eller batch"},
         {"what": "Svinn och kassation", "status": "saknas", "source": "Lagerrörelser/kassationslogg", "detail": "Kan registreras i lagret när Warehouse-modulen byggs"},
         {"what": "Reklamationer och returer", "status": "delvis", "source": "Kreditfakturor i Fortnox", "detail": "Orsak saknas – registreras i Quality"},

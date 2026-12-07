@@ -1,5 +1,8 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 23)
+- **Lönsamhet → El och frakt (ny flik):** lista över leverantörerna ur leverantörsfakturorna där du trycker El eller Frakt. Förslag utifrån konteringen (53xx energi, 57xx frakt) räknas inte förrän du tryckt. Kostnad per månad exkl. moms, andel av fakturerad försäljning och fakturerad frakt till kund bredvid. Inte fördelad på artiklar (kräver fördelningsnyckel). Ny tabell `cost_suppliers`. Beslut d-profit-costdata.
+
 ## 2026-12-07 (V1, del 22 – arbetspass, installerad 2026-12-07)
 - **Lönsamhet – varifrån kommer bruttomarginalen?** (återkoppling [11] "känns låg utifrån den jag inventerat fram"): ny ruta under Översikt med formeln, kostnaden uppdelad på receptkalkyl / lagerpris / Fortnox inköpspris (försäljning, kostnad, bruttovinst och marginal för var och en), receptkalkylens delar (råvara inkl. kryddor och tarm, förpackning, arbete, övrigt material) och marginalen *utan arbetskostnad* – den är närmare jämförbar med en marginal ur inventering eller bokföring, där arbetet ligger på personalkontona. Artiklar som säljs under kalkylerad kostnad listas med pris, kostnad per enhet och varifrån kostnaden kommer, och marginalen utan dem visas. Bara summor av siffror som redan räknas – inga nya antaganden.
 - **Kontrollcenter – vad är det till för?** (återkoppling [10]): förklaring överst: rutorna för dagens åtgärder, avvikelsekontrollen av ordrar innan plock, vad varje flagga betyder (samma gränser som koden använder) och vad man gör (*Stämmer* / *Rättad i Fortnox*). Öppen tills man fäller ihop den.

@@ -54,7 +54,7 @@ table.nost th{position:static}
     $("#sub").textContent = `Fakturerat ${t.from} – ${t.to}${t.annualized ? " (uppräknat till helår)" : ""} · kalkylerad bruttovinst (redovisad finns under Bokföring) · ändrar aldrig priser`;
     render();
   }
-  const tabs = () => [["oversikt", "Översikt"], ["mojligheter", `Möjligheter (${D.opportunities.length})`], ["lista", `Förbättringslista (${L.items.length})`], ["topp", "Toppprodukter"], ["artiklar", "Artiklar"], ["kunder", "Kunder"], ["simulering", "Simulering"], ["bokforing", "Bokföring"], ["fraga", "Fråga AI"], ["underlag", "Underlag"]];
+  const tabs = () => [["oversikt", "Översikt"], ["mojligheter", `Möjligheter (${D.opportunities.length})`], ["lista", `Förbättringslista (${L.items.length})`], ["topp", "Toppprodukter"], ["artiklar", "Artiklar"], ["kunder", "Kunder"], ["simulering", "Simulering"], ["bokforing", "Bokföring"], ["elfrakt", "El och frakt"], ["fraga", "Fråga AI"], ["underlag", "Underlag"]];
 
   // Återkoppling [11]: "Varifrån kommer bruttomarginalen? Känns låg utifrån den jag inventerat fram."
   function explainCard(t) {
@@ -143,6 +143,7 @@ table.nost th{position:static}
       <div class="fl"><input class="ps-in" id="aq" placeholder="Ställ en fråga om lönsamheten…" style="flex:1;min-width:280px"><button class="ps-btn primary" id="aGo" type="button">Fråga</button></div>
       <div class="muted">AI:n får bara de beräknade siffrorna nedan (inga kontaktuppgifter) och ska ange underlag och osäkerhet. Beslut tar du.</div></div><div id="aOut">${askOut()}</div>`;
     if (T === "bokforing") h = bkHtml();
+    if (T === "elfrakt") h = csHtml();
     if (T === "underlag") h = `<div class="ps-card"><table class="t"><thead><tr><th>Kostnad / uppgift</th><th>Status</th><th>Källa</th><th>Detalj</th></tr></thead><tbody>${D.inventory.map(i => `<tr><td>${esc(i.what)}</td><td class="st-${esc(i.status)}"><b>${esc(i.status)}</b></td><td>${esc(i.source)}</td><td class="muted">${esc(i.detail)}</td></tr>`).join("")}</tbody></table>
       <div class="muted" style="margin-top:8px">Kostnad per artikel tas i ordningen receptkalkyl → lagerpris → Fortnox inköpspris. Receptkalkyl = standardkostnad; lagerpris och inköpspris = uppskattad kostnad. Faktisk kostnad per batch kräver produktionsmodulen. Frågor om saknat underlag ligger i din beslutskö.</div></div>`;
     $("#body").innerHTML = h;
@@ -173,6 +174,36 @@ table.nost th{position:static}
         <div class="muted" style="margin-top:6px">Klicka på ett belopp för att se kontona bakom. Fakturerat i rött = mer än 5 % skillnad mot bokförd nettoomsättning (t.ex. periodiseringar, frakt, öresavrundning). Kalkylerad = steg 1 på fakturerade artiklar med känd kostnad.</div></div>` : ""}
       <div id="bkDet">${BKD ? `<div class="ps-card" style="margin-top:12px"><b>${esc((BK.map.find(g => g.key === BKD.group) || {}).label || BKD.group)} ${esc(BKD.period)}</b><table class="t"><tbody>${BKD.rows.map(r => `<tr><td>${esc(r.account)}</td><td>${esc(r.name)}</td><td class="n">${kr(r.amount)}</td></tr>`).join("") || "<tr><td>Inga konton</td></tr>"}</tbody></table></div>` : ""}</div>
       ${BK.unmapped.length ? `<div class="ps-card" style="margin-top:12px"><b>Konton utanför indelningen</b> (ingår inte i modellen)<table class="t"><tbody>${BK.unmapped.map(r => `<tr><td>${esc(r.account)}</td><td>${esc(r.name)}</td><td class="n">${kr(r.amount)}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+  }
+  // El och frakt: peka ut vilka leverantörer som är el respektive frakt – kostnaden läses sedan ur leverantörsfakturorna
+  let CS = null, CSQ = "", CSALL = false;
+  async function csLoad() { try { CS = await api("/api/lonsamhet/leverantorer"); } catch (e) { CS = { error: e.message }; } if (T === "elfrakt") render(); }
+  function csHtml() {
+    if (!CS) { csLoad(); return `<div class="ps-card muted">Hämtar leverantörer…</div>`; }
+    if (CS.error) return `<div class="ps-err">${esc(CS.error)}</div>`;
+    if (!CS.suppliers.length) return `<div class="ps-card">Inga leverantörsfakturor är hämtade från Fortnox än. Gå till Fortnox → Anslutning och tryck <b>Hämta nu</b>.</div>`;
+    const q = CSQ.toLowerCase(), all = CS.suppliers.filter(x => !q || (x.name + " " + x.supplier_number).toLowerCase().includes(q));
+    const list = CSALL || q ? all : all.filter(x => x.kind || x.hint).concat(all.filter(x => !x.kind && !x.hint).slice(0, 15));
+    const ms = CS.months.filter(m => m.el || m.frakt), any = CS.chosen.el + CS.chosen.frakt > 0;
+    const btn = (x, k, l) => `<button type="button" class="ps-btn sm" data-cs="${esc(x.supplier_number)}" data-k="${x.kind === k ? "" : k}" style="${x.kind === k ? "background:var(--ps-accent,#3b82f6);color:#fff" : ""}" ${x.supplier_number ? "" : "disabled"}>${x.kind === k ? "✓ " : ""}${l}</button>`;
+    return `<div class="kp">
+        <div class="ps-card"><div class="ps-lbl">Elleverantörer</div><div class="ps-big">${CS.chosen.el}</div><div class="muted">utpekade</div></div>
+        <div class="ps-card"><div class="ps-lbl">Transportörer</div><div class="ps-big">${CS.chosen.frakt}</div><div class="muted">utpekade</div></div>
+        <div class="ps-card"><div class="ps-lbl">El, senaste 12 mån</div><div class="ps-big">${any ? kr(CS.total.el) : "–"}</div><div class="muted">exkl. moms</div></div>
+        <div class="ps-card"><div class="ps-lbl">Frakt, senaste 12 mån</div><div class="ps-big">${any ? kr(CS.total.frakt) : "–"}</div><div class="muted">exkl. moms</div></div></div>
+      <div class="ps-card" style="margin-bottom:12px"><b>1. Peka ut leverantörerna</b>
+        <div class="muted" style="margin:4px 0 8px">Tryck <b>El</b> eller <b>Frakt</b> på de leverantörer det gäller. Förslagen kommer från hur fakturorna är konterade och räknas inte förrän du tryckt. Tryck en gång till för att ta bort valet.</div>
+        <div class="fl" style="margin-bottom:8px"><input class="ps-in" id="csq" placeholder="Sök leverantör…" value="${esc(CSQ)}" style="min-width:220px"><label class="muted"><input type="checkbox" id="csall" ${CSALL ? "checked" : ""}> visa alla ${CS.suppliers.length} leverantörer</label></div>
+        <table class="t nost"><thead><tr><th>Leverantör</th><th class="n">Fakturor</th><th class="n">Belopp 12 mån</th><th>Konteras mest på</th><th>Förslag</th><th>Räknas som</th></tr></thead><tbody>
+        ${list.map(x => `<tr><td><b>${esc(x.name || "(namn saknas)")}</b> <span class="muted">${esc(x.supplier_number)}</span><div class="muted">senast ${esc(x.last)}</div></td><td class="n">${x.invoices}</td><td class="n">${kr(x.net)}</td>
+          <td class="muted">${x.accounts.map(a => `${esc(a.account)} ${esc(a.name)} (${a.share} %)`).join("<br>") || "–"}</td>
+          <td>${x.hint && !x.kind ? `<span class="ps-pill yellow">ser ut som ${x.hint === "el" ? "el" : "frakt"}</span>` : ""}</td><td class="fl">${btn(x, "el", "El")}${btn(x, "frakt", "Frakt")}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">Ingen leverantör matchar sökningen.</td></tr>`}</tbody></table>
+        ${!CSALL && !q && all.length > list.length ? `<div class="muted" style="margin-top:6px">Visar utpekade, föreslagna och de 15 största övriga. Kryssa i "visa alla" eller sök för att se resten.</div>` : ""}</div>
+      <div class="ps-card"><b>2. Kostnad per månad</b>
+        ${ms.length ? `<table class="t nost" style="margin-top:6px"><thead><tr><th>Månad</th><th class="n">El</th><th class="n">El, andel av försäljning</th><th class="n">Fraktkostnad</th><th class="n">Frakt, andel av försäljning</th><th class="n">Fakturerad frakt till kund</th><th class="n">Fakturerad försäljning</th></tr></thead><tbody>
+          ${ms.slice().reverse().map(m => `<tr><td>${m.month}</td><td class="n">${kr(m.el)}</td><td class="n">${m.el_pct != null ? String(m.el_pct).replace(".", ",") + " %" : "–"}</td><td class="n">${kr(m.frakt)}</td><td class="n">${m.frakt_pct != null ? String(m.frakt_pct).replace(".", ",") + " %" : "–"}</td><td class="n">${m.freight_invoiced != null ? kr(m.freight_invoiced) : "–"}</td><td class="n">${m.revenue != null ? kr(m.revenue) : "–"}</td></tr>`).join("")}</tbody></table>`
+        : `<div class="muted" style="margin-top:6px">Peka ut minst en leverantör ovan, så visas kostnaden per månad här.</div>`}
+        <div class="muted" style="margin-top:8px">${CS.notes.map(esc).join("<br>")}</div></div>`;
   }
   async function bkLoad() { try { BK = await api("/api/lonsamhet/bokforing"); } catch (e) { BK = { error: e.message }; } if (T === "bokforing") render(); }
   let TOPBY = "gp";
@@ -210,8 +241,12 @@ table.nost th{position:static}
   }
   async function ask(qn) { ASK = { loading: true }; $("#aOut").innerHTML = askOut(); try { ASK = await api("/api/lonsamhet/fraga", { method: "POST", body: { question: qn } }); } catch (e) { ASK = { error: e.message }; } $("#aOut").innerHTML = askOut(); }
 
+  document.addEventListener("input", e => { if (e.target.id === "csq") { CSQ = e.target.value; const p = e.target.selectionStart; render(); const n = $("#csq"); if (n) { n.focus(); n.setSelectionRange(p, p); } } });
+  document.addEventListener("change", e => { if (e.target.id === "csall") { CSALL = e.target.checked; render(); } });
   document.addEventListener("click", async e => {
     const tb = e.target.closest("[data-t]"); if (tb) { location.hash = tb.dataset.t; return; }
+    const cs = e.target.closest("[data-cs]");
+    if (cs) { try { await api("/api/lonsamhet/leverantorer", { method: "PUT", body: { supplier_number: cs.dataset.cs, kind: cs.dataset.k } }); toast(cs.dataset.k ? "Sparat" : "Valet borttaget"); await csLoad(); } catch (er) { toast(er.message); } return; }
     const ad = e.target.closest("[data-adopt]");
     if (ad) { try { await api("/api/lonsamhet/lista", { method: "POST", body: { key: ad.dataset.adopt } }); toast("Tillagd i förbättringslistan"); await load(); } catch (er) { toast(er.message); } return; }
     if (e.target.id === "cSave") { try { await api("/api/lonsamhet/installningar", { method: "PUT", body: { target_margin: $("#cTm").value, spread_pct: $("#cSp").value, min_qty: $("#cMq").value } }); toast("Sparat"); await load(); } catch (er) { toast(er.message); } }
