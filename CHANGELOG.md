@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 54)
+- **Kundinloggning (intern, inte publicerad):** kunden loggar in på /kund med sitt kundnummer från Fortnox och ett lösenord. Lösenordet sparas som hash i Portalens databas, aldrig i klartext och aldrig i Fortnox. Kunden ser bara sin egen butik, sin kampanjlista och sina egna order; vår referens blir "B2B" och er referens personens namn.
+- **Flera inloggningar per butik:** den första heter kundnumret (t.ex. 30016), nästa 30016-2, 30016-3 … med eget namn och lösenord. Säljledaren skapar dem på Kampanjbeställning (rutan "Kundens inloggningar"), får ett engångslösenord som visas en gång, och kan ge nytt lösenord eller stänga av. Personal som byter butik får en ny inloggning i den nya butiken.
+- **Skydd:** ett kundkonto har inga behörigheter – servern släpper bara fram beställningssidan och dess tre rutter, alla andra sidor och API:er nekas. Kontot spärras i 15 minuter efter 5 felaktiga lösenord (kundnummer går att gissa). Eget lösenord måste väljas vid första inloggningen, minst 10 tecken, inte bara siffror. Nytt lösenord eller avstängning avslutar pågående inloggningar.
+- Inget är publicerat mot internet. Publicering kräver Mattias godkännande och säkerhetsplanens steg 1–3.
+- Test: test_kampanjorder.py utökad med 17 fall för kundinloggningen. 36/36 testgrupper gröna.
+
 ## 2026-12-07 (V1, del 53)
 - **Kampanjbeställning i Portalen** (Sälj → Kampanjbeställning, /bestallning): välj kund, se veckans kampanj för kundens prislista och fyll i antal per leveransdag i de gula rutorna – som i gamla B2B-portalen. En order sparas per leveransdag, med vår referens = inloggad säljare, er referens och meddelande.
 - **Mejl till orderkontoret:** varje order mejlas till order@petterssonschark.se med artiklar, antal, kampanjpris och raden KORDER. Går mejlet inte iväg ligger ordern kvar, felet visas på ordern och mejlet kan skickas igen. **Ingenting skrivs till Fortnox.**
