@@ -33,7 +33,7 @@ with sync_playwright() as p:
     chk["knappen finns i appens sidhuvud"] = pg.evaluate("document.querySelector('#app .hbar').firstElementChild.id") == "psNavB"
     pg.keyboard.press("Control+k"); pg.wait_for_timeout(400)
     chk["Ctrl+K öppnar menyn och visar Senast använda"] = pg.is_visible("#psNavP") and "SENAST ANVÄNDA" in pg.inner_text("#psNavL").upper()
-    pg.fill("#psNavQ", "kunder"); pg.wait_for_timeout(300); pg.click("#psNavL a:has-text('Kunder')"); pg.wait_for_timeout(1800)
+    pg.fill("#psNavQ", "kunder"); pg.wait_for_timeout(300); pg.locator("#psNavL a", has_text=re.compile(r"^Kunder")).first.click(); pg.wait_for_timeout(1800)
     chk["byte till flik i en annan del (Lager → Sälj/Kunder) utan omladdning"] = pg.url.endswith("#customers") and "Kunder" in pg.locator("#tabs button.on").inner_text()
     pg.keyboard.press("Control+k"); pg.wait_for_timeout(300); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     chk["Esc stänger"] = not pg.is_visible("#psNavP")
