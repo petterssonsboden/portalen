@@ -30,18 +30,34 @@ td.bk b{color:var(--ps-pos)}tr.low td:first-child{border-left:3px solid var(--ps
   const $ = s => document.querySelector(s);
   const api = async u => { const r = await fetch(u, { credentials: "same-origin", headers: { "X-Requested-With": "lagerapp" } }); const d = await r.json().catch(() => ({})); if (r.status === 401) throw Object.assign(new Error("login"), { login: true }); if (!r.ok) throw new Error(d.error || r.status); return d; };
   const f = v => !v ? "–" : (Math.round(v * 10) / 10).toLocaleString("sv-SE");
-  let W = 1, Q = "", D;
+  let W = 1, Q = "", D, V = null, OPEN = null;
   async function load() {
     try { D = await api("/api/prognos?vecka=" + W); } catch (e) { $("#body").innerHTML = `<div class="ps-err">${e.login ? `Logga in. <a href="/?app=1">Till inloggningen</a>` : esc(e.message)}</div>`; return; }
     $("#sub").textContent = `Vecka ${D.week} · ${D.from} – ${D.to} · förväntad utleverans per artikel och dag`;
     render();
   }
+  function recHtml(nd) {
+    const R = D.recipes, q = Q.toLowerCase(), rows = R.recipes.filter(r => !q || (r.name + " " + r.articles.map(a => a.name + " " + a.article).join(" ")).toLowerCase().includes(q));
+    const half = v => v == null ? "–" : (Number.isInteger(v) ? String(v) : String(v).replace(".5", "½").replace(/^0½$/, "½"));
+    return `${R.recipes.length ? `<div class="ps-card wrap"><table class="t"><thead><tr><th>Recept</th>${D.days.slice(0, nd).map(d => `<th class="n">${d.wd} ${d.date.slice(8)}/${d.date.slice(5, 7)}</th>`).join("")}<th class="n">Veckan kg</th><th class="n">En sats ger</th><th class="n">Behov i satser</th><th class="n">Tillverka</th><th class="n">Blir över</th></tr></thead><tbody>
+      ${rows.map(r => `<tr data-rec="${r.recipe_id}" style="cursor:pointer"><td><b>${esc(r.name)}</b> <span class="muted">${r.articles.length} artikl${r.articles.length === 1 ? "" : "ar"}</span></td>
+        ${r.days.slice(0, nd).map(v => `<td class="n">${v ? f(v) + " kg" : "–"}</td>`).join("")}<td class="n"><b>${f(r.kg)} kg</b></td>
+        <td class="n">${r.yield_kg ? f(r.yield_kg) + " kg" : `<span class="ps-pill red">satsvikt saknas</span>`}</td><td class="n">${r.batches_exact != null ? String(r.batches_exact).replace(".", ",") : "–"}</td>
+        <td class="n"><b style="font-size:17px">${half(r.batches)}</b>${r.batches != null ? ` <span class="muted">sats${r.batches === 1 || r.batches === 0.5 ? "" : "er"}</span>` : ""}</td><td class="n">${r.surplus_kg != null ? f(r.surplus_kg) + " kg" : "–"}</td></tr>
+        ${OPEN === r.recipe_id ? `<tr><td colspan="${nd + 6}" style="background:rgba(255,255,255,.03)"><table class="t"><thead><tr><th>Artikel</th><th class="n">Antal</th><th class="n">Vikt per st</th><th class="n">Kg</th><th>Säkerhet</th></tr></thead><tbody>
+          ${r.articles.map(a => `<tr><td>${esc(a.name)} <span class="muted">${esc(a.article)}</span>${a.shared ? ` <span class="ps-pill yellow" title="Artikeln är kopplad till flera recept – räknas på det första">flera recept</span>` : ""}</td><td class="n">${f(a.need)} ${esc(a.unit)}</td><td class="n">${String(a.kg_per_unit).replace(".", ",")} kg <span class="muted">(${esc(a.kg_source)})</span></td><td class="n">${f(a.kg)}</td><td>${esc(a.confidence)}</td></tr>`).join("")}</tbody></table></td></tr>` : ""}`).join("") || `<tr><td colspan="${nd + 6}" class="muted">Inget recept matchar sökningen.</td></tr>`}</tbody></table>
+      <div class="muted" style="margin-top:6px">Tryck på ett recept för att se vilka artiklar som ingår. "Tillverka" är behovet avrundat uppåt till närmaste halva sats.</div></div>` : `<div class="ps-card">Inga artiklar i prognosen är kopplade till något recept ännu. Koppla recepten till sina Fortnox-artiklar under Recept → receptet → Fortnox-artiklar.</div>`}
+      ${R.no_kg.length ? `<div class="ps-card" style="margin-top:12px"><b>Vikt saknas (${R.no_kg.length})</b><div class="muted" style="margin:4px 0">Artiklarna är kopplade till ett recept men saknar vikt per styck – skriv in vikten på kopplingen i receptet.</div>${R.no_kg.map(a => `${esc(a.name)} (${esc(a.article)}) – ${f(a.need)} ${esc(a.unit)} · ${esc(a.recipe)}`).join("<br>")}</div>` : ""}
+      ${R.no_link.length ? `<details class="ps-card" style="margin-top:12px"><summary style="cursor:pointer"><b>Utan receptkoppling (${R.no_link.length} artiklar)</b> <span class="muted">– räknas inte i satser</span></summary><div class="muted" style="margin-top:6px">${R.no_link.map(a => `${esc(a.name)} (${esc(a.article)}) – ${f(a.need)} ${esc(a.unit)}`).join("<br>")}</div></details>` : ""}`;
+  }
   function render() {
+    if (V === null) V = D.recipes && D.recipes.recipes.length ? "satser" : "artiklar";
     const nd = D.show_weekend ? 7 : 5, q = Q.toLowerCase(), rows = D.rows.filter(r => !q || (r.name + " " + r.article).toLowerCase().includes(q));
     const WN = ["Denna vecka", "Nästa vecka", "Om 2 veckor", "Om 3 veckor", "Om 4 veckor"];
     $("#body").innerHTML = `<div class="fl noprint" style="margin-bottom:10px"><div class="ps-chips">${WN.map((n, i) => `<button type="button" class="ps-chip ${W === i ? "on" : ""}" data-w="${i}">${n}</button>`).join("")}</div>
-        <input class="ps-in" id="q" placeholder="Sök artikel…" value="${esc(Q)}" style="min-width:200px"><span class="muted">${rows.length} artiklar${D.last_order ? " · senaste order i Lagersaldo " + esc(D.last_order) : ""}</span></div>
-      ${D.rows.length ? `<div class="ps-card wrap"><table class="t"><thead><tr><th>Artikel</th>${D.days.slice(0, nd).map(d => `<th class="n">${d.wd} ${d.date.slice(8)}/${d.date.slice(5, 7)}</th>`).join("")}<th class="n">Veckan</th><th class="n">Redan bokat</th><th class="n">Säsong</th><th>Säkerhet</th></tr></thead><tbody>
+        <div class="ps-chips"><button type="button" class="ps-chip ${V === "satser" ? "on" : ""}" data-v="satser">Satser per recept</button><button type="button" class="ps-chip ${V === "artiklar" ? "on" : ""}" data-v="artiklar">Antal per artikel</button></div>
+        <input class="ps-in" id="q" placeholder="Sök artikel eller recept…" value="${esc(Q)}" style="min-width:200px"><span class="muted">${rows.length} artiklar${D.last_order ? " · senaste order i Lagersaldo " + esc(D.last_order) : ""}</span></div>
+      ${V === "satser" && D.recipes ? recHtml(nd) : D.rows.length ? `<div class="ps-card wrap"><table class="t"><thead><tr><th>Artikel</th>${D.days.slice(0, nd).map(d => `<th class="n">${d.wd} ${d.date.slice(8)}/${d.date.slice(5, 7)}</th>`).join("")}<th class="n">Veckan</th><th class="n">Redan bokat</th><th class="n">Säsong</th><th>Säkerhet</th></tr></thead><tbody>
         ${rows.map(r => `<tr class="${r.confidence === "låg" ? "low" : ""}"><td><b>${esc(r.name)}</b> <span class="muted">${esc(r.article)}${r.unit ? " · " + esc(r.unit) : ""}</span></td>
           ${r.days.slice(0, nd).map(x => `<td class="n d ${x.booked >= x.forecast && x.booked ? "bk" : ""}" title="Bas ${f(x.base)} · prognos ${f(x.forecast)} · bokat ${f(x.booked)} · såld ${x.weeks} av 8 veckor"><b>${f(x.need)}</b>${x.booked ? `<small>${f(x.booked)} bokat</small>` : ""}</td>`).join("")}
           <td class="n"><b>${f(r.need)}</b></td><td class="n">${f(r.booked)}</td>
@@ -51,6 +67,8 @@ td.bk b{color:var(--ps-pos)}tr.low td:first-child{border-left:3px solid var(--ps
       <div class="ps-card" style="margin-top:12px"><b>Så räknas prognosen</b><div class="muted" style="margin-top:6px;line-height:1.6">${D.notes.map(esc).join("<br>")}<br>
         Grön siffra = redan bokat i order är minst lika mycket som prognosen. Gul kant = artikeln såldes färre än 3 av de 8 senaste veckorna, så prognosen är osäker. Håll muspekaren över en siffra för att se bas, prognos och bokat.</div></div>`;
     document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { W = +b.dataset.w; load(); });
+    document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { V = b.dataset.v; render(); });
+    document.querySelectorAll("[data-rec]").forEach(r => r.onclick = () => { OPEN = OPEN === +r.dataset.rec ? null : +r.dataset.rec; render(); });
     const qi = $("#q"); if (qi) qi.oninput = () => { Q = qi.value; const p = qi.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p, p); };
   }
   $("#print").onclick = () => window.print();

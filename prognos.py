@@ -107,17 +107,73 @@ def build(c, today=None, offset=1):
                      "season": round(factor, 2), "season_why": why, "ly_week": ly_w,
                      "new": n == 0})
     rows.sort(key=lambda r: -r["need"])
+    batches = _batches(c, rows)
     last_order = c.execute("SELECT MAX(order_date) FROM fx_orders").fetchone()[0]
     return {"week": iw, "year": iy, "from": wk.isoformat(), "to": days[-1].isoformat(), "offset": offset,
             "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days],
             "show_weekend": any(r["days"][5]["need"] or r["days"][6]["need"] for r in rows),
-            "rows": rows, "history": {"from": hist_lo.isoformat(), "to": hist_hi.isoformat(), "weeks": WEEKS}, "has_last_year": has_ly,
+            "rows": rows, "recipes": batches, "history": {"from": hist_lo.isoformat(), "to": hist_hi.isoformat(), "weeks": WEEKS}, "has_last_year": has_ly,
             "last_order": last_order,
             "notes": [f"Bas = medianen av samma veckodag de {WEEKS} senaste hela veckorna ({hist_lo.isoformat()} – {hist_hi.isoformat()}), räknat på leveransdag (utleverans från fabriken).",
                       "Säsong = förra årets antal samma kalendervecka delat med förra årets veckosnitt de 8 veckorna innan." if has_ly else
                       "Säsongsjustering saknas: det finns inga ordrar från samma vecka förra året i Lagersaldo än.",
                       "Att räkna med = det största av prognos och det som redan är bokat i order. Antal i artikelns Fortnox-enhet.",
+                      "Satser: prognosen räknas om till kg per recept (artikelns vikt × antal) och delas med vad en sats ger (satsvikt minus svinn). Antalet avrundas uppåt till närmaste halva sats.",
                       "Kampanjer, nya kunder och helgdagar som inte fanns förra året syns inte i prognosen – justera för hand på mötet."]}
+
+
+def _batches(c, rows):
+    """Räknar om prognosen till satser per recept (Mattias 2026-12-07: "vi gör våra korvar i hela eller halva satser").
+    Artikel → recept via receptets Fortnox-koppling (r_recipe_fx). Vikt per såld enhet: kg-artikel = 1, inskriven vikt på
+    kopplingen, Fortnox vikt eller vikten i benämningen (samma regel som receptkalkylen, recipes._unit_kg).
+    En sats ger satsvikt × (1 − svinn %). Antal satser avrundas UPPÅT till närmaste halva sats.
+    Returnerar None om receptregistret saknas."""
+    try:
+        import math
+        import recipes
+        links = c.execute("SELECT l.recipe_id, l.article_number, l.kg, l.kg_set, a.unit, a.description, a.raw, r.name, r.batch_weight, r.reduction "
+                          "FROM r_recipe_fx l JOIN r_recipes r ON r.id=l.recipe_id LEFT JOIN fx_articles a ON a.article_number=l.article_number ORDER BY l.recipe_id").fetchall()
+    except Exception:
+        return None
+    by_art, multi = {}, set()
+    for l in links:
+        if l["article_number"] in by_art:
+            multi.add(l["article_number"])   # artikeln ligger på flera recept – räknas på det första och flaggas
+            continue
+        by_art[l["article_number"]] = l
+    rec, no_link, no_kg = {}, [], []
+    for r in rows:
+        l = by_art.get(r["article"])
+        if not l:
+            no_link.append({"article": r["article"], "name": r["name"], "need": r["need"], "unit": r["unit"]})
+            continue
+        kg, src = recipes._unit_kg({"unit": l["unit"], "kg": l["kg"], "kg_set": l["kg_set"], "raw": l["raw"], "description": l["description"]})
+        if not kg:
+            no_kg.append({"article": r["article"], "name": r["name"], "need": r["need"], "unit": r["unit"], "recipe": l["name"]})
+            continue
+        x = rec.setdefault(l["recipe_id"], {"recipe_id": l["recipe_id"], "name": l["name"], "batch_weight": l["batch_weight"] or 0, "reduction": l["reduction"] or 0,
+                                            "days": [0.0] * 7, "kg": 0.0, "articles": []})
+        for i, d in enumerate(r["days"]):
+            x["days"][i] += d["need"] * kg
+        x["kg"] += r["need"] * kg
+        x["articles"].append({"article": r["article"], "name": r["name"], "need": r["need"], "unit": r["unit"], "kg_per_unit": round(kg, 3), "kg_source": src,
+                              "kg": round(r["need"] * kg, 1), "confidence": r["confidence"], "shared": r["article"] in multi})
+    out = []
+    for x in rec.values():
+        y = x["batch_weight"] * (1 - x["reduction"] / 100)
+        x["yield_kg"] = round(y, 1)
+        x["days"] = [round(v, 1) for v in x["days"]]
+        x["kg"] = round(x["kg"], 1)
+        if y > 0:
+            exact = x["kg"] / y
+            x["batches_exact"] = round(exact, 2)
+            x["batches"] = math.ceil(exact * 2 - 1e-9) / 2
+            x["surplus_kg"] = round(x["batches"] * y - x["kg"], 1)
+        else:
+            x["batches_exact"] = x["batches"] = x["surplus_kg"] = None   # satsvikt saknas på receptet
+        out.append(x)
+    out.sort(key=lambda x: -x["kg"])
+    return {"recipes": out, "no_link": no_link, "no_kg": no_kg, "linked_articles": sum(len(x["articles"]) for x in out)}
 
 
 def api(h, u):

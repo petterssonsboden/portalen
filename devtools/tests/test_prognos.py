@@ -7,10 +7,14 @@ import prognos, insikter
 insikter._mark_articles = lambda c, a, b: {"KORDER"}
 
 c = sqlite3.connect(":memory:"); c.row_factory = sqlite3.Row
-c.executescript("""CREATE TABLE fx_articles(article_number TEXT, description TEXT, unit TEXT);
+c.executescript("""CREATE TABLE fx_articles(article_number TEXT, description TEXT, unit TEXT, raw TEXT DEFAULT NULL);
 CREATE TABLE fx_orders(doc TEXT, order_date TEXT, delivery_date TEXT, cancelled INTEGER DEFAULT 0);
-CREATE TABLE fx_order_rows(doc TEXT, article_number TEXT, ordered REAL);""")
-c.executemany("INSERT INTO fx_articles VALUES(?,?,?)", [("F1", "Falukorv 450g", "st"), ("P1", "Prinskorv", "kg"), ("J1", "Julkorv", "kg"), ("S1", "Sällankorv", "st"), ("N1", "Nyhet", "st"), ("KORDER", "Korder", "st")])
+CREATE TABLE fx_order_rows(doc TEXT, article_number TEXT, ordered REAL);
+CREATE TABLE r_recipes(id INTEGER PRIMARY KEY, name TEXT, batch_weight REAL, reduction REAL);
+CREATE TABLE r_recipe_fx(recipe_id INTEGER, article_number TEXT, kg REAL DEFAULT 1, kg_set INTEGER DEFAULT 0);""")
+c.executemany("INSERT INTO r_recipes VALUES(?,?,?,?)", [(1, "Falukorv", 100, 10), (2, "Prinskorv", 50, 0), (3, "Utan satsvikt", 0, 0)])
+c.executemany("INSERT INTO r_recipe_fx VALUES(?,?,?,?)", [(1, "F1", 1, 0), (2, "P1", 1, 0), (2, "S1", 1, 0), (3, "N1", 0.3, 1)])
+c.executemany("INSERT INTO fx_articles(article_number,description,unit) VALUES(?,?,?)", [("F1", "Falukorv 450g", "st"), ("P1", "Prinskorv", "kg"), ("J1", "Julkorv", "kg"), ("S1", "Sällankorv", "st"), ("N1", "Nyhet", "st"), ("KORDER", "Korder", "st")])
 TODAY = date(2026, 12, 9)                      # onsdag v50 → prognosen gäller v51 (14–20 dec)
 mon = TODAY - timedelta(days=TODAY.weekday())
 n = [0]
@@ -49,6 +53,18 @@ chk["artikel utan förra året får ingen säsongsjustering"] = R["F1"]["season"
 chk["varannan vecka: snittet används och säkerheten är medel"] = R["S1"]["days"][2]["base"] == 4 and R["S1"]["confidence"] == "medel"
 chk["ny artikel som bara är bokad visas med låg säkerhet"] = R["N1"]["need"] == 30 and R["N1"]["confidence"] == "låg" and R["N1"]["new"]
 chk["Korder är ingen produkt"] = "KORDER" not in R
+B = {x["name"]: x for x in d["recipes"]["recipes"]}
+fk = B["Falukorv"]   # 190 st × 0,45 kg (vikten i benämningen) = 85,5 kg; en sats ger 100 kg − 10 % = 90 kg → 0,95 → 1 sats
+chk["satser: kg räknas från artikelns vikt i benämningen"] = fk["kg"] == 85.5 and fk["articles"][0]["kg_per_unit"] == 0.45 and fk["articles"][0]["kg_source"] == "namn"
+chk["satser: en sats ger satsvikt minus svinn, behovet avrundas uppåt till halv sats"] = fk["yield_kg"] == 90 and fk["batches_exact"] == 0.95 and fk["batches"] == 1 and fk["surplus_kg"] == 4.5
+pk = B["Prinskorv"]  # P1 är kg-artikel: 80 kg; S1 saknar vikt → listas, räknas inte. 80/50 = 1,6 → 2 satser
+chk["satser: kg-artikel räknas rakt av, 1,6 satser blir 2"] = pk["kg"] == 80 and pk["batches"] == 2 and pk["days"][3] == 80
+chk["satser: artikel utan vikt listas och gissas inte"] = [a["article"] for a in d["recipes"]["no_kg"]] == ["S1"]
+chk["satser: recept utan satsvikt flaggas"] = B["Utan satsvikt"]["batches"] is None and B["Utan satsvikt"]["kg"] == 9
+chk["satser: artiklar utan recept listas"] = {a["article"] for a in d["recipes"]["no_link"]} == {"J1"}
+c.execute("INSERT INTO fx_orders VALUES('H1','2026-12-01','2026-12-17',0)"); c.execute("INSERT INTO fx_order_rows VALUES('H1','P1',45)")  # bokat 45 kg tor → behov max(80,45)=80; lägg 1 kg till för halv sats-test
+half = prognos._batches(c, [{"article": "P1", "name": "Prinskorv", "unit": "kg", "need": 60, "confidence": "hög", "days": [{"need": 60}] + [{"need": 0}] * 6}])["recipes"][0]
+chk["satser: 1,2 satser blir 1½"] = half["batches_exact"] == 1.2 and half["batches"] == 1.5
 chk["störst behov först"] = [r["article"] for r in d["rows"]][0] == "F1"
 d0 = prognos.build(c, today=TODAY, offset=0)
 chk["denna vecka går att välja"] = d0["week"] == 50 and d0["from"] == "2026-12-07"

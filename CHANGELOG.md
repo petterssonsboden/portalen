@@ -1,5 +1,10 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 33)
+- **Produktionsprognos i satser per recept:** prognosen räknas om till kg per recept (antal × artikelns vikt) och delas med vad en sats ger (satsvikt minus svinn). "Tillverka" är behovet avrundat uppåt till närmaste halva sats, och sidan visar hur mycket som blir över. Tryck på ett recept för att se artiklarna bakom. Vyn *Antal per artikel* finns kvar som eget val.
+- **Inget gissas:** artiklar utan receptkoppling, artiklar utan vikt och recept utan satsvikt listas för sig och räknas inte in. Kopplingen artikel → recept är den som redan finns på receptet (Fortnox-artiklar).
+- **Tester:** test_prognos.py utökad med 7 kontroller för satser, run_tests.py 30/30.
+
 ## 2026-12-07 (V1, del 32)
 - **Gemensam meny på alla sidor:** knappen "☰ Meny" längst till vänster i sidhuvudet öppnar en panel med allt du har behörighet till, grupperat (Start, Lager, Recept, Sälj, Ekonomi och ledning, Kvalitet, System), sökbart och med "Senast använda". Ctrl+K öppnar menyn. Sidan man står på är markerad. Flikar i en annan del av appen öppnas direkt. Fakturerad försäljning har fått statusraden.
 

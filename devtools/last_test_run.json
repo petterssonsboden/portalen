@@ -1,5 +1,5 @@
 {
- "at": "2026-12-07T13:42",
+ "at": "2026-12-07T13:52",
  "seconds": 222,
  "passed": 30,
  "failed": 0,
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1338.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-kkjw3ycs/bk/backup/pre_restore_2026-12-07_1338.db\nÅterställd från /tmp/ps-test-kkjw3ycs/bk/backup/lager_2026-12-07_1338.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1349.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-aff6la6m/bk/backup/pre_restore_2026-12-07_1349.db\nÅterställd från /tmp/ps-test-aff6la6m/bk/backup/lager_2026-12-07_1349.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-kkjw3ycs/bk/backup/pre_restore_2026-12-07_1338.db\nÅterställd från /tmp/ps-test-kkjw3ycs/bk/backup/lager_2026-12-07_1338.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-aff6la6m/bk/backup/pre_restore_2026-12-07_1349.db\nÅterställd från /tmp/ps-test-aff6la6m/bk/backup/lager_2026-12-07_1349.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1338.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-kkjw3ycs/bk/backup/pre_restore_2026-12-07_1338.db\nÅterställd från /tmp/ps-test-kkjw3ycs/bk/backup/lager_2026-12-07_1338.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1349.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-aff6la6m/bk/backup/pre_restore_2026-12-07_1349.db\nÅterställd från /tmp/ps-test-aff6la6m/bk/backup/lager_2026-12-07_1349.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -122,7 +122,7 @@
   {
    "test": "Produktionsprognos (test_prognos.py)",
    "ok": true,
-   "detail": "rn begränsas till ×4\nOK   artikel utan förra året får ingen säsongsjustering\nOK   varannan vecka: snittet används och säkerheten är medel\nOK   ny artikel som bara är bokad visas med låg säkerhet\nOK   Korder är ingen produkt\nOK   störst behov först\nOK   denna vecka går att välja\nOK   ingen AI, inget Fortnox-anrop, inga skrivningar\nOK   sidan visar artikeln med 60 på tisdagen\nOK   byte av vecka fungerar\nOK   behörigheten Prognos räcker – och ger inte Lönsamhet\nOK   sidan: inga JS-fel\nRESULTAT: OK\n"
+   "detail": "  satser: kg-artikel räknas rakt av, 1,6 satser blir 2\nOK   satser: artikel utan vikt listas och gissas inte\nOK   satser: recept utan satsvikt flaggas\nOK   satser: artiklar utan recept listas\nOK   satser: 1,2 satser blir 1½\nOK   störst behov först\nOK   denna vecka går att välja\nOK   ingen AI, inget Fortnox-anrop, inga skrivningar\nOK   sidan visar artikeln med 60 på tisdagen\nOK   byte av vecka fungerar\nOK   behörigheten Prognos räcker – och ger inte Lönsamhet\nOK   sidan: inga JS-fel\nRESULTAT: OK\n"
   },
   {
    "test": "Grok som AI-motor (test_grok.py)",
