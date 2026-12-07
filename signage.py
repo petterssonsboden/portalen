@@ -161,7 +161,11 @@ def orderdepth(c, today=None, limit=24):
         if d:
             first, last = min(first or d, d), max(last or d, d)
     out = sorted(rows.values(), key=lambda x: (-(x["kg"] if x["kg"] is not None else -1), -x["qty"]))
+    flags = article_flags(c)
     for x in out:
+        f = flags.get(x["article"]) or {}
+        x["vip"] = bool(f.get("vip"))
+        x["crates"] = round(x["qty"] / f["pack"], 1) if f.get("pack") and x["unit"].strip().lower() not in ("kg", "kilo") else None
         x["qty"] = round(x["qty"], 1)
         x["kg"] = None if x["kg"] is None else round(x["kg"], 1)
     return {"from": (first or today).isoformat(), "to": (last or today).isoformat(), "orders": len(docs), "articles": len(out),

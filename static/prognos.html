@@ -31,15 +31,17 @@ td.bk b{color:var(--ps-pos)}tr.low td:first-child{border-left:3px solid var(--ps
   const $ = s => document.querySelector(s);
   const api = async u => { const r = await fetch(u, { credentials: "same-origin", headers: { "X-Requested-With": "lagerapp" } }); const d = await r.json().catch(() => ({})); if (r.status === 401) throw Object.assign(new Error("login"), { login: true }); if (!r.ok) throw new Error(d.error || r.status); return d; };
   const f = v => !v ? "–" : (Math.round(v * 10) / 10).toLocaleString("sv-SE");
-  let W = 1, Q = "", D, V = null, OPEN = null;
+  let W = 1, Q = "", D, V = null, OPEN = null, VIP = false;
   async function load() {
     try { D = await api("/api/prognos?vecka=" + W); } catch (e) { $("#body").innerHTML = `<div class="ps-err">${e.login ? `Logga in. <a href="/?app=1">Till inloggningen</a>` : esc(e.message)}</div>`; return; }
     $("#sub").textContent = `Vecka ${D.week} · ${D.from} – ${D.to} · förväntad utleverans per artikel och dag`;
     render();
   }
   const camp = (c, unit) => !c ? "" : ` <span class="ps-pill yellow" title="Aktiv kampanj i Portalen den här veckan">Kampanj ${c.lists.map(l => esc(l.list) + " " + String(Math.round(l.discount_pct * 100) / 100).replace(".", ",") + " %").join(" · ")}</span>${c.avg_qty ? ` <span class="muted" title="Snitt per kampanjvecka på kampanjorder (raden KORDER), de ${c.weeks} veckor artikeln haft kampanjorder bland de åtta senaste. Läggs inte på behovet.">brukar ge ${f(c.avg_qty)} ${esc(unit || "")} på kampanjorder</span>` : ""}`;
+  const vip = x => x.vip ? ` <span class="ps-pill red" title="Viktig vara: VIP=true på artikelkortet i Fortnox">Viktig</span>` : "";
+  const crates = (x, qty) => x.pack && qty && !/^(kg|kilo)$/i.test((x.unit || "").trim()) ? ` <small class="muted" title="Antal / PACK_SIZE (${x.pack} per back)">${String(Math.round(qty / x.pack * 10) / 10).replace(".", ",")} backar</small>` : "";
   function recHtml() {
-    const R = D.recipes, q = Q.toLowerCase(), rows = R.recipes.filter(r => !q || (r.name + " " + r.articles.map(a => a.name + " " + a.article).join(" ")).toLowerCase().includes(q));
+    const R = D.recipes, q = Q.toLowerCase(), rows = R.recipes.filter(r => (!VIP || r.articles.some(a => a.vip)) && (!q || (r.name + " " + r.articles.map(a => a.name + " " + a.article).join(" ")).toLowerCase().includes(q)));
     const half = v => v == null ? "–" : (Number.isInteger(v) ? String(v) : String(v).replace(".5", "½").replace(/^0½$/, "½"));
     const d1 = v => (+v || 0).toLocaleString("sv-SE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }), d2 = v => (+v || 0).toLocaleString("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return `${R.recipes.length ? `<div class="ps-card wrap"><table class="t"><thead><tr><th>Recept</th><th class="n" title="Ordrar som redan ligger inne för veckan och inte är klara för fakturering">På order</th><th class="n" title="Det största av prognos och order, dag för dag">${R.remaining_only ? "Kvar att leverera" : "Veckans behov"}</th>${R.has_stock ? `<th class="n">Tas från lager</th><th class="n">Att tillverka</th>` : ""}<th class="n">En sats ger</th><th class="n">Satser</th><th class="n">Förslag</th><th class="n">Blir över</th></tr></thead><tbody>
@@ -49,7 +51,7 @@ td.bk b{color:var(--ps-pos)}tr.low td:first-child{border-left:3px solid var(--ps
         <td class="n"><b style="font-size:17px">${half(r.batches)}</b>${r.batches != null ? ` <span class="muted">sats${r.batches === 1 || r.batches === 0.5 ? "" : "er"}</span>` : ""}</td><td class="n">${r.surplus_kg != null ? d1(r.surplus_kg) + " kg" : "–"}</td></tr>
         ${OPEN === r.recipe_id ? `<tr><td colspan="9" style="background:rgba(128,128,128,.08)"><table class="t"><thead><tr><th>Artikel</th><th class="n">På order</th><th class="n">Behov</th>${R.has_stock ? `<th class="n">I lager nu</th><th class="n">Går ut före veckan</th><th class="n">Tas från lager</th><th class="n">Att tillverka</th>` : ""}<th class="n">Vikt per st</th><th class="n">Kg att tillverka</th><th class="n">Satser</th><th>Säkerhet</th></tr></thead><tbody>
           <tr><td colspan="11" class="muted">En sats: ${d1(r.batch_weight)} kg råvaror (${r.batch_source === "receptet" ? "summan av receptets ingredienser" : "receptets standardsatsvikt – receptet saknar rader"})${r.reduction ? ` − ${String(r.reduction).replace(".", ",")} % lättnad` : ""} = ${d1(r.yield_kg)} kg färdigt</td></tr>
-          ${r.articles.map(a => `<tr><td>${esc(a.name)} <span class="muted">${esc(a.article)}</span>${a.shared ? ` <span class="ps-pill yellow" title="Artikeln är kopplad till flera recept – räknas på det första">flera recept</span>` : ""}${camp(a.campaign, a.unit)}</td><td class="n">${a.booked ? d1(a.booked) + " " + esc(a.unit) : "–"}</td><td class="n">${d1(a.need)} ${esc(a.unit)}</td>
+          ${r.articles.map(a => `<tr><td>${esc(a.name)} <span class="muted">${esc(a.article)}</span>${a.shared ? ` <span class="ps-pill yellow" title="Artikeln är kopplad till flera recept – räknas på det första">flera recept</span>` : ""}${vip(a)}${camp(a.campaign, a.unit)}</td><td class="n">${a.booked ? d1(a.booked) + " " + esc(a.unit) : "–"}</td><td class="n">${d1(a.need)} ${esc(a.unit)}${crates(a, a.need)}</td>
             ${R.has_stock ? `<td class="n">${a.stock == null ? `<span class="muted" title="Artikeln har ingen lagerartikel kopplad">finns inte i lagret</span>` : d1(a.stock)}</td><td class="n">${a.before ? d1(a.before) : "–"}</td><td class="n">${a.stock_used ? d1(a.stock_used) : "–"}</td><td class="n">${d1(a.net)}</td>` : ""}
             <td class="n">${d2(a.kg_per_unit)} kg <span class="muted">(${esc(a.kg_source)})</span></td><td class="n">${d1(a.net * a.kg_per_unit)}</td><td class="n"><b>${a.batches_exact != null ? d2(a.batches_exact) : "–"}</b></td><td>${esc(a.confidence)}</td></tr>`).join("")}</tbody></table></td></tr>` : ""}`).join("") || `<tr><td colspan="9" class="muted">Inget recept matchar sökningen.</td></tr>`}</tbody></table>
       <div class="muted" style="margin-top:6px">Tryck på ett recept för att se artiklarna. <b>Satser</b> är behovet utan avrundning. <b>Förslag</b> är närmaste halva sats uppåt.${R.has_stock ? " Lagret dras av per artikel: saldot i dag minus det som väntas gå ut före veckan." : " Färdigvarulagret dras inte av ännu – det börjar gälla när <i>Dra av sålda artiklar automatiskt</i> är ikryssad under Fortnox → Försäljning."}</div></div>` : `<div class="ps-card">Inga artiklar i prognosen är kopplade till något recept ännu. Koppla recepten till sina Fortnox-artiklar under Recept → receptet → Fortnox-artiklar.</div>`}
@@ -58,15 +60,16 @@ td.bk b{color:var(--ps-pos)}tr.low td:first-child{border-left:3px solid var(--ps
   }
   function render() {
     if (V === null) V = D.recipes && D.recipes.recipes.length ? "satser" : "artiklar";
-    const nd = D.show_weekend ? 7 : 5, q = Q.toLowerCase(), rows = D.rows.filter(r => !q || (r.name + " " + r.article).toLowerCase().includes(q));
+    const nd = D.show_weekend ? 7 : 5, q = Q.toLowerCase(), rows = D.rows.filter(r => (!VIP || r.vip) && (!q || (r.name + " " + r.article).toLowerCase().includes(q)));
     const WN = ["Denna vecka", "Nästa vecka", "Om 2 veckor", "Om 3 veckor", "Om 4 veckor"];
     $("#body").innerHTML = `<div class="fl noprint" style="margin-bottom:10px"><div class="ps-chips">${WN.map((n, i) => `<button type="button" class="ps-chip ${W === i ? "on" : ""}" data-w="${i}">${n}</button>`).join("")}</div>
         <div class="ps-chips"><button type="button" class="ps-chip ${V === "satser" ? "on" : ""}" data-v="satser">Satser per recept</button><button type="button" class="ps-chip ${V === "artiklar" ? "on" : ""}" data-v="artiklar">Antal per artikel</button></div>
+        <button type="button" class="ps-chip ${VIP ? "on" : ""}" id="vipOnly" title="Visa bara artiklar med VIP=true på artikelkortet i Fortnox">Bara viktiga varor</button>
         <input class="ps-in" id="q" placeholder="Sök artikel eller recept…" value="${esc(Q)}" style="min-width:200px"><span class="muted">${rows.length} artiklar${D.last_order ? " · senaste order i Portalen " + esc(D.last_order) : ""}</span></div>
       ${V === "satser" && D.recipes ? recHtml() : D.rows.length ? `<div class="ps-card wrap"><table class="t"><thead><tr><th>Artikel</th>${D.days.slice(0, nd).map(d => `<th class="n">${d.wd} ${d.date.slice(8)}/${d.date.slice(5, 7)}</th>`).join("")}<th class="n">Veckan</th><th class="n">Redan bokat</th><th class="n">Säsong</th><th>Säkerhet</th></tr></thead><tbody>
-        ${rows.map(r => `<tr class="${r.confidence === "låg" ? "low" : ""}"><td><b>${esc(r.name)}</b> <span class="muted">${esc(r.article)}${r.unit ? " · " + esc(r.unit) : ""}</span>${camp(r.campaign, r.unit)}</td>
+        ${rows.map(r => `<tr class="${r.confidence === "låg" ? "low" : ""}"><td><b>${esc(r.name)}</b> <span class="muted">${esc(r.article)}${r.unit ? " · " + esc(r.unit) : ""}</span>${vip(r)}${camp(r.campaign, r.unit)}</td>
           ${r.days.slice(0, nd).map(x => `<td class="n d ${x.booked >= x.forecast && x.booked ? "bk" : ""}" title="Bas ${f(x.base)} · prognos ${f(x.forecast)} · bokat ${f(x.booked)} · såld ${x.weeks} av 8 veckor"><b>${f(x.need)}</b>${x.booked ? `<small>${f(x.booked)} bokat</small>` : ""}</td>`).join("")}
-          <td class="n"><b>${f(r.need)}</b></td><td class="n">${f(r.booked)}</td>
+          <td class="n"><b>${f(r.need)}</b>${crates(r, r.need)}</td><td class="n">${f(r.booked)}</td>
           <td class="n" title="${esc(r.season_why)}">${r.season !== 1 ? "× " + String(r.season).replace(".", ",") : "–"}</td>
           <td><span class="ps-pill ${r.confidence === "hög" ? "green" : r.confidence === "medel" ? "yellow" : "red"}">${r.confidence}</span> <span class="muted">${r.new ? "bara bokat, ingen historik" : r.weeks_active + " av 8 v"}</span></td></tr>`).join("") || `<tr><td colspan="${nd + 5}" class="muted">Ingen artikel matchar sökningen.</td></tr>`}</tbody></table></div>`
       : `<div class="ps-card">Det finns inga ordrar att räkna på för de senaste 8 veckorna. Kontrollera att ordrar hämtas från Fortnox (Fortnox → Anslutning → Hämta nu).</div>`}
@@ -76,6 +79,7 @@ td.bk b{color:var(--ps-pos)}tr.low td:first-child{border-left:3px solid var(--ps
     document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { W = +b.dataset.w; load(); });
     document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { V = b.dataset.v; render(); });
     document.querySelectorAll("[data-rec]").forEach(r => r.onclick = () => { OPEN = OPEN === +r.dataset.rec ? null : +r.dataset.rec; render(); });
+    const vb = $("#vipOnly"); if (vb) vb.onclick = () => { VIP = !VIP; render(); };
     const qi = $("#q"); if (qi) qi.oninput = () => { Q = qi.value; const p = qi.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p, p); };
   }
   $("#print").onclick = () => window.print();

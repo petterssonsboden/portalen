@@ -129,6 +129,8 @@ chk["viktiga varor: bara VIP=true, per leveransdag i datumordning"] = [x["date"]
 chk["viktiga varor: antal, vikt och backar (antal / PACK_SIZE, inte för kg-varor)"] = D["2026-12-08"]["A1"]["qty"] == 27 and D["2026-12-08"]["A1"]["kg"] == 6.75 and D["2026-12-08"]["A1"]["crates"] == 1.5 and D["2026-12-08"]["A2"]["kg"] == 325 and D["2026-12-08"]["A2"]["crates"] is None
 chk["viktiga varor: klara, makulerade och fakturerade ordrar räknas inte; rader på samma dag läggs ihop"] = D["2026-12-09"]["A1"]["qty"] == 18 and len(D["2026-12-09"]) == 1
 chk["viktiga varor: försenad leveransdag är med och markeras"] = vv["days"][0]["late"] is True and vv["days"][2]["late"] is False and D["2026-12-04"]["A2"]["qty"] == 40
+od = {r["article"]: r for r in signage.orderdepth(v, T)["rows"]}
+chk["orderdjup: backar (antal / PACK_SIZE) och VIP-märke på raden, inga backar för kg-varor eller utan PACK_SIZE"] = od["A1"]["crates"] == 2.5 and od["A1"]["vip"] is True and od["A2"]["crates"] is None and od["A3"]["crates"] == round(50 / 12, 1) and od["A3"]["vip"] is False and od["A4"]["crates"] is None
 chk["viktiga varor: utan VIP på någon artikel blir listan tom, inget påhittat"] = signage.vip(g, T)["days"] == [] if "g" in dir() else True
 
 try:

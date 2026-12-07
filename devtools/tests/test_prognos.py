@@ -114,6 +114,13 @@ kd = prognos.build(c, today=TODAY, offset=1)
 KR = {r["article"]: r for r in kd["rows"]}
 chk["kampanj: artikeln märks med kedjor och rabatt för veckans aktiva kampanjer"] = KR["F1"]["campaign"]["lists"] == [{"list": "COOP", "discount_pct": 3}, {"list": "ICA", "discount_pct": 5}]
 chk["kampanj: utkast och andra veckor märks inte"] = KR["P1"]["campaign"] is None and KR["J1"]["campaign"] is None
+# viktiga varor och backar: VIP=true och PACK_SIZE på artikelkortet följer med på raden
+_cols = {r[1] for r in c.execute("PRAGMA table_info(fx_articles)")}
+for _col in ("raw", "detail"):
+    if _col not in _cols: c.execute(f"ALTER TABLE fx_articles ADD COLUMN {_col} TEXT")
+c.execute("UPDATE fx_articles SET detail='{\"Note\": \"VIP=true PACK_SIZE=18\"}' WHERE article_number='F1'")
+_vr = {r["article"]: r for r in prognos.build(c, today=TODAY, offset=1)["rows"]}
+chk["viktig vara: VIP och PACK_SIZE från artikelkortet står på prognosraden, andra artiklar omärkta"] = _vr["F1"]["vip"] is True and _vr["F1"]["pack"] == 18 and _vr["P1"]["vip"] is False and _vr["P1"]["pack"] is None
 chk["kampanj: behovet ändras inte av kampanjen"] = KR["F1"]["forecast"] == R["F1"]["forecast"] and KR["F1"]["need"] == R["F1"]["need"]
 chk["kampanj: artikel på kampanj utan prognos listas för sig"] = [x["article"] for x in kd["campaign_only"]] == ["Z9"] and kd["campaign_articles"] == 2
 chk["kampanj: vad kampanjorder brukar ge (snitt per kampanjvecka: 60 och 120 → 90, 2 veckor)"] = kd["campaign_only"][0]["avg_qty"] == 90 and kd["campaign_only"][0]["weeks"] == 2

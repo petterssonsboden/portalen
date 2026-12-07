@@ -136,8 +136,15 @@ def build(c, today=None, offset=1, _inner=False):
         camps = kampanj.for_forecast(c, wk, today)
     except Exception:
         camps = {}
+    try:  # VIP=true och PACK_SIZE på artikelkortet (Mattias 2026-12-07): viktiga varor märks, backar räknas för styckvaror
+        import signage
+        flags = signage.article_flags(c)
+    except Exception:
+        flags = {}
     for r in rows:
         r["campaign"] = camps.get(r["article"])
+        f = flags.get(r["article"]) or {}
+        r["vip"], r["pack"] = bool(f.get("vip")), f.get("pack")
     listed = {r["article"] for r in rows}
     camp_only = [{"article": a, "name": arts.get(a, (a, ""))[0], "unit": arts.get(a, (a, ""))[1], **v} for a, v in camps.items() if a not in listed]
     # Det som väntas lämna lagret FÖRE perioden satserna ska täcka: från i dag fram till veckans start (kommande veckor),
@@ -240,7 +247,7 @@ def _batches(c, rows, before=None, remain=None):
         x["net_kg"] += (need - used) * kg
         x["articles"].append({"article": r["article"], "name": r["name"], "need": need, "unit": r["unit"], "kg_per_unit": kg, "kg_source": src,
                               "kg": need * kg, "booked": r.get("booked") or 0, "stock": st, "before": before.get(r["article"], 0.0), "stock_used": used, "net": need - used,
-                              "confidence": r["confidence"], "shared": r["article"] in multi, "campaign": r.get("campaign")})
+                              "confidence": r["confidence"], "shared": r["article"] in multi, "campaign": r.get("campaign"), "vip": bool(r.get("vip")), "pack": r.get("pack")})
     out = []
     for x in rec.values():
         y = x["batch_weight"] * (1 - x["reduction"] / 100)
