@@ -1,5 +1,5 @@
 {
- "at": "2026-12-07T09:54",
+ "at": "2026-12-07T10:25",
  "seconds": 162,
  "passed": 24,
  "failed": 0,
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_0951.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-3jpdl0p3/bk/backup/pre_restore_2026-12-07_0951.db\nÅterställd från /tmp/ps-test-3jpdl0p3/bk/backup/lager_2026-12-07_0951.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1023.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-bqg5ajas/bk/backup/pre_restore_2026-12-07_1023.db\nÅterställd från /tmp/ps-test-bqg5ajas/bk/backup/lager_2026-12-07_1023.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-3jpdl0p3/bk/backup/pre_restore_2026-12-07_0951.db\nÅterställd från /tmp/ps-test-3jpdl0p3/bk/backup/lager_2026-12-07_0951.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-bqg5ajas/bk/backup/pre_restore_2026-12-07_1023.db\nÅterställd från /tmp/ps-test-bqg5ajas/bk/backup/lager_2026-12-07_1023.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_0951.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-3jpdl0p3/bk/backup/pre_restore_2026-12-07_0951.db\nÅterställd från /tmp/ps-test-3jpdl0p3/bk/backup/lager_2026-12-07_0951.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1023.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-bqg5ajas/bk/backup/pre_restore_2026-12-07_1023.db\nÅterställd från /tmp/ps-test-bqg5ajas/bk/backup/lager_2026-12-07_1023.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -122,7 +122,7 @@
   {
    "test": "Ringlista (test_ringlista.py)",
    "ok": true,
-   "detail": "50, 'avg_order': 2450, 'value_per_contact': 1225, 'attempts_per_customer': 3, 'pitched': 1, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 11 ['Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet']\nkal [{'id': 2, 'customer': 'Aktivitetskund AB', 'label': '', 'form': '–'}, {'id': 3, 'customer': 'Aktivitetskund 2 AB', 'label': '', 'form': '–'}]\nprof 235\nblå profiler 35\nbulk {'ok': True, 'changed': 2}\naudit 2\nfilter blå 35\nerrs []\n"
+   "detail": "450, 'avg_order': 2450, 'value_per_contact': 1225, 'attempts_per_customer': 3, 'pitched': 1, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 8 ['Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet']\nkal [{'id': 2, 'customer': 'Aktivitetskund AB', 'label': '', 'form': '–'}, {'id': 3, 'customer': 'Aktivitetskund 2 AB', 'label': '', 'form': '–'}]\nprof 235\nblå profiler 35\nbulk {'ok': True, 'changed': 2}\naudit 2\nfilter blå 35\nerrs []\n"
   }
  ]
 }

@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS books_accounts (account TEXT PRIMARY KEY, name TEXT);
 """
 
 DEFAULT_MAP = [
-    {"key": "excluded", "label": "Räknas inte (t.ex. backar, momsfri försäljning av backar)", "ranges": [], "sign": 1},
+    # Mattias 2026-12-07: backkontona i bokföringen är 3512 och 3598 – de räknas inte in i bruttovinsten
+    {"key": "excluded", "label": "Räknas inte (t.ex. backar, momsfri försäljning av backar)", "ranges": [[3512, 3512], [3598, 3598]], "sign": 1},
     {"key": "revenue", "label": "Nettoomsättning", "ranges": [[3000, 3799]], "sign": -1},
     {"key": "other_income", "label": "Övriga rörelseintäkter", "ranges": [[3800, 3999]], "sign": -1},
     {"key": "material", "label": "Material och varor (inköp)", "ranges": [[4000, 4899]], "sign": 1},
@@ -56,6 +57,26 @@ def init(server_module, c):
     srv = server_module
     c.executescript(SCHEMA)
     c.commit()
+    _seed_excluded(c)
+
+
+def _seed_excluded(c):
+    """Engångsåtgärd: har kontoindelningen redan sparats med en tom "Räknas inte"-grupp läggs backkontona 3512 och 3598 in
+    (Mattias 2026-12-07). Görs en gång – tömmer han gruppen själv efteråt läggs de inte tillbaka."""
+    try:
+        if c.execute("SELECT 1 FROM settings WHERE key='books_excl_seed'").fetchone():
+            return
+        r = c.execute("SELECT value FROM settings WHERE key='books_map'").fetchone()
+        m = json.loads(r[0]) if r and r[0] else None
+        if isinstance(m, list):
+            for g in m:
+                if g.get("key") == "excluded" and not g.get("ranges"):
+                    g["ranges"] = [[3512, 3512], [3598, 3598]]
+                    c.execute("UPDATE settings SET value=? WHERE key='books_map'", (json.dumps(m),))
+        c.execute("INSERT INTO settings(key,value) VALUES('books_excl_seed','1') ON CONFLICT(key) DO NOTHING")
+        c.commit()
+    except Exception as e:
+        print("Bokföring: kunde inte lägga in backkontona:", e)
 
 
 REF_DEFAULT = {"date": "2026-10-31", "margin": 45.26,
