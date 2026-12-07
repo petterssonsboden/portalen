@@ -404,6 +404,13 @@ def history(h, u):
                  "all": n_all, "campaign_orders": len(camp_docs), "only_campaign": only_camp})
 
 
+def _f(v):
+    try:
+        return round(float(v), 2) if v not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _korder(c):
     try:
         import insikter
@@ -413,7 +420,7 @@ def _korder(c):
 
 
 SLIP_DEFAULTS = {"name": "Petterssons Charkuteri i Boden AB", "org": "556508-1428", "address": "Gjutvägen 2", "zip_city": "96138 Boden",
-                 "phone": "0921-56086", "email": "info@petterssonschark.se", "cert": "Certifierad IP LIVSMEDEL"}
+                 "phone": "0921-56086", "email": "info@petterssonschark.se", "order_email": "order@petterssonschark.se", "cert": "Certifierad IP LIVSMEDEL"}
 
 
 def slip(h, u, doc):
@@ -481,16 +488,26 @@ def slip(h, u, doc):
                 kg += (qty or 0) * wts[r["a"]]
             elif qty and (price or 0) > 0:
                 no_w += 1
-        out.append({"article": r["a"] or "", "name": r["t"] or "", "unit": unit, "qty": qty, "ordered": r["q"], "delivered": r["dq"], "price": price, "total": total, "packaging": emb})
+        # Bara det levererade antalet lämnas ut när ordern är klar – beställt antal skrivs aldrig på följesedeln (Mattias 2026-12-07: ibland överlevererar vi)
+        out.append({"article": r["a"] or "", "name": r["t"] or "", "unit": unit, "qty": qty, "price": price, "total": total, "packaging": emb})
     g = lambda *ks: next((str(raw.get(k)).strip() for k in ks if raw.get(k) not in (None, "")), "")
-    name = g("CustomerName") or o["customer_name"] or (cust["name"] if cust else "")
-    zc = " ".join(x for x in (g("DeliveryZipCode") or g("ZipCode") or (cust and (cust["delivery_zip"] or cust["zip"])) or "",
-                              g("DeliveryCity") or g("City") or (cust and (cust["delivery_city"] or cust["city"])) or "") if x)
-    recv = [name] + ([f"Att: {g('DeliveryName')}"] if g("DeliveryName") else []) + [x for x in (
-        g("DeliveryAddress1") or g("Address1") or (cust and (cust["delivery_address"] or cust["address"])) or "", g("DeliveryAddress2") or g("Address2"), zc) if x]
+    # Mottagare (Mattias 2026-12-07): bara leveransadressen – postadressen skrivs inte ut. Namnet är leveransadressens namn,
+    # annars kundens namn. Saknar ordern leveransadress används kundkortets leveransadress; först om ingen sådan finns alls
+    # används postadressen, så att följesedeln aldrig blir utan adress.
+    name = g("DeliveryName") or g("CustomerName") or o["customer_name"] or (cust["name"] if cust else "")
+    if g("DeliveryAddress1") or g("DeliveryZipCode") or g("DeliveryCity"):
+        lines = [g("DeliveryAddress1"), g("DeliveryAddress2"), " ".join(x for x in (g("DeliveryZipCode"), g("DeliveryCity")) if x)]
+    elif cust and (cust["delivery_address"] or cust["delivery_zip"] or cust["delivery_city"]):
+        lines = [cust["delivery_address"] or "", " ".join(x for x in (cust["delivery_zip"] or "", cust["delivery_city"] or "") if x)]
+    else:
+        lines = [g("Address1"), g("Address2"), " ".join(x for x in (g("ZipCode"), g("City")) if x)] if (g("Address1") or g("City")) else (
+            [cust["address"] or "", " ".join(x for x in (cust["zip"] or "", cust["city"] or "") if x)] if cust else [])
+    recv = [name] + [x for x in lines if x and x.strip().lower() != name.strip().lower()]
     h.send_json({"doc": o["doc"], "cancelled": bool(o["cancelled"]), "done": done, "supplier": sup, "receiver": recv, "customer_number": o["customer_number"],
                  "order_date": o["order_date"] or "", "campaign": campaign, "messages": msgs, "goods": round(goods, 2), "packaging": round(pack, 2), "sum": round(goods + pack, 2),
                  "items": sum(1 for x in out if not x["packaging"]),
+                 # Moms och summa inkl. moms tas rakt ur Fortnox-ordern (Mattias 2026-12-07: ibland säljer vi till privatperson) – inga momssatser räknas här
+                 "fx_net": _f(raw.get("Net")), "fx_vat": _f(raw.get("TotalVAT")), "fx_total": _f(raw.get("Total")), "vat_included": raw.get("VATIncluded") in (True, 1, "true"),
                  "our_ref": o["oref"] or g("OurReference"), "your_ref": g("YourReference"), "delivery_date": o["delivery_date"] or "",
                  "terms": g("TermsOfDelivery"), "way": (w["description"] if w and w["description"] else wod_code),
                  "kg": round(kg, 2), "no_weight": no_w, "rows": out})

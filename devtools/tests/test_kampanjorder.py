@@ -136,8 +136,8 @@ try:
         ocols = [r[1] for r in db.execute("PRAGMA table_info(fx_orders)")]
         for doc, cn, dd, canc, nc, inv in (("KOH1", "KO1", "2026-11-10", 0, 0, "501"), ("KOH2", "KO1", "2026-11-24", 0, 1, ""), ("KOH3", "KO2", "2026-11-12", 0, 0, ""), ("KOH4", "KO1", "2026-11-17", 0, 0, "")):
             db.execute("INSERT INTO fx_orders(doc, customer_number, customer_name, order_date, delivery_date, cancelled, not_completed, invoice_ref, delivery_state, rows_fetched, raw) VALUES(?,?,?,?,?,?,?,?,'',1,?)",
-                       (doc, cn, "x", "2026-11-01", dd, canc, nc, inv, json.dumps({"YourReference": "Anna", "Remarks": "INTERN ANTECKNING", "CustomerName": "TESTBUTIKEN KVANTUM", "DeliveryName": "TESTBUTIKEN KVANTUM",
-                                                                                 "DeliveryAddress1": "Testgatan 1", "DeliveryZipCode": "961 73", "DeliveryCity": "TESTKÖPING", "TermsOfDelivery": "", "WayOfDelivery": "EU"})))
+                       (doc, cn, "x", "2026-11-01", dd, canc, nc, inv, json.dumps({"YourReference": "Anna", "Remarks": "INTERN ANTECKNING", "CustomerName": "TESTBUTIKEN KVANTUM AB", "DeliveryName": "TESTBUTIKEN KVANTUM" if doc == "KOH1" else "", "Address1": "Postbox 99", "ZipCode": "111 11", "City": "POSTORT",
+                                                                                 "DeliveryAddress1": "Testgatan 1", "DeliveryZipCode": "961 73", "DeliveryCity": "TESTKÖPING", "TermsOfDelivery": "", "WayOfDelivery": "EU", "Net": 1623.52, "TotalVAT": 194.82, "Total": 1818.0, "VATIncluded": False})))
         db.executemany("INSERT INTO fx_order_rows(doc, article_number, description, ordered, delivered, unit, price, total) VALUES(?,?,?,?,?,?,?,?)", [
             ("KOH1", "KOA1", "Testkorv 250g", 10, 10, "st", 96.0, 960.0), ("KOH1", "600", "Emballage back", 2, 2, "st", 50.0, 100.0), ("KOH1", "KORDER", "Korder", 1, 1, "st", 0.0, 0.0), ("KOH2", "KOA2", "Testskinka 500g", 5, 0, "st", 76.0, 380.0), ("KOH3", "KOA1", "Testkorv 250g", 99, 99, "st", 1.0, 99.0)])
         db.execute("UPDATE fx_orders SET our_ref='Felicia Nilsson' WHERE doc='KOH1'")
@@ -157,17 +157,21 @@ try:
         db.execute("UPDATE fx_order_rows SET delivered=9 WHERE doc='KOH1' AND article_number='KOA1'"); db.commit()
         st, fs = K("GET", "/api/kampanjorder/foljesedel/KOH1")
         chk["följesedel: annan kunds order och okänd order ger 404"] = [K("GET", "/api/kampanjorder/foljesedel/KOH3")[0], K("GET", "/api/kampanjorder/foljesedel/FINNSINTE")[0]] == [404, 404]
-        chk["följesedel: leverantör, mottagare, referenser, leveransdatum och leveransform som i Fortnox-mallen"] = st == 200 and fs["supplier"]["org"] == "556508-1428" and fs["receiver"] == ["TESTBUTIKEN KVANTUM", "Att: TESTBUTIKEN KVANTUM", "Testgatan 1", "961 73 TESTKÖPING"] and fs["our_ref"] == "Felicia Nilsson" and fs["your_ref"] == "Anna" and fs["delivery_date"] == "2026-11-10" and fs["way"] == "EGEN UTKÖRNING"
+        chk["följesedel: leverantör, mottagare, referenser, leveransdatum och leveransform som i Fortnox-mallen"] = st == 200 and fs["supplier"]["org"] == "556508-1428" and fs["receiver"] == ["TESTBUTIKEN KVANTUM", "Testgatan 1", "961 73 TESTKÖPING"] and fs["our_ref"] == "Felicia Nilsson" and fs["your_ref"] == "Anna" and fs["delivery_date"] == "2026-11-10" and fs["way"] == "EGEN UTKÖRNING"
         FR = [(r["article"], r["qty"], r["price"], r["packaging"]) for r in fs["rows"]]
         chk["följesedel: levererat antal och pris per rad, emballage märkt, KORDER-raden inte utskriven men ordern märkt som kampanj"] = FR == [("KOA1", 9, 96.0, False), ("600", 2, 50.0, True), ("054", 2.88, 229.0, False)] and fs["done"] is True and fs["campaign"] is True
         chk["följesedel: totalvikt = kg-rader + styck × artikelvikt, emballage räknas inte (9 × 0,25 + 2,88 = 5,13 kg)"] = fs["kg"] == 5.13 and fs["no_weight"] == 0
         chk["följesedel: varor och emballage summeras var för sig, exkl. moms (864 + 659,52 = 1 523,52 · emballage 100)"] = fs["goods"] == 1523.52 and fs["packaging"] == 100.0 and fs["sum"] == 1623.52
+        chk["följesedel: moms och summa inkl. moms tas rakt ur Fortnox-ordern (inga egna momssatser)"] = fs["fx_vat"] == 194.82 and fs["fx_total"] == 1818.0 and fs["fx_net"] == 1623.52 and fs["vat_included"] is False
         chk["följesedel: textrad på ordern blir ett meddelande, inte en varurad"] = fs["messages"] == ["Selma har exp. din order idag !"]
         st, fs2 = K("GET", "/api/kampanjorder/foljesedel/KOH2")
         chk["följesedel: order som inte är klar visar beställt antal och säger det"] = st == 200 and fs2["done"] is False and fs2["rows"][0]["qty"] == 5
+        chk["följesedel: mottagare = bara leveransadressen, en gång; namnet från leveransadressen, annars kundens namn; postadressen skrivs inte ut"] = fs2["receiver"] == ["TESTBUTIKEN KVANTUM AB", "Testgatan 1", "961 73 TESTKÖPING"] and "Postbox" not in json.dumps(fs, ensure_ascii=False) + json.dumps(fs2, ensure_ascii=False)
         kp.goto(f"{B}/foljesedel?order=KOH1"); kp.wait_for_timeout(1500); ft = kp.inner_text("#page")
         ftl = ft.lower().replace("\u00a0", " ")
-        chk["följesedel: sidan ritas för kunden – rubrik, mottagare, leverantör, vikt, rader, avvikelse mot beställt, meddelande, summor och kvittensrad"] = all(x in ftl for x in ("följesedel", "#koh1", "kampanjorder", "mottagare", "leverantör", "certifierad ip livsmedel", "5,13 kg", "96,00", "229,00", "levererat", "beställt 10", "selma har exp", "1 523,52", "summa exkl. moms", "1 623,52", "mottaget av", "kundnummer")) and "intern" not in ftl
+        chk["följesedel: sidan ritas för kunden – rubrik, mottagare, leverantör, vikt, rader, meddelande, summor med moms, telefon och ordermejl i sidfoten; beställt antal skrivs aldrig ut på en klar order"] = all(x in ftl for x in ("följesedel", "#koh1", "kampanjorder", "mottagare", "leverantör", "certifierad ip livsmedel", "5,13 kg", "96,00", "229,00", "levererat", "selma har exp", "0921-56086", "order@petterssonschark.se", "1 523,52", "summa exkl. moms", "1 623,52", "kundnummer", "moms", "194,82", "summa inkl. moms", "1 818,00")) and "intern" not in ftl and "mottaget av" not in ftl and "beställt" not in ftl and "info@petterssonschark.se" not in ftl and all("ordered" not in r for r in fs["rows"])
+        fsrc = open(os.path.join(SRC, "static", "foljesedel.html"), encoding="utf-8").read()
+        chk["följesedel: utskriften är tonersnål (inga fyllda ytor), har sidnumrering och ingen kvittensrad"] = "background:transparent!important" in fsrc and 'counter(page) " av " counter(pages)' in fsrc and "print-color-adjust:exact" not in fsrc and "Mottaget av" not in fsrc
         kp.screenshot(path="/tmp/foljesedel.png", full_page=True)
         kp.goto(f"{B}/bestallning"); kp.wait_for_timeout(1800); kp.locator('[data-tab="hist"]').click(); kp.wait_for_timeout(1200)
         kp.locator('tr[data-h="KOH1"]').click(); kp.wait_for_timeout(400)

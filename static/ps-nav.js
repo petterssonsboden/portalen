@@ -46,6 +46,7 @@
     ["System", [
       ["Fortnox", A + "fortnox", "manage_users manage_stock rec_ingredients fx_invoices fx_customers", "Anslutning, hämtning och register"],
       ["Användare och behörigheter", A + "users", "manage_users", "Användare, grupper och behörighetsöversikt"],
+      ["Systemöversikt", "/admin/systemoversikt", "manage_users", "Hela systemet på en sida: funktioner, dataflöden, Fortnox, behörigheter, säkerhet och moduler"],
       ["Utvecklingscenter", "/admin/development", "manage_users", "Vad som är byggt, testat och på gång"],
       ["Drift och omstart", "/admin/development#drift", "manage_users", "Säkerhetskopior, programfiler och Starta om nu"]]]];
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

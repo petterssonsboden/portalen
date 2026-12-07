@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Systemöversikt – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+table.t{width:100%;border-collapse:collapse;font-size:13.5px}table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--ps-line);text-align:left;vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;white-space:nowrap;position:sticky;top:0;background:var(--ps-card,#fff)}td.n,th.n{text-align:right;white-space:nowrap}
+.muted{color:var(--ps-sec);font-size:12.5px}.wrap{overflow:auto;max-height:72vh}h2{font-size:17px;margin:0 0 6px}h3{font-size:14px;margin:14px 0 6px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.kpi{border:1px solid var(--ps-line);border-radius:12px;padding:12px 14px;cursor:pointer}.kpi b{font-size:26px;display:block}.kpi.warn b{color:var(--ps-neg)}
+.lay{display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:start}@media(max-width:900px){.lay{grid-template-columns:1fr}}
+.side{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px}.side button{all:unset;cursor:pointer;padding:8px 12px;border-radius:9px;font-size:14px}.side button:hover{background:rgba(128,128,128,.12)}.side button.on{background:var(--ps-neu);color:#fff;font-weight:600}
+@media(max-width:900px){.side{position:static;flex-direction:row;flex-wrap:wrap}}
+.ps-pill.purple{background:rgba(155,123,224,.18);color:#7d5fd0}
+.src{font-size:10.5px;border-radius:99px;padding:1px 7px;border:1px solid var(--ps-line);white-space:nowrap}.src.a{color:var(--ps-pos)}.src.m{color:var(--ps-neu)}.src.u{color:var(--ps-neg)}
+.flt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+code{font-size:12px;background:rgba(128,128,128,.12);padding:1px 5px;border-radius:5px;word-break:break-all}
+.st{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.ok{background:#3ecf8e}.part{background:#e8b33d}.act{background:#ef5b5b}.na{background:#c9c9c9}.un{background:transparent;border:1px solid #999}
+svg#map{width:100%;height:68vh;border:1px solid var(--ps-line);border-radius:12px;background:var(--ps-card,#fff);cursor:grab;touch-action:none}
+svg#map text{font:12px system-ui,sans-serif;fill:currentColor;pointer-events:none}svg#map .nd{cursor:pointer}svg#map .nd rect{stroke-width:1.5}svg#map .ed{fill:none;stroke-width:1.6;cursor:pointer;opacity:.75}svg#map .ed:hover{stroke-width:4;opacity:1}
+svg#map .dim{opacity:.12}.det{border:1px solid var(--ps-line);border-radius:12px;padding:12px 14px;margin-top:10px;min-height:60px}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;margin:8px 0}.leg i{display:inline-block;width:22px;height:4px;vertical-align:middle;margin-right:5px}.leg b{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+pre.log{white-space:pre-wrap;font:12.5px/1.5 system-ui,sans-serif;max-height:60vh;overflow:auto}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap" style="max-width:1500px">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Systemöversikt</h1><div class="s" id="sub">Laddar…</div></div>
+    <div class="ps-grow"></div><button type="button" class="ps-btn primary" id="upd">Uppdatera kartläggningen</button><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="lay"><div class="side" id="side"></div><div id="body"><div class="ps-card">Laddar…</div></div></div>
+</div>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s), nf = new Intl.NumberFormat("sv-SE");
+  const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "ps-toast on"; e.style.borderColor = bad ? "var(--ps-neg)" : ""; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "ps-toast", 4500); };
+  const api = async (u, m) => { const r = await fetch(u, { method: m || "GET", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: m ? "{}" : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+  const A = `<span class="src a" title="Läst automatiskt ur kod eller databas">auto</span>`, M = `<span class="src m" title="Manuellt dokumenterat i registret">manuell</span>`, U = `<span class="src u" title="Inte dokumenterat eller inte verifierat">ej verifierad</span>`;
+  const TABS = [["oversikt", "Översikt"], ["funktioner", "Alla sidor och funktioner"], ["karta", "Systemkarta"], ["floden", "Dataflöden"], ["fortnox", "Fortnoxintegration"], ["externa", "Externa integrationer"],
+    ["databas", "Databaser och lagring"], ["behorighet", "Behörigheter och åtkomst"], ["auto", "Automatiseringar"], ["ai", "AI-användning"], ["sakerhet", "Säkerhet och risker"], ["beroenden", "Systemberoenden"],
+    ["moduler", "Moduler och driftsättning"], ["granskning", "Granskningsmatris"], ["historik", "Ändringshistorik"], ["status", "Utvecklingsstatus"]];
+  let D = null, TAB = (location.hash || "#oversikt").slice(1), F = { q: "", acc: "", mod: "", sp: "" }, SEL = null, VIEW = { x: 0, y: 0, k: 1 }, MAPF = "";
+  const pill = (t, c) => `<span class="ps-pill ${c}">${esc(t)}</span>`;
+  const accPill = a => pill(a, a.startsWith("Publik") ? "green" : a.includes("Extern") ? "yellow" : a === "Administration" || a === "Ledning" ? "purple" : a === "ej verifierad" ? "red" : "blue");
+  const riskPill = r => pill(r, r === "Kritisk" || r === "Hög" ? "red" : r === "Medelhög" ? "yellow" : "grey");
+  const yes = v => v ? "●" : "";
+
+  function side() { $("#side").innerHTML = TABS.map(([k, n]) => `<button type="button" class="${TAB === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("");
+    document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { TAB = b.dataset.t; location.hash = TAB; render(); }); }
+  const go = (tab, f) => { TAB = tab; if (f) F = { q: "", acc: "", mod: "", sp: "", ...f }; location.hash = TAB; render(); };
+
+  const V = {
+    oversikt() { const s = D.summary, k = (n, l, t, f, w) => `<div class="kpi ${w ? "warn" : ""}" data-go="${t}" data-f='${JSON.stringify(f || {})}'><b>${nf.format(n)}</b>${l}</div>`;
+      return `<div class="ps-card"><h2>Hela systemet på en sida</h2><div class="muted" style="margin-bottom:12px">Siffrorna läses ur koden och databasen varje gång sidan öppnas. Klicka på en ruta för att se vad som ligger bakom.</div>
+        <div class="kpis">${k(s.functions, "sidor och funktioner", "funktioner")}${k(s.pages, "sidor", "funktioner")}${k(s.routes, "API-funktioner", "funktioner")}${k(s.public_routes, "nås utan inloggning", "funktioner", { acc: "Publik" }, 1)}
+          ${k(s.extern_routes, "nås av kundinloggning", "funktioner", { acc: "Extern" })}${k(s.fortnox_read_calls, "läsningar från Fortnox", "fortnox")}${k(s.fortnox_write_calls, "skrivningar till Fortnox", "fortnox", null, 1)}
+          ${k(s.external, "externa tjänster", "externa")}${k(s.jobs, "automatiseringar", "auto")}${k(s.tables, "databastabeller", "databas")}${k(s.ai_routes, "funktioner som använder AI", "ai")}
+          ${k(s.findings, "kända säkerhetsbrister", "sakerhet", null, 1)}${k(s.undocumented, "funktioner utan beskrivning", "funktioner", { sp: "odok" }, s.undocumented > 0)}${k(s.modules_not_live, "moduler inte i full drift", "moduler")}</div></div>
+        <div class="ps-card" style="margin-top:12px"><h2>Så läser du översikten</h2><div style="line-height:1.6">${A} läst automatiskt ur kod eller databas – uppdateras av sig själv. ${M} skrivet för hand i registret. ${U} saknar beskrivning eller är inte kontrollerat.<br>
+          Knappen <b>Uppdatera kartläggningen</b> sparar en ögonblicksbild och skriver i Ändringshistorik vad som ändrats sedan förra gången. Nya publika funktioner, nya skrivningar till Fortnox och nya externa mottagare lyfts fram.</div>
+          <h3>Begränsningar i kartläggningen</h3><ul style="margin:0;padding-left:18px;line-height:1.6">${D.limits.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`; },
+    funktioner() { const mods = [...new Set(D.routes.map(r => r.module))].sort(), q = F.q.toLowerCase();
+      const rows = D.routes.filter(r => (!F.acc || r.access.includes(F.acc)) && (!F.mod || r.module === F.mod) && (!q || (r.url + " " + r.fn + " " + r.desc + " " + r.module).toLowerCase().includes(q))
+        && (!F.sp || (F.sp === "fxw" && r.fortnox === "skriver") || (F.sp === "fxr" && r.fortnox === "läser") || (F.sp === "ut" && (r.mail || r.ai || r.fortnox === "skriver")) || (F.sp === "ai" && r.ai) || (F.sp === "odok" && !r.documented) || (F.sp === "risk" && (r.risk === "Hög" || r.risk === "Kritisk")) || (F.sp === "del" && r.method === "DELETE") || (F.sp === "ejklar" && !r.status.startsWith("Driftsatt"))));
+      const pg = D.pages.filter(p => !q || (p.urls.join(" ") + " " + p.title).toLowerCase().includes(q));
+      return `<div class="ps-card"><h2>Funktionsregister <span class="muted">${rows.length} av ${D.routes.length} API-funktioner</span></h2>
+        <div class="flt"><input class="ps-in" id="fq" placeholder="Sök funktion, adress eller modul" value="${esc(F.q)}" style="min-width:240px">
+          <select class="ps-in" id="facc"><option value="">Alla åtkomstnivåer</option>${["Publik", "Extern", "Intern", "Ledning", "Administration"].map(a => `<option ${F.acc === a ? "selected" : ""}>${a}</option>`).join("")}</select>
+          <select class="ps-in" id="fmod"><option value="">Alla moduler</option>${mods.map(m => `<option ${F.mod === m ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>
+          <select class="ps-in" id="fsp"><option value="">Alla funktioner</option>${[["fxw", "Skriver till Fortnox"], ["fxr", "Läser från Fortnox"], ["ut", "Skickar information utanför företaget"], ["ai", "Använder AI"], ["del", "Tar bort eller makulerar"], ["risk", "Hög risk"], ["odok", "Saknar beskrivning"], ["ejklar", "Modulen är inte i full drift"]].map(([k, n]) => `<option value="${k}" ${F.sp === k ? "selected" : ""}>${n}</option>`).join("")}</select>
+          <div class="ps-grow"></div><a class="ps-btn" href="/api/systemoversikt/export">Exportera till Excel (CSV)</a></div>
+        <div class="wrap"><table class="t"><thead><tr><th>Funktion</th><th>Modul</th><th>Adress</th><th>Åtkomst</th><th>Roller</th><th title="Läser / skriver Fortnox">Fortnox</th><th title="Skriver i Portalens databas">Ändrar</th><th>E-post</th><th>AI</th><th>Risk</th><th>Status</th></tr></thead><tbody>
+          ${rows.map(r => `<tr><td><b>${esc(r.fn)}</b><div class="muted">${r.desc ? esc(r.desc.slice(0, 220)) : U}</div></td><td>${esc(r.module)}</td><td><code>${r.method} ${esc(r.url)}</code></td><td>${accPill(r.access)}<div class="muted" title="Behörigheten kontrolleras av servern vid varje anrop">${esc(r.perms.join(", "))}</div></td>
+            <td class="muted">${esc(r.roles.slice(0, 6).join(", "))}${r.roles.length > 6 ? " …" : ""}</td><td>${r.fortnox === "skriver" ? pill("skriver", "red") : r.fortnox ? pill("läser", "blue") : ""}</td><td>${yes(r.writes_db)}</td><td>${yes(r.mail)}</td><td>${yes(r.ai)}</td><td>${riskPill(r.risk)}<div class="muted">${esc(r.risk_why)}</div></td><td class="muted">${esc(r.status)}</td></tr>`).join("") || `<tr><td colspan="11" class="muted">Inget matchar filtret.</td></tr>`}</tbody></table></div>
+        <div class="muted" style="margin-top:8px">${A} Åtkomst, adress och behörighet läses ur serverns ruttlista – samma uppgift som servern kontrollerar vid varje anrop. Testat 2026-12-07: alla rutter nekar utan inloggning och utanför behörigheten.</div></div>
+        <div class="ps-card" style="margin-top:12px"><h2>Sidor <span class="muted">${pg.length} st</span></h2><div class="wrap"><table class="t"><thead><tr><th>Sida</th><th>Adresser</th><th>Avsedd åtkomst</th><th>Tekniskt verifierat</th><th>I menyn</th><th class="n">API-anrop</th></tr></thead><tbody>
+          ${pg.map(p => `<tr><td><b>${esc(p.title || p.file)}</b><div class="muted">${esc(p.file)}</div></td><td>${p.urls.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><code>${esc(u)}</code></a>`).join(" ")}</td><td>${accPill(p.intended)}</td><td class="muted">${esc(p.technical)}</td><td>${p.in_menu ? "Ja" : pill("Bara via direktlänk", "yellow")}</td><td class="n">${p.apis}</td></tr>`).join("")}</tbody></table></div></div>`; },
+    karta() { return `<div class="ps-card"><h2>Systemkarta</h2><div class="flt"><select class="ps-in" id="mapf"><option value="">Visa allt</option><option value="fortnox" ${MAPF === "fortnox" ? "selected" : ""}>Bara det som rör Fortnox</option><option value="ut" ${MAPF === "ut" ? "selected" : ""}>Bara det som lämnar servern</option><option value="publik" ${MAPF === "publik" ? "selected" : ""}>Bara publikt och externt</option><option value="skriv" ${MAPF === "skriv" ? "selected" : ""}>Bara skrivningar</option></select>
+          <button type="button" class="ps-btn" id="zin">+</button><button type="button" class="ps-btn" id="zout">−</button><button type="button" class="ps-btn" id="zres">Återställ</button><span class="muted">Dra för att flytta, rulla för att zooma, klicka på en ruta eller pil.</span></div>
+        <div class="leg"><span><b style="background:#3ecf8e"></b>Publik / extern</span><span><b style="background:#5e9fe8"></b>Intern</span><span><b style="background:#9b7be0"></b>Administration och ledning</span><span><b style="background:#bbb"></b>Planerad eller inte i full drift</span>
+          <span><i style="background:#5e9fe8"></i>Läser</span><span><i style="background:#f08a24"></i>Skriver eller uppdaterar</span><span><i style="background:#e5484d"></i>Skriver till Fortnox, raderar eller publik skrivning</span></div>
+        <svg id="map"></svg><div class="det" id="det"><span class="muted">Klicka på en modul, en datakälla eller en pil för att se vad den gör.</span></div></div>`; },
+    floden() { const g = {}; D.routes.forEach(r => { const m = g[r.module] = g[r.module] || { r: 0, w: 0, fxr: 0, fxw: 0, mail: 0, ai: 0, pub: 0, ext: 0 }; r.writes_db ? m.w++ : m.r++; if (r.fortnox === "läser") m.fxr++; if (r.fortnox === "skriver") m.fxw++; if (r.mail) m.mail++; if (r.ai) m.ai++; if (r.access === "Publik") m.pub++; if (r.access.includes("Extern")) m.ext++; });
+      return `<div class="ps-card"><h2>Dataflöden per modul</h2><div class="muted" style="margin-bottom:8px">${A} Antal funktioner per modul som läser eller ändrar respektive källa. Klicka på en modul för att se funktionerna.</div><div class="wrap"><table class="t"><thead><tr><th>Modul</th><th class="n">Läser databasen</th><th class="n">Ändrar databasen</th><th class="n">Läser Fortnox</th><th class="n">Skriver Fortnox</th><th class="n">Skickar e-post</th><th class="n">Skickar till AI</th><th class="n">Publika</th><th class="n">Kundinloggning</th></tr></thead><tbody>
+        ${Object.keys(g).sort().map(m => { const x = g[m]; const c = (v, bad) => `<td class="n">${v ? (bad ? `<b style="color:var(--ps-neg)">${v}</b>` : v) : ""}</td>`; return `<tr data-mod="${esc(m)}" style="cursor:pointer"><td><b>${esc(m)}</b></td>${c(x.r)}${c(x.w)}${c(x.fxr)}${c(x.fxw, 1)}${c(x.mail)}${c(x.ai)}${c(x.pub, 1)}${c(x.ext)}</tr>`; }).join("")}</tbody></table></div>
+        <h3>Huvudkällor</h3><div style="line-height:1.7">${M} <b>Fortnox</b> är huvudkälla för kunder, artiklar, prislistor, order och fakturor – Portalen har en kopia som bara läses. <b>Portalen</b> är huvudkälla för recept, lager, kampanjer, kampanjorder, ringlista, kundinloggningar och inställningar.</div></div>`; },
+    fortnox() { const st = D.fortnox.status, w = D.fortnox.calls.filter(x => x.kind !== "läser"), r = D.fortnox.calls.filter(x => x.kind === "läser");
+      const tb = l => `<div class="wrap"><table class="t"><thead><tr><th>Vad</th><th>Anrop</th><th>Var i koden</th><th>Vad utlöser det</th><th>Behörighet i Fortnox</th><th>Mellanlagras</th><th>Risk för dubbel</th></tr></thead><tbody>${l.map(x => `<tr><td><b>${x.documented ? esc(x.what) : U}</b></td><td><code>${x.method} ${esc(x.endpoint)}</code></td><td class="muted">${esc(x.file)}.py rad ${x.line}, ${esc(x.fn)}</td><td>${esc(x.trigger)}</td><td>${esc(x.scope)}</td><td>${x.cached ? "Ja, i Portalens kopia" : "–"}</td><td>${esc(x.dup_risk)}</td></tr>`).join("")}</tbody></table></div>`;
+      return `<div class="ps-card"><h2>Läget just nu ${A}</h2><div style="line-height:1.8">Kopplad: <b>${st.connected ? "Ja" + (st.company ? " – " + esc(st.company) : "") : "Nej"}</b> · Miljö: <b>${esc(st.env || "–")}</b>${st.writes_blocked_here ? " (skrivning till Fortnox är spärrad här)" : ""}<br>
+          Senaste lyckade hämtning: <b>${esc(st.last_ok || "–")}</b> · Senaste fel: <b>${esc(st.last_error_at || "inget registrerat")}</b>${st.last_error ? `<div class="muted">${esc(st.last_error)}</div>` : ""}
+          Valda behörigheter: ${st.scopes.map(s => `<code>${esc(s)}</code>`).join(" ") || "–"}<br>Spärrade behörigheter som aldrig får användas: ${st.forbidden_scopes.map(s => `<code>${esc(s)}</code>`).join(" ") || "–"}<br>
+          Automatisk order från publik beställningslänk: <b>${st.auto_order ? "PÅ" : "Av"}</b></div></div>
+        <div class="ps-card" style="margin-top:12px;border-color:var(--ps-neg)"><h2>Funktioner som kan ändra i Fortnox <span class="muted">${w.length} st</span></h2>${w.length ? tb(w) : `<div class="muted">Inga.</div>`}
+          <div class="muted" style="margin-top:8px">Inget i Portalen uppdaterar, raderar eller makulerar i Fortnox, och inget ändrar kunder, priser eller fakturor. Det enda som skriver är att skapa en kundorder från ett överskottserbjudande. Kampanjbeställningen skriver inte – den mejlar orderkontoret. Skrivningen påverkar ekonomin (en order blir en faktura).</div></div>
+        <div class="ps-card" style="margin-top:12px"><h2>Läser från Fortnox <span class="muted">${r.length} anrop</span></h2>${tb(r)}<div class="muted" style="margin-top:8px">Fel hanteras så att varje del hämtas för sig; ett fel i en del stoppar inte de andra, och felet visas på statuslampan och under Fortnox → Anslutning.</div></div>`; },
+    externa() { return `<div class="ps-card"><h2>Externa tjänster ${A}</h2><div class="wrap"><table class="t"><thead><tr><th>Tjänst</th><th>Adress</th><th>Används till</th><th>Vad som skickas dit</th><th>Mottagare</th><th>Används av</th><th>Status</th></tr></thead><tbody>
+        ${D.external.map(x => `<tr><td><b>${x.documented ? esc(x.name) : U}</b></td><td><code>${esc(x.host)}</code></td><td>${esc(x.what)}</td><td>${esc(x.sends)}</td><td>${esc(x.recipient)}</td><td class="muted">${esc(x.files.join(", "))}</td><td>${pill(x.status, x.status === "Inte uppsatt" ? "grey" : "green")}</td></tr>`).join("")}</tbody></table></div>
+        <div class="muted" style="margin-top:8px">Adresserna är hittade i koden. Vad som skickas är manuellt dokumenterat ${M}. Inga webhooks finns: inget externt system anropar Portalen, utom Fortnox inloggning som skickar tillbaka webbläsaren efter en koppling.</div></div>
+        <div class="ps-card" style="margin-top:12px"><h2>Planerade – inte byggda ${M}</h2><table class="t"><tbody>${D.planned.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.what)}</td><td>${pill(x.status, "grey")}</td></tr>`).join("")}</tbody></table></div>`; },
+    databas() { return `<div class="ps-card"><h2>Lagring ${A}</h2><table class="t"><thead><tr><th>Var</th><th>Vad</th><th>Finns</th><th class="n">Storlek</th><th>Ligger i OneDrive</th></tr></thead><tbody>${D.storage.map(s => `<tr><td><code>${esc(s.name)}</code></td><td>${esc(s.what)}</td><td>${s.exists ? "Ja" : "Nej"}</td><td class="n">${s.mb == null ? "–" : nf.format(s.mb) + " MB"}</td><td>${s.onedrive ? pill("Ja – se brist H2", "red") : "Nej"}</td></tr>`).join("")}</tbody></table></div>
+        <div class="ps-card" style="margin-top:12px"><h2>Tabeller <span class="muted">${D.tables.length} st</span> ${A}</h2><div class="wrap"><table class="t"><thead><tr><th>Tabell</th><th>Modul</th><th>Huvudkälla</th><th class="n">Rader</th><th class="n">Kolumner</th><th>Innehåller</th></tr></thead><tbody>
+          ${D.tables.map(t => `<tr><td><code>${esc(t.table)}</code></td><td>${esc(t.module)}</td><td>${esc(t.source)}</td><td class="n">${t.rows == null ? "–" : nf.format(t.rows)}</td><td class="n">${t.columns}</td><td>${t.sensitive ? pill(t.contains, "yellow") : ""}</td></tr>`).join("")}</tbody></table></div>
+          <div class="muted" style="margin-top:8px">Märkningen av vad en tabell innehåller är manuell ${M} och gäller de tabeller som är kända som känsliga. Allt ligger i en enda SQLite-databas utan kryptering.</div></div>`; },
+    behorighet() { const keys = D.catalog.length ? D.catalog : [...new Set(D.groups.flatMap(g => g.perms))].map(k => ({ key: k, label: k }));
+      const n = k => D.routes.filter(r => r.perms.includes(k)).length;
+      return `<div class="ps-card"><h2>Behörighetsmatris ${A}</h2><div class="muted" style="margin-bottom:8px">Rader är behörigheter, kolumner är behörighetsgrupper. Administratörsgruppen har alltid allt. Varje behörighet kontrolleras av servern innan en funktion körs – inte bara i gränssnittet.</div>
+        <div class="wrap"><table class="t"><thead><tr><th>Behörighet</th><th class="n">Funktioner</th>${D.groups.map(g => `<th title="${g.users} aktiva användare">${esc(g.name)}<div class="muted">${g.users} anv.</div></th>`).join("")}</tr></thead><tbody>
+        ${keys.map(k => `<tr><td><b>${esc(k.label)}</b><div class="muted"><code>${esc(k.key)}</code></div></td><td class="n">${n(k.key)}</td>${D.groups.map(g => `<td style="text-align:center">${g.name.toLowerCase().startsWith("admin") || g.perms.includes(k.key) || g.perms.includes(k.key + "_always") ? "●" : g.perms.includes(k.key + "_day") ? "◐" : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+        <div class="muted" style="margin-top:8px">● har behörigheten · ◐ bara på inventeringsdagen. Kundinloggningar har inga behörigheter alls och når bara ${D.summary.extern_routes} funktioner på beställningssidan.</div>
+        <h3>Kända sätt att komma runt</h3><div style="line-height:1.6">Testet 2026-12-07 hittade ingen funktion som går att nå utan rätt behörighet. Två saker att känna till: sidornas skal (HTML och skript) lämnas ut utan inloggning (brist L4), och en administratör kan ladda ned hela databasen (brist H2).</div></div>`; },
+    auto() { return `<div class="ps-card"><h2>Automatiseringar och bakgrundsjobb <span class="muted">${D.jobs.length} st</span></h2><div class="wrap"><table class="t"><thead><tr><th>Process</th><th>Vad den gör</th><th>När</th><th>Läser</th><th>Ändrar</th><th>Externt</th><th>Senast</th><th>Kan stoppas</th></tr></thead><tbody>
+        ${D.jobs.map(j => `<tr><td><b>${esc(j.name)}</b><div class="muted">${esc(j.key)} ${j.documented ? M : U}</div></td><td>${esc(j.what)}</td><td>${esc(j.when)}</td><td>${esc(j.reads)}</td><td>${esc(j.changes)}</td><td>${esc(j.external)}</td><td>${esc(j.last || "–")}</td><td>${esc(j.stop)}</td></tr>`).join("")}</tbody></table></div>
+        <div class="muted" style="margin-top:8px">${A} Listan är alla bakgrundstrådar som startas i koden. Nästa körning går inte att fastställa exakt – jobben kontrollerar klockan löpande. Utanför Portalen finns dessutom Claudes schemalagda utvecklingspass i utvecklingsmappen; de installerar aldrig i produktion.</div></div>`; },
+    ai() { const a = D.ai; return `<div class="ps-card"><h2>AI-användning</h2><div style="line-height:1.7"><b>Kan AI ändra något?</b> ${esc(a.can_change)}<br><b>Mänskligt godkännande:</b> ${esc(a.approval)}<br><b>Anrop och kostnad:</b> ${esc(a.note)}</div>
+        <h3>Ställen i koden som anropar AI ${A}</h3><table class="t"><thead><tr><th>Modul</th><th>Funktion</th><th>Var</th></tr></thead><tbody>${a.uses.map(x => `<tr><td>${esc(x.module)}</td><td><b>${esc(x.fn)}</b></td><td class="muted">${esc(x.file)}.py rad ${x.line}</td></tr>`).join("")}</tbody></table>
+        <h3>Funktioner som användare startar</h3><table class="t"><tbody>${a.routes.map(r => `<tr><td><code>${r.method} ${esc(r.url)}</code></td><td>${esc(r.desc || "ej dokumenterad")}</td><td>${accPill(r.access)}</td></tr>`).join("") || `<tr><td class="muted">Inga direkta.</td></tr>`}</tbody></table>
+        <div class="muted" style="margin-top:8px">${M} Till AI skickas sammanställda köp- och försäljningssiffror, i vissa analyser med kundnamn. Kontaktuppgifter, recept och lösenord skickas inte. AI analyserar bara – ingen funktion låter AI utföra ändringar.</div></div>`; },
+    sakerhet() { const hi = D.routes.filter(r => r.risk === "Hög" || r.risk === "Kritisk"), pub = D.routes.filter(r => r.access === "Publik");
+      return `<div class="ps-card"><h2>Kända brister ur säkerhetsgranskningen 2026-12-07 ${M}</h2><div class="muted" style="margin-bottom:8px">Ingen är åtgärdad. Åtgärdsplanen finns i rapporten Säkerhetsgranskning.</div><table class="t"><thead><tr><th>Nr</th><th>Nivå</th><th>Brist</th><th>Berör</th></tr></thead><tbody>${D.findings.map(f => `<tr><td><b>${f.id}</b></td><td>${riskPill(f.level)}</td><td>${esc(f.title)}</td><td class="muted">${esc(f.area)}</td></tr>`).join("")}</tbody></table></div>
+        <div class="ps-card" style="margin-top:12px"><h2>Funktioner som nås utan inloggning <span class="muted">${pub.length} st</span> ${A}</h2><table class="t"><tbody>${pub.map(r => `<tr><td><code>${r.method} ${esc(r.url)}</code></td><td>${esc(r.desc || "ej dokumenterad")}</td><td class="muted">${esc(r.module)}</td><td>${riskPill(r.risk)}</td></tr>`).join("")}</tbody></table></div>
+        <div class="ps-card" style="margin-top:12px"><h2>Funktioner med hög risk <span class="muted">${hi.length} st</span> ${A}</h2><table class="t"><tbody>${hi.map(r => `<tr><td><code>${r.method} ${esc(r.url)}</code></td><td>${esc(r.risk_why)}</td><td class="muted">${esc(r.module)}</td><td>${accPill(r.access)}</td></tr>`).join("")}</tbody></table>
+          <div class="muted" style="margin-top:8px">Riskklassningen följer fasta regler: skriver till Fortnox eller ändrar utan inloggning = hög; nås utan inloggning, av kund, raderar, skickar e-post eller AI, eller ändrar systeminställningar = medelhög; övrigt = låg. Ingen kritisk risk är identifierad. Systemöversikten visar aldrig lösenord, nycklar eller tokens.</div></div>`; },
+    beroenden() { const use = k => [...new Set(D.routes.filter(r => k === "fortnox" ? r.fortnox : k === "ai" ? r.ai : k === "mail" ? r.mail : false).map(r => r.module))].sort();
+      return `<div class="ps-card"><h2>Vad händer om …</h2>${D.scenarios.map(s => `<div class="det"><b>${esc(s.title)}</b><div style="margin:4px 0;line-height:1.6">${esc(s.text)}</div><div class="muted">Reservlösning: ${esc(s.fallback)}${use(s.key).length ? ` · Moduler med direkta anrop: ${esc(use(s.key).join(", "))}` : ""}</div></div>`).join("")}
+        <h3>Kritiska beroenden utan reservlösning</h3><ul style="line-height:1.7;margin:0;padding-left:18px"><li>En enda server-PC och en enda databasfil – går datorn sönder stannar allt tills den är återställd.</li><li>Databasen och säkerhetskopiorna ligger på samma dator (och i OneDrive).</li><li>Fortnox-avbrott syns inte tydligt för användaren, och order kan inte läggas under tiden.</li><li>Alla moduler installeras tillsammans – en ändring i en gemensam del (inloggning, Fortnox-kopian, nyckeltal) når alla moduler.</li></ul>
+        <div class="muted" style="margin-top:8px">${M} Scenarierna är manuellt dokumenterade; modullistan räknas fram ur koden.</div></div>`; },
+    moduler() { return `<div class="ps-card"><h2>Moduler och driftsättning</h2><div class="muted" style="margin-bottom:8px">${M} Status är en bedömning. Versioner per modul, produktionslåsning och godkännande före driftsättning är inte införda än – se genomförandeplanen.</div><div class="wrap"><table class="t"><thead><tr><th>Modul</th><th>Status</th><th>Vad</th><th class="n">Funktioner</th><th>Tester</th><th>Version</th><th>Produktionslåst</th></tr></thead><tbody>
+        ${D.modules.map(m => `<tr><td><b>${esc(m.module)}</b><div class="muted">${esc(m.files.join(", "))}</div></td><td>${pill(m.status, m.status.startsWith("Driftsatt") ? "green" : m.status.startsWith("Under utveckling") ? "grey" : "yellow")}</td><td>${esc(m.what)}</td><td class="n">${m.routes}</td><td class="muted">${m.tests.length ? esc(m.tests.join(", ")) : pill("saknas", "red")}</td><td>${pill(m.version, "grey")}</td><td>${m.locked ? "Ja" : "Nej"}</td></tr>`).join("")}</tbody></table></div></div>`; },
+    granskning() { const cls = { "Verifierad och godkänd": "ok", "Delvis godkänd": "part", "Åtgärd krävs": "act", "Ej tillämplig": "na", "Ej granskad": "un" };
+      return `<div class="ps-card"><h2>Granskningsmatris</h2><div class="leg"><span><span class="st ok"></span>Verifierad och godkänd</span><span><span class="st part"></span>Delvis godkänd</span><span><span class="st act"></span>Åtgärd krävs</span><span><span class="st un"></span>Ej granskad</span><span><span class="st na"></span>Ej tillämplig</span></div>
+        <div class="wrap"><table class="t"><thead><tr><th>Modul</th>${D.checkpoints.map(c => `<th style="writing-mode:vertical-rl;transform:rotate(180deg);height:150px;white-space:nowrap">${esc(c)}</th>`).join("")}</tr></thead><tbody>
+        ${D.modules.map(m => `<tr><td><b>${esc(m.module)}</b></td>${D.checkpoints.map(c => `<td style="text-align:center" title="${esc(c)}: ${esc(m.checks[c])}"><span class="st ${cls[m.checks[c]] || "un"}"></span></td>`).join("")}</tr>`).join("")}</tbody></table></div>
+        <div class="muted" style="margin-top:8px">Ingen modul är klassad som produktionsklar. Behörigheter är verifierade med test. Säkerhet, versionshantering, modulär isolering, produktionslåsning och driftsättningsberedskap kräver åtgärd i alla moduler. Det som inte är kontrollerat står som Ej granskad – inget är godkänt på antagande.</div></div>`; },
+    historik() { const h = D.history; return `<div class="ps-card"><h2>Ändringar i systemets uppbyggnad</h2><div class="muted" style="margin-bottom:8px">Senast verifierad: <b>${esc(h.verified_at || "aldrig – tryck Uppdatera kartläggningen")}</b>${h.verified_by ? " av " + esc(h.verified_by) : ""}. Varje uppdatering jämförs med den förra.</div>
+        <table class="t"><tbody>${h.changes.map(c => `<tr><td class="muted" style="white-space:nowrap">${esc(c.at.slice(0, 16))}</td><td>${c.important ? pill("Viktig", "red") : ""}</td><td>${esc(c.text)}</td></tr>`).join("") || `<tr><td class="muted">Inga ändringar loggade än.</td></tr>`}</tbody></table></div>
+        <div class="ps-card" style="margin-top:12px"><h2>Ändringslogg (CHANGELOG)</h2><pre class="log">${esc(h.changelog || "Saknas.")}</pre></div>`; },
+    status() { const p = D.history.project; if (!p) return `<div class="ps-card">Projektstatus saknas.</div>`; const mods = p.modules || p.areas || [];
+      return `<div class="ps-card"><h2>Utvecklingsstatus</h2><div class="muted" style="margin-bottom:8px">${M} Ur projektets uppgiftslista (samma som sidan Projektstatus).</div><table class="t"><thead><tr><th>Område</th><th class="n">Implementerat</th><th class="n">Testat</th><th class="n">Uppgifter</th></tr></thead><tbody>
+        ${mods.map(m => `<tr><td><b>${esc(m.title || m.name || m.id)}</b></td><td class="n">${m.implemented_pct ?? m.impl ?? "–"} %</td><td class="n">${m.tested_pct ?? m.tested ?? "–"} %</td><td class="n">${(m.tasks || []).length}</td></tr>`).join("")}</tbody></table>
+        <div style="margin-top:10px"><a class="ps-btn" href="/project-status.html">Öppna Projektstatus</a></div></div>`; }
+  };
+
+  // ---------------------------------------------------------------- systemkartan (egen SVG: tre kolumner – vem som når, moduler, datakällor)
+  function drawMap() {
+    const svg = $("#map"); if (!svg) return;
+    const mods = {}; D.routes.forEach(r => { const m = mods[r.module] = mods[r.module] || { name: r.module, n: 0, pub: 0, ext: 0, adm: 0, w: 0, fxr: 0, fxw: 0, ai: 0, mail: 0, del: 0, status: r.status }; m.n++; if (r.access === "Publik") { m.pub++; if (r.writes_db) m.pubw = 1; } if (r.access.includes("Extern")) m.ext++; if (r.access === "Administration" || r.access === "Ledning") m.adm++; if (r.writes_db) m.w++; if (r.fortnox === "läser") m.fxr++; if (r.fortnox === "skriver") m.fxw++; if (r.ai) m.ai++; if (r.mail) m.mail++; if (r.method === "DELETE") m.del++; });
+    D.fortnox.calls.forEach(x => { const m = (D.modules.find(y => y.files.includes(x.file)) || {}).module; if (m && mods[m]) { if (x.kind === "läser") mods[m].fxr = mods[m].fxr || 1; else mods[m].fxw = mods[m].fxw || 1; } });
+    const jobMods = new Set(D.jobs.map(j => j.module));
+    const left = [{ id: "u_pub", name: "Besökare utan inloggning", c: "#3ecf8e" }, { id: "u_ext", name: "Kunder (kundinloggning)", c: "#3ecf8e" }, { id: "u_kiosk", name: "Kioskskärmar", c: "#5e9fe8" }, { id: "u_int", name: "Personal", c: "#5e9fe8" }, { id: "u_adm", name: "Ledning och administratörer", c: "#9b7be0" }];
+    const right = [{ id: "d_db", name: "Portalens databas", c: "#5e9fe8" }, { id: "d_fx", name: "Fortnox", c: "#f08a24" }, { id: "d_ai", name: "AI (Claude, Grok)", c: "#9b7be0" }, { id: "d_mail", name: "E-post (SMTP)", c: "#5e9fe8" }, { id: "d_cv", name: "Celsiview", c: "#5e9fe8" }, ...D.planned.map((p, i) => ({ id: "p" + i, name: p.name, c: "#bbb", planned: p }))];
+    const ml = Object.values(mods).sort((a, b) => a.name.localeCompare(b.name, "sv"));
+    const col = (l, x, gap) => l.forEach((n, i) => { n.x = x; n.y = 40 + i * gap; });
+    const H = Math.max(ml.length * 46, right.length * 58, 420) + 60; col(left, 30, (H - 80) / left.length); col(ml, 420, 46); col(right, 860, (H - 80) / right.length);
+    const N = {}; [...left, ...ml.map(m => ({ ...m, id: "m_" + m.name, mod: m })), ...right].forEach(n => N[n.id] = n); ml.forEach(m => { m.id = "m_" + m.name; N[m.id] = { ...m, id: m.id, mod: m, x: m.x, y: m.y }; });
+    const E = []; const add = (a, b, kind, text) => E.push({ a, b, kind, text });
+    ml.forEach(m => { const id = m.id;
+      if (m.pub) add("u_pub", id, m.pubw ? "risk" : "read", `${m.pub} funktioner i ${m.name} nås utan inloggning`);
+      if (m.ext) add("u_ext", id, "write", `${m.ext} funktioner i ${m.name} nås av kundinloggningar`);
+      if (m.name === "Kioskskärmar") add("u_kiosk", id, "read", "Kioskskärmarna hämtar sina vyer med en enhetsnyckel");
+      if (m.n - m.pub - m.adm > 0) add("u_int", id, m.w ? "write" : "read", `Personal: ${m.n - m.pub - m.adm} funktioner i ${m.name}`);
+      if (m.adm) add("u_adm", id, "write", `Ledning och administratörer: ${m.adm} funktioner i ${m.name}`);
+      add(id, "d_db", m.del ? "risk" : m.w ? "write" : "read", `${m.name}: ${m.n - m.w} funktioner läser och ${m.w} ändrar i databasen${m.del ? `, ${m.del} tar bort eller makulerar` : ""}`);
+      if (m.fxr) add("d_fx", id, "read", `${m.name} läser från Fortnox`);
+      if (m.fxw) add(id, "d_fx", "risk", `${m.name} kan SKAPA order i Fortnox`);
+      if (m.ai) add(id, "d_ai", "write", `${m.name} skickar sammanställda siffror till AI och får text tillbaka`);
+      if (m.mail) add(id, "d_mail", "write", `${m.name} skickar e-post`);
+      if (m.name === "Kioskskärmar") add("d_cv", id, "read", "Temperaturer hämtas från Celsiview till skylten"); });
+    const show = e => !MAPF || (MAPF === "fortnox" && (e.a === "d_fx" || e.b === "d_fx")) || (MAPF === "ut" && ["d_fx", "d_ai", "d_mail", "d_cv"].some(x => e.a === x || e.b === x)) || (MAPF === "publik" && (e.a === "u_pub" || e.a === "u_ext")) || (MAPF === "skriv" && e.kind !== "read");
+    const col3 = { read: "#5e9fe8", write: "#f08a24", risk: "#e5484d" }, W = 250, Hh = 34;
+    const act = new Set(); E.filter(show).forEach(e => { act.add(e.a); act.add(e.b); });
+    const path = e => { const a = N[e.a], b = N[e.b]; let x1 = a.x + W, y1 = a.y + Hh / 2, x2 = b.x, y2 = b.y + Hh / 2; if (a.x > b.x) { x1 = a.x; x2 = b.x + W; } const mx = (x1 + x2) / 2; return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`; };
+    const fill = n => n.mod ? (n.mod.pub || n.mod.ext ? "#3ecf8e" : n.mod.adm === n.mod.n ? "#9b7be0" : !n.mod.status.startsWith("Driftsatt") ? "#bbb" : "#5e9fe8") : n.c;
+    svg.setAttribute("viewBox", `0 0 1140 ${H}`);
+    svg.innerHTML = `<defs>${Object.entries(col3).map(([k, c]) => `<marker id="ar_${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join("")}</defs>
+      <g id="vp" transform="translate(${VIEW.x},${VIEW.y}) scale(${VIEW.k})"><text x="30" y="22" style="font-weight:700">Vem som når systemet</text><text x="420" y="22" style="font-weight:700">Moduler</text><text x="860" y="22" style="font-weight:700">Datakällor och externa tjänster</text>
+      ${E.map((e, i) => `<path class="ed ${show(e) ? "" : "dim"}" d="${path(e)}" stroke="${col3[e.kind]}" marker-end="url(#ar_${e.kind})" data-e="${i}"/>`).join("")}
+      ${Object.values(N).map(n => `<g class="nd ${!MAPF || act.has(n.id) ? "" : "dim"}" data-n="${esc(n.id)}"><rect x="${n.x}" y="${n.y}" width="${W}" height="${Hh}" rx="8" fill="${fill(n)}22" stroke="${fill(n)}" ${n.planned ? 'stroke-dasharray="5 4"' : ""}/><text x="${n.x + 10}" y="${n.y + 21}">${esc(n.name.length > 34 ? n.name.slice(0, 33) + "…" : n.name)}${n.mod ? ` (${n.mod.n})` : ""}${n.mod && jobMods.has(n.mod.name) ? " ⟳" : ""}</text></g>`).join("")}</g>`;
+    const det = h => $("#det").innerHTML = h;
+    svg.querySelectorAll("[data-e]").forEach(p => p.onclick = ev => { ev.stopPropagation(); const e = E[+p.dataset.e]; det(`<b>${esc(N[e.a].name)} → ${esc(N[e.b].name)}</b> ${pill(e.kind === "read" ? "läser" : e.kind === "write" ? "skriver" : "riskfylld skrivning", e.kind === "read" ? "blue" : e.kind === "write" ? "yellow" : "red")}<div style="margin-top:4px">${esc(e.text)}</div>`); });
+    svg.querySelectorAll("[data-n]").forEach(g => g.onclick = ev => { ev.stopPropagation(); const n = N[g.dataset.n];
+      if (n.mod) { const m = n.mod, md = D.modules.find(x => x.module === m.name) || {}; det(`<b>${esc(m.name)}</b> ${pill(m.status, m.status.startsWith("Driftsatt") ? "green" : "yellow")}<div style="margin:4px 0">${esc(md.what || "")}</div><div class="muted">${m.n} funktioner · ${m.pub} publika · ${m.ext} för kundinloggning · ${m.w} ändrar databasen · Fortnox: ${m.fxw ? "skriver" : m.fxr ? "läser" : "nej"} · AI: ${m.ai ? "ja" : "nej"} · e-post: ${m.mail ? "ja" : "nej"}${jobMods.has(m.name) ? " · har bakgrundsjobb" : ""}</div><div style="margin-top:8px"><button type="button" class="ps-btn" id="tomod">Visa modulens funktioner</button></div>`); $("#tomod").onclick = () => go("funktioner", { mod: m.name }); }
+      else if (n.planned) det(`<b>${esc(n.name)}</b> ${pill("Planerad – inte byggd", "grey")}<div style="margin-top:4px">${esc(n.planned.what)}</div>`);
+      else { const ins = E.filter(e => e.a === n.id || e.b === n.id); det(`<b>${esc(n.name)}</b><div class="muted" style="margin:4px 0">${ins.length} flöden</div>${ins.map(e => `<div>${e.kind === "read" ? "🔵" : e.kind === "write" ? "🟠" : "🔴"} ${esc(e.text)}</div>`).join("")}`); } });
+    const vp = svg.querySelector("#vp"), ap = () => vp.setAttribute("transform", `translate(${VIEW.x},${VIEW.y}) scale(${VIEW.k})`); let drag = null;
+    // ingen pekarfångst: då når klick fortfarande rutor och pilar
+    svg.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, vx: VIEW.x, vy: VIEW.y }; };
+    svg.onpointermove = e => { if (!drag || !(e.buttons & 1)) { drag = null; return; } const s = 1140 / svg.clientWidth; VIEW.x = drag.vx + (e.clientX - drag.x) * s; VIEW.y = drag.vy + (e.clientY - drag.y) * s; ap(); };
+    svg.onpointerup = svg.onpointerleave = () => drag = null;
+    svg.onwheel = e => { e.preventDefault(); VIEW.k = Math.min(3, Math.max(.4, VIEW.k * (e.deltaY < 0 ? 1.12 : .89))); ap(); };
+    $("#zin").onclick = () => { VIEW.k = Math.min(3, VIEW.k * 1.2); ap(); }; $("#zout").onclick = () => { VIEW.k = Math.max(.4, VIEW.k / 1.2); ap(); }; $("#zres").onclick = () => { VIEW = { x: 0, y: 0, k: 1 }; ap(); };
+    $("#mapf").onchange = e => { MAPF = e.target.value; drawMap(); };
+  }
+
+  function render() {
+    if (!V[TAB]) TAB = "oversikt"; side();
+    $("#sub").textContent = `${D.summary.functions} sidor och funktioner · kartlagt ${D.at.slice(0, 16)} · senast sparad ${D.history.verified_at ? D.history.verified_at.slice(0, 16) : "aldrig"}`;
+    $("#body").innerHTML = V[TAB]();
+    document.querySelectorAll("[data-go]").forEach(k => k.onclick = () => go(k.dataset.go, JSON.parse(k.dataset.f || "{}")));
+    document.querySelectorAll("[data-mod]").forEach(k => k.onclick = () => go("funktioner", { mod: k.dataset.mod }));
+    if (TAB === "funktioner") { const b = (id, key) => { const e = $(id); if (e) e[id === "#fq" ? "oninput" : "onchange"] = () => { F[key] = e.value; const pos = e.selectionStart; render(); if (id === "#fq") { const n = $("#fq"); n.focus(); n.setSelectionRange(pos, pos); } }; }; b("#fq", "q"); b("#facc", "acc"); b("#fmod", "mod"); b("#fsp", "sp"); }
+    if (TAB === "karta") drawMap();
+  }
+  $("#upd").onclick = async () => { $("#upd").disabled = true; try { D = await api("/api/systemoversikt/uppdatera", "POST"); toast(D.new_changes ? `${D.new_changes} ändringar loggade – se Ändringshistorik` : "Kartläggningen är uppdaterad – inga ändringar sedan förra"); render(); } catch (e) { toast(e.message, true); } $("#upd").disabled = false; };
+  try { D = await api("/api/systemoversikt"); render(); } catch (e) { $("#body").innerHTML = `<div class="ps-card" style="color:var(--ps-neg)">${esc(e.message)}</div>`; side(); }
+})();
+</script>
+<script src="/ps-nav.js"></script>
+</body>
+</html>
