@@ -1,17 +1,17 @@
 {
- "updated": "2026-12-04 12:51",
+ "updated": "2026-12-04 21:49",
  "implemented_pct": 47,
  "tested_pct": 41,
  "production_ready_pct": 0,
- "remaining_days": 194,
+ "remaining_days": 195,
  "counts": {
   "not_started": 53,
   "in_progress": 5,
   "implemented": 11,
   "testing": 3,
-  "tested": 83,
+  "tested": 85,
   "blocked": 1,
-  "needs_approval": 3
+  "needs_approval": 4
  },
  "status_names": {
   "not_started": "Ej påbörjad",
@@ -854,9 +854,9 @@
   {
    "id": "budget",
    "name": "Budget och prognoser",
-   "weight": 15,
-   "implemented_pct": 80,
-   "tested_pct": 80,
+   "weight": 17,
+   "implemented_pct": 76,
+   "tested_pct": 76,
    "tasks": [
     {
      "id": "bu-model",
@@ -913,6 +913,24 @@
      "version": "V1"
     },
     {
+     "id": "bu-uncat",
+     "title": "Okategoriserade kunder i budgetanalysen (Okänt län, Övriga Sverige, saknar kedja) + BK/PK/LK = kommun + länkar Budget/Ledning i appen",
+     "weight": 1,
+     "status": "tested",
+     "note": "",
+     "test": "test_budget 53/53 (återkoppling [7]/[8], ej installerat)",
+     "version": "V4"
+    },
+    {
+     "id": "bu-season",
+     "title": "Säsongsprodukter (Marinera* v10–v34) jämförs bara under säsong",
+     "weight": 1,
+     "status": "needs_approval",
+     "note": "Beslut d-seasonal-marinera: var regeln ska gälla",
+     "test": "",
+     "version": "V4"
+    },
+    {
      "id": "bu-growth",
      "title": "Total tillväxtpotential",
      "weight": 3,
@@ -926,7 +944,7 @@
   {
    "id": "ringlista",
    "name": "Ringlista, defektering och leveransplanering",
-   "weight": 33.5,
+   "weight": 34.0,
    "implemented_pct": 96,
    "tested_pct": 82,
    "tasks": [
@@ -1063,6 +1081,15 @@
      "status": "tested",
      "note": "",
      "test": "",
+     "version": "V1"
+    },
+    {
+     "id": "dl-bulk",
+     "title": "Ändra flera leveransformer samtidigt: översikt, utleveransdagar/ledtid/stopptid på valda former, kopiera stopptider, hopfällda kort",
+     "weight": 0.5,
+     "status": "tested",
+     "note": "återkoppling [5]",
+     "test": "test_leverans_bulk 21/21, run_tests 22/22",
      "version": "V1"
     },
     {
@@ -1700,7 +1727,7 @@
      "title": "Loggfil med rotation, omstart vid krasch, autostart-skript (Windows), Drift-vy",
      "weight": 2,
      "status": "implemented",
-     "note": "autostart-skripten körs av Mattias på servern-PC:n",
+     "note": "autostart-skripten körs av Mattias på servern-PC:n; Drift nås via knappar och hopplänk (2026-12-04, ej installerat)",
      "test": "",
      "version": "V1"
     },
@@ -1710,7 +1737,7 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": "15/15",
+     "test": "21/21",
      "version": "V1"
     },
     {
@@ -1743,13 +1770,13 @@
    ]
   }
  ],
- "git_last_commit": "3d03961 2026-12-04 12:43:07 +0100 Status: aktivitetslogg sammanslagen med produktionens",
+ "git_last_commit": "7c9c1c3 2026-12-04 21:36:24 +0100 Baslinje nattpass 2026-12-04",
  "versions": [
   {
    "id": "V1",
    "name": "Version 1 – grund, statistik, skärmar, ledning, arbetslistor",
-   "tasks": 88,
-   "weight": 156.5,
+   "tasks": 89,
+   "weight": 157.0,
    "implemented_pct": 95,
    "tested_pct": 83,
    "remaining_human_days": 8
@@ -1775,15 +1802,18 @@
   {
    "id": "V4",
    "name": "Version 4 – avancerat",
-   "tasks": 30,
-   "weight": 92.0,
-   "implemented_pct": 14,
-   "tested_pct": 12,
-   "remaining_human_days": 79
+   "tasks": 32,
+   "weight": 94.0,
+   "implemented_pct": 15,
+   "tested_pct": 13,
+   "remaining_human_days": 80
   }
  ],
- "current": "Behörighetsöversikt + smalare ringlistebehörigheter klara och testade (18/18) i utvecklingsmappen – väntar på installation tillsammans med lönsamhetssignalen (PENDING_DEPLOY.md).",
+ "current": "Nattpass 2026-12-04 21:35: återkoppling [5] – ändra flera leveransformer samtidigt + mindre att fylla i. Testat 22/22, väntar på installation (PENDING_DEPLOY.md) tillsammans med Budget- och Drift-ändringarna.",
  "last_done": [
+  "Leveransformer: ändra flera samtidigt + hopfällda kort (återkoppling [5])",
+  "Budget: okategoriserade kunder + BK/PK/LK = kommun + länkar Budget/Ledning (återkoppling [7]/[8])",
+  "Drift: hopplänkar och knappar så att Drift går att hitta (återkoppling [4])",
   "Behörighetsöversikt och smalare ringlistebehörigheter (Mattias i chatten 2026-12-04)",
   "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Ringlista: Excel-färgernas betydelse vid import + färgfilter (d-rl-colors)",
@@ -1792,15 +1822,20 @@
   "Fritt val av säljare per kund + Excel import/export"
  ],
  "next": [
+  "Återkoppling [11]/[10]/[9]: förklara i appen var bruttomarginalen kommer ifrån (Lönsamhet), vad Kontrollcentret är till för, och hur man stämmer av fakturerad försäljning – svar + förklaringstext i respektive vy",
+  "Drift: automatisk omstart efter installation (så att nattens installationer gäller utan att Mattias startar om) – kräver ändring i kor_server.bat som börjar gälla vid nästa manuella omstart",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
-  "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)"
+  "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)",
+  "Säsongsregel Marinera* v10–v34 när Mattias svarat på d-seasonal-marinera"
  ],
  "issues": [
   "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
   "AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)",
   "Databasen ligger i OneDrive – se beslutet i Min arbetsyta",
-  "Lönsamhetssignalen kräver att målmarginal är satt under Lönsamhet → Inställningar (annars visas bara röd)"
+  "Lönsamhetssignalen kräver att målmarginal är satt under Lönsamhet → Inställningar (annars visas bara röd)",
+  "CLAUDE.md (Nattpass punkt 7) säger 'installera alltid', men nattpassets schemalagda instruktion förbjuder att skriva programkod i produktionen. Nattpassen följer instruktionen och installerar inte – säg till i chatten om CLAUDE.md eller nattpassets instruktion ska ändras.",
+  "Utvecklingskopian har ändringar från efter förra nattpasset (Säljaraktivitet: saljaktivitet.py, server.py, ringlista.py, display.py m.fl., ca 17:03) som inte står i PENDING_DEPLOY.md eller CHANGELOG. Nattpasset rörde inte de filerna."
  ],
  "approvals": [
   "Aktivera budget (budgeten aktiveras aldrig automatiskt)",
@@ -1888,9 +1923,12 @@
   }
  },
  "queue": [
+  "Återkoppling [11]/[10]/[9]: förklara i appen var bruttomarginalen kommer ifrån (Lönsamhet), vad Kontrollcentret är till för, och hur man stämmer av fakturerad försäljning – svar + förklaringstext i respektive vy",
+  "Drift: automatisk omstart efter installation (så att nattens installationer gäller utan att Mattias startar om) – kräver ändring i kor_server.bat som börjar gälla vid nästa manuella omstart",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
-  "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)"
+  "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)",
+  "Säsongsregel Marinera* v10–v34 när Mattias svarat på d-seasonal-marinera"
  ],
  "future_modules": [
   {

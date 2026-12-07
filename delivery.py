@@ -460,6 +460,93 @@ def save_stops(h, u, fid):
     h.send_json({"ok": True, "n": len(rows)})
 
 
+def _parse_time(t):
+    t = str(t or "").strip().replace(".", ":")
+    if len(t) <= 2 and t.isdigit():
+        t += ":00"
+    try:
+        hh, mm = (int(x) for x in t.split(":"))
+        assert 0 <= hh < 24 and 0 <= mm < 60
+    except Exception:
+        raise srv.ApiError(400, f"Ogiltig tid: {t}")
+    return f"{hh:02d}:{mm:02d}"
+
+
+def bulk(h, u):
+    """Ändra flera leveransformer på en gång (återkoppling [5]). Bara det som skickas ändras:
+    set: out_days, lead_days, fx_match, active, pick_minutes – samma värde på alla valda former.
+    stop: {kind, time, day_offset, weekdays} – sätter en stopptid för valda utleveransdagar på alla valda former
+          (ersätter bara den raden; övriga tider och extra stopptider lämnas kvar). time tom = ta bort den tiden.
+    copy_from: id – kopierar hela stopptidsmatrisen från en annan form till de valda.
+    Inga tider hittas på: allt som sparas har användaren skrivit in."""
+    _need(u)
+    d = h.body()
+    ids = sorted({int(x) for x in d.get("ids") or [] if str(x).isdigit()})
+    if not ids:
+        raise srv.ApiError(400, "Välj minst en leveransform")
+    s = d.get("set") or {}
+    sets, vals = [], []
+    if "out_days" in s:
+        sets.append("out_days=?"); vals.append(json.dumps(_days(s["out_days"])))
+    if "lead_days" in s:
+        v = str(s["lead_days"]).strip()
+        if v and not (v.isdigit() and int(v) <= 10):
+            raise srv.ApiError(400, "Transportledtid ska vara 0–10 arbetsdagar")
+        sets.append("lead_days=?"); vals.append(int(v) if v else None)
+    if "pick_minutes" in s:
+        v = str(s["pick_minutes"]).strip()
+        if v and not v.isdigit():
+            raise srv.ApiError(400, "Plock/pack anges i minuter")
+        sets.append("pick_minutes=?"); vals.append(int(v) if v else None)
+    if "fx_match" in s:
+        sets.append("fx_match=?"); vals.append(",".join(str(x) for x in fx_offsets({"fx_match": s["fx_match"]})))
+    if "active" in s:
+        sets.append("active=?"); vals.append(1 if s["active"] else 0)
+    stop = d.get("stop") or None
+    if stop:
+        if stop.get("kind") not in STOP_KINDS:
+            raise srv.ApiError(400, "Okänd sorts stopptid")
+        wds = _days(stop.get("weekdays"))
+        if not wds:
+            raise srv.ApiError(400, "Välj minst en utleveransdag för stopptiden")
+        tm = _parse_time(stop["time"]) if str(stop.get("time") or "").strip() else None
+        off = max(-5, min(5, int(stop.get("day_offset") or 0)))
+    src = int(d["copy_from"]) if str(d.get("copy_from") or "").isdigit() else None
+    if not sets and not stop and not src:
+        raise srv.ApiError(400, "Välj vad som ska ändras")
+    with srv.db_lock:
+        c = srv.db()
+        found = [r[0] for r in c.execute(f"SELECT id FROM dl_forms WHERE id IN ({','.join('?' * len(ids))})", ids)]
+        if len(found) != len(ids):
+            raise srv.ApiError(404, "En eller flera leveransformer finns inte")
+        if src and not c.execute("SELECT 1 FROM dl_forms WHERE id=?", (src,)).fetchone():
+            raise srv.ApiError(404, "Formen att kopiera från finns inte")
+        old = {f["id"]: {**{k: f[k] for k in ("out_days", "lead_days", "pick_minutes", "fx_match", "active")}, "stops": [
+            {k: x[k] for k in ("out_weekday", "kind", "time", "day_offset", "terminal", "destination")} for x in f["stops"]]}
+            for f in forms(c) if f["id"] in ids}
+        if sets:
+            c.executemany(f"UPDATE dl_forms SET {', '.join(sets)}, updated_at=? WHERE id=?", [tuple(vals) + (srv.now(), i) for i in ids])
+        n_stops = 0
+        if src:
+            rows = [tuple(r) for r in c.execute("SELECT out_weekday, kind, time, day_offset, terminal, destination, note FROM dl_stops WHERE form_id=?", (src,))]
+            for i in ids:
+                if i == src:
+                    continue
+                c.execute("DELETE FROM dl_stops WHERE form_id=?", (i,))  # matrisen ersätts (gamla sparas i loggen)
+                c.executemany("INSERT INTO dl_stops(form_id, out_weekday, kind, time, day_offset, terminal, destination, note) VALUES(?,?,?,?,?,?,?,?)", [(i,) + r for r in rows])
+                n_stops += len(rows)
+        if stop:
+            for i in ids:
+                for wd in wds:
+                    c.execute("DELETE FROM dl_stops WHERE form_id=? AND out_weekday=? AND kind=? AND terminal='' AND destination=''", (i, wd, stop["kind"]))
+                    if tm:
+                        c.execute("INSERT INTO dl_stops(form_id, out_weekday, kind, time, day_offset) VALUES(?,?,?,?,?)", (i, wd, stop["kind"], tm, off))
+                        n_stops += 1
+        log(c, u, "massändring leveransformer", {"ids": ids, "set": s, "stop": stop, "copy_from": src, "före": old})
+        c.commit()
+    h.send_json({"ok": True, "forms": len(ids), "stops": n_stops})
+
+
 def save_terminal(h, u):
     _need(u)
     d = h.body()
@@ -585,6 +672,7 @@ def holidays_upcoming(h, u):
 ROUTES = [
     ("GET", r"/api/leverans", get_all, ("calls", "sale", "calls_admin")),
     ("POST", r"/api/leverans/former", save_form, "any"),
+    ("POST", r"/api/leverans/former/massandring", bulk, "any"),
     ("PUT", r"/api/leverans/former/(\d+)", save_form, "any"),
     ("PUT", r"/api/leverans/former/(\d+)/stopp", save_stops, "any"),
     ("POST", r"/api/leverans/terminaler", save_terminal, "any"),

@@ -1,11 +1,11 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 12:51 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-04 21:49 (genererad av devtools/build_status.py)
 
 - **Implementerat:** 47 % (viktat efter arbetsinsats)
 - **Färdigtestat:** 41 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 194 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 195 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
@@ -13,23 +13,28 @@ Senast uppdaterad: 2026-12-04 12:51 (genererad av devtools/build_status.py)
 | Pågående | 5 |
 | Implementerad | 11 |
 | Under testning | 3 |
-| Färdigtestad | 83 |
+| Färdigtestad | 85 |
 | Blockerad | 1 |
-| Kräver godkännande | 3 |
+| Kräver godkännande | 4 |
 
 ## Just nu
-- Behörighetsöversikt + smalare ringlistebehörigheter klara och testade (18/18) i utvecklingsmappen – väntar på installation tillsammans med lönsamhetssignalen (PENDING_DEPLOY.md).
+- Nattpass 2026-12-04 21:35: återkoppling [5] – ändra flera leveransformer samtidigt + mindre att fylla i. Testat 22/22, väntar på installation (PENDING_DEPLOY.md) tillsammans med Budget- och Drift-ändringarna.
 
 ## Nästa steg
+- Återkoppling [11]/[10]/[9]: förklara i appen var bruttomarginalen kommer ifrån (Lönsamhet), vad Kontrollcentret är till för, och hur man stämmer av fakturerad försäljning – svar + förklaringstext i respektive vy
+- Drift: automatisk omstart efter installation (så att nattens installationer gäller utan att Mattias startar om) – kräver ändring i kor_server.bat som börjar gälla vid nästa manuella omstart
 - Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)
 - Säljskärm med namn bara på säljkontorets skärm (d-screen-names)
 - Quality: HACCP-planer som förslag i Quality (d-haccp-plans)
+- Säsongsregel Marinera* v10–v34 när Mattias svarat på d-seasonal-marinera
 
 ## Problem / hinder
 - Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan
 - AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)
 - Databasen ligger i OneDrive – se beslutet i Min arbetsyta
 - Lönsamhetssignalen kräver att målmarginal är satt under Lönsamhet → Inställningar (annars visas bara röd)
+- CLAUDE.md (Nattpass punkt 7) säger 'installera alltid', men nattpassets schemalagda instruktion förbjuder att skriva programkod i produktionen. Nattpassen följer instruktionen och installerar inte – säg till i chatten om CLAUDE.md eller nattpassets instruktion ska ändras.
+- Utvecklingskopian har ändringar från efter förra nattpasset (Säljaraktivitet: saljaktivitet.py, server.py, ringlista.py, display.py m.fl., ca 17:03) som inte står i PENDING_DEPLOY.md eller CHANGELOG. Nattpasset rörde inte de filerna.
 
 ## Beslut som kräver godkännande
 - Aktivera budget (budgeten aktiveras aldrig automatiskt)
@@ -165,7 +170,7 @@ Senast uppdaterad: 2026-12-04 12:51 (genererad av devtools/build_status.py)
 - [ ] Dashboardbyggare (block, storlek, tema) — *Ej påbörjad*
 - [ ] Dokumentation kiosk-PC (Windows) — *Implementerad*
 
-## Budget och prognoser – 80 % implementerat, 80 % testat
+## Budget och prognoser – 76 % implementerat, 76 % testat
 
 - [x] Budget per månad/säljare, fördelning på arbetsdagar och helgdagar — *Färdigtestad*
 - [x] Automatiskt budgetförslag: Försiktig/Realistisk/Offensiv + målscenario 50 Mkr 2028, engångsfakturor exkluderas — *Färdigtestad*
@@ -173,6 +178,8 @@ Senast uppdaterad: 2026-12-04 12:51 (genererad av devtools/build_status.py)
 - [x] Fördelning per säljare, produktgrupp och län (summerar till total) — *Färdigtestad*
 - [x] Budgetredigering med säsongsförslag + CSV-import — *Färdigtestad*
 - [x] Rullande prognos 12 mån mot beslutad budget — *Färdigtestad*
+- [x] Okategoriserade kunder i budgetanalysen (Okänt län, Övriga Sverige, saknar kedja) + BK/PK/LK = kommun + länkar Budget/Ledning i appen — *Färdigtestad*
+- [ ] Säsongsprodukter (Marinera* v10–v34) jämförs bara under säsong — *Kräver godkännande* (Beslut d-seasonal-marinera: var regeln ska gälla)
 - [ ] Total tillväxtpotential — *Ej påbörjad*
 
 ## Ringlista, defektering och leveransplanering – 96 % implementerat, 82 % testat
@@ -192,6 +199,7 @@ Senast uppdaterad: 2026-12-04 12:51 (genererad av devtools/build_status.py)
 - [x] Veckomatris med stopptider per leveransform, utleveransdag och typ + extra stopp — *Färdigtestad*
 - [x] Kundspecifika leveransprofiler med undantag och källa per tid — *Färdigtestad*
 - [x] Beräkning av nästa leverans, orderstopp, ring-senast och risk (kod, inte AI) — *Färdigtestad*
+- [x] Ändra flera leveransformer samtidigt: översikt, utleveransdagar/ledtid/stopptid på valda former, kopiera stopptider, hopfällda kort — *Färdigtestad* (återkoppling [5])
 - [x] Leveranskalender: helgdagar, stängt, flyttad/extra utleverans – godkänns innan den gäller — *Färdigtestad*
 - [x] Skärm Defektering & orderstopp med nedräkning, meddelanden, ljud (av som standard) — *Färdigtestad*
 
@@ -286,7 +294,7 @@ Senast uppdaterad: 2026-12-04 12:51 (genererad av devtools/build_status.py)
 
 - [x] Miljö produktion/utveckling (env.py): Fortnox-skrivning och e-post spärrade i utveckling, egen databas/port, röd list — *Färdigtestad*
 - [x] Nattlig säkerhetskopia med kontroll och gallring, notis vid fel, återställning från kommandoraden — *Färdigtestad*
-- [ ] Loggfil med rotation, omstart vid krasch, autostart-skript (Windows), Drift-vy — *Implementerad* (autostart-skripten körs av Mattias på servern-PC:n)
+- [ ] Loggfil med rotation, omstart vid krasch, autostart-skript (Windows), Drift-vy — *Implementerad* (autostart-skripten körs av Mattias på servern-PC:n; Drift nås via knappar och hopplänk (2026-12-04, ej installerat))
 - [x] Samlad testkörning devtools/run_tests.py (start, spärrar, backup, budget, ledning, arbetsyta, ringlista) — *Färdigtestad*
 - [ ] HTTPS (reverse proxy), fjärråtkomst via VPN — *Kräver godkännande* (Driftbeslut – görs inte utan ditt OK)
 - [ ] Git, releaser, återgång till föregående version — *Pågående* (Git-repo skapat lokalt; releaserutin saknas)

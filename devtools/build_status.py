@@ -127,6 +127,8 @@ MODULES = [
    T("bu-split", "Fördelning per säljare, produktgrupp och län (summerar till total)", 2, "tested", "", "test_budget"),
    T("bu-ui", "Budgetredigering med säsongsförslag + CSV-import", 2, "tested", "", "UI: fördela årsbelopp, spara, 12 månader i DB"),
    T("bu-forecast", "Rullande prognos 12 mån mot beslutad budget", 1, "tested", "", "test_budget"),
+   T("bu-uncat", "Okategoriserade kunder i budgetanalysen (Okänt län, Övriga Sverige, saknar kedja) + BK/PK/LK = kommun + länkar Budget/Ledning i appen", 1, "tested", "", "test_budget 53/53 (återkoppling [7]/[8], ej installerat)"),
+   T("bu-season", "Säsongsprodukter (Marinera* v10–v34) jämförs bara under säsong", 1, "needs_approval", "Beslut d-seasonal-marinera: var regeln ska gälla"),
    T("bu-growth", "Total tillväxtpotential", 3, "not_started"),
  ]),
  ("ringlista", "Ringlista, defektering och leveransplanering", [
@@ -145,6 +147,7 @@ MODULES = [
    T("dl-stops", "Veckomatris med stopptider per leveransform, utleveransdag och typ + extra stopp", 2, "tested"),
    T("dl-profiles", "Kundspecifika leveransprofiler med undantag och källa per tid", 2, "tested"),
    T("dl-next", "Beräkning av nästa leverans, orderstopp, ring-senast och risk (kod, inte AI)", 2, "tested"),
+   T("dl-bulk", "Ändra flera leveransformer samtidigt: översikt, utleveransdagar/ledtid/stopptid på valda former, kopiera stopptider, hopfällda kort", 0.5, "tested", "återkoppling [5]", "test_leverans_bulk 21/21, run_tests 22/22"),
    T("dl-calendar", "Leveranskalender: helgdagar, stängt, flyttad/extra utleverans – godkänns innan den gäller", 2, "tested"),
    T("ds-defekt", "Skärm Defektering & orderstopp med nedräkning, meddelanden, ljud (av som standard)", 2, "tested"),
  ]),
@@ -227,8 +230,8 @@ MODULES = [
  ("ops", "Framtida produktionsdrift", [
    T("op-config", "Miljö produktion/utveckling (env.py): Fortnox-skrivning och e-post spärrade i utveckling, egen databas/port, röd list", 2, "tested", "", "run_tests: miljöspärrar 5/5"),
    T("op-backup", "Nattlig säkerhetskopia med kontroll och gallring, notis vid fel, återställning från kommandoraden", 2, "tested", "", "run_tests: 3/3"),
-   T("op-service", "Loggfil med rotation, omstart vid krasch, autostart-skript (Windows), Drift-vy", 2, "implemented", "autostart-skripten körs av Mattias på servern-PC:n"),
-   T("op-tests", "Samlad testkörning devtools/run_tests.py (start, spärrar, backup, budget, ledning, arbetsyta, ringlista)", 1, "tested", "", "15/15"),
+   T("op-service", "Loggfil med rotation, omstart vid krasch, autostart-skript (Windows), Drift-vy", 2, "implemented", "autostart-skripten körs av Mattias på servern-PC:n; Drift nås via knappar och hopplänk (2026-12-04, ej installerat)"),
+   T("op-tests", "Samlad testkörning devtools/run_tests.py (start, spärrar, backup, budget, ledning, arbetsyta, ringlista)", 1, "tested", "", "21/21"),
    T("op-https", "HTTPS (reverse proxy), fjärråtkomst via VPN", 2, "needs_approval", "Driftbeslut – görs inte utan ditt OK"),
    T("op-git", "Git, releaser, återgång till föregående version", 1, "in_progress", "Git-repo skapat lokalt; releaserutin saknas"),
    T("op-docker", "Utvärdera Docker", 1, "not_started"),
@@ -236,7 +239,7 @@ MODULES = [
 ]
 # Version per uppgift (V1 grund + ledning, V2 CRM/order, V3 kampanj/klipp/portal, V4 avancerat)
 VERSION = {
- "V1": ["q-inventory", "rl-import", "rl-roles", "rl-admin", "rl-day", "rl-contact", "rl-fortnox", "rl-collab", "rl-time", "rl-ai", "rl-weekopt", "rl-colors", "dl-forms", "dl-stops", "dl-profiles", "dl-next", "dl-calendar", "ds-defekt", "ef-missing", "ef-absence", "ef-phone", "pl-modules", "pl-notify", "ws-core", "ws-requests", "ws-decisions", "as-free", "do-devcenter", "ds-designsystem", "fx-invoices", "b2b-scan", "fx-auth", "fx-articles", "fx-orders", "fx-custdetail", "fx-prices", "fx-autocontinue", "db-sqlite", "db-docs",
+ "V1": ["q-inventory", "rl-import", "rl-roles", "rl-admin", "rl-day", "rl-contact", "rl-fortnox", "rl-collab", "rl-time", "rl-ai", "rl-weekopt", "rl-colors", "dl-forms", "dl-stops", "dl-bulk", "dl-profiles", "dl-next", "dl-calendar", "ds-defekt", "ef-missing", "ef-absence", "ef-phone", "pl-modules", "pl-notify", "ws-core", "ws-requests", "ws-decisions", "as-free", "do-devcenter", "ds-designsystem", "fx-invoices", "b2b-scan", "fx-auth", "fx-articles", "fx-orders", "fx-custdetail", "fx-prices", "fx-autocontinue", "db-sqlite", "db-docs",
         "cu-list", "cu-class", "as-sellers", "as-assign", "as-bulk", "as-import", "as-analysis", "st-insights", "st-trends", "st-discounts",
         "st-comp", "st-kpi", "st-kg", "mg-screen", "mg-dash", "mg-calc", "sd-analysis", "sd-today", "ai-calls", "ai-coach-seller", "up-cf",
         "ow-due", "rk-lists", "cl-offers", "ds-platform", "ds-pair", "ds-views", "ds-milestones", "ds-admin", "ds-kiosk-doc", "bu-model", "bu-auto", "bu-versions", "bu-split",

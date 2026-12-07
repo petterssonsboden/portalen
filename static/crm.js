@@ -9,23 +9,34 @@
     $("#cuList").innerHTML = `<div class="empty">Laddar kunder…</div>`;
     try { C.d = await api("/api/crm/kunder"); } catch (e) { $("#cuList").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
     $$("#view-customers [data-crm-edit]").forEach(b => b.classList.toggle("hidden", !edit()));
-    fillFilters(); render();
+    fillFilters(); fromLink(); render();
   };
+
+  // Länk från Budget (återkoppling [8]): /?kundfilter=county_unknown|county_other|chain_none#customers
+  let linkUsed = false;
+  function fromLink() {
+    if (linkUsed) return; linkUsed = true;
+    const k = new URLSearchParams(location.search).get("kundfilter");
+    const set = { county_unknown: ["county", "#crCounty", "__none"], county_other: ["county", "#crCounty", "Övriga Sverige"], chain_none: ["chain", "#crChain", "__none"] }[k];
+    if (!set) return;
+    C.f[set[0]] = set[2]; C.f.active = ""; const el = $(set[1]); if (el) el.value = set[2]; const ac = $("#crActive"); if (ac) ac.checked = false;
+  }
 
   function fillFilters() {
     const d = C.d, opt = (vals, first) => `<option value="">${first}</option>` + vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
     const keep = (id, html) => { const v = $(id).value; $(id).innerHTML = html; $(id).value = v; };
     keep("#crSeller", `<option value="">Alla säljare</option><option value="__none">⚠ Saknar ansvarig säljare</option>` + d.sellers.filter(s => s.active).map(s => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join(""));
-    keep("#crCounty", opt([...new Set(d.customers.map(c => c.county).filter(Boolean))].sort(), "Alla län"));
+    keep("#crCounty", opt([...new Set(d.customers.map(c => c.county).filter(Boolean))].sort(), "Alla län") + `<option value="__none">⚠ Okänt län</option>`);
     keep("#crType", opt([...new Set(d.customers.map(c => c.store_type).filter(Boolean))].sort(), "Alla butikstyper"));
-    keep("#crChain", opt([...new Set(d.customers.map(c => c.chain).filter(Boolean))].sort(), "Alla kedjor"));
+    keep("#crChain", opt([...new Set(d.customers.map(c => c.chain).filter(Boolean))].sort(), "Alla kedjor") + `<option value="__none">⚠ Saknar kedja och butikstyp</option>`);
   }
 
   function filtered() {
     const f = C.f, q = f.q.trim().toLowerCase();
     return C.d.customers.filter(c => (!q || (c.name + " " + c.customer_number + " " + c.city + " " + c.org).toLowerCase().includes(q))
       && (!f.seller || (f.seller === "__none" ? !c.primary : c.primary === f.seller))
-      && (!f.county || c.county === f.county) && (!f.type || c.store_type === f.type) && (!f.chain || c.chain === f.chain)
+      && (!f.county || (f.county === "__none" ? !c.county : c.county === f.county)) && (!f.type || c.store_type === f.type)
+      && (!f.chain || (f.chain === "__none" ? !(c.chain || c.store_type) : c.chain === f.chain))
       && (!f.city || (c.city || "").toLowerCase().includes(f.city.toLowerCase()))
       && (f.active !== "1" || c.year > 0 || !c.primary));
   }

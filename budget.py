@@ -262,7 +262,7 @@ def analyse(c, today=None):
         lost = {cn for cn, s in cust_years.items() if (y - 1) in s and y not in s and y <= today.year}
         cust.append({"year": y, "active": len(act), "new": len(new), "lost": len(lost) if y > ys[0] else None})
     # dimensioner: senaste 12 mån mot föregående 12
-    dims = _dimensions(c, S, today, skip)
+    dims, uncat = _dimensions(c, S, today, skip)
     pv = _price_volume(S["arts"], today)
     # säsongsbeskrivning
     ranked = sorted(range(12), key=lambda m: -idx[m])
@@ -277,7 +277,7 @@ def analyse(c, today=None):
             "weeks": [{"w": w, "v": round(v)} for w, v in sorted(weeks.items())][-26:],
             "per_workday": per_wd, "r12": round(r12), "prev12": round(prev12) if have24 else None, "growth_r12_pct": round(g12 * 100, 1) if g12 is not None else None,
             "trends": trends, "season_index": [round(x, 3) for x in idx], "season_source": idx_src, "season_text": season_txt,
-            "outliers": outl[:30], "outlier_value": round(sum(x["value"] for x in outl)), "customers": cust, "dims": dims, "price_volume": pv}
+            "outliers": outl[:30], "outlier_value": round(sum(x["value"] for x in outl)), "customers": cust, "dims": dims, "uncat": uncat, "price_volume": pv}
 
 
 def _dimensions(c, S, today, skip):
@@ -289,12 +289,13 @@ def _dimensions(c, S, today, skip):
         cls = crm._class_rows(c)
         cl = {cn: crm.classify(cu, cls.get(cn)) for cn, cu in cus.items()}
     except Exception:
-        cl = {}
+        cus, cl = {}, {}
     own = insikter._owners(c, today)
     grp = sales.groups(c)
     a1, b1 = (_ly(today) + timedelta(days=1)).isoformat(), today.isoformat()
     a0, b0 = (_ly(_ly(today)) + timedelta(days=1)).isoformat(), _ly(today).isoformat()
     acc = {k: defaultdict(lambda: [0.0, 0.0]) for k in ("seller", "chain", "county", "group")}
+    per_cust = defaultdict(lambda: [0.0, 0.0])
     for d, doc, cn, v in S["docs"]:
         if doc in skip:
             continue
@@ -302,6 +303,7 @@ def _dimensions(c, S, today, skip):
         if k is None:
             continue
         acc["seller"][own.get(cn) or "(saknar säljare)"][k] += v
+        per_cust[cn][k] += v
         x = cl.get(cn) or {}
         acc["chain"][x.get("chain") or x.get("store_type") or "Övriga"][k] += v
         acc["county"][x.get("county") or "Okänt län"][k] += v
@@ -309,8 +311,37 @@ def _dimensions(c, S, today, skip):
         k = 0 if a1 <= d <= b1 else 1 if a0 <= d <= b0 else None
         if k is not None:
             acc["group"][grp.get(art) or "Okategoriserad"][k] += v
-    return {name: sorted(({"key": key, "r12": round(v[0]), "prev12": round(v[1]), "growth_pct": round((v[0] / v[1] - 1) * 100, 1) if v[1] else None}
+    dims = {name: sorted(({"key": key, "r12": round(v[0]), "prev12": round(v[1]), "growth_pct": round((v[0] / v[1] - 1) * 100, 1) if v[1] else None}
                           for key, v in dct.items()), key=lambda x: -x["r12"]) for name, dct in acc.items()}
+    return dims, _uncategorized(per_cust, cus, cl)
+
+
+UNCAT_LISTS = [
+    ("county_unknown", "Okänt län", "Kunden saknar postnummer (leveransadress) och län är inte satt för hand."),
+    ("county_other", "Övriga Sverige", "Postnumret ligger utanför Norrbotten–Gävleborg. Stämmer det inte: sätt län för hand."),
+    ("chain_none", "Saknar kedja och butikstyp", "Namnet säger inget om kedja/butikstyp. Hamnar under 'Övriga' i kedjetabellen."),
+]
+
+
+def _uncategorized(per_cust, cus, cl, limit=60):
+    """Kunderna bakom 'Okänt län', 'Övriga Sverige' och 'Övriga' (kedja), störst försäljning först – så att de går att kategorisera."""
+    out = []
+    for key, title, why in UNCAT_LISTS:
+        rows = []
+        for cn, (v1, v0) in per_cust.items():
+            if v1 <= 0 and v0 <= 0:
+                continue
+            x = cl.get(cn) or {}
+            hit = (not x.get("county")) if key == "county_unknown" else x.get("county") == "Övriga Sverige" if key == "county_other" \
+                else not (x.get("chain") or x.get("store_type"))
+            if hit:
+                cu = cus.get(cn) or {}
+                rows.append({"customer_number": cn, "name": cu.get("name") or cn, "zip": cu.get("zip") or "", "city": cu.get("city") or "",
+                             "r12": round(v1), "prev12": round(v0)})
+        rows.sort(key=lambda r: (-r["r12"], -r["prev12"]))
+        out.append({"key": key, "title": title, "why": why, "count": len(rows), "r12": round(sum(r["r12"] for r in rows)),
+                    "rows": rows[:limit]})
+    return out
 
 
 def _price_volume(arts, today):

@@ -1,5 +1,41 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-04 (V1, del 21 – arbetspass, installerad 2026-12-07)
+- **Leveransformer – ändra flera samtidigt** (återkoppling [5] "svårt att ändra flera samtidigt"): ny ruta överst under *Leveransformer & orderstopp* med alla aktiva former i en tabell (utleverans, ledtid, sista beställningstid per veckodag, status).
+  - Kryssa i formerna och fyll bara i det som ska ändras: utleveransdagar, transportledtid, Fortnox-matchning och/eller en stopptid för valda utleveransdagar. Resten lämnas som det är.
+  - En stopptid ersätter bara just den tiden på de valda dagarna – andra tider och extra stopptider (terminal/destination) lämnas kvar. *Ta bort tiden* tömmer den.
+  - *Kopiera alla stopptider från* en annan form till de valda.
+  - Allt loggas med värdena före. Inga tider förifylls – du skriver in dem.
+- **Mindre att fylla i:** formkorten är hopfällda (klicka på namnet). I kortet visas *Kundens sista beställningstid* och *Vår interna stopptid*; plock, transportör, avgång och leverans ligger under *Fler tider (frivilliga)*.
+- **Tester:** ny test_leverans_bulk.py (21 kontroller), run_tests.py 22/22.
+
+## 2026-12-04 (V1, del 20 – arbetspass, installerad 2026-12-07)
+- **Budget nås från appen** (återkoppling [7]/[8]): knappen *Budget och prognos ↗* under Idag och Skärmar & mål. Ledning och Budget länkar till varandra, Budget även till Kunder.
+- **Okategoriserade kunder i budgetanalysen:** tre listor – *Okänt län* (saknar postnummer), *Övriga Sverige* (postnummer utanför Norrbotten–Gävleborg) och *Saknar kedja och butikstyp* – största kund först, med knappen *Kategorisera under Kunder ↗* som öppnar Kunder filtrerat på just de kunderna.
+- **Kunder:** nya filterval *⚠ Okänt län* och *⚠ Saknar kedja och butikstyp*.
+- **BK/PK/LK** i början av kundnamnet = Bodens, Piteå respektive Luleå kommun (kedja) och län Norrbotten om postnummer saknas. LKAB och liknande räknas inte. Det du sätter för hand vinner alltid.
+- **Säsongsprodukter (Marinera* v10–v34):** fråga i beslutskön (d-seasonal-marinera) om var regeln ska gälla – inte byggt än.
+- **Tester:** test_budget.py 53/53 (10 nya kontroller), run_tests.py 21/21.
+
+## 2026-12-04 (V1, del 19 – arbetspass, installerad 2026-12-07)
+- **Drift går att hitta** (återkoppling [4] "Hittar inte funktionen"): knappen *Drift ↗* under Lager → Kategorier (bredvid Säkerhetskopia) och *Drift och säkerhetskopior ↗* bredvid Utvecklingscenter öppnar Drift direkt.
+- **Utvecklingscentret:** raden *Hoppa till* (Funktioner, Moduler, Drift, Informationsskärmar, Roller, Återkoppling) och knappen 🛠 Drift i sidhuvudet. Länken `/admin/development#drift` hoppar nu verkligen till Drift – förut ritades rubriken först efter att sidan laddats, så man hamnade överst bland ~50 funktionskort.
+- **Tester:** run_tests.py 20/20, skärmbilder på dator och mobil.
+
+## 2026-12-04 (V1, del 18 – installerad 2026-12-04 13:05)
+- **Behörighetsöversikt** under Användare: alla behörigheter och alla grupper i en tabell. Kryssa direkt – det sparas och gäller på en gång. Det som bara Admin får göra listas längst ner.
+- **Ringlistans administration uppdelad:** *ändra kundprofiler*, *leveransformer/orderstopp/kalender* och *import* kan ges var för sig. *Ringlista: administratör* ger alla tre, så befintliga grupper fungerar som förut.
+- **Kvalitet** (HACCP-inventering och granskning) kan nu ges till en grupp, inte bara Admin.
+- **Tydliga besked:** saknas en behörighet säger appen vilken och var den sätts. I ringlistan visas ett lås och Spara är avstängt i stället för att man sparar och får fel.
+- **Tester:** ny test_permissions.py (16 kontroller).
+
+## 2026-12-04 (V1, del 17 – installerad 2026-12-04 13:05)
+- **Ringlista – lönsamhetssignal för säljare** (beslut d-profit-access): förslagen i samtalet får en färg.
+  - Grön = når målmarginalen, gul = under målmarginalen, röd = säljs under kalkylerad kostnad.
+  - Säljaren ser bara färgen, aldrig kostnad, marginal eller belopp. Lönsamma förslag visas först.
+  - Målet är det du satt under Lönsamhet → Inställningar. Utan mål visas bara röd – appen hittar aldrig på ett mål.
+- **Tester:** test_profit.py kontrollerar signalen (utan mål, med mål, inga belopp i ringlistan).
+
 ## 2026-12-04 (V1, del 21)
 - **Säljaraktivitet (ny flik i ringlistan, syns för alla säljare):** per säljare och dag – öppnade kunder, kontakter, svarade, inskrivna ordrar och ordervärde. Ordrarna delas i **Defektering (med Korder)** och **Övrig försäljning (utan Korder, t.ex. kampanj)**. En order räknas till den som står som Vår referens; B2B och Mattias räknas inte. Jämförelse mot eget snitt samma veckodag (8 veckor). Idag / veckan / månaden och dag för dag.
 - **Öppnade kunder loggas** från och med nu (tabellen `sa_opens`, en rad per säljare, kund och dag).
@@ -23,14 +59,14 @@
 - **Tydliga besked:** saknas en behörighet säger appen vilken och var den sätts. I ringlistan visas ett lås och Spara är avstängt i stället för att man sparar och får fel.
 - **Tester:** ny test_permissions.py (16 kontroller).
 
-## 2026-12-04 (V1, del 17 – nattpass, ej installerad)
+## 2026-12-04 (V1, del 17 – arbetspass, installerad 2026-12-07)
 - **Ringlista – lönsamhetssignal för säljare** (beslut d-profit-access): förslagen i samtalet får en färg.
   - Grön = når målmarginalen, gul = under målmarginalen, röd = säljs under kalkylerad kostnad.
   - Säljaren ser bara färgen, aldrig kostnad, marginal eller belopp. Lönsamma förslag visas först.
   - Målet är det du satt under Lönsamhet → Inställningar. Utan mål visas bara röd – appen hittar aldrig på ett mål.
 - **Tester:** test_profit.py kontrollerar signalen (utan mål, med mål, inga belopp i ringlistan).
 
-## 2026-12-04 (V1, del 12 – nattpass, ej installerad)
+## 2026-12-04 (V1, del 12 – arbetspass, installerad 2026-12-07)
 - **Ringlista – Excel-färgerna** (beslut d-rl-colors): blå = annan person ringer, gul = har inte svarat, orange = ring imorgon, röd text = pallista (intern order).
   - Importen visar betydelsen per rad och en sammanställning per färg.
   - Blå och röd text visas som märken på kunden (dagens lista, kundadministration, profilen) och går att filtrera på under Kundadministration.

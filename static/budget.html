@@ -40,7 +40,7 @@ input.m{width:110px;text-align:right}
 </head>
 <body>
 <div class="wrap">
-  <header><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Budget och prognos</h1><div class="s" id="upd">Laddar…</div></div><div class="grow"></div><a href="/admin/ledning">Ledning</a> · <a href="/">← Till Lagersaldo</a></header>
+  <header><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Budget och prognos</h1><div class="s" id="upd">Laddar…</div></div><div class="grow"></div><a href="/admin/ledning">Ledning</a> · <a href="/#customers">Kunder</a> · <a href="/">← Till Lagersaldo</a></header>
   <div class="note" style="margin:-6px 0 14px"><span class="kind k-prog">Statistisk prognos</span> räknas om automatiskt · <span class="kind k-forslag">Föreslagen budget</span> scenarier som inte är beslutade · <span class="kind k-beslut">Beslutad budget</span> den godkända och aktiverade versionen – bara den används på skärmar och i mål.</div>
   <div class="tabs" id="tabs"><button data-t="analys" class="on">Analys</button><button data-t="forslag">Förslag</button><button data-t="versioner">Versioner</button><button data-t="prognos">Prognos</button></div>
   <div id="body"></div>
@@ -71,6 +71,21 @@ input.m{width:110px;text-align:right}
     return s + `</svg><div class="legend">${series.map(se => `<span><i style="background:${se.dashed ? "transparent;border:2px dashed " + se.color : se.color}"></i>${esc(se.name)}</span>`).join("")}</div>`;
   }
 
+  // ---------------- Okategoriserade kunder (återkoppling [8]): vilka kunder ligger bakom Okänt län / Övriga Sverige / Övriga
+  function uncatCard(U) {
+    if (!U || !U.length) return "";
+    const one = g => `<div class="card"><div class="lbl">${esc(g.title)} – ${g.count} ${g.count === 1 ? "kund" : "kunder"} · ${kr(g.r12)} senaste 12 mån</div>
+      <div class="note" style="margin-top:4px">${esc(g.why)}</div>
+      ${g.rows.length ? `<div class="tw" style="max-height:320px"><table><tr><th>Kund</th><th>Postnr / ort</th><th class="n">R12</th></tr>
+        ${g.rows.map(r => `<tr><td>${esc(r.name)}<small>${esc(r.customer_number)}</small></td><td>${esc([r.zip, r.city].filter(Boolean).join(" ") || "saknas")}</td><td class="n">${kr(r.r12)}</td></tr>`).join("")}</table></div>
+        ${g.count > g.rows.length ? `<div class="note">Visar de ${g.rows.length} största av ${g.count}.</div>` : ""}
+        <div class="row" style="margin-top:10px"><a class="btn" href="/?kundfilter=${g.key}#customers" target="_blank" rel="noopener">Kategorisera under Kunder ↗</a></div>`
+        : `<div class="note">Inga – allt är kategoriserat.</div>`}</div>`;
+    return `<div class="card" style="background:transparent;padding:0;margin-bottom:0"><div class="lbl" style="margin:6px 0 10px">Okategoriserade kunder – det som hamnar under "Okänt län", "Övriga Sverige" och "Övriga"</div></div>
+      <div class="g3">${U.map(one).join("")}</div>
+      <div class="note" style="margin:-6px 0 14px">Kunder vars namn börjar med BK, PK eller LK räknas som Bodens, Piteå respektive Luleå kommun (kedja) och Norrbotten. Det du sätter för hand under Kunder (markera kunder → Ändra klassificering) gäller alltid före förslagen.</div>`;
+  }
+
   // ---------------- Analys
   async function analys() {
     if (!S.an) S.an = await api("/api/budget/analys");
@@ -96,6 +111,7 @@ input.m{width:110px;text-align:right}
           ${a.price_volume ? `<div class="lbl" style="margin-top:14px">Pris mot volym (R12 mot föregående, ${a.price_volume.articles} artiklar)</div><table><tr><td>Priseffekt</td><td class="n">${kr(a.price_volume.price_effect)} (${pct(a.price_volume.price_pct)})</td></tr><tr><td>Volymeffekt</td><td class="n">${kr(a.price_volume.volume_effect)} (${pct(a.price_volume.volume_pct)})</td></tr></table><div class="note">${esc(a.price_volume.text)}</div>` : ""}</div></div>
       <div class="g2">${dimTbl("Per säljare (kundansvar)", dims.seller)}${dimTbl("Per produktgrupp", dims.group)}</div>
       <div class="g2">${dimTbl("Per kedja / butikstyp", dims.chain)}${dimTbl("Per län", dims.county)}</div>
+      ${uncatCard(a.uncat)}
       <div class="card"><div class="lbl">Avvikande engångsbeställningar (exkluderas ur budgetbasen)</div>${a.outliers.length ? `<table><tr><th>Datum</th><th>Dokument</th><th>Kund</th><th class="n">Värde</th><th class="n">× median</th><th class="n">Andel av månaden</th></tr>${a.outliers.map(o => `<tr><td>${o.date}</td><td>${esc(o.doc)}</td><td>${esc(o.customer_number)}</td><td class="n">${kr(o.value)}</td><td class="n">${o.x_median}</td><td class="n">${o.share_of_month} %</td></tr>`).join("")}</table>` : `<div class="note">Inga hittades.</div>`}</div>`;
   }
 

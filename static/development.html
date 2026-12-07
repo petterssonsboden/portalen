@@ -21,7 +21,8 @@
 .issue{font-size:12.5px;color:#ffd27a}.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
 .new{font-size:10px;font-weight:800;background:var(--ps-neu);color:#fff;border-radius:6px;padding:1px 6px}
 details.tk summary{cursor:pointer;color:var(--ps-sec);font-size:12px}details.tk div{font-size:12.5px;margin-top:4px}
-h2{font-size:17px;margin:28px 0 12px}
+h2{font-size:17px;margin:28px 0 12px;scroll-margin-top:12px}
+.jump{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px}.jump a{text-decoration:none}
 .scr{display:grid;grid-template-columns:320px 1fr;gap:14px}@media(max-width:900px){.scr{grid-template-columns:1fr}}
 .frame{background:#000;border-radius:12px;overflow:hidden;position:relative}.frame iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}
 .roles td.y{color:var(--ps-pos);text-align:center}.roles td.n{color:#3a4a60;text-align:center}
@@ -31,7 +32,7 @@ h2{font-size:17px;margin:28px 0 12px}
 <body class="ps">
 <div class="ps-wrap">
   <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Utvecklingscenter</h1><div class="s" id="sub">Laddar…</div></div><span class="ps-env" id="env"></span>
-    <div class="ps-grow"></div><a class="ps-btn" href="/admin/project-status">Projektstatus</a><a class="ps-btn" href="/">← Till appen</a></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="#drift">🛠 Drift</a><a class="ps-btn" href="/admin/project-status">Projektstatus</a><a class="ps-btn" href="/">← Till appen</a></div>
   <div id="body"></div>
 </div>
 <dialog class="ps-dlg" id="fbDlg"><form method="dialog">
@@ -66,15 +67,16 @@ h2{font-size:17px;margin:28px 0 12px}
     waiting: ["Väntar på ditt godkännande", waiting], unpublished: ["Ej publicerade", f => !/^intern/.test(f.published || "")], planned: ["Planerade", f => f.status === "planned"], fav: ["★ Favoriter", f => fav.has(f.id)] };
   const cats = [...new Set(D.features.map(f => f.category))].sort();
   const body = $("#body");
-  body.innerHTML = `<div class="stat" id="stat"></div>
+  body.innerHTML = `<nav class="jump" aria-label="Hoppa till avsnitt"><span class="ps-sub">Hoppa till:</span><a class="ps-chip" href="#funktioner">Funktioner</a><a class="ps-chip" href="#moduler">Moduler</a><a class="ps-chip on" href="#drift">🛠 Drift och säkerhetskopior</a><a class="ps-chip" href="#skarmar">Informationsskärmar</a><a class="ps-chip" href="#roller">Roller</a><a class="ps-chip" href="#aterkoppling">Återkoppling</a></nav>
+    <div id="funktioner"></div><div class="stat" id="stat"></div>
     <div class="tools"><input class="ps-in" id="q" type="search" placeholder="Sök funktion, sida eller adress…"><select class="ps-in" id="cat"><option value="">Alla kategorier</option>${cats.map(c => `<option>${esc(c)}</option>`).join("")}</select>
       <div class="ps-chips" id="flt"></div></div>
     <div class="feats" id="feats"></div>
-    <h2>🧩 Moduler <span class="ps-sub" style="font-size:13px;font-weight:400">– aktiva kan slås av/på här (spärras på servern). Planerade är beskrivningar, inga sidor än.</span></h2><div class="feats" id="mods"></div>
+    <h2 id="moduler">🧩 Moduler <span class="ps-sub" style="font-size:13px;font-weight:400">– aktiva kan slås av/på här (spärras på servern). Planerade är beskrivningar, inga sidor än.</span></h2><div class="feats" id="mods"></div>
     <h2 id="drift">🛠 Drift – miljö, säkerhetskopior och logg</h2><div id="ops"></div>
-    <h2>📺 Informationsskärmar</h2><div id="screens"></div>
-    <h2>👥 Roller – vad respektive roll kommer åt</h2><div class="ps-card" id="roles"></div>
-    <h2>💬 Återkoppling <a class="ps-btn sm" href="/api/dev/feedback/export" style="margin-left:8px">Exportera till Claude (.md)</a></h2><div class="ps-card" id="fb"></div>`;
+    <h2 id="skarmar">📺 Informationsskärmar</h2><div id="screens"></div>
+    <h2 id="roller">👥 Roller – vad respektive roll kommer åt</h2><div class="ps-card" id="roles"></div>
+    <h2 id="aterkoppling">💬 Återkoppling <a class="ps-btn sm" href="/api/dev/feedback/export" style="margin-left:8px">Exportera till Claude (.md)</a></h2><div class="ps-card" id="fb"></div>`;
   function stats() {
     const c = k => D.features.filter(f => f.status === k).length;
     $("#stat").innerHTML = Object.entries(ST).map(([k, [col, n]]) => `<div class="ps-card hover ${S.f === "st:" + k ? "on" : ""}" data-st="${k}"><span class="ps-pill ${col}">${n}</span><div class="ps-big">${c(k)}</div></div>`).join("")
@@ -175,6 +177,8 @@ h2{font-size:17px;margin:28px 0 12px}
       <td class="n">${x.status === "open" ? `<button type="button" class="ps-btn sm" data-done="${x.id}">Markera åtgärdad</button>` : esc(x.status === "done" ? "åtgärdad" : x.status)}</td></tr>`).join("")}</table>` : `<div class="ps-empty">Ingen återkoppling än. Tryck "Ge återkoppling" på en funktion.</div>`;
   }
   stats(); chips(); list(); mods(); ops(); screens(); roles(); fbList();
+  const goHash = () => { const id = decodeURIComponent(location.hash.slice(1)); const el = id && document.getElementById(id); if (el) el.scrollIntoView({ block: "start" }); };
+  goHash(); window.addEventListener("hashchange", goHash);
   // markera som sedda efter 3 s (så att "Ny/Ändrad" syns vid besöket)
   setTimeout(() => { D.features.forEach(f => seen[f.id] = sig(f)); LS.set("dev_seen", seen); }, 3000);
   $("#q").oninput = e => { S.q = e.target.value; list(); };

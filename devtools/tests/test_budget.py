@@ -81,6 +81,10 @@ def seed(db):
     c.execute("INSERT INTO fx_cinvoices(doc,customer_number,customer_name,invoice_date,total,net,vat,freight,admin_fee,credit,cancelled,rate,our_ref,rows_fetched,fetched_at) "
               "VALUES(?,?,?,?,?,?,?,0,0,0,0,1,'AE',1,?)", (OUTLIER_DOC, "5", "Butik 5", od.isoformat(), 450000 * 1.12, 450000, 450000 * .12, t.isoformat()))
     c.execute("INSERT INTO fx_cinvoice_rows(doc,article_number,description,qty,price,total) VALUES(?,?,?,?,?,?)", (OUTLIER_DOC, "10011", "Falukorv 450g", 13000, 34.6, 450000))
+    # kundregister för okategoriserade kunder (återkoppling [8]): BK/PK = kommun, LKAB är ingen kommun, ICA i Stockholm = Övriga Sverige
+    for cn, name, zipc, city in [("1", "BK Hedenskolan", "", ""), ("2", "PK Strömnäs förskola", "", ""),
+                                 ("4", "LKAB Testgruvan", "98132", "Kiruna"), ("6", "ICA Nära Testbutiken", "11122", "Stockholm")]:
+        c.execute("INSERT OR REPLACE INTO fx_customers(customer_number,name,zip,city) VALUES(?,?,?,?)", (cn, name, zipc, city))
     # en gammal manuell budget i kpi_budget (ska migreras till utkast, aldrig användas direkt)
     c.commit(); c.close()
     return od
@@ -144,6 +148,13 @@ def main():
             check("R12-tillväxt mellan 0 och 20 %", 0 < (an["growth_r12_pct"] or 0) < 20, an["growth_r12_pct"])
             check("nya och förlorade kunder", any(x["new"] for x in an["customers"][1:]) and any(x.get("lost") for x in an["customers"]), an["customers"])
             check("dimensioner säljare/län/grupp/kedja", all(an["dims"][k] for k in ("seller", "county", "group", "chain")), {k: len(v) for k, v in an["dims"].items()})
+            U = {g["key"]: {r["customer_number"] for r in g["rows"]} for g in an.get("uncat") or []}
+            check("okategoriserade: tre listor", set(U) == {"county_unknown", "county_other", "chain_none"}, list(U))
+            check("BK/PK-kunder = kommun + Norrbotten (inte okategoriserade)", not ({"1", "2"} & (U.get("county_unknown", set()) | U.get("chain_none", set()))), U.get("county_unknown"))
+            check("kedjetabellen har Bodens och Piteå kommun", {"Bodens kommun", "Piteå kommun"} <= {x["key"] for x in an["dims"]["chain"]}, [x["key"] for x in an["dims"]["chain"]][:8])
+            check("LKAB räknas inte som Luleå kommun", "4" in U.get("chain_none", set()) and "4" not in U.get("county_unknown", set()), "")
+            check("Stockholmskund under Övriga Sverige", U.get("county_other") == {"6"}, U.get("county_other"))
+            check("kund utan kundkort under Okänt län", "7" in U.get("county_unknown", set()), len(U.get("county_unknown", ())))
             check("pris-/volymeffekt", an["price_volume"] and an["price_volume"]["price_pct"] > 0, an["price_volume"] and an["price_volume"]["price_pct"])
 
             s, pr = call("POST", "/api/budget/forslag", {"years": [ny, ny + 1]})
@@ -221,6 +232,18 @@ def main():
                 txt = pg.inner_text("#body")
                 check(f"sidan /admin/budget#{tab} renderar", "Laddar" not in txt[:20] and "Fel" not in txt[:10] and len(txt) > 200, txt[:80].replace("\n", " "))
                 pg.screenshot(path=f"/tmp/budget-{tab}.png", full_page=True)
+            pg.goto(B + "/admin/budget#analys"); pg.wait_for_timeout(1800)
+            txt = pg.inner_text("#body")
+            check("analysen visar okategoriserade kunder", "okategoriserade kunder" in txt.lower() and "okänt län" in txt.lower() and pg.locator("a[href='/?kundfilter=county_other#customers']").count() == 1, "")
+            pg.goto(B + "/?kundfilter=county_other#customers"); pg.wait_for_timeout(2500)
+            rows = pg.inner_text("#cuList")
+            check("länken öppnar Kunder filtrerat på Övriga Sverige", pg.eval_on_selector("#crCounty", "e=>e.value") == "Övriga Sverige" and "ICA Nära Testbutiken" in rows and "BK Hedenskolan" not in rows, pg.eval_on_selector("#crCounty", "e=>e.value"))
+            pg.screenshot(path="/tmp/budget-kunder-filter.png", full_page=False)
+            pg.goto(B + "/?kundfilter=county_unknown#customers"); pg.wait_for_timeout(2500)
+            rows = pg.inner_text("#cuList")
+            check("filtret Okänt län", pg.eval_on_selector("#crCounty", "e=>e.value") == "__none" and "Butik 7" in rows and "BK Hedenskolan" not in rows, "")
+            pg.goto(B + "/#screens"); pg.wait_for_timeout(1500)
+            check("Budget-länk i appen (Skärmar & mål)", pg.locator("#view-screens .sectionhead a[href='/admin/budget']").is_visible(), "")
             pg.goto(B + "/admin/budget#versioner"); pg.wait_for_timeout(1500)
             pg.click(f"[data-open='{w['id']}']"); pg.wait_for_timeout(800)
             check("versionsdetalj visas", "per säljare" in pg.inner_text("#vDet").lower())

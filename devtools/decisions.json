@@ -512,6 +512,39 @@
    "blocks": [
     "Lönsam merförsäljning i ringlistan"
    ]
+  },
+  {
+   "id": "d-seasonal-marinera",
+   "priority": "normal",
+   "module": "Ledning / Säljinsikter",
+   "created": "2026-12-04",
+   "question": "Säsongsprodukter (Marinera*): var ska regeln 'jämförs bara v10–v34 mot fjolåret' gälla?",
+   "background": "Återkoppling [7]: Marinera*-produkterna ska bara jämföras mot fjolåret vecka 10–34, aldrig under övriga perioder. Idag tar Ledning upp dem som tappande/växande produkter även utanför säsongen. Regeln kan läggas på olika ställen, och det behövs veta om fler produkter än Marinera* är säsongsvaror.",
+   "options": [
+    {
+     "id": "mgmt",
+     "label": "Bara Ledning (produktjämförelser mot fjolåret)",
+     "consequence": "Ledning slutar visa Marinera* utanför v10–v34. Säljinsikter och ringlistans förslag oförändrade.",
+     "impact": "ca 0,5 dag"
+    },
+    {
+     "id": "all",
+     "label": "Överallt där produkter jämförs mot fjolåret (Ledning, Säljinsikter, ringlistans förslag om tappade produkter, budgetens produktgrupper)",
+     "consequence": "Säljarna får inte förslag på grillprodukter i november. En gemensam lista över säsongsprodukter styr allt.",
+     "impact": "ca 1 dag"
+    },
+    {
+     "id": "list",
+     "label": "Som 'all', men med en redigerbar lista (artikel/namnmönster + veckor) under Inställningar",
+     "consequence": "Du kan själv lägga till fler säsongsvaror (t.ex. julprodukter) med egna veckor. Marinera* v10–v34 läggs in från början.",
+     "impact": "ca 1–1,5 dag"
+    }
+   ],
+   "recommended": "list",
+   "recommendation_why": "Det finns troligen fler säsongsvaror (jul, grill) och veckorna bör du själv kunna ändra. Jag hittar inte på veckor för andra produkter – listan innehåller bara det du sagt (Marinera* v10–v34).",
+   "blocks": [
+    "Säsongsregel för Marinera* i Ledning (återkoppling [7])"
+   ]
   }
  ]
 }

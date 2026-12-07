@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04T12:51",
+ "updated": "2026-12-04",
  "features": [
   {
    "data": "real",
@@ -52,28 +52,30 @@
    "category": "Säljverktyg",
    "url": "/ringlista#leverans",
    "description": "Register över leveransformer, veckomatris med stopptider (kund, intern, plock, transportör, avgång, leverans), terminaler, kundundantag, helgdagar och avvikelser som godkänns innan de gäller.",
-   "status": "ready",
+   "status": "tested",
    "permission": "calls_admin",
    "tasks": [
     "dl-forms",
     "dl-stops",
     "dl-profiles",
     "dl-next",
-    "dl-calendar"
+    "dl-calendar",
+    "dl-bulk"
    ],
    "ready_to_test": true,
    "test": {
-    "changed": "Leveransreglerna styr ringlistan.",
-    "why": "Rätt orderstopp per leveransform och veckodag utan Excel.",
+    "changed": "Ny ruta 'Ändra flera samtidigt' överst under Leveransformer & orderstopp: alla aktiva former i en tabell med utleverans, ledtid och sista beställningstid per dag. Kryssa i flera former och sätt utleveransdagar, ledtid, Fortnox-matchning eller en stopptid för valda dagar på en gång, eller kopiera alla stopptider från en annan form. Formkorten är hopfällda och de frivilliga tiderna (plock, transportör, avgång, leverans) ligger under 'Fler tider'.",
+    "why": "Återkoppling [5]: väldigt svårt att ändra flera samtidigt och väldigt mycket att fylla i.",
     "steps": [
-     "Öppna Leveransformer & orderstopp.",
-     "Fyll i stopptider för en leveransform och spara.",
-     "Leveranskalender: skapa 'Ingen utleverans' för julafton, se vilka kunder som påverkas och godkänn."
+     "Öppna Ringlista → Leveransformer & orderstopp.",
+     "Kryssa i två eller flera former i tabellen 'Ändra flera samtidigt'.",
+     "Skriv t.ex. Kundens sista beställningstid 10:00, välj 'dagen före', kryssa Mån–Fre och tryck Spara.",
+     "Kontrollera i tabellen att tiden står på alla valda former och att de andra är orörda."
     ],
-    "expected": "Ringlistan visar nästa leverans och orderstopp med källa. Avvikelser gäller först när de godkänts.",
-    "minutes": 10,
-    "priority": "high",
-    "auto_tests": "Ogiltig tid nekas, kalender visar påverkade kunder",
+    "expected": "Bara det du fyller i ändras, bara på de valda formerna. Övriga tider och extra stopptider lämnas kvar. Ändringen loggas med värdena före.",
+    "minutes": 5,
+    "priority": "normal",
+    "auto_tests": "test_leverans_bulk.py 21/21: flera former på en gång, ej valda orörda, ersätter utan dubblering, extra stopptider kvar, ta bort tid, kopiera, felaktiga anrop ger inga halva ändringar, logg, UI-flödet, inga JS-fel",
     "changed_at": "2026-12-04"
    }
   },
@@ -157,21 +159,21 @@
    "data": "real",
    "affects_production": true,
    "published": "intern",
-   "known_issues": "Autostart och utvecklingsmiljö installeras av dig med skripten i mappen drift. Databasen ligger i OneDrive – se beslut.",
+   "known_issues": "Hopplänkarna till Drift är klara i utvecklingskopian men inte installerade i produktionen än. Autostart och utvecklingsmiljö installeras av dig med skripten i mappen drift. Databasen ligger i OneDrive – se beslut.",
    "ready_to_test": true,
    "test": {
-    "changed": "Appen tar säkerhetskopia varje natt 02:30 och loggar till logs\\app.log. Mappen drift innehåller skript för omstart, autostart, återställning och utvecklingsmiljö.",
-    "why": "Data får inte gå förlorad, och utvecklingen får aldrig påverka verkliga ordrar.",
+    "changed": "Drift går att hitta: knappen 'Drift ↗' under Kategorier och 'Drift och säkerhetskopior ↗' bredvid Utvecklingscenter öppnar Drift direkt. I Utvecklingscentret finns en rad 'Hoppa till' högst upp och en knapp 🛠 Drift i sidhuvudet. Länken /admin/development#drift hoppar nu verkligen ned till Drift (förut hamnade man överst bland funktionskorten).",
+    "why": "Din återkoppling [4]: 'Hittar inte funktionen' – Drift låg längst ned, under ca 50 funktionskort, och länken hoppade inte dit.",
     "steps": [
-     "Utvecklingscentret → Drift: tryck 'Ta kopia nu' och sedan 'Kontrollera' på kopian.",
-     "Tryck 'Visa logg'.",
-     "Valfritt: dubbelklicka drift\\installera_autostart.bat om appen ska starta vid inloggning (ta bort med avinstallera_autostart.bat).",
-     "Valfritt: drift\\skapa_utvecklingskopia.bat och sedan drift\\starta_utveckling.bat – en röd list nederst visar UTVECKLINGSMILJÖ."
+     "Lager → Kategorier → tryck 'Drift ↗'. Drift ska visas direkt med Miljö, Senaste säkerhetskopia och Logg.",
+     "Utvecklingscenter → raden 'Hoppa till' → tryck 'Drift och säkerhetskopior'.",
+     "Tryck 'Ta kopia nu' och sedan 'Kontrollera' på kopian under Kopior.",
+     "Tryck 'Visa logg'."
     ],
-    "expected": "Kopian blir grön med 'OK – … tabeller'. I utvecklingsmiljön går det inte att skicka ordrar till Fortnox eller e-post till kunder.",
-    "minutes": 8,
+    "expected": "Drift syns direkt utan att du behöver skrolla. Kopian blir grön med 'OK – … tabeller'.",
+    "minutes": 4,
     "priority": "high",
-    "auto_tests": "run_tests.py: miljöspärrar 5/5, kopia/kontroll/gallring/återställning 3/3",
+    "auto_tests": "run_tests.py 20/20 + skärmbilder (dator och mobil): sidan hamnar på Drift-rubriken",
     "changed_at": "2026-12-04"
    }
   },
@@ -461,7 +463,7 @@
    "data": "real",
    "affects_production": false,
    "published": "intern",
-   "known_issues": "",
+   "known_issues": "Marinera* jämförs mot fjolåret även utanför v10–v34 – väntar på beslut d-seasonal-marinera.",
    "ready_to_test": true,
    "test": {
     "changed": "Fakturerad försäljning (netto exkl. moms, krediter avdragna) visas nu i en egen sektion skild från orderingången, och på VD-skärmen.",
@@ -491,26 +493,27 @@
     "bu-versions",
     "bu-split",
     "bu-forecast",
-    "bu-growth"
+    "bu-growth",
+    "bu-uncat"
    ],
    "data": "real",
    "affects_production": false,
    "published": "intern",
-   "known_issues": "Skärmarna jämför orderingång mot budget som kan bygga på fakturerad försäljning (olika datum). Fördelning per produktgrupp/län kräver kategorier/län på artiklar och kunder.",
+   "known_issues": "Skärmarna jämför orderingång mot budget som kan bygga på fakturerad försäljning (olika datum). Säsongsregeln för Marinera* väntar på beslut d-seasonal-marinera.",
    "ready_to_test": true,
    "test": {
-    "changed": "Helt nytt budgetverktyg med automatiska förslag, versioner och prognos.",
-    "why": "Grunden för målstyrning mot 50 Mkr 2028. Budgeten aktiveras bara när du godkänner.",
+    "changed": "Analysen visar vilka kunder som ligger under 'Okänt län', 'Övriga Sverige' och 'Övriga' (saknar kedja), största först, med knapp som öppnar Kunder filtrerat på just dem. Kunder som börjar med BK/PK/LK räknas som Bodens/Piteå/Luleå kommun och Norrbotten. Knappen 'Budget och prognos ↗' finns nu under Idag och Skärmar & mål, och Ledning och Budget länkar till varandra.",
+    "why": "Återkoppling [7] och [8]: allt ska nås via GUI, och du vill se vad som är okategoriserat för att kunna kategorisera.",
     "steps": [
-     "Öppna /admin/budget → Analys och titta på historiken.",
-     "Fliken Förslag: jämför Försiktig, Realistisk, Offensiv och Mål 2028.",
-     "Spara ett förslag som utkast och exportera till Excel.",
-     "Fliken Prognos: jämför rullande prognos med budget."
+     "Sälj → Idag (eller Skärmar & mål) → Budget och prognos ↗.",
+     "Analys: skrolla ner till 'Okategoriserade kunder'. Kontrollera att BK-, PK- och LK-kunderna inte står där och att kommunerna syns i kedjetabellen.",
+     "Klicka 'Kategorisera under Kunder ↗' under Okänt län – Kunder öppnas filtrerat på 'Okänt län'.",
+     "Markera några kunder → Ändra klassificering → Län, spara. Ladda om budgetanalysen: de ska vara borta från listan."
     ],
-    "expected": "Förslagen bygger på fakturerad försäljning (eller orderingång om fakturor saknas) och månaderna summerar till årsbeloppet.",
+    "expected": "Listorna stämmer med kunderna i Fortnox; det du sätter för hand vinner över förslagen.",
     "minutes": 10,
-    "priority": "high",
-    "auto_tests": "test_budget.py 43/43",
+    "priority": "normal",
+    "auto_tests": "test_budget.py 53/53 (BK/PK = kommun, LKAB ≠ Luleå kommun, Stockholm = Övriga Sverige, filterlänkar, knapp i appen)",
     "changed_at": "2026-12-04"
    }
   },
@@ -1058,9 +1061,9 @@
    "ready_to_test": true,
    "permission": "calls/sale (samma som ringlistan) – signalen visar inga belopp",
    "data": "real",
-   "affects_production": false,
+   "affects_production": true,
    "published": "intern",
-   "known_issues": "Gäller bara artiklar med känd kostnad (receptkalkyl, lagerpris eller Fortnox inköpspris). Beräknas på senaste 12 månadernas fakturor och uppdateras var 10:e minut. Inte installerad i produktionen än (PENDING_DEPLOY.md).",
+   "known_issues": "Gäller bara artiklar med känd kostnad (receptkalkyl, lagerpris eller Fortnox inköpspris). Beräknas på senaste 12 månadernas fakturor och uppdateras var 10:e minut. Installerad 2026-12-04 13:05 – gäller efter omstart av appen.",
    "tasks": [
     "pf-upsell"
    ],
@@ -1090,9 +1093,9 @@
    "ready_to_test": true,
    "permission": "manage_users (Admin)",
    "data": "real",
-   "affects_production": false,
+   "affects_production": true,
    "published": "intern",
-   "known_issues": "Inte installerad i produktionen än (PENDING_DEPLOY.md). Användare, moduler, drift, Fortnox-anslutning och Min arbetsyta är fortfarande bara för Admin (listas i tabellen).",
+   "known_issues": "Installerad 2026-12-04 13:05 – gäller efter omstart av appen. Användare, moduler, drift, Fortnox-anslutning och Min arbetsyta är fortfarande bara för Admin (listas i tabellen).",
    "tasks": [
     "pe-matrix"
    ],

@@ -47,6 +47,8 @@ input.ps-in,select.ps-in,textarea.ps-in{padding:6px 8px}
 .ps-dlg.dlg{width:min(1000px,96vw);max-width:96vw}.dlg textarea,.dlg input.ps-in,.dlg select.ps-in{box-sizing:border-box;max-width:100%}.dlg .b{max-height:72vh;overflow:auto}
 .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 12px}@media(max-width:800px){.fgrid{grid-template-columns:1fr}}.fgrid .full{grid-column:1/-1}
 .fgrid label{font-size:12px;color:var(--ps-sec);display:block}
+details.fcard>summary{list-style:none;cursor:pointer;flex-wrap:wrap}details.fcard>summary::-webkit-details-marker{display:none}details.fcard[open] .fsh{display:none}
+details.fopt>summary{cursor:pointer;margin:6px 0}.t.fb td,.t.fb th{text-align:center;white-space:nowrap}.fbp{border-top:1px solid var(--ps-line);margin-top:8px}
 .days{display:flex;gap:4px}.days label{display:flex;align-items:center;gap:3px;background:#0f1723;border:1px solid var(--ps-line);border-radius:6px;padding:3px 6px;color:#fff}
 .pill2{font-size:11px;border-radius:6px;padding:1px 6px;background:#0f1723;border:1px solid var(--ps-line);color:var(--ps-sec);margin-right:4px}
 .bars .r{display:grid;grid-template-columns:80px 1fr 60px;gap:8px;align-items:center;margin:4px 0;font-size:12px}
@@ -334,16 +336,20 @@ async function loadForms() {
         <li>Fyll i <b>Kundens sista beställningstid</b> för varje utleveransdag i matrisen – välj om tiden gäller samma dag eller dagen före. Övriga tider (intern stopptid, plock, avgång) är frivilliga.</li>
         <li>Tryck <b>Spara stopptider</b>. Ringlistan räknar direkt fram nästa leverans, orderstopp och "ring senast" för formens kunder.</li></ol>
         <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${todo.sort((a, b) => b.customers - a.customers).map(f => `<button type="button" class="ps-btn sm" data-goto="${f.id}">${esc(f.name)} · ${f.customers} kunder · saknar ${[!f.out_days.length ? "utleveransdagar" : "", f.lead_days == null ? "ledtid" : "", f.missing.length ? "orderstopp" : ""].filter(Boolean).join(", ")}</button>`).join("")}</div></div>`; })()}
-    ${F.forms.map(f => `<div class="ps-card" style="margin-bottom:12px;${f.active ? "" : "opacity:.55"}" data-fid="${f.id}">
-      <div class="fl" style="margin:0"><h3 style="margin:0">${esc(f.name)}</h3><span class="ps-pill grey">${f.customers} kundprofiler</span>${f.missing.length ? `<span class="ps-pill yellow">Orderstopp saknas: ${f.missing.map(esc).join(", ")}</span>` : f.out_days.length ? `<span class="ps-pill green">Stopptider ifyllda</span>` : `<span class="ps-pill yellow">Utleveransdagar saknas</span>`}${f.active ? "" : `<span class="ps-pill red">Avaktiverad</span>`}
-        <span class="ps-grow"></span><button type="button" class="ps-btn sm" data-fedit="${f.id}">Ändra uppgifter</button></div>
+    ${bulkCard()}
+    ${F.forms.map(f => `<details class="ps-card fcard" style="margin-bottom:12px;${f.active ? "" : "opacity:.55"}" data-fid="${f.id}" ${fOpen.has(f.id) ? "open" : ""}>
+      <summary class="fl" style="margin:0"><h3 style="margin:0">${esc(f.name)}</h3><span class="ps-pill grey">${f.customers} kundprofiler</span>${f.missing.length ? `<span class="ps-pill yellow">Orderstopp saknas: ${f.missing.map(esc).join(", ")}</span>` : f.out_days.length ? `<span class="ps-pill green">Stopptider ifyllda</span>` : `<span class="ps-pill yellow">Utleveransdagar saknas</span>`}${f.active ? "" : `<span class="ps-pill red">Avaktiverad</span>`}
+        <span class="ps-grow"></span><span class="ps-sub fsh">Visa tider ▾</span><button type="button" class="ps-btn sm" data-fedit="${f.id}">Ändra uppgifter</button></summary>
       <div class="ps-sub">${f.fx_code ? `<span class="ps-pill green">Fortnox ${esc(f.fx_code)}</span> ` : `<span class="ps-pill yellow" title="Skapad från Excel – finns inte bland leveranssätten i Fortnox">Inte i Fortnox</span> `}${f.distributor ? "Distributör: " + esc(f.distributor) + " · " : ""}${f.terminal ? "Terminal: " + esc(f.terminal) + " · " : ""}Utleverans från fabrik: ${days(f.out_days)} · leveransdagar hos kund: ${days(f.customer_days)} · transportledtid: ${f.lead_days ?? "<span class='ps-warn'>saknas</span>"} arbetsdagar${f.pick_minutes ? ` · plock/pack ${f.pick_minutes} min` : ""}${f.notes ? "<br>" + esc(f.notes) : ""}</div>
-      <div style="overflow-x:auto;margin-top:8px"><table class="t mx"><tr><th style="text-align:left">Tid (per utleveransdag)</th>${WD.map((n, i) => `<th>${n}${f.out_days.includes(i + 1) ? "" : " <span class='ps-sub'>(ingen utlev.)</span>"}</th>`).join("")}</tr>
-      ${K.map(([k, n]) => `<tr><td style="text-align:left">${esc(n)}</td>${WD.map((_, i) => { const s = f.stops.find(x => x.out_weekday === i + 1 && x.kind === k && !x.terminal && !x.destination) || {};
-        return `<td><input class="ps-in" data-st="${k}" data-wd="${i + 1}" value="${esc(s.time || "")}" placeholder="–"> <select class="ps-in" data-off="${k}:${i + 1}">${[[-2, "2 dgr före"], [-1, "dagen före"], [0, "samma dag"], [1, "dagen efter"], [2, "2 dgr efter"]].map(([v, t]) => `<option value="${v}" ${(s.day_offset ?? (k === "eta" ? 1 : 0)) === v ? "selected" : ""}>${t}</option>`).join("")}</select></td>`; }).join("")}</tr>`).join("")}</table></div>
+      ${(() => { const row = ([k, n]) => `<tr><td style="text-align:left">${esc(n)}</td>${WD.map((_, i) => { const s = f.stops.find(x => x.out_weekday === i + 1 && x.kind === k && !x.terminal && !x.destination) || {};
+        return `<td><input class="ps-in" data-st="${k}" data-wd="${i + 1}" value="${esc(s.time || "")}" placeholder="–"> <select class="ps-in" data-off="${k}:${i + 1}">${[[-2, "2 dgr före"], [-1, "dagen före"], [0, "samma dag"], [1, "dagen efter"], [2, "2 dgr efter"]].map(([v, t]) => `<option value="${v}" ${(s.day_offset ?? (k === "eta" ? 1 : 0)) === v ? "selected" : ""}>${t}</option>`).join("")}</select></td>`; }).join("")}</tr>`;
+        const head = `<tr><th style="text-align:left">Tid (per utleveransdag)</th>${WD.map((n, i) => `<th>${n}${f.out_days.includes(i + 1) ? "" : " <span class='ps-sub'>(ingen utlev.)</span>"}</th>`).join("")}</tr>`;
+        const main = K.filter(([k]) => MAIN_KINDS.includes(k)), opt = K.filter(([k]) => !MAIN_KINDS.includes(k)), optUsed = f.stops.some(x => !MAIN_KINDS.includes(x.kind) && !x.terminal && !x.destination);
+        return `<div style="overflow-x:auto;margin-top:8px"><table class="t mx">${head}${main.map(row).join("")}</table></div>
+          <details class="fopt" ${optUsed ? "open" : ""}><summary class="ps-sub">Fler tider – frivilliga (${opt.map(([, n]) => esc(n.toLowerCase())).join(", ")})</summary><div style="overflow-x:auto"><table class="t mx">${head}${opt.map(row).join("")}</table></div></details>`; })()}
       <div class="k">Extra stopptider (andra terminaler/destinationer eller flera samma dag)</div>
       <div data-extra>${f.stops.filter(s => s.terminal || s.destination).map(s => extraRow(s)).join("")}</div>
-      <div class="fl" style="margin-top:6px"><button type="button" class="ps-btn sm" data-addx>+ Extra stopptid</button><span class="ps-grow"></span><button type="button" class="ps-btn primary sm" data-ssave="${f.id}">Spara stopptider</button></div></div>`).join("")}
+      <div class="fl" style="margin-top:6px"><button type="button" class="ps-btn sm" data-addx>+ Extra stopptid</button><span class="ps-grow"></span><button type="button" class="ps-btn primary sm" data-ssave="${f.id}">Spara stopptider</button></div></details>`).join("")}
     <div class="ps-card"><b>Terminaler</b><div class="ps-sub">${F.terminals.map(t => `${esc(t.code)} = ${esc(t.name)}`).join(" · ") || "–"}</div>
       <div class="fl" style="margin-top:6px"><input class="ps-in" id="t_code" placeholder="Kod" style="width:80px"><input class="ps-in" id="t_name" placeholder="Namn"><button type="button" class="ps-btn sm" id="t_save">Spara terminal</button></div></div>`;
 }
@@ -351,6 +357,43 @@ const extraRow = (s = {}) => `<div class="fl xr" style="margin:4px 0"><select cl
   <select class="ps-in" data-xw>${WD.map((n, i) => `<option value="${i + 1}" ${s.out_weekday === i + 1 ? "selected" : ""}>${n}</option>`).join("")}</select><input class="ps-in" data-xt value="${esc(s.time || "")}" placeholder="10:00" style="width:80px">
   <select class="ps-in" data-xo>${[[-1, "dagen före"], [0, "samma dag"], [1, "dagen efter"]].map(([v, t]) => `<option value="${v}" ${(s.day_offset || 0) === v ? "selected" : ""}>${t}</option>`).join("")}</select>
   <input class="ps-in" data-xter value="${esc(s.terminal || "")}" placeholder="Terminal" style="width:90px"><input class="ps-in" data-xdst value="${esc(s.destination || "")}" placeholder="Destination"><button type="button" class="ps-btn sm" data-xdel>✕</button></div>`;
+// Ändra flera samtidigt (återkoppling [5]): kompakt översikt + en panel som gäller alla valda former.
+const MAIN_KINDS = ["customer_last", "internal"], fSel = new Set(), fOpen = new Set();
+const OFFS = [[-2, "2 dgr före"], [-1, "dagen före"], [0, "samma dag"], [1, "dagen efter"]];
+function bulkCard() {
+  const act = F.forms.filter(f => f.active), st = f => f.missing.length ? `<span class="ps-pill yellow">Saknar orderstopp ${f.missing.map(d => esc(d.slice(0, 3))).join(" ")}</span>` : f.out_days.length ? `<span class="ps-pill green">Klar</span>` : `<span class="ps-pill yellow">Saknar utleveransdagar</span>`;
+  const stopOf = (f, d) => { const x = f.stops.find(s => s.out_weekday === d && s.kind === "customer_last" && !s.terminal && !s.destination); return x ? esc(x.time) + (x.day_offset ? `<span class="ps-sub">${x.day_offset < 0 ? " (" + -x.day_offset + "d före)" : " (+" + x.day_offset + "d)"}</span>` : "") : (f.out_days.includes(d) ? `<span class="ps-warn">saknas</span>` : `<span class="ps-sub">–</span>`); };
+  const n = fSel.size, wd = (nm, v = []) => `<div class="days">${WDS.map((x, i) => `<label><input type="checkbox" name="${nm}" value="${i + 1}" ${v.includes(i + 1) ? "checked" : ""}>${x}</label>`).join("")}</div>`;
+  return `<div class="ps-card" id="fbulk" style="margin-bottom:12px"><div class="fl" style="margin:0"><b>Ändra flera samtidigt</b><span class="ps-sub">Kryssa i formerna och fyll bara i det du vill ändra – resten lämnas som det är.</span></div>
+    <div style="overflow-x:auto;margin-top:8px"><table class="t fb"><tr><th><input type="checkbox" id="fb_all" ${n && n === act.length ? "checked" : ""} title="Välj alla aktiva"></th><th style="text-align:left">Leveransform</th><th>Kunder</th><th>Utleverans</th><th>Ledtid</th>${WDS.map(x => `<th>Sista best. ${x}</th>`).join("")}<th>Status</th></tr>
+    ${act.map(f => `<tr><td><input type="checkbox" data-fsel="${f.id}" ${fSel.has(f.id) ? "checked" : ""}></td><td style="text-align:left"><a href="#" data-goto="${f.id}">${esc(f.name)}</a></td><td>${f.customers}</td><td>${days(f.out_days)}</td><td>${f.lead_days ?? `<span class="ps-warn">saknas</span>`}</td>${[1, 2, 3, 4, 5].map(d => `<td>${stopOf(f, d)}</td>`).join("")}<td>${st(f)}</td></tr>`).join("")}</table></div>
+    <div class="fbp ${n ? "" : "hidden"}" id="fb_panel"><div class="k" style="margin-top:10px">Ändra ${n} ${n === 1 ? "vald form" : "valda former"}</div>
+      <div class="fgrid" style="margin-top:6px">
+        <div><label><input type="checkbox" id="fb_od_on"> Utleveransdagar från fabriken</label>${wd("fb_od")}</div>
+        <div><label>Transportledtid (arbetsdagar)</label><select class="ps-in" id="fb_lead"><option value="">– ändra inte –</option>${[0, 1, 2, 3, 4].map(v => `<option value="${v}">${v}${v === 0 ? " (samma dag)" : ""}</option>`).join("")}</select></div>
+        <div><label>Fortnox leveransdag räknas</label><select class="ps-in" id="fb_fx"><option value="">– ändra inte –</option><option value="0">Samma dag som avgången</option><option value="0,1">Samma dag eller dagen efter</option><option value="1">Dagen efter</option></select></div>
+        <div class="full"><label>Stopptid för valda dagar</label><div class="fl" style="margin:0"><select class="ps-in" id="fb_kind">${Object.entries(F.kinds).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select>
+          <input class="ps-in" id="fb_time" placeholder="t.ex. 10:00" style="width:90px"><select class="ps-in" id="fb_off">${OFFS.map(([v, t]) => `<option value="${v}" ${v === 0 ? "selected" : ""}>${t}</option>`).join("")}</select>
+          ${wd("fb_wd")}<label class="ps-sub"><input type="checkbox" id="fb_clear"> ta bort tiden</label></div>
+          <div class="ps-sub">Tomt fält = stopptiderna ändras inte. Ersätter bara just den tiden på de valda dagarna – övriga tider lämnas kvar.</div></div>
+        <div class="full"><label>Kopiera alla stopptider från</label><select class="ps-in" id="fb_copy"><option value="">– kopiera inte –</option>${F.forms.filter(f => f.stops.length).map(f => `<option value="${f.id}">${esc(f.name)} (${f.stops.length} tider)</option>`).join("")}</select> <span class="ps-sub">Ersätter de valda formernas stopptider med den formens.</span></div></div>
+      <div class="fl" style="margin-top:8px"><button type="button" class="ps-btn primary" id="fb_go">Spara på ${n} ${n === 1 ? "form" : "former"}</button><button type="button" class="ps-btn sm" id="fb_none">Avmarkera</button></div></div></div>`;
+}
+function bulkRefresh() { const keep = $("#fb_panel") && !$("#fb_panel").classList.contains("hidden") ? bulkBody() : null; $("#fbulk").outerHTML = bulkCard();
+  if (keep && fSel.size) { const set = (sel, v) => { if (v != null && $(sel)) $(sel).value = v; };
+    if (keep.set.out_days) { $("#fb_od_on").checked = true; keep.set.out_days.forEach(d => { const x = $(`#fbulk input[name=fb_od][value="${d}"]`); if (x) x.checked = true; }); }
+    set("#fb_lead", keep.set.lead_days); set("#fb_fx", keep.set.fx_match); set("#fb_copy", keep.copy_from);
+    if (keep.stop) { set("#fb_kind", keep.stop.kind); set("#fb_time", keep.stop.time); set("#fb_off", keep.stop.day_offset); keep.stop.weekdays.forEach(d => { const x = $(`#fbulk input[name=fb_wd][value="${d}"]`); if (x) x.checked = true; }); } } }
+function bulkBody() {
+  const b = { ids: [...fSel], set: {} }, ck = n => $$(`#fbulk input[name=${n}]:checked`).map(x => +x.value);
+  if ($("#fb_od_on").checked) b.set.out_days = ck("fb_od");
+  if ($("#fb_lead").value !== "") b.set.lead_days = $("#fb_lead").value;
+  if ($("#fb_fx").value) b.set.fx_match = $("#fb_fx").value;
+  const tm = $("#fb_time").value.trim(), clr = $("#fb_clear").checked;
+  if (tm || clr) b.stop = { kind: $("#fb_kind").value, time: clr ? "" : tm, day_offset: +$("#fb_off").value, weekdays: ck("fb_wd") };
+  if ($("#fb_copy").value) b.copy_from = +$("#fb_copy").value;
+  return b;
+}
 async function formDialog(id) {
   const f = id ? F.forms.find(x => x.id === id) : { name: "", out_days: [], customer_days: [], transport_days: [], active: 1 };
   const dd = (name, v) => `<div class="days">${WDS.map((n, i) => `<label><input type="checkbox" name="${name}" value="${i + 1}" ${(v || []).includes(i + 1) ? "checked" : ""}>${n}</label>`).join("")}</div>`;
@@ -509,7 +552,7 @@ document.addEventListener("click", async e => {
       const r = await api("/api/ringlista/profiler/massandring", { method: "POST", body: { ids: [...selIds], set: s } }); selIds.clear(); toast(`${r.changed} ändringar sparade`); return loadCust(); }
     if (t.id === "s_save") { await api("/api/leverans/installningar", { method: "PUT", body: { margin_min: $("#s_margin").value, warn_min: $("#s_warn").value, urgent_min: $("#s_urgent").value } }); return toast("Sparat"); }
     if (t.id === "fnew") return formDialog(null);
-    const fe = t.closest("[data-fedit]"); if (fe) return formDialog(+fe.dataset.fedit);
+    const fe = t.closest("[data-fedit]"); if (fe) { e.preventDefault(); return formDialog(+fe.dataset.fedit); }
     if (t.closest("[data-addx]")) { t.closest("[data-fid]").querySelector("[data-extra]").insertAdjacentHTML("beforeend", extraRow()); return; }
     if (t.closest("[data-xdel]")) { t.closest(".xr").remove(); return; }
     const ss = t.closest("[data-ssave]"); if (ss) { const card = ss.closest("[data-fid]"), stops = [];
@@ -535,7 +578,17 @@ document.addEventListener("click", async e => {
     const sa = t.closest("[data-sapply]"); if (sa) { const s = window._sug[+sa.dataset.sapply]; if (!confirm(`${s.customer}: ${s.title}\n\nGodkänn ändringen?`)) return; await api("/api/ringlista/profiler/" + s.profile_id, { method: "PUT", body: s.change }); toast("Ändringen sparad (syns i historiken)"); return loadSug(); }
     const sd = t.closest("[data-sd]"); if (sd) { window._sd = +sd.dataset.sd; return loadStats(); }
     if (t.id === "dlfx") { t.disabled = true; t.textContent = "Hämtar…"; try { const r = await api("/api/leverans/fortnox", { method: "POST" }); toast(`${r.codes} leveranssätt · ${r.created} nya former · ${r.profiles_moved} kunder fick ny form${r.note ? " · " + r.note : ""}`); } catch (er) { toast(er.message); } return show("leverans"); }
-    const gt = t.closest("[data-goto]"); if (gt) { const c = document.querySelector(`[data-fid="${gt.dataset.goto}"]`); if (c) { c.scrollIntoView({ behavior: "smooth", block: "start" }); c.style.outline = "2px solid var(--ps-warn)"; setTimeout(() => c.style.outline = "", 2500); } return; }
+    const fs = t.closest("[data-fsel]"); if (fs) { fs.checked ? fSel.add(+fs.dataset.fsel) : fSel.delete(+fs.dataset.fsel); return bulkRefresh(); }
+    if (t.id === "fb_all") { F.forms.filter(f => f.active).forEach(f => t.checked ? fSel.add(f.id) : fSel.delete(f.id)); return bulkRefresh(); }
+    if (t.id === "fb_none") { fSel.clear(); return bulkRefresh(); }
+    if (t.id === "fb_go") { const b = bulkBody();
+      if (b.stop && !b.stop.weekdays.length) return toast("Kryssa i vilka utleveransdagar stopptiden gäller");
+      if (!Object.keys(b.set).length && !b.stop && !b.copy_from) return toast("Fyll i det som ska ändras");
+      if (b.set.out_days && !b.set.out_days.length && !confirm("Inga utleveransdagar ikryssade – formerna får då inga utleveranser. Fortsätta?")) return;
+      if (b.copy_from && !confirm(`Ersätta stopptiderna på ${b.ids.length} former med tiderna från ${(F.forms.find(f => f.id === b.copy_from) || {}).name}?`)) return;
+      const r = await api("/api/leverans/former/massandring", { method: "POST", body: b }); toast(`${r.forms} former ändrade${r.stops ? `, ${r.stops} stopptider sparade` : ""}`); fSel.clear(); return loadForms(); }
+    const fsum = t.closest("details.fcard > summary"); if (fsum && !t.closest("button")) { const d = fsum.parentElement, id = +d.dataset.fid; setTimeout(() => d.open ? fOpen.add(id) : fOpen.delete(id)); }
+    const gt = t.closest("[data-goto]"); if (gt) { e.preventDefault(); const c = document.querySelector(`[data-fid="${gt.dataset.goto}"]`); if (c) { if (c.tagName === "DETAILS") { c.open = true; fOpen.add(+gt.dataset.goto); } c.scrollIntoView({ behavior: "smooth", block: "start" }); c.style.outline = "2px solid var(--ps-warn)"; setTimeout(() => c.style.outline = "", 2500); } return; }
     const pr = t.closest("[data-prep]"); if (pr) { pr.disabled = true; pr.textContent = "Förbereder…";
       try { const r = await api(`/api/ringlista/${pr.dataset.prep}/forbered`, { method: "POST", body: { force: pr.dataset.done === "1" } }); $("#prep").innerHTML = prepHtml(r); pr.dataset.done = "1"; pr.textContent = "↻ Ny förberedelse"; }
       catch (err) { $("#prep").innerHTML = `<div class="box warn">${esc(err.message)}</div>`; pr.textContent = "🤖 Förbered med AI"; } pr.disabled = false; return; }

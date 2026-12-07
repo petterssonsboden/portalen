@@ -92,8 +92,23 @@ def _norm(s):
 
 
 # ---------------------------------------------------------------- klassificering (förslag)
+# Mattias 2026-12-04: kundnamn som börjar med BK/PK/LK är kommunernas enheter (alla tre i Norrbotten).
+MUNICIPAL_PREFIX = {"BK": "Bodens kommun", "PK": "Piteå kommun", "LK": "Luleå kommun"}
+_MUNI_RE = re.compile(r"^\s*(BK|PK|LK)(?=[\s\-_.:/,0-9]|$)")  # versaler + avgränsare: "LKAB" räknas inte
+
+
+def municipality(name):
+    """'Bodens kommun' m.fl. om kundnamnet börjar med BK/PK/LK, annars ""."""
+    m = _MUNI_RE.match(name or "")
+    return MUNICIPAL_PREFIX[m.group(1)] if m else ""
+
+
 def suggest_type(name):
     """Butikstyp/kedja från kundnamnet. Returnerar (kedja, butikstyp) eller ("", "")."""
+    muni = municipality(name)
+    if muni:  # kommunen är "kedjan"; butikstypen bara om namnet säger det (t.ex. skola → Storkök)
+        rest = suggest_type(_MUNI_RE.sub("", name, count=1))
+        return muni, rest[1]
     n = " " + (name or "").lower().replace("’", "'") + " "
     rules = [("ica maxi", "ICA", "ICA Maxi"), ("ica kvantum", "ICA", "ICA Kvantum"), ("ica supermarket", "ICA", "ICA Supermarket"),
              ("ica nära", "ICA", "ICA Nära"), ("ica nara", "ICA", "ICA Nära"), ("stora coop", "Coop", "Stora Coop"),
@@ -263,6 +278,8 @@ def classify(cu, row):
     """Slutlig klassificering: manuella fält vinner, annars förslag."""
     chain, typ = suggest_type(cu["name"])
     county = county_from_zip(cu.get("zip"), cu.get("country"))
+    if not county and municipality(cu["name"]):
+        county = "Norrbotten"  # Boden, Piteå och Luleå ligger i Norrbotten
     man = set((row or {}).get("manual", "").split(",")) - {""}
     r = row or {}
     return {"chain": r.get("chain") if "chain" in man else chain, "store_type": r.get("store_type") if "store_type" in man else typ,
