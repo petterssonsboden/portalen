@@ -1,0 +1,105 @@
+// Gemensam meny på alla sidor: knappen "☰ Meny" öppnar en panel med allt du har behörighet till, grupperat och sökbart.
+// Mattias 2026-12-07: "sidan är lite svår navigerad". Menyn ersätter inget – flikar och knappar finns kvar – men ger en
+// och samma väg till allt, oavsett vilken sida man står på. Kortkommando: Ctrl+K (eller / när man inte skriver i ett fält).
+(function () {
+  if (window.__psNav || window.top !== window) return; window.__psNav = 1;
+  const A = "/?app=1#";
+  const MENU = [
+    ["Start", [
+      ["Min arbetsyta", "/admin/my-workspace", "manage_users", "Beslut som väntar på dig, senaste ändringar och status"],
+      ["Kontrollcenter", "/admin/kontrollcenter", "calls calls_admin sale manage_users", "Det som behöver ses över idag: ordrar som avviker, ringlistan, uppföljningar"]]],
+    ["Lager", [
+      ["Lager", A + "stock", "stock_view manage_stock", "Artiklar och saldon, ta ut och lägg in"],
+      ["Priser", A + "prices", "manage_stock", "Inköpspriser per artikel"],
+      ["Inventering", A + "report", "inventory_admin", "Inventeringsrapport och avstämning"],
+      ["Ändringslogg", A + "log", "view_log", "Vem ändrade vad och när"],
+      ["Kategorier", A + "cats", "manage_stock", "Kategorier och säkerhetskopia"],
+      ["Produktionsprognos", "/admin/prognos", "forecast mgmt_view manage_stock calls_admin manage_users", "Förväntad utleverans per artikel och dag"]]],
+    ["Recept", [
+      ["Recept", A + "recipes", "rec_view rec_edit rec_ingredients", "Recept och kalkyler"],
+      ["Ingredienser", A + "ingredients", "rec_ingredients", "Ingredienser och priser"],
+      ["Att komplettera", A + "ingmissing", "rec_ingredients", "Ingredienser som saknar uppgifter"]]],
+    ["Sälj", [
+      ["Idag", A + "today", "sale", "Dagens försäljning och läge"],
+      ["Ringlista", "/ringlista", "calls calls_admin sale", "Dagens kunder att ringa, leveransformer och statistik"],
+      ["Säljaraktivitet", "/ringlista#aktivitet", "calls calls_admin sale", "Öppnade kunder, ordrar och ordervärde per säljare"],
+      ["Ordermejl", "/ordermejl", "calls calls_admin sale manage_users", "Klistra in en kunds mejl och få ett orderförslag"],
+      ["Säljinsikter", A + "insights", "sale", "Mönster, tapp och möjligheter per kund"],
+      ["Kunder", A + "customers", "sale", "Kundregister, kedjor och kundansvar"],
+      ["Säljare", A + "sellers", "sale", "Säljare och referenser"],
+      ["Rabatter", A + "discounts", "sale", "Rabatter per kund och säljare"],
+      ["Erbjudanden", A + "offers", "sale", "Aktuella erbjudanden"],
+      ["Skärmar och mål", A + "screens", "display_admin budget_admin", "Informationsskärmar, temperaturskylt och budget"]]],
+    ["Ekonomi och ledning", [
+      ["Ledning", "/admin/ledning", "mgmt_view", "Nyckeltal, orderingång och fakturerat"],
+      ["Budget och prognos", "/admin/budget", "mgmt_view budget_admin", "Budget, utfall och prognos"],
+      ["Lönsamhet", "/admin/lonsamhet", "profit", "Bruttovinst, möjligheter, toppprodukter, bokföring"],
+      ["Fakturerad försäljning", "/admin/forsaljning", "mgmt_view fx_invoices profit", "Avstämning per månad, faktura för faktura"],
+      ["El och frakt", "/admin/lonsamhet#elfrakt", "profit", "Peka ut leverantörer, kostnad per månad"],
+      ["Datapaket för AI", "/admin/lonsamhet#datapaket", "profit", "En fil med siffror att ladda upp i t.ex. Grok"]]],
+    ["Kvalitet", [
+      ["HACCP-planer", "/admin/kvalitet/planer", "quality_admin manage_users", "Granska planerna punkt för punkt och fastställ utgåvor"],
+      ["HACCP-pärmen", "/admin/kvalitet", "quality_admin manage_users", "Inventering, granskningspunkter och dokumentregister"]]],
+    ["System", [
+      ["Fortnox", A + "fortnox", "manage_users manage_stock rec_ingredients fx_invoices fx_customers", "Anslutning, hämtning och register"],
+      ["Användare och behörigheter", A + "users", "manage_users", "Användare, grupper och behörighetsöversikt"],
+      ["Utvecklingscenter", "/admin/development", "manage_users", "Vad som är byggt, testat och på gång"],
+      ["Drift och omstart", "/admin/development#drift", "manage_users", "Säkerhetskopior, programfiler och Starta om nu"]]]];
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const css = document.createElement("style");
+  css.textContent = `#psNavB{display:inline-flex;align-items:center;gap:6px;font:600 14px system-ui,sans-serif;padding:8px 12px;border-radius:10px;border:1px solid rgba(128,140,160,.45);background:rgba(128,140,160,.12);color:inherit;cursor:pointer;white-space:nowrap}
+#psNavB:hover{background:rgba(128,140,160,.25)}#psNavB.fix{position:fixed;left:10px;top:10px;z-index:8999;background:#161d29;color:#e6edf3}
+#psNavO{position:fixed;inset:0;z-index:9500;background:rgba(5,9,15,.55)}#psNavO.hidden{display:none}
+#psNavP{position:absolute;left:0;top:0;bottom:0;width:min(430px,94vw);background:#131a26;color:#e6edf3;font:14px system-ui,sans-serif;display:flex;flex-direction:column;box-shadow:6px 0 30px rgba(0,0,0,.45)}
+#psNavP header{all:unset;display:flex;gap:8px;align-items:center;padding:14px 14px 10px}#psNavP header b{font-size:17px;flex:1}
+#psNavP input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#0d131d;color:#e6edf3;font:15px system-ui,sans-serif}
+#psNavP .q{padding:0 14px 10px}#psNavL{overflow:auto;padding:0 8px 16px;flex:1}
+#psNavL h4{margin:14px 8px 4px;font:700 11px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8ea0b8}
+#psNavL a{display:block;padding:8px 10px;border-radius:9px;color:#e6edf3;text-decoration:none}#psNavL a:hover,#psNavL a.sel{background:rgba(124,183,255,.16)}
+#psNavL a.cur{border-left:3px solid #7cb7ff;background:rgba(124,183,255,.08)}#psNavL a span{display:block;font-size:12px;color:#8ea0b8;margin-top:1px}
+#psNavP .x{all:unset;cursor:pointer;padding:4px 10px;border-radius:8px;font-size:20px;color:#8ea0b8}#psNavP .x:hover{background:rgba(255,255,255,.08)}
+#psNavP .k{text-transform:none;letter-spacing:0;font-size:11px;color:#8ea0b8;padding:8px 16px;border-top:1px solid rgba(255,255,255,.08)}
+@media print{#psNavB,#psNavO{display:none!important}}`;
+  document.head.appendChild(css);
+  const btn = document.createElement("button"); btn.id = "psNavB"; btn.type = "button"; btn.innerHTML = "☰ Meny"; btn.title = "Öppna menyn (Ctrl+K)"; btn.setAttribute("aria-haspopup", "dialog");
+  const ov = document.createElement("div"); ov.id = "psNavO"; ov.className = "hidden";
+  ov.innerHTML = `<div id="psNavP" role="dialog" aria-label="Meny"><header><b>Meny</b><button class="x" type="button" aria-label="Stäng">×</button></header><div class="q"><input type="search" id="psNavQ" placeholder="Sök sida, t.ex. priser, ringlista, haccp…" autocomplete="off"></div><div id="psNavL"></div><div class="k">Ctrl+K öppnar menyn · pilarna och Enter väljer · Esc stänger</div></div>`;
+  let perms = null, sel = 0, shown = [];
+  const here = () => location.pathname + (location.pathname === "/" ? "?app=1" : "") + location.hash;
+  const recent = () => { try { return JSON.parse(localStorage.getItem("psNavRecent") || "[]"); } catch (e) { return []; } };
+  const remember = href => { try { localStorage.setItem("psNavRecent", JSON.stringify([href, ...recent().filter(x => x !== href)].slice(0, 5))); } catch (e) {} };
+  const can = p => perms && p.split(" ").some(x => perms.includes(x));
+  function draw() {
+    const q = ov.querySelector("#psNavQ").value.trim().toLowerCase(), cur = here();
+    const groups = MENU.map(([g, items]) => [g, items.filter(i => can(i[2]) && (!q || (i[0] + " " + i[3] + " " + g).toLowerCase().includes(q)))]).filter(g => g[1].length);
+    const all = groups.flatMap(g => g[1]), rec = q ? [] : recent().map(h => MENU.flatMap(g => g[1]).find(i => i[1] === h)).filter(i => i && can(i[2]));
+    shown = [...rec, ...all]; sel = Math.min(sel, Math.max(0, shown.length - 1));
+    const row = (i, n) => `<a href="${esc(i[1])}" data-n="${n}" class="${n === sel && q ? "sel" : ""} ${cur === i[1] || (i[1].startsWith(A) && location.pathname === "/" && location.hash === "#" + i[1].slice(A.length)) ? "cur" : ""}">${esc(i[0])}<span>${esc(i[3])}</span></a>`;
+    let n = 0;
+    ov.querySelector("#psNavL").innerHTML = (rec.length ? `<h4>Senast använda</h4>` + rec.map(i => row(i, n++)).join("") : "") + groups.map(([g, items]) => `<h4>${esc(g)}</h4>` + items.map(i => row(i, n++)).join("")).join("") || `<div style="padding:16px;color:#8ea0b8">Ingen sida matchar sökningen.</div>`;
+  }
+  function open() { ov.classList.remove("hidden"); const q = ov.querySelector("#psNavQ"); q.value = ""; sel = 0; draw(); setTimeout(() => q.focus(), 30); }
+  function close() { ov.classList.add("hidden"); btn.focus(); }
+  function go(i) { if (!i) return; remember(i[1]); close(); const same = i[1].startsWith(A) && location.pathname === "/" && new URLSearchParams(location.search).has("app"); if (same) location.hash = i[1].slice(A.length); else location.href = i[1]; }
+  btn.onclick = open;
+  ov.addEventListener("click", e => { if (e.target === ov || e.target.closest(".x")) return close(); const a = e.target.closest("a[data-n]"); if (a) { e.preventDefault(); go(shown[+a.dataset.n]); } });
+  ov.addEventListener("input", () => { sel = 0; draw(); });
+  document.addEventListener("keydown", e => {
+    const typing = /^(input|textarea|select)$/i.test((e.target.tagName || "")) || e.target.isContentEditable;
+    if (ov.classList.contains("hidden")) { if (perms && ((e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !typing))) { e.preventDefault(); open(); } return; }
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : shown.length - 1)) % Math.max(1, shown.length); ov.querySelectorAll("a[data-n]").forEach(a => a.classList.toggle("sel", +a.dataset.n === sel)); const s = ov.querySelector("a.sel"); if (s) s.scrollIntoView({ block: "nearest" }); }
+    else if (e.key === "Enter" && shown.length) { e.preventDefault(); go(shown[sel]); }
+  });
+  function place() {
+    if (document.body.contains(btn)) return;
+    const head = document.querySelector(".ps-head") || document.querySelector("#app header .hbar");
+    if (head) head.insertBefore(btn, head.firstChild); else { btn.classList.add("fix"); document.body.appendChild(btn); }
+    document.body.appendChild(ov);
+  }
+  async function init() {
+    try { const r = await fetch("/api/me", { headers: { "X-Requested-With": "lagerapp" }, credentials: "same-origin" }); if (r.ok) { const d = await r.json(); perms = d.perms || (d.user && d.user.perms) || []; } } catch (e) {}
+    if (perms) place(); else setTimeout(init, 4000);   // inte inloggad än – försök igen
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();

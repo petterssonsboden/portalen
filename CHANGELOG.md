@@ -1,5 +1,8 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 32)
+- **Gemensam meny på alla sidor:** knappen "☰ Meny" längst till vänster i sidhuvudet öppnar en panel med allt du har behörighet till, grupperat (Start, Lager, Recept, Sälj, Ekonomi och ledning, Kvalitet, System), sökbart och med "Senast använda". Ctrl+K öppnar menyn. Sidan man står på är markerad. Flikar i en annan del av appen öppnas direkt. Fakturerad försäljning har fått statusraden.
+
 ## 2026-12-07 (V1, del 31 – arbetspass 12:40, installerad 13:20)
 - **Fortnox – certifikatfel förklaras:** produktionens logg visar att hämtningen misslyckas sedan omstarten 12:15 med `CERTIFICATE_VERIFY_FAILED` (datorn kan inte kontrollera Fortnox certifikat). Förut stod det bara "Kontrollera att servern har internetåtkomst". Nu: vad som hänt, att inget hämtats eller skickats, stegen (öppna api.fortnox.se i Edge på servern så att Windows hämtar saknade rotcertifikat, kontrollera datum/tid, undanta Fortnox i antivirusets HTTPS-kontroll) samt Python-, OpenSSL-version och sökväg för felsökning. Felet visas en gång, inte en gång per del.
 - **Säkert andra försök:** vid certifikatfel provas certifikatlistan i paketet `certifi` (om det finns installerat) eller filen i miljövariabeln `PS_CA_FILE`. Lyckas det används listan därefter. Certifikatkontrollen stängs aldrig av.

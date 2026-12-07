@@ -1645,10 +1645,17 @@ function start() {
   }
   // djuplänk från t.ex. utvecklingscentret: /#customers
   const hv = location.hash.slice(1), ht = hv && $(`#tabs button[data-view="${hv}"]`);
-  if (ht && !ht.classList.contains("hidden")) { showView(hv); return; }
+  if (ht && !ht.classList.contains("hidden")) { goView(hv, ht); return; }
   showView(defaultView());
 }
-window.addEventListener("hashchange", () => { const hv = location.hash.slice(1), ht = hv && $(`#tabs button[data-view="${hv}"]`); if (ht && !ht.classList.contains("hidden") && state.me) showView(hv); });
+// Öppnar en flik även när den ligger i en annan del (Lager/Recept/Sälj) än den som visas – menyn och länkar använder det.
+function goView(v, tab) {
+  const mods = tab.dataset.mod.split(" ");
+  if (!mods.includes(state.module)) { if (window.recDirty && window.recDirty() && !confirm("Du har osparade ändringar i receptet. Lämna ändå?")) return; state.module = mods[0]; syncModule(); }
+  showView(v);
+  setTimeout(() => { tab.scrollIntoView({ block: "nearest", inline: "nearest" }); tabsOverflow(); }, 80);
+}
+window.addEventListener("hashchange", () => { const hv = location.hash.slice(1), ht = hv && $(`#tabs button[data-view="${hv}"]`); if (ht && !ht.classList.contains("hidden") && state.me) goView(hv, ht); });
 function defaultView() {
   const first = $$("#tabs button").find(b => !b.classList.contains("hidden") && b.dataset.mod.split(" ").includes(state.module));
   return first ? first.dataset.view : "stock";
@@ -3009,5 +3016,6 @@ document.head.appendChild(st);
 </script>
 <script>boot();</script>
 <script src="/ps-status.js"></script>
+<script src="/ps-nav.js"></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 {
- "at": "2026-12-07T12:59",
- "seconds": 207,
+ "at": "2026-12-07T13:37",
+ "seconds": 221,
  "passed": 29,
- "failed": 0,
+ "failed": 1,
  "results": [
   {
    "test": "Startar med ny databas",
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1255.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-1wmh6xkk/bk/backup/pre_restore_2026-12-07_1255.db\nÅterställd från /tmp/ps-test-1wmh6xkk/bk/backup/lager_2026-12-07_1255.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1334.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-o_8y8tyc/bk/backup/pre_restore_2026-12-07_1334.db\nÅterställd från /tmp/ps-test-o_8y8tyc/bk/backup/lager_2026-12-07_1334.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-1wmh6xkk/bk/backup/pre_restore_2026-12-07_1255.db\nÅterställd från /tmp/ps-test-1wmh6xkk/bk/backup/lager_2026-12-07_1255.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-o_8y8tyc/bk/backup/pre_restore_2026-12-07_1334.db\nÅterställd från /tmp/ps-test-o_8y8tyc/bk/backup/lager_2026-12-07_1334.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1255.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-1wmh6xkk/bk/backup/pre_restore_2026-12-07_1255.db\nÅterställd från /tmp/ps-test-1wmh6xkk/bk/backup/lager_2026-12-07_1255.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1334.db\nVERIFY True OK – 94 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 94 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-o_8y8tyc/bk/backup/pre_restore_2026-12-07_1334.db\nÅterställd från /tmp/ps-test-o_8y8tyc/bk/backup/lager_2026-12-07_1334.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -140,6 +140,11 @@
    "detail": "en visar planerna med framsteg\nOK   planvyn visar jämförelsen med faroanalysen\nOK   fastställd utgåva = pärmens utgåva + 1, med vem och anteckning\nOK   efter fastställandet är utgåvan ny utgångspunkt\nOK   utgåvan är en låst kopia med den ändrade gränsen\nOK   senare ändringar påverkar inte den fastställda utgåvan\nOK   utskriftsvyn visar planen\nOK   utan kvalitetsbehörighet: varken läsa eller fastställa\nOK   modulen anropar ingen AI och rör inga rutiner eller Fortnox\nOK   inga JS-fel\nRESULTAT: OK\n"
   },
   {
+   "test": "Gemensam meny (test_nav.py)",
+   "ok": false,
+   "detail": "en flik eller sida som finns\nOK   knappen Meny ligger först i sidhuvudet\nOK   admin ser alla grupper\nOK   sidan man står på är markerad\nOK   sökning filtrerar\nOK   Enter öppnar första träffen – fliken Priser i appen\nOK   knappen finns i appens sidhuvud\nOK   Ctrl+K öppnar menyn och visar Senast använda\nMISS byte till flik i en annan del (Lager → Sälj/Kunder) utan omladdning\nOK   Esc stänger\nOK   inventerare ser bara det de får öppna\nOK   menyn ryms på en mobilskärm\nOK   inga JS-fel\nRESULTAT: FEL\n"
+  },
+  {
    "test": "Leveransformer – ändra flera (test_leverans_bulk.py)",
    "ok": true,
    "detail": "as med tydligt fel (400/404)\nOK  felaktigt anrop lämnar inga halva ändringar\nOK  ändringen loggas med värdena före\nOK  översikten 'Ändra flera samtidigt' visas\nOK  formkorten är hopfällda (mindre att skrolla)\nOK  panelen visas när former valts\nOK  UI: sparar ledtid och intern stopptid på båda\nOK  UI: Gamma (inte vald) orörd\nOK  länk i översikten öppnar formens kort\nOK  frivilliga tider visas när formen har sådana\nOK  Spara stopptider på ett kort behåller alla tider\nOK  inga JavaScript-fel\n21/21\n"
@@ -147,7 +152,7 @@
   {
    "test": "Ringlista (test_ringlista.py)",
    "ok": true,
-   "detail": "rs': 2, 'order_value': 2450, 'avg_order': 2450, 'value_per_contact': 1225, 'attempts_per_customer': 3, 'pitched': 1, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 2 ['Ringtiden ligger för nära orderstoppet', 'Ojämn arbetsbelastning: Tisdag, Torsdag har många kunder']\nkal [{'id': 2, 'customer': 'Aktivitetskund AB', 'label': '', 'form': '–'}, {'id': 3, 'customer': 'Aktivitetskund 2 AB', 'label': '', 'form': '–'}]\nprof 235\nblå profiler 35\nbulk {'ok': True, 'changed': 2}\naudit 2\nfilter blå 35\nerrs []\n"
+   "detail": " 'already_ordered': 0, 'avoided': 1, 'orders': 2, 'order_value': 2450, 'avg_order': 2450, 'value_per_contact': 1225, 'attempts_per_customer': 3, 'pitched': 1, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 1 ['Ojämn arbetsbelastning: Tisdag, Torsdag har många kunder']\nkal [{'id': 2, 'customer': 'Aktivitetskund AB', 'label': '', 'form': '–'}, {'id': 3, 'customer': 'Aktivitetskund 2 AB', 'label': '', 'form': '–'}]\nprof 235\nblå profiler 35\nbulk {'ok': True, 'changed': 2}\naudit 2\nfilter blå 35\nerrs []\n"
   }
  ]
 }
