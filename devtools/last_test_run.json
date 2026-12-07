@@ -1,7 +1,7 @@
 {
- "at": "2026-12-07T10:25",
- "seconds": 162,
- "passed": 24,
+ "at": "2026-12-07T10:29",
+ "seconds": 189,
+ "passed": 25,
  "failed": 0,
  "results": [
   {
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1023.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-bqg5ajas/bk/backup/pre_restore_2026-12-07_1023.db\nÅterställd från /tmp/ps-test-bqg5ajas/bk/backup/lager_2026-12-07_1023.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1026.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-26b4k9fz/bk/backup/pre_restore_2026-12-07_1026.db\nÅterställd från /tmp/ps-test-26b4k9fz/bk/backup/lager_2026-12-07_1026.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-bqg5ajas/bk/backup/pre_restore_2026-12-07_1023.db\nÅterställd från /tmp/ps-test-bqg5ajas/bk/backup/lager_2026-12-07_1023.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-26b4k9fz/bk/backup/pre_restore_2026-12-07_1026.db\nÅterställd från /tmp/ps-test-26b4k9fz/bk/backup/lager_2026-12-07_1026.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1023.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-bqg5ajas/bk/backup/pre_restore_2026-12-07_1023.db\nÅterställd från /tmp/ps-test-bqg5ajas/bk/backup/lager_2026-12-07_1023.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_1026.db\nVERIFY True OK – 90 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 90 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-26b4k9fz/bk/backup/pre_restore_2026-12-07_1026.db\nÅterställd från /tmp/ps-test-26b4k9fz/bk/backup/lager_2026-12-07_1026.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -78,6 +78,11 @@
    "test": "Kontrollcenter (test_control.py)",
    "ok": true,
    "detail": "xempel: [('hög', 'Falukorv: 120 st – brukar vara 10 (median av 10 ordrar)', '120 är 12.0 × medianen'), ('hög', 'Ytterligare order till samma kund och leveransdag: 1032', 'kan vara dubbelregistrering – eller avsiktlig tilläggsorder'), ('medel', 'Ordervärde 3 700 kr – brukar vara 400 kr', '9.2 × medianorder (11 ordrar)'), ('info', 'Isterband: ny artikel för kunden', 'inte beställd senaste året')]\nförklaring öppen första gången: True\nförklaring stängd efter omladdning: True\nJS-fel: []\nRESULTAT: OK\n"
+  },
+  {
+   "test": "Omstart efter installation (test_restart.py)",
+   "ok": true,
+   "detail": "mstart nekas med förklaring\n  ✓ Utan kor_server.bat: appen kör vidare\n  ✓ Drift visar 'nya programfiler väntar' och läget\n  ✓ Drift förklarar att appen inte startats med kor_server.bat\n  ✓ Inga JavaScript-fel\n  ✓ Inga programfel i loggen\n  ✓ kor_server.bat sätter PS_SUPERVISED=1 före loopen\n  ✓ Nattläge: omstart kl 03\n  ✓ Nattläge: ingen omstart kl 14\n  ✓ Läge 'Bara med knappen': ingen automatisk omstart\n  ✓ Inte startad via kor_server.bat: ingen automatisk omstart\n30/30 kontroller\nRESULTAT: OK\n"
   },
   {
    "test": "Min arbetsyta (test_workspace.py)",

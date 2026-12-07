@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07 08:54",
+ "updated": "2026-12-07 09:52",
  "implemented_pct": 47,
  "tested_pct": 41,
  "production_ready_pct": 0,
@@ -9,7 +9,7 @@
   "in_progress": 5,
   "implemented": 11,
   "testing": 3,
-  "tested": 86,
+  "tested": 87,
   "blocked": 1,
   "needs_approval": 4
  },
@@ -1709,9 +1709,9 @@
   {
    "id": "ops",
    "name": "Framtida produktionsdrift",
-   "weight": 11,
-   "implemented_pct": 63,
-   "tested_pct": 45,
+   "weight": 12,
+   "implemented_pct": 66,
+   "tested_pct": 50,
    "tasks": [
     {
      "id": "op-config",
@@ -1741,12 +1741,21 @@
      "version": "V1"
     },
     {
+     "id": "op-restart",
+     "title": "Omstart efter installation: väntande programfiler syns i Drift, Starta om nu, automatisk omstart (natt/tyst/av), provstart före omstart",
+     "weight": 1,
+     "status": "tested",
+     "note": "Gäller när appen startats med kor_server.bat (PS_SUPERVISED=1)",
+     "test": "test_restart.py 30/30, run_tests 24/24",
+     "version": "V1"
+    },
+    {
      "id": "op-tests",
      "title": "Samlad testkörning devtools/run_tests.py (start, spärrar, backup, budget, ledning, arbetsyta, ringlista)",
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": "21/21",
+     "test": "24/24 (2026-12-07)",
      "version": "V1"
     },
     {
@@ -1779,13 +1788,13 @@
    ]
   }
  ],
- "git_last_commit": "f87d4b8 2026-12-07 08:44:48 +0100 baslinje",
+ "git_last_commit": "14399e9 2026-12-07 09:36:30 +0100 Baslinje nattpass 2026-12-07",
  "versions": [
   {
    "id": "V1",
    "name": "Version 1 – grund, statistik, skärmar, ledning, arbetslistor",
-   "tasks": 89,
-   "weight": 157.0,
+   "tasks": 90,
+   "weight": 158.0,
    "implemented_pct": 95,
    "tested_pct": 83,
    "remaining_human_days": 8
@@ -1818,8 +1827,10 @@
    "remaining_human_days": 80
   }
  ],
- "current": "Nattpass 2026-12-07 07:45: återkoppling [11]/[10]/[9] – förklaring av bruttomarginalen (Lönsamhet), vad Kontrollcentret är till för, och ny sida Fakturerad försäljning för avstämning mot Fortnox. Testat 22/22, väntar på installation (PENDING_DEPLOY.md) tillsammans med Leveransformer, Budget och Drift.",
+ "current": "Nattpass 2026-12-07 09:45: Drift – omstart efter installation (rutan 'Programfiler och omstart', Starta om nu, automatisk omstart natt/tyst/av, provstart före omstart, kor_server.bat sätter PS_SUPERVISED=1). Testat 24/24, väntar på installation (PENDING_DEPLOY.md). OBS: Lönsamhet/Fakturerad försäljning (installerat 09:34) gäller först efter omstart av appen.",
  "last_done": [
+  "Drift: omstart efter installation – Starta om nu + automatisk omstart + provstart (session.json next[0])",
+  "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata) – chatten 2026-12-07, installerat 09:34",
   "Förklaringar: bruttomarginal, Kontrollcenter, fakturerad försäljning – avstämningssida (återkoppling [11]/[10]/[9])",
   "Leveransformer: ändra flera samtidigt + hopfällda kort (återkoppling [5])",
   "Budget: okategoriserade kunder + BK/PK/LK = kommun + länkar Budget/Ledning (återkoppling [7]/[8])",
@@ -1827,13 +1838,9 @@
   "Behörighetsöversikt och smalare ringlistebehörigheter (Mattias i chatten 2026-12-04)",
   "Ringlista: lönsamhetssignal utan belopp för säljare (d-profit-access)",
   "Ringlista: Excel-färgernas betydelse vid import + färgfilter (d-rl-colors)",
-  "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)",
-  "Testa Fortnox-behörigheter (knapp under Fortnox → Anslutning)",
-  "Fritt val av säljare per kund + Excel import/export"
+  "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)"
  ],
  "next": [
-  "Drift: automatisk omstart efter installation (så att nattens installationer gäller utan att Mattias startar om) – kräver ändring i kor_server.bat som börjar gälla vid nästa manuella omstart",
-  "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
   "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)",
   "Säsongsregel Marinera* v10–v34 när Mattias svarat på d-seasonal-marinera"
@@ -1844,7 +1851,8 @@
   "Databasen ligger i OneDrive – se beslutet i Min arbetsyta",
   "Lönsamhetssignalen kräver att målmarginal är satt under Lönsamhet → Inställningar (annars visas bara röd)",
   "CLAUDE.md (Nattpass punkt 7) säger 'installera alltid', men nattpassets schemalagda instruktion förbjuder att skriva programkod i produktionen. Nattpassen följer instruktionen och installerar inte – säg till i chatten om CLAUDE.md eller nattpassets instruktion ska ändras.",
-  "Utvecklingskopian har ändringar från efter förra nattpasset (Säljaraktivitet: saljaktivitet.py, server.py, ringlista.py, display.py m.fl., ca 17:03) som inte står i PENDING_DEPLOY.md eller CHANGELOG. Nattpasset rörde inte de filerna."
+  "CLAUDE.md i produktionsmappen (15,8 kB, 2026-12-04 kl 17) är nyare än den i utvecklingsmappen (14,6 kB) – nattpasset läser bara utvecklingsmappens. Kopiera gärna produktionens CLAUDE.md till C:\\Petterssons-dev\\lagerapp så att nattpassen följer samma regler.",
+  "Appen har inte startats om efter installationen 2026-12-07 09:34 (profit.py, sales.py, server.py, costsup.py) – Lönsamhetsförklaringen, Fakturerad försäljning och El och frakt syns först efter omstart."
  ],
  "approvals": [
   "Aktivera budget (budgeten aktiveras aldrig automatiskt)",
@@ -1932,8 +1940,6 @@
   }
  },
  "queue": [
-  "Drift: automatisk omstart efter installation (så att nattens installationer gäller utan att Mattias startar om) – kräver ändring i kor_server.bat som börjar gälla vid nästa manuella omstart",
-  "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
   "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)",
   "Säsongsregel Marinera* v10–v34 när Mattias svarat på d-seasonal-marinera"

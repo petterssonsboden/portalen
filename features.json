@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04",
+ "updated": "2026-12-07",
  "features": [
   {
    "data": "real",
@@ -159,7 +159,7 @@
    "data": "real",
    "affects_production": true,
    "published": "intern",
-   "known_issues": "Hopplänkarna till Drift är klara i utvecklingskopian men inte installerade i produktionen än. Autostart och utvecklingsmiljö installeras av dig med skripten i mappen drift. Databasen ligger i OneDrive – se beslut.",
+   "known_issues": "Autostart och utvecklingsmiljö installeras av dig med skripten i mappen drift. Omstart efter installation: se 'Drift: omstart efter installation'. Databasen ligger i OneDrive – se beslut.",
    "ready_to_test": true,
    "test": {
     "changed": "Drift går att hitta: knappen 'Drift ↗' under Kategorier och 'Drift och säkerhetskopior ↗' bredvid Utvecklingscenter öppnar Drift direkt. I Utvecklingscentret finns en rad 'Hoppa till' högst upp och en knapp 🛠 Drift i sidhuvudet. Länken /admin/development#drift hoppar nu verkligen ned till Drift (förut hamnade man överst bland funktionskorten).",
@@ -1110,6 +1110,38 @@
     "priority": "high",
     "auto_tests": "test_permissions.py (16 kontroller)",
     "changed_at": "2026-12-04"
+   }
+  },
+  {
+   "id": "drift-omstart",
+   "name": "Drift: omstart efter installation",
+   "category": "Plattform",
+   "url": "/admin/development#drift",
+   "description": "Nya programfiler (.py) gäller först när appen startats om. Drift visar vilka filer som väntar, knappen Starta om nu och automatisk omstart efter installation (på natten 00–05 som standard, när ingen sparat något på 10 min, eller bara med knappen). De nya filerna provstartas först – startar de inte görs ingen omstart och en notis skapas.",
+   "status": "tested",
+   "permission": "manage_users",
+   "tasks": [
+    "op-restart"
+   ],
+   "data": "real",
+   "affects_production": true,
+   "published": "intern",
+   "known_issues": "Kräver att appen körs via drift\\kor_server.bat (eller autostarten), som från denna version sätter PS_SUPERVISED=1. Startad med start.bat måste appen startas om för hand. Inte installerat i produktionen än.",
+   "ready_to_test": true,
+   "test": {
+    "changed": "Ny ruta 'Programfiler och omstart' under Utvecklingscentret → Drift: visar om nya programfiler väntar, knappen 'Starta om nu' och val för automatisk omstart. Notis 'Nya programfiler väntar på omstart' när något installerats.",
+    "why": "Installationerna i produktionen (t.ex. 2026-12-07 09:34: Lönsamhet, Fakturerad försäljning) gäller inte förrän appen startats om – förut krävdes Ctrl+C i appens fönster.",
+    "steps": [
+     "Efter installation: stäng appens fönster en gång och starta den med drift\\kor_server.bat (eller logga ut/in om autostarten används).",
+     "Utvecklingscenter → Drift → rutan 'Programfiler och omstart': ska visa 'Startad … via kor_server.bat'.",
+     "När något nytt installerats: tryck 'Starta om nu' och vänta ca 15 s – sidan laddas om och visar 'Appen kör de senaste filerna'.",
+     "Välj automatisk omstart: 'På natten (00–05)' (standard) eller 'När ingen sparat något på 10 min'."
+    ],
+    "expected": "Appen är borta i ungefär 15 sekunder och kommer tillbaka med de nya filerna. Notisen om väntande filer stängs. Om de nya filerna inte startar visas ett rött fel och appen kör vidare som förut.",
+    "minutes": 5,
+    "priority": "normal",
+    "auto_tests": "test_restart.py 30/30 (väntande fil, notis, trasig fil stoppar omstart, Starta om nu avslutar med kod 3, efter omstart inget väntar, läge tyst/av/natt, utan kor_server.bat nekas, sidan dator+mobil, inga JS-fel), run_tests.py 24/24",
+    "changed_at": "2026-12-07"
    }
   }
  ]

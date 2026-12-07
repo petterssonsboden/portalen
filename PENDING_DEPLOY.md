@@ -8,6 +8,19 @@ Python-ändringar gäller efter omstart av appen; sidor direkt.
 
 Inget just nu.
 
+## Installerat 2026-12-07 10:40 (Mattias: "ja du kan lägga in automatisk omstart")
+
+### Drift – omstart efter installation (nattpass 2026-12-07 09:45)
+- **Vad:** Rutan *Programfiler och omstart* under Utvecklingscentret → Drift: väntande programfiler, knappen *Starta om nu*, automatisk omstart efter installation (natt 00–05 som standard / när ingen sparat på 10 min / bara med knappen). Provstart av de nya filerna före varje omstart – misslyckas den görs ingen omstart och en notis skapas. Nytt API `GET/POST/PUT /api/drift/omstart` (behörighet Admin). `kor_server.bat` sätter `PS_SUPERVISED=1`.
+- **Varför:** Nästa punkt i arbetskön. Installationer gäller inte förrän appen startats om – i loggen syns ingen omstart efter installationen 09:34, så Lönsamhetsförklaringen, Fakturerad försäljning och El och frakt är inte aktiva än.
+- **Filer:** `restart.py` (ny), `server.py`, `static/development.html`, `drift/kor_server.bat`, `devtools/tests/test_restart.py` (ny), `devtools/run_tests.py` (+ status: `features.json`, `devtools/build_status.py`, `ARCHITECTURE.md`, `CHANGELOG.md`, `project-status.json`, `PROGRESS.md`).
+- **Databas:** ingen ändring (inställningarna `rs_mode`/`rs_last` i befintliga tabellen settings).
+- **Efter installation:** starta om appen en sista gång för hand – stäng fönstret och starta med `drift\kor_server.bat` (eller autostarten). Därefter sköts omstarter från Drift. `kor_server.bat` kan bytas medan appen kör (raderna före python-raden har exakt samma längd, kontrollerat byte för byte), men det nya gäller först vid nästa start.
+- **Test:** `run_tests.py` 24/24 grönt med Aktuell_Ringlista.xlsx. test_restart.py 30/30: väntande fil syns + notis, trasig fil → 409, appen kör vidare, notis hög, Starta om nu → avslutar med kod 3, efter omstart inget väntar och notisen stängd, logg visar orsak, läge tyst startar om själv, läge av gör det inte, nattläge kl 03 ja / kl 14 nej, utan kor_server.bat nekas med förklaring, utloggad 401, ogiltigt läge 400, sidan på dator och mobil utan JavaScript-fel. Skärmbilder kontrollerade.
+
+### Chatten 2026-12-07: El och frakt, Produktionsprognos, backkonton 3512/3598
+- Se CHANGELOG del 23–26. Tester 25/25.
+
 ## Installerat 2026-12-07 09:35 (på Mattias begäran i chatten – starta om appen)
 
 ### Förklaringar: bruttomarginal, Kontrollcenter, fakturerad försäljning (nattpass 2026-12-07 07:45)

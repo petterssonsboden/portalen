@@ -4,7 +4,7 @@ Varje test använder egna kopior i en tillfällig mapp – den riktiga databasen
 1. Starttest: ny databas och databas där nyare tabeller saknas (som hos en äldre installation).
 2. Miljöspärrar: utvecklingsmiljön skriver aldrig till Fortnox och skickar ingen e-post.
 3. Säkerhetskopior: kopia, kontroll, gallring, återställning.
-4. Budget (test_budget.py) och Ledning (test_mgmt.py) – hoppas över med --snabb.
+4. Budget, Ledning, Lönsamhet, Kontrollcenter och Omstart efter installation (test_restart.py) – hoppas över med --snabb.
 5. Min arbetsyta (test_workspace.py), Behörigheter (test_permissions.py), Leveransformer (test_leverans_bulk.py) och Ringlista (test_ringlista.py, kräver /tmp/ringx_test.xlsx) mot en testserver.
 Resultatet skrivs till devtools/last_test_run.json och visas sammanfattat.
 """
@@ -234,6 +234,7 @@ def main():
             t_suite("Ledning (test_mgmt.py)", "test_mgmt.py")
             t_suite("Lönsamhet + statusrad (test_profit.py)", "test_profit.py")
             t_suite("Kontrollcenter (test_control.py)", "test_control.py")
+            t_suite("Omstart efter installation (test_restart.py)", "test_restart.py")
         t_live(tmp)
     n_ok = sum(1 for r in RES if r["ok"])
     out = {"at": datetime.now().isoformat(timespec="minutes"), "seconds": round(time.time() - t0), "passed": n_ok, "failed": len(RES) - n_ok, "results": RES}

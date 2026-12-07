@@ -100,7 +100,7 @@ h2{font-size:17px;margin:28px 0 12px;scroll-margin-top:12px}
   }
   // drift
   async function ops() {
-    let O; try { O = await api("/api/drift"); } catch (e) { $("#ops").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; return; }
+    let O, R = null; try { [O, R] = await Promise.all([api("/api/drift"), api("/api/drift/omstart").catch(() => null)]); } catch (e) { $("#ops").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; return; }
     const b = O.backup, kb = n => n ? (n / 1048576).toFixed(1) + " MB" : "–";
     const age = b.last_ok ? Math.round((Date.now() - new Date(b.last_ok.replace(" ", "T"))) / 3600000) : null;
     $("#ops").innerHTML = `<div class="ps-grid ps-g3">
@@ -112,11 +112,42 @@ h2{font-size:17px;margin:28px 0 12px;scroll-margin-top:12px}
           <label class="ps-sub">Varje natt kl <input class="ps-in" id="bkTime" value="${esc(b.time)}" style="width:70px"></label><label class="ps-sub"><input type="checkbox" id="bkAuto" ${b.auto ? "checked" : ""}> automatiskt</label><button type="button" class="ps-btn sm" id="bkSave">Spara</button></div></div>
       <div class="ps-card"><div class="ps-lbl">Mapp och utrymme</div><div class="ps-sub" style="word-break:break-all">${esc(b.folder)}</div><div class="ps-sub">${b.files.length} kopior · ledigt ${b.disk_free ? (b.disk_free / 1073741824).toFixed(1) + " GB" : "–"}</div>
         <div class="ps-sub" style="margin-top:6px">Logg: ${esc(O.log.path)} (${kb(O.log.size)}) <button type="button" class="ps-btn sm" id="logShow">Visa logg</button></div></div></div>
+      ${R ? restartCard(R) : ""}
       <div class="ps-card" style="margin-top:10px"><details><summary class="ps-sub">Kopior (${b.files.length}) – återställning görs med drift\\aterstall_sakerhetskopia.bat när appen är stängd</summary>
         ${b.files.map(f => `<div class="ps-sub" style="display:flex;gap:10px;align-items:center;margin:3px 0">${esc(f.file)} · ${kb(f.size)} <button type="button" class="ps-btn sm" data-vf="${esc(f.file)}">Kontrollera</button></div>`).join("") || "<div class='ps-sub'>Inga kopior än.</div>"}</details><pre id="logBox" class="hidden" style="max-height:340px;overflow:auto;font-size:11.5px;white-space:pre-wrap;color:var(--ps-sec)"></pre></div>`;
   }
+  function restartCard(R) {
+    const pf = R.preflight || {}, n = R.pending.length;
+    return `<div class="ps-card" id="rsCard" style="margin-top:10px"><div class="ps-lbl">Programfiler och omstart</div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:4px">
+        <span class="ps-pill ${n ? "yellow" : "green"}">${n ? (n === 1 ? "1 ny programfil väntar på omstart" : `${n} nya programfiler väntar på omstart`) : "Appen kör de senaste filerna"}</span>
+        <span class="ps-sub">Startad ${esc(R.started)}${R.supervised ? " via kor_server.bat" : ""}</span></div>
+      ${n ? `<div class="ps-sub" style="margin-top:6px">Installerade ${esc(R.pending_since || "")}: ${R.pending.map(esc).join(", ")}. Python-filer gäller först efter omstart (sidor gäller direkt).</div>` : ""}
+      ${pf.ok === false ? `<div class="ps-neg" style="margin-top:6px">✕ ${esc(pf.msg)} (${esc(pf.at)}) – appen kör vidare med de gamla filerna.</div>` : ""}
+      ${R.supervised ? "" : `<div class="ps-warn" style="margin-top:6px">Appen är inte startad med drift\\kor_server.bat och kan inte starta om sig själv. Stäng fönstret och starta den igen – med kor_server.bat (eller autostarten) sköts omstarter sedan härifrån.</div>`}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+        <button type="button" class="ps-btn sm ${n ? "primary" : ""}" id="rsNow" ${R.supervised ? "" : "disabled"}>Starta om nu</button>
+        <label class="ps-sub">Automatisk omstart efter installation <select class="ps-in" id="rsMode">${Object.entries(R.modes).map(([k, v]) => `<option value="${k}" ${k === R.mode ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+        <span class="ps-sub">Före omstart provstartas de nya filerna – startar de inte görs ingen omstart.</span></div></div>`;
+  }
+  async function waitBack() {
+    for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 1500)); try { const r = await fetch("/api/drift/omstart", { cache: "no-store" }); if (r.status !== 502 && r.ok) { const j = await r.json(); if (!j.requested) return true; } } catch (_) {} }
+    return false;
+  }
+  document.addEventListener("change", async e => {
+    if (e.target.id !== "rsMode") return;
+    try { await api("/api/drift/omstart", { method: "PUT", body: { mode: e.target.value } }); toast("Sparat"); } catch (err) { toast(err.message); }
+  });
   document.addEventListener("click", async e => {
     try {
+      if (e.target.id === "rsNow") {
+        if (!confirm("Starta om appen nu? Alla som använder den får vänta ungefär 15 sekunder.")) return;
+        e.target.disabled = true; e.target.textContent = "Provstartar…";
+        let r; try { r = await api("/api/drift/omstart", { method: "POST" }); } catch (err) { toast(err.message); return ops(); }
+        e.target.textContent = "Startar om…"; toast(r.message);
+        const back = await waitBack(); toast(back ? "Appen är igång igen med de nya filerna" : "Appen svarar inte än – vänta en stund och ladda om sidan");
+        return ops();
+      }
       if (e.target.id === "bkNow") { e.target.disabled = true; e.target.textContent = "Kopierar…"; const r = await api("/api/drift/backup", { method: "POST" }); toast(r.ok ? `Kopia klar: ${r.file}` : `Misslyckades: ${r.error}`); return ops(); }
       if (e.target.id === "bkSave") { await api("/api/drift/installningar", { method: "PUT", body: { time: $("#bkTime").value, auto: $("#bkAuto").checked } }); toast("Sparat"); return ops(); }
       if (e.target.id === "logShow") { const r = await api("/api/drift/logg"); const b = $("#logBox"); b.textContent = r.lines.join("\n") || "Loggen är tom."; b.classList.remove("hidden"); b.scrollTop = b.scrollHeight; return; }

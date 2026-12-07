@@ -1,5 +1,13 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 26 – arbetspass, installerad 2026-12-07 10:40)
+- **Drift – omstart efter installation:** ny ruta *Programfiler och omstart* under Utvecklingscentret → Drift. Visar när appen startades, om nya programfiler (.py) väntar på omstart och vilka, knappen *Starta om nu* och valet *Automatisk omstart efter installation*: *På natten (00–05)* (standard), *När ingen sparat något på 10 min* eller *Bara med knappen*. Notis *Nya programfiler väntar på omstart* när något installerats; den stängs efter omstarten.
+- **Säker omstart:** de nya filerna provstartas i en separat process först. Startar de inte görs ingen omstart, appen kör vidare med de gamla filerna och en notis (hög) skapas. Ingen omstart medan en säkerhetskopia tas eller en skrivning pågår. Loggen visar vem/vad som begärde omstarten och vilka filer som var nya.
+- **kor_server.bat** sätter `PS_SUPERVISED=1` (appen vet då att den startas igen). Raderna före python-raden har samma längd som förut, så filen kan bytas medan appen kör. Startad med start.bat kan appen inte starta om sig själv – Drift säger det.
+- **Tester:** ny test_restart.py (30 kontroller), run_tests.py 24/24.
+
+- **Backkonton:** 3512 och 3598 ligger nu under *Räknas inte* i kontoindelningen (Mattias 2026-12-07) och räknas inte in i bokförd bruttovinst.
+
 ## 2026-12-07 (V1, del 24)
 - **Produktionsprognos (ny sida /admin/prognos, länk under Lager och Sälj):** förväntad utleverans per artikel och dag för denna vecka till fyra veckor fram. Bas = median av samma veckodag de 8 senaste veckorna, säsongsjusterad mot samma kalendervecka förra året (0,3–4×) när historik finns, jämförd med det som redan är bokat. Säkerhet per artikel, utskrift. Ny behörighet "Se orderprognosen för produktionen" (inga priser). Ingen AI, inget skrivs.
 

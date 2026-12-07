@@ -24,6 +24,7 @@
 | A11 | Min arbetsyta = vy på utvecklingscentrets data. Frågor från Claude i `devtools/decisions.json` (repo), svar/beställningar/testresultat i databasen, inkorgsfil `claude-inbox.md` i appens mapp | Koppling till Claude utan nätverksexponering, nycklar eller terminal via webben |
 | A12 | Utvecklingsstatus endast från livstecken (`devtools/heartbeat.json`, < 20 min) – annars "Inte aktiv" | Status får inte påstå aktivitet som inte finns |
 | A13 | Behörigheter: smala nycklar per funktion (`PERM_DEFS`) + `PERM_IMPLIES` (bred nyckel ger de smala, t.ex. `calls_admin` → `calls_profiles/calls_delivery/calls_import`). 403 byggs av `perm_denied()` och namnger behörigheten. Det som bara Admin får listas i `ADMIN_ONLY` | Mattias sätter allt i Behörighetsöversikten utan kodändring; befintliga grupper fungerar som förut |
+| A14 | Omstart efter installation (`restart.py`): appen jämför sina .py-filer med läget vid start, provstartar nya filer i en separat process (kompilering + `import server`) och avslutar sig med kod 3 först när det gått bra – `drift\kor_server.bat` (sätter `PS_SUPERVISED=1`) startar den igen. Ingen omstart utan PS_SUPERVISED, under säkerhetskopiering eller mitt i en skrivning (db_lock hålls till processen avslutas). Läge `rs_mode`: natt (00–05, standard) / tyst (ingen skrivning på 10 min) / av. Ändringen i kor_server.bat är byte-neutral före python-raden så att filen kan bytas medan den körs | Installationer gäller utan Ctrl+C; en trasig installation stoppar aldrig appen |
 
 ## Målarkitektur (förslag, kräver godkännande innan drift)
 ```

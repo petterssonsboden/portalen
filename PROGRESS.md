@@ -1,6 +1,6 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-07 08:54 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-07 09:52 (genererad av devtools/build_status.py)
 
 - **Implementerat:** 47 % (viktat efter arbetsinsats)
 - **Färdigtestat:** 41 %
@@ -13,16 +13,14 @@ Senast uppdaterad: 2026-12-07 08:54 (genererad av devtools/build_status.py)
 | Pågående | 5 |
 | Implementerad | 11 |
 | Under testning | 3 |
-| Färdigtestad | 86 |
+| Färdigtestad | 87 |
 | Blockerad | 1 |
 | Kräver godkännande | 4 |
 
 ## Just nu
-- Nattpass 2026-12-07 07:45: återkoppling [11]/[10]/[9] – förklaring av bruttomarginalen (Lönsamhet), vad Kontrollcentret är till för, och ny sida Fakturerad försäljning för avstämning mot Fortnox. Testat 22/22, väntar på installation (PENDING_DEPLOY.md) tillsammans med Leveransformer, Budget och Drift.
+- Nattpass 2026-12-07 09:45: Drift – omstart efter installation (rutan 'Programfiler och omstart', Starta om nu, automatisk omstart natt/tyst/av, provstart före omstart, kor_server.bat sätter PS_SUPERVISED=1). Testat 24/24, väntar på installation (PENDING_DEPLOY.md). OBS: Lönsamhet/Fakturerad försäljning (installerat 09:34) gäller först efter omstart av appen.
 
 ## Nästa steg
-- Drift: automatisk omstart efter installation (så att nattens installationer gäller utan att Mattias startar om) – kräver ändring i kor_server.bat som börjar gälla vid nästa manuella omstart
-- Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)
 - Säljskärm med namn bara på säljkontorets skärm (d-screen-names)
 - Quality: HACCP-planer som förslag i Quality (d-haccp-plans)
 - Säsongsregel Marinera* v10–v34 när Mattias svarat på d-seasonal-marinera
@@ -33,7 +31,8 @@ Senast uppdaterad: 2026-12-07 08:54 (genererad av devtools/build_status.py)
 - Databasen ligger i OneDrive – se beslutet i Min arbetsyta
 - Lönsamhetssignalen kräver att målmarginal är satt under Lönsamhet → Inställningar (annars visas bara röd)
 - CLAUDE.md (Nattpass punkt 7) säger 'installera alltid', men nattpassets schemalagda instruktion förbjuder att skriva programkod i produktionen. Nattpassen följer instruktionen och installerar inte – säg till i chatten om CLAUDE.md eller nattpassets instruktion ska ändras.
-- Utvecklingskopian har ändringar från efter förra nattpasset (Säljaraktivitet: saljaktivitet.py, server.py, ringlista.py, display.py m.fl., ca 17:03) som inte står i PENDING_DEPLOY.md eller CHANGELOG. Nattpasset rörde inte de filerna.
+- CLAUDE.md i produktionsmappen (15,8 kB, 2026-12-04 kl 17) är nyare än den i utvecklingsmappen (14,6 kB) – nattpasset läser bara utvecklingsmappens. Kopiera gärna produktionens CLAUDE.md till C:\Petterssons-dev\lagerapp så att nattpassen följer samma regler.
+- Appen har inte startats om efter installationen 2026-12-07 09:34 (profit.py, sales.py, server.py, costsup.py) – Lönsamhetsförklaringen, Fakturerad försäljning och El och frakt syns först efter omstart.
 
 ## Beslut som kräver godkännande
 - Aktivera budget (budgeten aktiveras aldrig automatiskt)
@@ -290,11 +289,12 @@ Senast uppdaterad: 2026-12-07 08:54 (genererad av devtools/build_status.py)
 - [ ] Gemensamt designsystem ps-ui.css (från skärmdesignen) – successiv omdesign av appen — *Pågående*
 - [x] PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard — *Färdigtestad*
 
-## Framtida produktionsdrift – 63 % implementerat, 45 % testat
+## Framtida produktionsdrift – 66 % implementerat, 50 % testat
 
 - [x] Miljö produktion/utveckling (env.py): Fortnox-skrivning och e-post spärrade i utveckling, egen databas/port, röd list — *Färdigtestad*
 - [x] Nattlig säkerhetskopia med kontroll och gallring, notis vid fel, återställning från kommandoraden — *Färdigtestad*
 - [ ] Loggfil med rotation, omstart vid krasch, autostart-skript (Windows), Drift-vy — *Implementerad* (autostart-skripten körs av Mattias på servern-PC:n; Drift nås via knappar och hopplänk (2026-12-04, ej installerat))
+- [x] Omstart efter installation: väntande programfiler syns i Drift, Starta om nu, automatisk omstart (natt/tyst/av), provstart före omstart — *Färdigtestad* (Gäller när appen startats med kor_server.bat (PS_SUPERVISED=1))
 - [x] Samlad testkörning devtools/run_tests.py (start, spärrar, backup, budget, ledning, arbetsyta, ringlista) — *Färdigtestad*
 - [ ] HTTPS (reverse proxy), fjärråtkomst via VPN — *Kräver godkännande* (Driftbeslut – görs inte utan ditt OK)
 - [ ] Git, releaser, återgång till föregående version — *Pågående* (Git-repo skapat lokalt; releaserutin saknas)

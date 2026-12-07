@@ -45,6 +45,7 @@ import costsup
 import prognos
 import env
 import backup
+import restart
 import mgmt
 import sales
 import devcenter
@@ -467,6 +468,7 @@ def init_db():
         costsup.init(sys.modules[__name__], c)
         prognos.init(sys.modules[__name__], c)
         backup.init(sys.modules[__name__], c)
+        restart.init(sys.modules[__name__], c)
         mgmt.init(sys.modules[__name__], c)
         sales.init(sys.modules[__name__], c)
         devcenter.init(sys.modules[__name__], c)
@@ -795,6 +797,8 @@ class Handler(BaseHTTPRequestHandler):
             one_click = method == "POST" and re.fullmatch(r"/api/bestall/[A-Za-z0-9_\-]{10,60}/avregistrera", path or "")
             if method != "GET" and not one_click and self.headers.get("X-Requested-With") != "lagerapp":
                 raise ApiError(403, "Saknar säkerhetshuvud")
+            if method != "GET":
+                restart.mark_write()  # automatisk omstart väntar tills ingen sparat något på en stund
             self.query = {k: v[0] for k, v in parse_qs(url.query).items()}
             for (m, pattern, fn, role) in ROUTES:
                 if m != method:
@@ -1982,7 +1986,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + costsup.ROUTES + prognos.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + costsup.ROUTES + prognos.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + restart.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
 
 
 def reset_admin_password():
@@ -2080,6 +2084,9 @@ def main():
     skylt.start_poller()
     backup.start()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    restart.httpd = srv
+    restart.after_start()
+    restart.start()
     import socket
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -2093,6 +2100,14 @@ def main():
         srv.serve_forever()
     except KeyboardInterrupt:
         print("\nStänger.")
+    if restart.requested:
+        print("Startar om:", restart.requested)
+        for f in (sys.stdout, sys.stderr):
+            try:
+                f.flush()
+            except Exception:
+                pass
+        os._exit(restart.EXIT_CODE)  # kor_server.bat startar appen igen; db_lock hålls så ingen skrivning avbryts
 
 
 if __name__ == "__main__":
