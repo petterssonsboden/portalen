@@ -6,6 +6,7 @@ SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, SRC)
 import signage, insikter, kpi, sales, crm
 insikter._mark_articles = lambda c, a, b: {"KORDER"}
+insikter.srv = type("S", (), {"get_setting": staticmethod(lambda k, d="": d)})   # standardregler: emballage, frakt (T, 600–610)
 T = date(2026, 12, 9)   # onsdag v50 (7–13 dec)
 chk = {}
 
@@ -77,7 +78,6 @@ c.execute("UPDATE fx_orders SET not_completed=1 WHERE doc='K3'"); d = signage.or
 chk["orderdjup: artikel utan vikt visas utan gissad vikt"] = R["N1"]["kg"] is None and d["no_weight"] == 1
 chk["orderdjup: störst vikt först, Korder är ingen produkt"] = [r["article"] for r in d["rows"]] == ["1007", "007", "N1"]
 c.execute("UPDATE fx_orders SET not_completed=0 WHERE doc='K3'")
-kpi.lines = lambda c: []   # raderna i den här databasen saknar pris – då gäller orderns belopp
 s = signage.sellers(c, T)
 S = {r["seller"]: r for r in s["rows"]}
 f = S["Felicia Nilsson"]
@@ -95,11 +95,11 @@ v.executemany("INSERT INTO fx_orders VALUES(?,?,0,?,?,?)", [("V1", "2026-12-09",
               ("V2", "2026-12-09", 1120, "Felicia", '{"Total": 1120, "Net": 1000, "VATIncluded": true}'),                                                 # priser inkl. moms
               ("V3", "2026-12-09", 560, "Felicia", '{"Total": 560, "Net": 500}'), ("V4", "2026-12-09", 336, "Felicia", None)])                           # rader utan pris · inget alls hämtat
 v.executemany("INSERT INTO fx_order_rows VALUES(?,?,?,?,?,?)", [("V1", "F1", "Falukorv", 10, 100, 1000), ("V1", "601", "SRS back", 2, 50, 100), ("V2", "F1", "Falukorv", 10, 112, 1120), ("V3", "F1", "Falukorv", 5, None, None)])
-kpi.lines = lambda c: [("2026-12-09", "2026-12-10", "V1", "1", "F1", 10, 1000.0, None), ("2026-12-09", "2026-12-10", "V2", "1", "F1", 10, 1120.0, None)]   # emballageraden 601 är redan bortsorterad av säljreglerna
+chk["ordervärde: raden SRS back (art.nr 601) är emballage enligt säljreglerna"] = insikter.excluder()("601") and not insikter.excluder()("F1")
 ov = signage.order_values(v, "2026-12-01")
-chk["ordervärde: emballage och moms räknas inte (1 220 kr på ordern blir 1 000)"] = ov("V1", 1220, '{"Total": 1220, "Net": 1100, "VATIncluded": false}') == 1000
-chk["ordervärde: order med priser inkl. moms räknas om till exkl. moms"] = round(ov("V2", 1120, '{"Total": 1120, "Net": 1000, "VATIncluded": true}')) == 1000
-chk["ordervärde: saknas radpriser används orderns nettobelopp, i sista hand totalen"] = ov("V3", 560, '{"Total": 560, "Net": 500}') == 500 and ov("V4", 336, None) == 336
+chk["ordervärde: emballage och moms räknas inte (1 220 kr på ordern blir 1 000)"] = ov("V1") == 1000
+chk["ordervärde: order med priser inkl. moms räknas om till exkl. moms"] = round(ov("V2")) == 1000
+chk["ordervärde: saknas radpriser används orderns nettobelopp, i sista hand totalen"] = ov("V3") == 500 and ov("V4") == 336
 chk["säljare: summan på skärmen är exkl. moms och utan emballage"] = signage.sellers(v, T)["rows"][0]["today"]["t"] == 1000 + 1000 + 500 + 336
 src = open(os.path.join(SRC, "signage.py"), encoding="utf-8").read()
 chk["ingen AI, inget Fortnox-anrop, inga skrivningar"] = not any(x in src for x in ("_ai_call", "urlopen", "INSERT", "UPDATE", "DELETE"))

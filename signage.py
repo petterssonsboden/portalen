@@ -169,46 +169,79 @@ def orderdepth(c, today=None, limit=24):
             "rows": out[:limit], "more": max(0, len(out) - limit)}
 
 
-def order_values(c, lo):
-    """Funktion (doc, total, raw) -> ordervärde exkl. moms och utan emballage/frakt (Mattias 2026-12-07).
-    Värdet är summan av orderns räknade rader enligt säljreglerna (kpi.lines: uteslutna artiklar som emballage och frakt, Korder-raden
-    och 0-rader räknas inte) – samma siffror som övriga säljskärmar. Är ordern lagd med priser inkl. moms (VATIncluded) räknas momsen
-    av med orderns egen kvot Net/Total. Har ordern inga rader med pris hämtade än används orderns nettobelopp (Net), annars Total."""
-    import json
-    import kpi
-    los = lo if isinstance(lo, str) else lo.isoformat()
-    sums = defaultdict(float)
-    for od, dd, doc, cust, art, q, v, kg in kpi.lines(c):
-        if (od or "") >= los:
-            sums[doc] += v
+def doc_values(c, docs):
+    """{order: ordervärde exkl. moms och utan emballage/frakt} – regeln för HELA systemet (Mattias 2026-12-07:
+    "det ska alltid vara utan emballage och moms när vi räknar på något").
+    Värdet är summan av orderns rader, utom uteslutna artiklar enligt säljreglerna (emballage, frakt m.m. – insikter.excluder och
+    exclude_words) och Korder-raden. Radens belopp är Fortnox radsumma, annars antal × pris. Är ordern lagd med priser inkl. moms
+    (VATIncluded) räknas momsen av med orderns egen kvot Net/Total. Har ordern inga rader med pris hämtade än används orderns
+    nettobelopp (Net); finns inte det heller återstår bara orderns total, som då är inkl. moms."""
+    docs = [d for d in dict.fromkeys(docs) if d]
+    out = {}
+    if not docs:
+        return out
     try:
-        priced = {r[0] for r in c.execute("SELECT DISTINCT r.doc FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc WHERE o.order_date>=? "
-                                          "AND (r.total IS NOT NULL OR r.price IS NOT NULL)", (los,))}
+        import insikter
+        rules = insikter.get_rules()
+        exc = insikter.excluder(rules)
+        words = [w.lower() for w in rules.get("exclude_words", insikter.DEFAULT_RULES["exclude_words"]) if w]
     except Exception:
-        priced = set()
-
-    def val(doc, total, raw=None):
+        exc, words = (lambda a: False), ["emballage"]
+    try:
+        import insikter
+        marks = set(insikter._mark_articles(c, "korder", "korder"))
+    except Exception:
+        marks = set()
+    try:
+        ocols = {r[1] for r in c.execute("PRAGMA table_info(fx_orders)")}
+        rcols = {r[1] for r in c.execute("PRAGMA table_info(fx_order_rows)")}
+    except Exception:
+        return out
+    sums, priced, meta = defaultdict(float), set(), {}
+    qty = "COALESCE(NULLIF(delivered,0), ordered, 0)" if "delivered" in rcols else "COALESCE(ordered,0)"
+    for k in range(0, len(docs), 500):
+        part = docs[k:k + 500]
+        marksq = ",".join("?" * len(part))
+        if {"price", "total"} <= rcols:
+            for r in c.execute(f"SELECT doc, article_number a, description t, {qty} q, price, total FROM fx_order_rows WHERE doc IN ({marksq})", part):
+                if r["price"] is None and r["total"] is None:
+                    continue
+                priced.add(r["doc"])
+                a, t = r["a"] or "", (r["t"] or "").lower()
+                if not a or a in marks or exc(a) or any(w in t for w in words):
+                    continue
+                sums[r["doc"]] += r["total"] if r["total"] else (r["q"] or 0) * (r["price"] or 0)
+        raw = "json_extract(raw,'$.Net'), json_extract(raw,'$.Total'), json_extract(raw,'$.VATIncluded')" if "raw" in ocols else "NULL, NULL, NULL"
         try:
-            o = json.loads(raw) if raw else {}
-        except ValueError:
-            o = {}
-        net, tot = o.get("Net"), o.get("Total")
-        try:
-            net, tot = (float(net) if net not in (None, "") else None), (float(tot) if tot not in (None, "") else None)
-        except (TypeError, ValueError):
-            net = tot = None
-        if doc in priced:
-            v = sums.get(doc, 0.0)
-            if o.get("VATIncluded") in (True, "true") and net and tot:
+            for r in c.execute(f"SELECT doc, total, {raw} FROM fx_orders WHERE doc IN ({marksq})", part):
+                meta[r[0]] = (r[1], r[2], r[3], r[4])
+        except Exception:   # trasig JSON i någon order – räkna utan momsuppgiften
+            for r in c.execute(f"SELECT doc, total FROM fx_orders WHERE doc IN ({marksq})", part):
+                meta[r[0]] = (r[1], None, None, None)
+    num = lambda x: float(x) if isinstance(x, (int, float)) or (isinstance(x, str) and x.replace(".", "", 1).replace("-", "", 1).isdigit()) else None
+    for d in docs:
+        total, net, tot, vati = meta.get(d, (None, None, None, None))
+        net, tot = num(net), num(tot)
+        if d in priced:
+            v = sums.get(d, 0.0)
+            if vati in (1, True, "true") and net and tot:
                 v *= net / tot
-            return v
-        return net if net is not None else (total or 0)
-    return val
+        else:
+            v = net if net is not None else (total or 0)
+        out[d] = v
+    return out
+
+
+def order_values(c, lo):
+    """Funktion doc -> ordervärde (se doc_values) för alla ordrar lagda från och med lo."""
+    los = lo if isinstance(lo, str) else lo.isoformat()
+    vals = doc_values(c, [r[0] for r in c.execute("SELECT doc FROM fx_orders WHERE order_date>=?", (los,))])
+    return lambda doc, total=None, raw=None: vals.get(doc, 0.0)
 
 
 def sellers(c, today=None):
     """Orderingång per Vår referens: i dag, veckan och månaden, delat i K (order med artikeln Korder) och Ö (övriga).
-    Ordervärde exkl. moms och utan emballage/frakt – se order_values. Systemreferenser (B2B) och Mattias visas som egna rader, märkta, och räknas inte som säljare."""
+    Ordervärde exkl. moms och utan emballage/frakt – se doc_values. Systemreferenser (B2B) och Mattias visas som egna rader, märkta, och räknas inte som säljare."""
     import crm
     today = today or date.today()
     w0, m0 = today - timedelta(days=today.weekday()), today.replace(day=1)

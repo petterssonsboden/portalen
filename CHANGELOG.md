@@ -1,5 +1,9 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 40)
+- **Samma regel i hela systemet: belopp räknas utan moms och utan emballage** (Mattias 2026-12-07). En gemensam funktion (`signage.doc_values`) räknar ordervärdet ur orderraderna enligt säljreglerna. Den används nu även i Kontrollcentrets orderkontroll (ordervärde mot kundens vanliga) och i ringlistans orderhistorik, som tidigare visade orderns totalbelopp inkl. moms och emballage. Säljarskärmen och Säljaraktivitet använder samma funktion.
+- **Tester:** test_signage.py utökad, run_tests.py 31/31.
+
 ## 2026-12-07 (V1, del 39)
 - **Veckans försäljning räknas på leveransdag:** allt som är sålt med leveransdag i veckan (mån–sön) är med, även det som inte är levererat än. Månadstotalen gäller hela kalendermånaden på samma sätt. Exkl. moms och utan emballage. *Dagens orderingång* uppe till höger är kvar och visar det som faktiskt sålts i dag.
 - **Produktgrupp = CATEGORY på artikeln i Fortnox** (t.ex. `CATEGORY=KORV:PARISAREKP` ger gruppen KORV). Hela artikelkortet hämtas nu från Fortnox (bara läsning, högst 800 kort per hämtning), så första gången kan det ta ett par hämtningar innan alla grupper finns. Skärmen visar hur många artikelkort som är hämtade.

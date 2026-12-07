@@ -61,6 +61,7 @@ def check_orders(c, today=None):
         "WHERE cancelled=0 AND rows_fetched=1 AND delivery_date>=? AND COALESCE(invoice_ref,'')='' ORDER BY delivery_date, customer_name", (lo,))]
     if not orders:
         return []
+    import signage   # ordervärde exkl. moms och utan emballage – samma regel i hela systemet (Mattias 2026-12-07)
     custs = {o["customer_number"] for o in orders}
     # historik per kund (alla ordrar senaste året, utom makulerade)
     hist = defaultdict(list)  # kund -> [(datum, doc, total)]
@@ -70,6 +71,13 @@ def check_orders(c, today=None):
                        f"WHERE cancelled=0 AND customer_number IN ({q}) AND COALESCE(NULLIF(order_date,''), delivery_date)>=?", (*custs, h365)):
         hist[r[1]].append((r[2], r[0], r[3]))
     docs = {d for v in hist.values() for _, d, _ in v} | {o["doc"] for o in orders}
+    try:
+        dv = signage.doc_values(c, docs)
+        hist = defaultdict(list, {k: [(d, doc, dv.get(doc, t)) for d, doc, t in v] for k, v in hist.items()})
+        for o in orders:
+            o["total"] = dv.get(o["doc"], o["total"])
+    except Exception:
+        pass
     dl = list(docs)
     for i in range(0, len(dl), 500):
         part = dl[i:i + 500]

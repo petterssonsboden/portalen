@@ -783,6 +783,13 @@ def order_info(c, cn, plan):
     today = date.today()
     rows = [dict(r) for r in c.execute("SELECT doc, order_date, delivery_date, cancelled, total, our_ref, not_completed FROM fx_orders "
                                        "WHERE customer_number=? AND order_date >= ? ORDER BY order_date DESC", (cn, (today - timedelta(days=180)).isoformat()))]
+    try:   # ordervärde exkl. moms och utan emballage – samma regel i hela systemet (Mattias 2026-12-07)
+        import signage
+        dv = signage.doc_values(c, [r["doc"] for r in rows])
+        for r in rows:
+            r["total"] = round(dv.get(r["doc"], r["total"] or 0), 2)
+    except Exception:
+        pass
     # Leveransdag i Fortnox = dagen ordern lämnar fabriken (avgång), inte dagen kunden får varorna (Mattias 2026-12-04)
     dd = (plan.get("departure") or "")[:10]  # bara avgången går att jämföra med Fortnox leveransdag
     ok_days = {dd} if dd else set()
