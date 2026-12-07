@@ -44,6 +44,30 @@ table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase}
     $("#sub").textContent = `Allt som kräver åtgärd idag · ${D.today} · uppdateras varje minut`;
     render();
   }
+  // Återkoppling [10]: "Fattade inte riktigt grejen med det?" – förklaring högst upp, öppen tills man stänger den.
+  let introOpen = true;
+  try { introOpen = localStorage.getItem("cc_intro_closed") !== "1"; } catch (e) {}
+  function introCard() {
+    return `<details class="ps-card" id="intro" style="margin-bottom:14px" ${introOpen ? "open" : ""}><summary><b>Vad är Kontrollcentret till för?</b></summary>
+      <p style="margin:10px 0 6px">Två saker på ett ställe:</p>
+      <ol style="margin:0 0 8px;padding-left:20px;line-height:1.55;font-size:14px">
+        <li><b>Allt som kräver åtgärd idag</b> – rutorna överst: ordrar att kontrollera, hur många som är kvar att ringa, öppna uppföljningar, viktiga notiser och lönsamhetsåtgärder vars uppföljningsdatum passerat. Klicka på en ruta för att gå dit.</li>
+        <li><b>Avvikelsekontroll av ordrar – innan plock.</b> Varje kommande order i Fortnox (leveransdag från igår och framåt, inte fakturerad, inte makulerad) jämförs med kundens egna tidigare ordrar. Ser något ut som ett skrivfel flaggas ordern, så att det kan rättas innan varorna plockas och körs ut.</li>
+      </ol>
+      <table class="t" style="margin-bottom:8px"><tr><th>Flagga</th><th>Betyder</th></tr>
+        <tr><td>Ovanligt stor mängd</td><td>Mer än 3 gånger vad kunden brukar beställa av artikeln (median, minst 3 ordrar senaste 180 dagarna). 10 gånger = hög prioritet – t.ex. 100 i stället för 10.</td></tr>
+        <tr><td>Ovanligt liten mängd</td><td>Mindre än 25 % av vad kunden brukar beställa.</td></tr>
+        <tr><td>Pris 0 kr / avvikande pris</td><td>Raden har 0 kr fast den brukar ha pris, eller priset skiljer mer än 10 % från kundens senaste pris på artikeln.</td></tr>
+        <tr><td>Ny artikel</td><td>Kunden har inte beställt artikeln senaste året (bara information).</td></tr>
+        <tr><td>Brukar ingå</td><td>Artikeln fanns i minst 70 % av kundens senaste 8 ordrar men saknas nu (bara information – kanske glömd).</td></tr>
+        <tr><td>Två ordrar samma dag</td><td>Samma kund har två ordrar med samma leveransdag – kan vara en dubblett, eller en avsiktlig tilläggsorder.</td></tr>
+        <tr><td>Högt ordervärde</td><td>Ordern är värd mer än 3 gånger kundens vanliga order.</td></tr>
+        <tr><td>Fel leveransdag</td><td>Leveransdagen är inte en av kundens leveransdagar i ringlistan (bara egen utkörning).</td></tr></table>
+      <p style="margin:0 0 4px"><b>Så gör du:</b> öppna ordern i Fortnox och titta på raden som flaggats. Är den rätt – tryck <b>✓ Stämmer</b>. Var den fel – rätta i Fortnox och tryck <b>Rättad i Fortnox</b>. Ordern försvinner då ur listan och ditt namn och tiden sparas.</p>
+      <p class="muted" style="margin:0">Kontrollcentret ändrar aldrig något i Fortnox – det bara läser. Gränserna ovan är startvärden; säg till om något flaggas i onödan eller om något borde ha flaggats.</p>
+    </details>`;
+  }
+
   function render() {
     const o = D.orders, sec = D.sections.orders || {}, calls = D.calls;
     const card = (href, lbl, big, sub, cls = "") => `<a href="${href}"><div class="ps-card"><div class="ps-lbl">${lbl}</div><div class="ps-big ${cls}">${big}</div><div class="muted">${sub}</div></div></a>`;
@@ -54,6 +78,7 @@ table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase}
       ${card("#notiser", "Viktiga notiser", D.notes.length, D.notes.length ? "kräver åtgärd" : "inga", D.notes.length ? "neg" : "")}
       ${D.profit_due ? card("/admin/lonsamhet#lista", "Lönsamhet att följa upp", D.profit_due.length, "uppföljningsdatum passerat") : ""}
     </div>`;
+    h = introCard() + h;
     if (D.system && D.system.length) h += `<div class="ps-card fl" style="margin-bottom:12px">${D.system.map(l => `<span title="${esc(l.text)}"><span class="dot" style="background:${COL[l.color]}"></span>${l.n} ${esc(l.name)}</span>`).join(" &nbsp; ")}</div>`;
     if (calls && calls.next && calls.next.length) h += `<div class="sec"><h2>Nästa orderstopp</h2></div><div class="ps-card"><table class="t"><tr><th>Leveransform</th><th>Orderstopp</th><th>Kvar att ringa</th></tr>${calls.next.map(g => `<tr><td>${esc(g.form || "–")}</td><td><span class="dot" style="background:${COL[g.status === "red" ? "red" : g.status === "yellow" ? "yellow" : "green"] || COL.grey}"></span>${esc((g.deadline || "").slice(0, 16).replace("T", " "))}</td><td>${g.remaining}</td></tr>`).join("")}</table></div>`;
     if (o) {
@@ -75,6 +100,7 @@ table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase}
     const b = e.target.closest("[data-rv]");
     if (b) { b.disabled = true; try { await api("/api/kontrollcenter/order/" + encodeURIComponent(b.dataset.rv), { method: "PUT", body: { status: b.dataset.st } }); toast(b.dataset.st === "reopen" ? "Öppnad igen" : "Markerad"); await load(); } catch (er) { toast(er.message); b.disabled = false; } }
   });
+  document.addEventListener("toggle", e => { if (e.target.id === "intro") { introOpen = e.target.open; try { localStorage.setItem("cc_intro_closed", introOpen ? "0" : "1"); } catch (er) {} } }, true);
   document.addEventListener("change", e => { if (e.target.id === "sd") { showDone = e.target.checked; render(); } });
   await load();
   setInterval(load, 60000);

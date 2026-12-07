@@ -604,10 +604,10 @@
   },
   {
    "id": "api-forsaljning",
-   "name": "API: fakturerad försäljning",
-   "category": "API och diagnostik",
-   "url": "/api/forsaljning",
-   "description": "Fakturerad nettoförsäljning (JSON) – för kontroll mot Fortnox.",
+   "name": "Fakturerad försäljning – avstämning mot Fortnox",
+   "category": "Ledning",
+   "url": "/admin/forsaljning",
+   "description": "Läsbar sida: fakturerad nettoförsäljning exkl. moms per vecka/månad/år, per månad med antal fakturor och krediter, och faktura för faktura för vald månad – med steg för hur man stämmer av mot Fortnox. JSON finns kvar på /api/forsaljning.",
    "status": "ready",
    "permission": "mgmt_view",
    "tasks": [
@@ -619,17 +619,18 @@
    "known_issues": "Kräver behörigheten Faktura och en hämtning",
    "ready_to_test": true,
    "test": {
-    "changed": "Fakturerad nettoförsäljning exkl. moms per månad, med kreditfakturor och avstämning.",
-    "why": "Vi måste veta att siffrorna stämmer med Fortnox innan de används i budget och skärmar.",
+    "changed": "Ny sida /admin/forsaljning (länk från Ledning). Per månad: antal fakturor, krediter, varor, frakt/avgifter, totalt. Klick på en månad listar varje faktura. Rutan 'Hur ser jag om siffrorna stämmer?' beskriver avstämningen steg för steg.",
+    "why": "Återkoppling [9]: 'Hur ser jag om de stämmer? Ser ju bara en massa siffror.'",
     "steps": [
-     "Öppna /api/forsaljning efter att fakturorna hämtats.",
-     "Jämför två månader med Fortnox rapport Försäljning per månad (exkl. moms)."
+     "Öppna Ledning → Fakturerad försäljning (eller /admin/forsaljning).",
+     "Välj en avslutad månad och jämför antal fakturor med Fortnox kundfakturalista för samma fakturadatum.",
+     "Jämför beloppet exkl. moms. Skiljer det – klicka på månaden och jämför faktura för faktura."
     ],
-    "expected": "Samma belopp som Fortnox, eller en förklarad skillnad (t.ex. frakt eller valuta).",
+    "expected": "Samma antal och belopp som Fortnox, eller en skillnad som går att hitta på en enskild faktura.",
     "minutes": 10,
     "priority": "high",
-    "auto_tests": "Enhetstest: kredit −200, EUR ×11,5, makulerade exkluderas",
-    "changed_at": "2026-12-04"
+    "auto_tests": "test_profit.py: månadens fakturor = avstämningsraden, fel månad 400, utloggad 401, sidan visar månad och fakturor",
+    "changed_at": "2026-12-07"
    }
   },
   {
@@ -970,21 +971,18 @@
     "pf-ai"
    ],
    "test": {
-    "changed": "Ny sida /admin/lonsamhet. Nytt: redovisad bruttovinst ur bokföringen (SIE typ 2) med modellen steg för steg, avstämning mot fakturor och kalkyl, och lagersignal.",
-    "why": "Hitta och följa upp förbättringar av bruttovinsten.",
+    "changed": "Översikt: ny ruta 'Varifrån kommer bruttomarginalen?' – formeln, kostnaden uppdelad på receptkalkyl/lagerpris/Fortnox inköpspris, receptkalkylens delar (råvara, förpackning, arbete, övrigt), marginal utan arbetskostnad och artiklar som säljs under kalkylerad kostnad.",
+    "why": "Återkoppling [11]: 'Varifrån kommer bruttomarginalen? Känns låg utifrån den jag inventerat fram.'",
     "steps": [
-     "Koppla Fortnox med Faktura och hämta fakturor.",
-     "Öppna Lönsamhet → Underlag och se täckningen.",
-     "Kontrollera 3 artiklar du kan: stämmer kostnad och snittpris?",
-     "Sätt målmarginal och titta på Möjligheter.",
-     "Lägg en möjlighet i förbättringslistan och sätt ansvarig.",
-     "Bokföring-fliken: tryck 'Hämta från Fortnox' (eller ladda upp en SIE-fil typ 2 exporterad från Fortnox). Kontrollera att kontrollen är grön, öppna 'Så räknas modellen' och jämför ett helår med årsredovisningen."
+     "Öppna Lönsamhet → Översikt och klicka på 'Varifrån kommer bruttomarginalen?'.",
+     "Titta på 'Marginal utan arbetskostnad' – den är närmast jämförbar med din inventeringsmarginal.",
+     "Gå igenom listan 'säljs under kalkylerad kostnad': stämmer kostnaden per enhet (st/kg, antal lagerenheter per såld enhet)?"
     ],
-    "expected": "Siffrorna går att följa tillbaka till fakturor och kostnadskälla.",
-    "minutes": 15,
-    "priority": "high",
-    "auto_tests": "test_profit.py (19 kontroller)",
-    "changed_at": "2026-12-04"
+    "expected": "Det går att se varför marginalen är lägre än inventeringens, och vilka artiklar som drar ned den.",
+    "minutes": 10,
+    "priority": "normal",
+    "auto_tests": "test_profit.py: källorna summerar till totalen, receptdelar × sålt antal, marginal utan arbete, negativa artiklar + marginal utan dem, rutan visas",
+    "changed_at": "2026-12-07"
    }
   },
   {
@@ -1036,19 +1034,18 @@
     "ef-anomaly"
    ],
    "test": {
-    "changed": "Ny sida /admin/kontrollcenter (knappen Kontrollcenter ↗ i appen).",
-    "why": "Fånga fel i ordrar innan plock och se allt som kräver åtgärd på ett ställe.",
+    "changed": "Rutan 'Vad är Kontrollcentret till för?' högst upp: vad sidan gör, vad varje flagga betyder och vad man gör med en flaggad order. Öppen tills man fäller ihop den.",
+    "why": "Återkoppling [10]: 'Fattade inte riktigt grejen med det?'",
     "steps": [
      "Öppna Kontrollcenter.",
-     "Gå igenom 3–5 flaggade ordrar: stämmer flaggan mot Fortnox?",
-     "Tryck 'Stämmer' eller 'Rättad i Fortnox' – ordern ska försvinna från listan.",
-     "Säg till om något flaggas i onödan eller om något borde ha flaggats."
+     "Läs rutan överst – går det att förstå vad en flagga betyder och vad du ska göra?",
+     "Fäll ihop rutan och ladda om sidan – den ska vara ihopfälld."
     ],
-    "expected": "Färre fel som når plock; få falska larm.",
-    "minutes": 10,
-    "priority": "high",
-    "auto_tests": "test_control.py (11 kontroller)",
-    "changed_at": "2026-12-04"
+    "expected": "Det går att förstå sidan utan att fråga.",
+    "minutes": 3,
+    "priority": "normal",
+    "auto_tests": "test_control.py: förklaringen öppen första gången, ihopfälld efter omladdning",
+    "changed_at": "2026-12-07"
    }
   },
   {

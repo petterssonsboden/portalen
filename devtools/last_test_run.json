@@ -1,6 +1,6 @@
 {
- "at": "2026-12-07T08:48",
- "seconds": 148,
+ "at": "2026-12-07T09:26",
+ "seconds": 150,
  "passed": 22,
  "failed": 0,
  "results": [
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_0846.db\nVERIFY True OK – 89 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 89 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-hpx3uj8p/bk/backup/pre_restore_2026-12-07_0846.db\nÅterställd från /tmp/ps-test-hpx3uj8p/bk/backup/lager_2026-12-07_0846.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_0923.db\nVERIFY True OK – 89 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 89 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-7vtst37g/bk/backup/pre_restore_2026-12-07_0923.db\nÅterställd från /tmp/ps-test-7vtst37g/bk/backup/lager_2026-12-07_0923.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 89 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-hpx3uj8p/bk/backup/pre_restore_2026-12-07_0846.db\nÅterställd från /tmp/ps-test-hpx3uj8p/bk/backup/lager_2026-12-07_0846.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "NE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 89 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-7vtst37g/bk/backup/pre_restore_2026-12-07_0923.db\nÅterställd från /tmp/ps-test-7vtst37g/bk/backup/lager_2026-12-07_0923.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_0846.db\nVERIFY True OK – 89 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 89 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-hpx3uj8p/bk/backup/pre_restore_2026-12-07_0846.db\nÅterställd från /tmp/ps-test-hpx3uj8p/bk/backup/lager_2026-12-07_0846.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "abeller, 1 användare\nRUN True lager_2026-12-07_0923.db\nVERIFY True OK – 89 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 89 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-7vtst37g/bk/backup/pre_restore_2026-12-07_0923.db\nÅterställd från /tmp/ps-test-7vtst37g/bk/backup/lager_2026-12-07_0923.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -72,17 +72,17 @@
   {
    "test": "Lönsamhet + statusrad (test_profit.py)",
    "ok": true,
-   "detail": " en månad)\n  ✓ ackumulerad fil räknas om + ersätter året\n  ✓ ändrad kontoindelning slår igenom\n  ✓ 'Räknas inte' (t.ex. backar) tas bort ur bruttovinsten\n  ✓ referens 45,26 % 2026-10-31 jämförs\n  ✓ fel fil stoppas\n  ✓ hämta utan Fortnox ger tydligt fel\n  ✓ utan mål: bara röd (pölsa under kostnad)\n  ✓ mål 35 %: falukorv grön, parisare gul, pölsa röd\n  ✓ signalen innehåller inga belopp\n  ✓ ringlistan skickar bara nivå + text\nringlista tom: True\nstatusrader på startsidan: 1\nJS-fel: []\nRESULTAT: OK\n"
+   "detail": " förklaring: inga negativa, utan recept = samma marginal\n  ✓ förklaring: receptdelar × sålt antal\n  ✓ förklaring: marginal utan arbete (200+160)/1500\n  ✓ förklaring: negativ artikel + marginal utan den\n  ✓ förklaring: per källa\n  ✓ månadens fakturor = avstämningsraden\n  ✓ faktura för faktura har nummer/kund/belopp\n  ✓ fel månad ger 400\n  ✓ utloggad får inte fakturor\nförklaring visas: True\nfakturerad försäljning-sidan: True\nringlista tom: True\nstatusrader på startsidan: 1\nJS-fel: []\nRESULTAT: OK\n"
   },
   {
    "test": "Kontrollcenter (test_control.py)",
    "ok": true,
-   "detail": "\n  ✓ markera kontrollerad\n  ✓ ändrad order visas igen\n  ✓ fel status stoppas\nexempel: [('hög', 'Falukorv: 120 st – brukar vara 10 (median av 10 ordrar)', '120 är 12.0 × medianen'), ('hög', 'Ytterligare order till samma kund och leveransdag: 1032', 'kan vara dubbelregistrering – eller avsiktlig tilläggsorder'), ('medel', 'Ordervärde 3 700 kr – brukar vara 400 kr', '9.2 × medianorder (11 ordrar)'), ('info', 'Isterband: ny artikel för kunden', 'inte beställd senaste året')]\nJS-fel: []\nRESULTAT: OK\n"
+   "detail": "xempel: [('hög', 'Falukorv: 120 st – brukar vara 10 (median av 10 ordrar)', '120 är 12.0 × medianen'), ('hög', 'Ytterligare order till samma kund och leveransdag: 1032', 'kan vara dubbelregistrering – eller avsiktlig tilläggsorder'), ('medel', 'Ordervärde 3 700 kr – brukar vara 400 kr', '9.2 × medianorder (11 ordrar)'), ('info', 'Isterband: ny artikel för kunden', 'inte beställd senaste året')]\nförklaring öppen första gången: True\nförklaring stängd efter omladdning: True\nJS-fel: []\nRESULTAT: OK\n"
   },
   {
    "test": "Min arbetsyta (test_workspace.py)",
    "ok": true,
-   "detail": "v-connection: Hur ska Min arbetsyta kopplas till Claude så att du slipper kopiera mellan hemsidan och chatten? → **Alternativ valt** (val: A) – Kör\n\nefter seen kpi {'tests': 15, 'decisions': 14, 'new': 0, 'fixed': 0, 'critical': 1, 'minutes': 162, 'implemented_pct': 47, 'tested_pct': 41, 'approved_pct': 3, 'production_pct': 0, 'remaining_days': 195, 'pct_change': 0}\nstartsida → http://127.0.0.1:8099/admin/my-workspace\nanon: Logga in som administratör först. Till inloggninge\nanon api 401\nerrs []\n"
+   "detail": "v-connection: Hur ska Min arbetsyta kopplas till Claude så att du slipper kopiera mellan hemsidan och chatten? → **Alternativ valt** (val: A) – Kör\n\nefter seen kpi {'tests': 15, 'decisions': 14, 'new': 0, 'fixed': 0, 'critical': 1, 'minutes': 150, 'implemented_pct': 47, 'tested_pct': 41, 'approved_pct': 3, 'production_pct': 0, 'remaining_days': 195, 'pct_change': 0}\nstartsida → http://127.0.0.1:8099/admin/my-workspace\nanon: Logga in som administratör först. Till inloggninge\nanon api 401\nerrs []\n"
   },
   {
    "test": "Behörigheter (test_permissions.py)",
@@ -112,7 +112,7 @@
   {
    "test": "Ringlista (test_ringlista.py)",
    "ok": true,
-   "detail": "50, 'avg_order': 2450, 'value_per_contact': 1225, 'attempts_per_customer': 3, 'pitched': 1, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 16 ['Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet']\nkal [{'id': 2, 'customer': 'Aktivitetskund AB', 'label': '', 'form': '–'}, {'id': 3, 'customer': 'Aktivitetskund 2 AB', 'label': '', 'form': '–'}]\nprof 235\nblå profiler 35\nbulk {'ok': True, 'changed': 2}\naudit 2\nfilter blå 35\nerrs []\n"
+   "detail": "50, 'avg_order': 2450, 'value_per_contact': 1225, 'attempts_per_customer': 3, 'pitched': 1, 'missed': 0, 'tasks_to_sellers': 1}\nforslag 14 ['Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet', 'Ringtiden ligger för nära orderstoppet']\nkal [{'id': 2, 'customer': 'Aktivitetskund AB', 'label': '', 'form': '–'}, {'id': 3, 'customer': 'Aktivitetskund 2 AB', 'label': '', 'form': '–'}]\nprof 235\nblå profiler 35\nbulk {'ok': True, 'changed': 2}\naudit 2\nfilter blå 35\nerrs []\n"
   }
  ]
 }

@@ -8,6 +8,16 @@ Python-ändringar gäller efter omstart av appen; sidor direkt.
 
 Inget just nu.
 
+## Installerat 2026-12-07 09:35 (på Mattias begäran i chatten – starta om appen)
+
+### Förklaringar: bruttomarginal, Kontrollcenter, fakturerad försäljning (nattpass 2026-12-07 07:45)
+- **Vad:** Lönsamhet → Översikt: rutan *Varifrån kommer bruttomarginalen?* (formel, kostnad per källa, receptkalkylens delar, marginal utan arbetskostnad, artiklar under kalkylerad kostnad). Kontrollcenter: rutan *Vad är Kontrollcentret till för?*. Ny sida *Fakturerad försäljning* `/admin/forsaljning` (länk från Ledning) med avstämning per månad och faktura för faktura; nytt API `GET /api/forsaljning/manad?m=ÅÅÅÅ-MM` (behörighet mgmt_view).
+- **Varför:** Återkoppling [11], [10] och [9].
+- **Filer:** `profit.py`, `sales.py`, `server.py` (sidans adress), `static/profit.html`, `static/control.html`, `static/ledning.html`, `static/forsaljning.html` (ny), `devtools/tests/test_profit.py`, `devtools/tests/test_control.py` (+ status: `features.json`, `devtools/build_status.py`, `CHANGELOG.md`, `project-status.json`, `PROGRESS.md`).
+- **Databas:** ingen ändring.
+- **Obs:** Python-filerna gäller efter omstart; utan omstart visar Lönsamhet ingen förklaringsruta (sidan fungerar i övrigt) och `/admin/forsaljning` visar startsidan.
+- **Test:** `run_tests.py` 22/22 grönt med Aktuell_Ringlista.xlsx. test_profit.py: källorna summerar till totalen, receptdelar × sålt antal, marginal utan arbete, negativ artikel + marginal utan den, månadens fakturor = avstämningsraden (antal, belopp, krediter), fel månad 400, utloggad 401, sidan visar månader och fakturor, inga JavaScript-fel. test_control.py: förklaringen öppen första gången, ihopfälld efter omladdning. Skärmbilder (dator + mobil) kontrollerade.
+
 ## Installerat 2026-12-07 08:55 (på Mattias begäran i chatten – starta om appen)
 
 ### Leveransformer – ändra flera samtidigt (nattpass 2026-12-04 21:35)

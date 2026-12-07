@@ -172,6 +172,7 @@ MODULES = [
    T("pf-list", "Förbättringslista med ansvarig, status, uppföljning (notis) och verkligt utfall", 1, "tested", "", "test_profit.py"),
    T("pf-sim", "Simulator: pris, volym, råvara, förpackning, utbyte, svinn, övervikt, mix, omsättningsmål – tre scenarier", 1, "tested", "", "test_profit.py"),
    T("pf-ai", "AI-frågor på verifierade beräkningar (underlaget visas)", 0.5, "implemented", "AI-svaret verifieras hos er"),
+   T("pf-explain", "Förklaringar i appen: varifrån bruttomarginalen kommer (Lönsamhet), vad Kontrollcentret är till för, och avstämning av fakturerad försäljning (ny sida /admin/forsaljning)", 0.5, "tested", "återkoppling [11]/[10]/[9]", "test_profit + test_control, run_tests 22/22"),
    T("pf-books", "Redovisad bruttovinst ur bokföringen (SIE 2) + avstämning mot fakturor och kalkyl + lagersignal", 4, "tested", "", "test_profit.py med påhittad SIE; Fortnox-anropet verifieras hos er"),
    T("pf-budget", "Bruttovinstbudget och avvikelseanalys (volym/pris/mix/råvara/rabatt)", 5, "not_started"),
    T("pf-campaign", "Kampanjanalys och break-even-volym", 3, "not_started"),

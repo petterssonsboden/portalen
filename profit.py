@@ -175,6 +175,7 @@ def analyze(c, today=None):
     total = {"rev": tot, "rev_known": rk, "coverage": rk / tot if tot else 0, "gp_known": gp, "margin_known": gp / rk if rk else None,
              "cost_known": rk - gp, "articles": len(arts), "articles_known": len(known), "from": first, "to": hi, "days": days, "annualized": ann != 1,
              "sources": {s: sum(1 for x in known if x["cost_source"] == s) for s in ("recipe", "stock", "fortnox")}}
+    total["explain"] = _explain(known, A, costs, ann, rk, gp)
     custs = []
     for cn, k in K.items():
         g = k["rev_known"] - k["cost"]
@@ -185,6 +186,34 @@ def analyze(c, today=None):
     opps = _opportunities(c, A, arts, costs, cname, ann, C, today)
     return {"total": total, "articles": arts, "customers": custs, "opportunities": opps["list"], "potential": opps["potential"],
             "cfg": C, "today": hi}
+
+
+def _explain(known, A, costs, ann, rk, gp):
+    """Återkoppling [11] "Varifrån kommer bruttomarginalen?" – samma siffror som översikten, uppdelade så att det går att
+    se vad som drar ned marginalen. Bara summor av redan beräknade värden; inga nya antaganden."""
+    by = {}
+    for s in ("recipe", "stock", "fortnox"):
+        xs = [x for x in known if x["cost_source"] == s]
+        r = sum(x["rev"] for x in xs)
+        g = sum(x["gp"] for x in xs)
+        by[s] = {"articles": len(xs), "rev": r, "cost": r - g, "gp": g, "margin": g / r if r else None, "share": r / rk if rk else 0}
+    # receptkalkylens delar (kr per år för sålda enheter): råvara inkl. tarm, förpackning, arbete (schablon i receptet), övrigt material
+    parts = {"raw": 0.0, "pack": 0.0, "work": 0.0, "other": 0.0}
+    for x in known:
+        co = costs.get(x["article"])
+        if co and co.get("parts"):
+            q = A[x["article"]]["qty"] * ann
+            for k in parts:
+                parts[k] += (co["parts"].get(k) or 0) * q
+    neg = [x for x in known if x["gp"] < 0]
+    nr, ng = sum(x["rev"] for x in neg), sum(x["gp"] for x in neg)
+    neg.sort(key=lambda x: x["gp"])
+    return {"by_source": by, "recipe_parts": parts,
+            "margin_ex_work": (gp + parts["work"]) / rk if rk else None,
+            "negative": {"count": len(neg), "rev": nr, "gp": ng,
+                         "margin_without": (gp - ng) / (rk - nr) if rk - nr > 0 else None,
+                         "top": [{"article": x["article"], "name": x["name"], "rev": x["rev"], "gp": x["gp"], "price": x["price"],
+                                  "cost_unit": x["cost_unit"], "cost_label": x["cost_label"]} for x in neg[:10]]}}
 
 
 def _owners(c, today):

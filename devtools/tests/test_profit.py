@@ -80,6 +80,23 @@ def signal_check(db_src):
     return res
 
 
+def explain_unit():
+    """profit._explain med påhittade siffror: recept med arbetskostnad och en artikel under kostnad."""
+    sys.path.insert(0, DST)
+    import profit
+    known = [{"article": "A", "name": "Korv", "cost_source": "recipe", "rev": 1000.0, "gp": 300.0, "price": 50.0, "cost_unit": 35.0, "cost_label": "Receptkalkyl: Korv"},
+             {"article": "B", "name": "Skinka", "cost_source": "stock", "rev": 500.0, "gp": -100.0, "price": 20.0, "cost_unit": 24.0, "cost_label": "Lagerpris: Skinka"}]
+    A = {"A": {"qty": 20.0}, "B": {"qty": 25.0}}
+    costs = {"A": {"parts": {"raw": 20.0, "pack": 5.0, "work": 8.0, "other": 2.0}}, "B": {"parts": None}}
+    x = profit._explain(known, A, costs, 1.0, 1500.0, 200.0)
+    return {
+        "förklaring: receptdelar × sålt antal": x["recipe_parts"] == {"raw": 400.0, "pack": 100.0, "work": 160.0, "other": 40.0},
+        "förklaring: marginal utan arbete (200+160)/1500": abs(x["margin_ex_work"] - 360 / 1500) < 1e-9,
+        "förklaring: negativ artikel + marginal utan den": x["negative"]["count"] == 1 and x["negative"]["top"][0]["article"] == "B" and abs(x["negative"]["margin_without"] - 0.3) < 1e-9,
+        "förklaring: per källa": abs(x["by_source"]["recipe"]["margin"] - 0.3) < 1e-9 and abs(x["by_source"]["stock"]["share"] - 1 / 3) < 1e-9,
+    }
+
+
 def main():
     shutil.rmtree(DST, ignore_errors=True)
     shutil.copytree(SRC, DST, ignore=shutil.ignore_patterns("lager.db*", "lager_dev.db*", "__pycache__", ".git", "fortnox_filer", "backup", "logs"))
@@ -192,6 +209,20 @@ def main():
             chk["fel fil stoppas"] = pg.evaluate(J, ["/api/lonsamhet/bokforing/sie", "POST", {"text": "hej"}])[0] == 400
             chk["hämta utan Fortnox ger tydligt fel"] = pg.evaluate(J, ["/api/lonsamhet/bokforing/hamta", "POST"])[0] == 400
             chk.update(signal_check(os.path.join(DST, "lager.db")))
+            # återkoppling [11]: förklaringen av bruttomarginalen – delarna summerar till totalen
+            ex = d2["total"]["explain"]; T = d2["total"]
+            chk["förklaring: källorna summerar till totalen"] = (abs(sum(b["rev"] for b in ex["by_source"].values()) - T["rev_known"]) < .01
+                and abs(sum(b["gp"] for b in ex["by_source"].values()) - T["gp_known"]) < .01 and ex["by_source"]["stock"]["articles"] == 1 and ex["by_source"]["fortnox"]["articles"] == 1)
+            chk["förklaring: inga negativa, utan recept = samma marginal"] = ex["negative"]["count"] == 0 and abs(ex["margin_ex_work"] - T["margin_known"]) < 1e-9
+            chk.update(explain_unit())
+            # återkoppling [9]: fakturerad försäljning – avstämning per månad och faktura för faktura
+            fs = pg.evaluate(J, ["/api/forsaljning"])[1]["summary"]
+            rc = fs["reconciliation"][-1]
+            mi = pg.evaluate(J, [f"/api/forsaljning/manad?m={rc['month']}"])[1]
+            chk["månadens fakturor = avstämningsraden"] = mi["count"] == rc["invoices"] and abs(mi["net"] - rc["net"]) <= 1 and mi["credit_count"] == rc["credit_count"] == 0
+            chk["faktura för faktura har nummer/kund/belopp"] = all(x["doc"] and x["name"] and x["net"] > 0 for x in mi["invoices"])
+            chk["fel månad ger 400"] = pg.evaluate(J, ["/api/forsaljning/manad?m=2026-1"])[0] == 400
+            chk["utloggad får inte fakturor"] = anon.evaluate(J, [f"/api/forsaljning/manad?m={rc['month']}"])[0] == 401
             print("kontroller:"); [print(("  ✓ " if v else "  ✗ ") + k) for k, v in chk.items()]
             ok &= all(chk.values())
             pg.goto(B + "/admin/lonsamhet"); pg.wait_for_timeout(1200)
@@ -206,7 +237,19 @@ def main():
                     pg.wait_for_timeout(200); ok &= "står för 80 %" in pg.inner_text("body"); pg.screenshot(path="/tmp/profit_top.png", full_page=True)
                 if tab == "mojligheter":
                     pg.screenshot(path="/tmp/profit_opps.png", full_page=True)
+            pg.click("#forklaring summary"); pg.wait_for_timeout(200)
+            ft = pg.inner_text("#forklaring"); okx = "Totalt" in ft and "Lagerpris" in ft and "Fortnox inköpspris" in ft and "ingen arbetskostnad" in ft; print("förklaring visas:", okx)
+            ok &= okx
             pg.screenshot(path="/tmp/profit_overview.png", full_page=True)
+            pg.goto(B + "/admin/forsaljning"); pg.wait_for_timeout(1200)
+            ft = pg.inner_text("body"); okf = "Hur ser jag om siffrorna stämmer" in ft and pg.query_selector("#months tr[data-m]") is not None
+            pg.click("#months tr[data-m]"); pg.wait_for_timeout(800)
+            okf &= pg.query_selector("#monthcard") is not None and "Summa" in pg.inner_text("#monthcard")
+            print("fakturerad försäljning-sidan:", okf); ok &= okf
+            pg.screenshot(path="/tmp/forsaljning.png", full_page=True)
+            pg.set_viewport_size({"width": 390, "height": 900}); pg.screenshot(path="/tmp/forsaljning_mobil.png", full_page=False)
+            pg.set_viewport_size({"width": 1400, "height": 1800})
+            pg.goto(B + "/admin/lonsamhet"); pg.wait_for_timeout(1000)
             ok &= pg.is_visible("#psStat"); pg.click("#psStat"); pg.wait_for_timeout(200); ok &= pg.is_visible("#psStatP")
             pg.screenshot(path="/tmp/status_pop.png")
             ok &= "Testlarm" in pg.inner_text("#psStatP")

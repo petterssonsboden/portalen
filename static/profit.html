@@ -56,6 +56,37 @@ table.nost th{position:static}
   }
   const tabs = () => [["oversikt", "Översikt"], ["mojligheter", `Möjligheter (${D.opportunities.length})`], ["lista", `Förbättringslista (${L.items.length})`], ["topp", "Toppprodukter"], ["artiklar", "Artiklar"], ["kunder", "Kunder"], ["simulering", "Simulering"], ["bokforing", "Bokföring"], ["fraga", "Fråga AI"], ["underlag", "Underlag"]];
 
+  // Återkoppling [11]: "Varifrån kommer bruttomarginalen? Känns låg utifrån den jag inventerat fram."
+  function explainCard(t) {
+    const x = t.explain;
+    if (!x || !t.rev_known) return "";
+    const rp = x.recipe_parts, rpSum = rp.raw + rp.pack + rp.work + rp.other, ng = x.negative;
+    const row = (k) => { const b = x.by_source[k]; return b.articles ? `<tr><td>${SRC[k]}</td><td class="n">${b.articles}</td><td class="n">${kr(b.rev)}</td><td class="n">${pc(b.share)}</td><td class="n">${kr(b.cost)}</td><td class="n">${kr(b.gp)}</td><td class="n ${b.margin < 0 ? "neg" : ""}">${pc(b.margin)}</td></tr>` : ""; };
+    const prow = (n, v, why) => `<tr><td>${n}</td><td class="n">${kr(v)}</td><td class="n">${rpSum ? pc(v / rpSum) : "–"}</td><td class="muted">${why}</td></tr>`;
+    return `<details class="ps-card" id="forklaring" style="margin-bottom:12px"><summary><b>Varifrån kommer bruttomarginalen ${pc(t.margin_known)}?</b> <span class="muted">– så räknas den och vad som drar ned den</span></summary>
+      <p style="margin:10px 0 6px"><b>Bruttomarginal = (fakturerad försäljning − kalkylerad kostnad) ÷ fakturerad försäljning</b>, för de artiklar som har en känd kostnad (${pc(t.coverage)} av omsättningen, ${t.from} – ${t.to}).</p>
+      <ul class="muted" style="margin:0 0 8px;padding-left:18px;font-size:13px;line-height:1.5">
+        <li><b>Försäljning</b> = fakturaraderna i Fortnox exkl. moms, krediter avdragna. Frakt och fakturaavgifter på fakturan räknas inte – de hör inte till någon artikel.</li>
+        <li><b>Kostnad</b> per såld enhet tas i den här ordningen: 1) receptkalkyl, 2) lagerpris × antal lagerenheter per såld enhet, 3) Fortnox inköpspris. Saknas alla tre räknas artikeln inte in alls.</li>
+        <li>Det här är en <b>kalkylerad</b> marginal. En marginal räknad ur inventering eller bokföring (försäljning − inköp ± lagerförändring) räknar normalt <b>inte</b> med arbetskostnad – den bokförs som personalkostnad. ${x.by_source.recipe.articles ? `Receptkalkylen gör det (${x.by_source.recipe.articles} artiklar, ${pc(x.by_source.recipe.share)} av försäljningen här). Därför blir den här siffran lägre.` : "Ingen artikel har receptkalkyl än, så här ingår ingen arbetskostnad."}</li>
+      </ul>
+      <table class="t nost"><thead><tr><th>Kostnaden kommer från</th><th class="n">Artiklar</th><th class="n">Försäljning</th><th class="n">Andel</th><th class="n">Kostnad</th><th class="n">Bruttovinst</th><th class="n">Marginal</th></tr></thead>
+        <tbody>${row("recipe")}${row("stock")}${row("fortnox")}<tr><td><b>Totalt</b></td><td class="n">${t.articles_known}</td><td class="n">${kr(t.rev_known)}</td><td class="n">100 %</td><td class="n">${kr(t.cost_known)}</td><td class="n">${kr(t.gp_known)}</td><td class="n"><b>${pc(t.margin_known)}</b></td></tr></tbody></table>
+      ${rpSum ? `<h4 style="margin:14px 0 4px">Receptkalkylens kostnad, uppdelad (artiklar med receptkalkyl)</h4>
+      <table class="t nost"><thead><tr><th>Del</th><th class="n">Kostnad/år</th><th class="n">Andel</th><th></th></tr></thead><tbody>
+        ${prow("Råvara inkl. kryddor och tarm", rp.raw, "lagerpriser × receptets mängder, efter receptets reduktion")}
+        ${prow("Förpackning", rp.pack, "receptets förpackningskostnad + kopplat förpackningsmaterial")}
+        ${prow("Arbete", rp.work, "receptets arbetskostnad per kg (schablon) – finns inte i en inventeringsmarginal")}
+        ${prow("Övrigt material", rp.other, "material kopplat till receptet")}</tbody></table>
+      <p style="margin:8px 0">Utan arbetskostnaden blir marginalen <b>${pc(x.margin_ex_work)}</b> – den siffran är närmare jämförbar med en marginal ur inventering eller bokföring.</p>` : ""}
+      ${ng.count ? `<h4 style="margin:14px 0 4px">${ng.count} artiklar säljs under kalkylerad kostnad</h4>
+      <p class="muted" style="margin:0 0 6px">De drar ned bruttovinsten med ${kr(-ng.gp)} per år. Utan dem blir marginalen ${pc(ng.margin_without)}. Ofta är kostnaden fel snarare än priset – kontrollera antal lagerenheter per såld enhet (st/kg) och lagerpriset på artikeln.</p>
+      <table class="t nost"><thead><tr><th>Artikel</th><th class="n">Snittpris</th><th class="n">Kostnad/enhet</th><th>Kostnaden kommer från</th><th class="n">Bruttovinst/år</th></tr></thead><tbody>
+        ${ng.top.map(a => `<tr><td>${esc(a.name)} <span class="muted">${esc(a.article)}</span></td><td class="n">${a.price == null ? "–" : a.price.toLocaleString("sv-SE", { maximumFractionDigits: 2 }) + " kr"}</td><td class="n">${a.cost_unit.toLocaleString("sv-SE", { maximumFractionDigits: 2 })} kr</td><td class="muted">${esc(a.cost_label)}</td><td class="n neg">${kr(a.gp)}</td></tr>`).join("")}</tbody></table>` : ""}
+      <p class="muted" style="margin:10px 0 0">Har du en marginal från inventeringen kan du lägga in den under <a href="#bokforing">Bokföring</a> (Inventering → Bruttovinst %), så jämförs den med bokföringens siffror för samma period.</p>
+    </details>`;
+  }
+
   function render() {
     if (!D) return;
     $("#tabs").innerHTML = tabs().map(([k, n]) => `<button type="button" class="${T === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("");
@@ -74,6 +105,7 @@ table.nost th{position:static}
         <div class="ps-card"><div class="ps-lbl">Identifierad potential</div><div class="ps-big pos">${kr(D.potential)}</div><div class="muted">per år, utan dubbelräkning</div></div>
         <div class="ps-card"><div class="ps-lbl">Genomfört</div><div class="ps-big">${kr(L.sum.verified)}</div><div class="muted">verifierat · ${kr(L.sum.done_estimated)} beräknat</div></div></div>
         ${t.coverage < .8 ? `<div class="ps-card" style="margin-bottom:12px">⚠️ Bara ${pc(t.coverage)} av omsättningen har en känd kostnad. Marginalerna gäller de artiklarna – de övriga räknas inte in. Koppla artiklar till recept eller lagerartiklar med pris för att öka täckningen (se <a href="#underlag">Underlag</a>).</div>` : ""}
+        ${explainCard(t)}
         <div class="g2"><div class="ps-card"><h3 style="margin-top:0">Mest bruttovinst</h3>${artTable(top, true)}</div><div class="ps-card"><h3 style="margin-top:0">Lägst marginal</h3>${artTable(low, true)}</div></div>
         <div class="ps-card" style="margin-top:12px"><h3 style="margin-top:0">Inställningar för analysen</h3><div class="fl">
           <label>Målmarginal (%) <input class="ps-in" id="cTm" type="number" step="0.5" value="${c.target_margin ?? ""}" placeholder="ej satt" style="width:90px"></label>

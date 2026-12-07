@@ -90,6 +90,13 @@ def main():
             print("exempel:", [(f["sev"], f["text"], f["basis"]) for f in by[x]["flags"]])
             pg.goto(B + "/admin/kontrollcenter"); pg.wait_for_timeout(1500)
             ok &= "Avvikelser i kommande ordrar" in pg.inner_text("body")
+            # återkoppling [10]: förklaringen syns öppen första gången, stängd efter att man fällt ihop den (även efter uppdatering)
+            intro = pg.is_visible("#intro[open]") and "Vad är Kontrollcentret till för?" in pg.inner_text("#intro") and "Ovanligt stor mängd" in pg.inner_text("#intro")
+            print("förklaring öppen första gången:", intro); ok &= intro
+            pg.screenshot(path="/tmp/control_intro.png", full_page=False)
+            pg.click("#intro summary"); pg.wait_for_timeout(200); pg.reload(); pg.wait_for_timeout(1500)
+            closed = pg.query_selector("#intro") is not None and pg.query_selector("#intro[open]") is None
+            print("förklaring stängd efter omladdning:", closed); ok &= closed
             pg.click(f"[data-rv='{x}'][data-st='checked']"); pg.wait_for_timeout(800)
             pg.screenshot(path="/tmp/control.png", full_page=True)
             print("JS-fel:", errs); ok &= not errs

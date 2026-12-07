@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Fakturerad försäljning – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.kp{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:14px}
+table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--ps-line);vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase}
+table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
+table.t tr.pick{cursor:pointer}table.t tr.pick:hover td{background:var(--ps-track)}table.t tr.on td{background:var(--ps-track);font-weight:600}
+.muted{color:var(--ps-sec);font-size:12px}.neg{color:var(--ps-neg)}.warn{color:var(--ps-warn)}
+.scroll{overflow-x:auto}
+ol.steps{margin:6px 0 8px;padding-left:20px;line-height:1.55;font-size:14px}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Fakturerad försäljning</h1><div class="s" id="sub">Laddar…</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/admin/ledning">Ledning</a><a class="ps-btn" href="/admin/budget">Budget</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div id="body"></div>
+</div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const api = async u => { const r = await fetch(u, { credentials: "same-origin", headers: { "X-Requested-With": "lagerapp" } });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) throw Object.assign(new Error("login"), { login: true }); if (!r.ok) throw new Error(d.error || r.status); return d; };
+  const kr = v => v == null ? "–" : Math.round(v).toLocaleString("sv-SE") + " kr";
+  const kr2 = v => v == null ? "–" : v.toLocaleString("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kr";
+  let S, M = null, MD = null;
+  try { S = (await api("/api/forsaljning")).summary; }
+  catch (e) { $("#body").innerHTML = e.login ? `<div class="ps-err">Logga in. <a href="/?app=1">Till inloggningen</a></div>` : `<div class="ps-err">${esc(e.message)}</div>`; $("#sub").textContent = ""; return; }
+  if (!S.available) { $("#sub").textContent = ""; $("#body").innerHTML = `<div class="ps-card">Inga kundfakturor är hämtade från Fortnox än. Fortnox-kopplingen behöver behörigheten <b>Faktura</b> och en hämtning (Fortnox → Anslutning).</div>`; return; }
+  $("#sub").textContent = `${S.invoices} fakturor och krediter sedan ${S.history_from} · exkl. moms · krediter avdragna · makulerade räknas inte`;
+
+  const howto = `<details class="ps-card" id="howto" open style="margin-bottom:14px"><summary><b>Hur ser jag om siffrorna stämmer med Fortnox?</b></summary>
+    <ol class="steps">
+      <li>Välj en <b>avslutad månad</b> i tabellen nedan (inte innevarande – den fylls på varje dag).</li>
+      <li>Ta fram samma månad i Fortnox: listan över kundfakturor, filtrerad på <b>fakturadatum</b> första till sista dagen i månaden.</li>
+      <li>Jämför först <b>antalet fakturor och krediter</b> – det är enklast och visar direkt om någon faktura saknas eller finns två gånger.</li>
+      <li>Jämför sedan <b>beloppet exkl. moms</b>. Här räknas: varornas nettobelopp + frakt + fakturaavgift, omräknat till kronor med fakturans valutakurs. Kreditfakturor dras av. Öresavrundning räknas inte.</li>
+      <li>Skiljer det? <b>Klicka på månaden</b> – då listas varje faktura med nummer, datum, kund och belopp, så att du kan jämföra rad för rad och hitta just den som skiljer.</li>
+    </ol>
+    <div class="muted" style="font-size:13px;line-height:1.5"><b>Vanliga förklaringar till en skillnad:</b> fakturan skapades efter senaste hämtningen från Fortnox · fakturan är i euro (här visas den i kronor) · fakturan är makulerad (räknas inte här) · bara fakturahuvudet är hämtat än – då är beloppet en uppskattning (totalen inkl. moms ÷ 1,12) och märkt <span class="warn">uppskattat</span> tills raderna hämtats.<br>
+    Har du behörighet till Lönsamhet jämförs fakturerat också automatiskt mot bokförd nettoomsättning per månad under <a href="/admin/lonsamhet#bokforing">Lönsamhet → Bokföring</a>.</div>
+  </details>`;
+
+  function render() {
+    const p = S.periods;
+    const kp = (lbl, x) => `<div class="ps-card"><div class="ps-lbl">${lbl}</div><div class="ps-big">${kr(x.value)}</div><div class="muted">${x.ly_ok ? "fjolår " + kr(x.ly) : "fjolår saknas i historiken"}</div></div>`;
+    let h = howto + `<div class="kp">${kp("Denna vecka", p.week)}${kp("Denna månad", p.month)}${kp("I år", p.year)}${kp("Senaste 12 mån", p.r12)}</div>`;
+    if (S.estimated) h += `<div class="ps-card" style="margin-bottom:12px">⚠️ ${S.estimated} fakturor har bara huvudet hämtat – deras belopp är uppskattade tills raderna hämtats från Fortnox.</div>`;
+    h += `<div class="ps-card"><h3 style="margin-top:0">Per månad <span class="muted">– klicka på en månad för att se fakturorna</span></h3><div class="scroll"><table class="t" id="months"><thead><tr><th>Månad</th><th class="n">Fakturor</th><th class="n">varav krediter</th><th class="n">Varor netto</th><th class="n">Frakt och avgifter</th><th class="n">Krediter</th><th class="n">Totalt exkl. moms</th></tr></thead><tbody>
+      ${[...S.reconciliation].reverse().map(r => `<tr class="pick ${M === r.month ? "on" : ""}" data-m="${esc(r.month)}"><td>${esc(r.month)}${r.estimated ? ` <span class="warn" title="${r.estimated} fakturor uppskattade">uppskattat</span>` : ""}</td><td class="n">${r.invoices}</td><td class="n">${r.credit_count ?? "–"}</td><td class="n">${kr(r.goods)}</td><td class="n">${kr(r.freight_fees)}</td><td class="n ${r.credits < 0 ? "neg" : ""}">${kr(r.credits)}</td><td class="n"><b>${kr(r.net)}</b></td></tr>`).join("")}
+      </tbody></table></div><div class="muted" style="margin-top:6px">Varor netto + frakt och avgifter = totalt. Krediterna är redan avdragna i båda kolumnerna och visas separat för kontroll.</div></div>`;
+    h += `<div id="month">${monthHtml()}</div>`;
+    h += `<div class="ps-card" style="margin-top:12px"><h3 style="margin-top:0">Per år</h3><table class="t"><thead><tr><th>År</th><th class="n">Totalt exkl. moms</th><th class="n">Krediter</th><th class="n">Antal krediter</th></tr></thead><tbody>
+      ${S.years.map(y => `<tr><td>${esc(y.y)}</td><td class="n"><b>${kr(y.v)}</b></td><td class="n">${kr(y.credits)}</td><td class="n">${y.credit_count}</td></tr>`).join("")}</tbody></table>
+      <div class="muted" style="margin-top:6px">Innevarande år och det första året i historiken är inte hela år.</div></div>`;
+    $("#body").innerHTML = h;
+  }
+  function monthHtml() {
+    if (!M) return "";
+    if (!MD) return `<div class="ps-card" style="margin-top:12px">Laddar ${esc(M)}…</div>`;
+    if (MD.error) return `<div class="ps-err" style="margin-top:12px">${esc(MD.error)}</div>`;
+    return `<div class="ps-card" style="margin-top:12px" id="monthcard"><h3 style="margin-top:0">Fakturor ${esc(MD.month)} <span class="muted">– ${MD.count} st, varav ${MD.credit_count} krediter · totalt ${kr2(MD.net)}</span></h3>
+      <div class="scroll"><table class="t"><thead><tr><th>Faktura</th><th>Datum</th><th>Kund</th><th class="n">Varor netto</th><th class="n">Frakt och avgifter</th><th class="n">Totalt exkl. moms</th></tr></thead><tbody>
+      ${MD.invoices.map(x => `<tr><td>${esc(x.doc)}${x.credit ? ' <span class="ps-pill red">kredit</span>' : ""}${x.estimated ? ' <span class="warn">uppskattat</span>' : ""}</td><td>${esc(x.date)}</td><td>${esc(x.name)} <span class="muted">${esc(x.customer)}</span></td><td class="n">${kr2(x.goods)}</td><td class="n">${kr2(x.freight_fees)}</td><td class="n ${x.net < 0 ? "neg" : ""}">${kr2(x.net)}</td></tr>`).join("")}
+      <tr><td colspan="3"><b>Summa</b></td><td class="n"><b>${kr2(MD.goods)}</b></td><td class="n"><b>${kr2(MD.freight_fees)}</b></td><td class="n"><b>${kr2(MD.net)}</b></td></tr></tbody></table></div></div>`;
+  }
+  document.addEventListener("click", async e => {
+    const tr = e.target.closest("tr[data-m]");
+    if (!tr) return;
+    M = tr.dataset.m; MD = null; render();
+    try { MD = await api("/api/forsaljning/manad?m=" + encodeURIComponent(M)); } catch (er) { MD = { error: er.login ? "Logga in igen." : er.message }; }
+    render();
+    const mc = $("#month"); if (mc) mc.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04 21:49",
+ "updated": "2026-12-07 08:54",
  "implemented_pct": 47,
  "tested_pct": 41,
  "production_ready_pct": 0,
@@ -9,7 +9,7 @@
   "in_progress": 5,
   "implemented": 11,
   "testing": 3,
-  "tested": 85,
+  "tested": 86,
   "blocked": 1,
   "needs_approval": 4
  },
@@ -1241,9 +1241,9 @@
   {
    "id": "profit",
    "name": "Lönsamhet (Profit Intelligence)",
-   "weight": 29.5,
-   "implemented_pct": 35,
-   "tested_pct": 34,
+   "weight": 30.0,
+   "implemented_pct": 36,
+   "tested_pct": 35,
    "tasks": [
     {
      "id": "pf-core",
@@ -1288,6 +1288,15 @@
      "status": "implemented",
      "note": "AI-svaret verifieras hos er",
      "test": "",
+     "version": "V4"
+    },
+    {
+     "id": "pf-explain",
+     "title": "Förklaringar i appen: varifrån bruttomarginalen kommer (Lönsamhet), vad Kontrollcentret är till för, och avstämning av fakturerad försäljning (ny sida /admin/forsaljning)",
+     "weight": 0.5,
+     "status": "tested",
+     "note": "återkoppling [11]/[10]/[9]",
+     "test": "test_profit + test_control, run_tests 22/22",
      "version": "V4"
     },
     {
@@ -1770,7 +1779,7 @@
    ]
   }
  ],
- "git_last_commit": "7c9c1c3 2026-12-04 21:36:24 +0100 Baslinje nattpass 2026-12-04",
+ "git_last_commit": "f87d4b8 2026-12-07 08:44:48 +0100 baslinje",
  "versions": [
   {
    "id": "V1",
@@ -1802,15 +1811,16 @@
   {
    "id": "V4",
    "name": "Version 4 – avancerat",
-   "tasks": 32,
-   "weight": 94.0,
-   "implemented_pct": 15,
-   "tested_pct": 13,
+   "tasks": 33,
+   "weight": 94.5,
+   "implemented_pct": 16,
+   "tested_pct": 14,
    "remaining_human_days": 80
   }
  ],
- "current": "Nattpass 2026-12-04 21:35: återkoppling [5] – ändra flera leveransformer samtidigt + mindre att fylla i. Testat 22/22, väntar på installation (PENDING_DEPLOY.md) tillsammans med Budget- och Drift-ändringarna.",
+ "current": "Nattpass 2026-12-07 07:45: återkoppling [11]/[10]/[9] – förklaring av bruttomarginalen (Lönsamhet), vad Kontrollcentret är till för, och ny sida Fakturerad försäljning för avstämning mot Fortnox. Testat 22/22, väntar på installation (PENDING_DEPLOY.md) tillsammans med Leveransformer, Budget och Drift.",
  "last_done": [
+  "Förklaringar: bruttomarginal, Kontrollcenter, fakturerad försäljning – avstämningssida (återkoppling [11]/[10]/[9])",
   "Leveransformer: ändra flera samtidigt + hopfällda kort (återkoppling [5])",
   "Budget: okategoriserade kunder + BK/PK/LK = kommun + länkar Budget/Ledning (återkoppling [7]/[8])",
   "Drift: hopplänkar och knappar så att Drift går att hitta (återkoppling [4])",
@@ -1822,7 +1832,6 @@
   "Fritt val av säljare per kund + Excel import/export"
  ],
  "next": [
-  "Återkoppling [11]/[10]/[9]: förklara i appen var bruttomarginalen kommer ifrån (Lönsamhet), vad Kontrollcentret är till för, och hur man stämmer av fakturerad försäljning – svar + förklaringstext i respektive vy",
   "Drift: automatisk omstart efter installation (så att nattens installationer gäller utan att Mattias startar om) – kräver ändring i kor_server.bat som börjar gälla vid nästa manuella omstart",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
@@ -1923,7 +1932,6 @@
   }
  },
  "queue": [
-  "Återkoppling [11]/[10]/[9]: förklara i appen var bruttomarginalen kommer ifrån (Lönsamhet), vad Kontrollcentret är till för, och hur man stämmer av fakturerad försäljning – svar + förklaringstext i respektive vy",
   "Drift: automatisk omstart efter installation (så att nattens installationer gäller utan att Mattias startar om) – kräver ändring i kor_server.bat som börjar gälla vid nästa manuella omstart",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)",
   "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",

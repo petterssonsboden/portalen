@@ -1,5 +1,11 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 22 – arbetspass, installerad 2026-12-07)
+- **Lönsamhet – varifrån kommer bruttomarginalen?** (återkoppling [11] "känns låg utifrån den jag inventerat fram"): ny ruta under Översikt med formeln, kostnaden uppdelad på receptkalkyl / lagerpris / Fortnox inköpspris (försäljning, kostnad, bruttovinst och marginal för var och en), receptkalkylens delar (råvara inkl. kryddor och tarm, förpackning, arbete, övrigt material) och marginalen *utan arbetskostnad* – den är närmare jämförbar med en marginal ur inventering eller bokföring, där arbetet ligger på personalkontona. Artiklar som säljs under kalkylerad kostnad listas med pris, kostnad per enhet och varifrån kostnaden kommer, och marginalen utan dem visas. Bara summor av siffror som redan räknas – inga nya antaganden.
+- **Kontrollcenter – vad är det till för?** (återkoppling [10]): förklaring överst: rutorna för dagens åtgärder, avvikelsekontrollen av ordrar innan plock, vad varje flagga betyder (samma gränser som koden använder) och vad man gör (*Stämmer* / *Rättad i Fortnox*). Öppen tills man fäller ihop den.
+- **Fakturerad försäljning – går att stämma av** (återkoppling [9] "ser ju bara en massa siffror"): ny sida `/admin/forsaljning` (länk från Ledning) i stället för rå JSON. Per månad: antal fakturor, varav krediter, varor netto, frakt och avgifter, krediter och totalt exkl. moms. Klick på en månad listar varje faktura (nummer, datum, kund, belopp). Steg för steg hur man jämför mot Fortnox och vanliga förklaringar till skillnader. Nytt API `GET /api/forsaljning/manad?m=ÅÅÅÅ-MM` (behörighet Ledningsvyer).
+- **Tester:** test_profit.py (+10 kontroller), test_control.py (+2), run_tests.py 22/22.
+
 ## 2026-12-04 (V1, del 21 – arbetspass, installerad 2026-12-07)
 - **Leveransformer – ändra flera samtidigt** (återkoppling [5] "svårt att ändra flera samtidigt"): ny ruta överst under *Leveransformer & orderstopp* med alla aktiva former i en tabell (utleverans, ledtid, sista beställningstid per veckodag, status).
   - Kryssa i formerna och fyll bara i det som ska ändras: utleveransdagar, transportledtid, Fortnox-matchning och/eller en stopptid för valda utleveransdagar. Resten lämnas som det är.
@@ -22,20 +28,6 @@
 - **Utvecklingscentret:** raden *Hoppa till* (Funktioner, Moduler, Drift, Informationsskärmar, Roller, Återkoppling) och knappen 🛠 Drift i sidhuvudet. Länken `/admin/development#drift` hoppar nu verkligen till Drift – förut ritades rubriken först efter att sidan laddats, så man hamnade överst bland ~50 funktionskort.
 - **Tester:** run_tests.py 20/20, skärmbilder på dator och mobil.
 
-## 2026-12-04 (V1, del 18 – installerad 2026-12-04 13:05)
-- **Behörighetsöversikt** under Användare: alla behörigheter och alla grupper i en tabell. Kryssa direkt – det sparas och gäller på en gång. Det som bara Admin får göra listas längst ner.
-- **Ringlistans administration uppdelad:** *ändra kundprofiler*, *leveransformer/orderstopp/kalender* och *import* kan ges var för sig. *Ringlista: administratör* ger alla tre, så befintliga grupper fungerar som förut.
-- **Kvalitet** (HACCP-inventering och granskning) kan nu ges till en grupp, inte bara Admin.
-- **Tydliga besked:** saknas en behörighet säger appen vilken och var den sätts. I ringlistan visas ett lås och Spara är avstängt i stället för att man sparar och får fel.
-- **Tester:** ny test_permissions.py (16 kontroller).
-
-## 2026-12-04 (V1, del 17 – installerad 2026-12-04 13:05)
-- **Ringlista – lönsamhetssignal för säljare** (beslut d-profit-access): förslagen i samtalet får en färg.
-  - Grön = når målmarginalen, gul = under målmarginalen, röd = säljs under kalkylerad kostnad.
-  - Säljaren ser bara färgen, aldrig kostnad, marginal eller belopp. Lönsamma förslag visas först.
-  - Målet är det du satt under Lönsamhet → Inställningar. Utan mål visas bara röd – appen hittar aldrig på ett mål.
-- **Tester:** test_profit.py kontrollerar signalen (utan mål, med mål, inga belopp i ringlistan).
-
 ## 2026-12-04 (V1, del 21)
 - **Säljaraktivitet (ny flik i ringlistan, syns för alla säljare):** per säljare och dag – öppnade kunder, kontakter, svarade, inskrivna ordrar och ordervärde. Ordrarna delas i **Defektering (med Korder)** och **Övrig försäljning (utan Korder, t.ex. kampanj)**. En order räknas till den som står som Vår referens; B2B och Mattias räknas inte. Jämförelse mot eget snitt samma veckodag (8 veckor). Idag / veckan / månaden och dag för dag.
 - **Öppnade kunder loggas** från och med nu (tabellen `sa_opens`, en rad per säljare, kund och dag).
@@ -52,21 +44,21 @@
 ## 2026-12-04 (V1, del 18)
 - **Lager → ändringsförslag på artiklar:** den som inventerar eller tar ut/lägger in kan föreslå nytt namn, art.nr, leverantör eller plats på en artikel. Inget ändras förrän någon med "Administrera lagret" godkänner (hela eller delar av förslaget) eller avslår med anledning. Filtret "Ändringsförslag" och en notis visar vad som väntar. Godkänd ändring loggas på artikeln med vem som föreslog. Ny tabell `item_proposals` (skapas automatiskt, inget befintligt ändras). Förslag om borttag fanns redan.
 
-## 2026-12-04 (V1, del 18 – ej installerad)
+## 2026-12-04 (V1, del 18 – installerad 2026-12-04 13:05)
 - **Behörighetsöversikt** under Användare: alla behörigheter och alla grupper i en tabell. Kryssa direkt – det sparas och gäller på en gång. Det som bara Admin får göra listas längst ner.
 - **Ringlistans administration uppdelad:** *ändra kundprofiler*, *leveransformer/orderstopp/kalender* och *import* kan ges var för sig. *Ringlista: administratör* ger alla tre, så befintliga grupper fungerar som förut.
 - **Kvalitet** (HACCP-inventering och granskning) kan nu ges till en grupp, inte bara Admin.
 - **Tydliga besked:** saknas en behörighet säger appen vilken och var den sätts. I ringlistan visas ett lås och Spara är avstängt i stället för att man sparar och får fel.
 - **Tester:** ny test_permissions.py (16 kontroller).
 
-## 2026-12-04 (V1, del 17 – arbetspass, installerad 2026-12-07)
+## 2026-12-04 (V1, del 17 – installerad 2026-12-04 13:05)
 - **Ringlista – lönsamhetssignal för säljare** (beslut d-profit-access): förslagen i samtalet får en färg.
   - Grön = når målmarginalen, gul = under målmarginalen, röd = säljs under kalkylerad kostnad.
   - Säljaren ser bara färgen, aldrig kostnad, marginal eller belopp. Lönsamma förslag visas först.
   - Målet är det du satt under Lönsamhet → Inställningar. Utan mål visas bara röd – appen hittar aldrig på ett mål.
 - **Tester:** test_profit.py kontrollerar signalen (utan mål, med mål, inga belopp i ringlistan).
 
-## 2026-12-04 (V1, del 12 – arbetspass, installerad 2026-12-07)
+## 2026-12-04 (V1, del 12 – nattpass, ej installerad)
 - **Ringlista – Excel-färgerna** (beslut d-rl-colors): blå = annan person ringer, gul = har inte svarat, orange = ring imorgon, röd text = pallista (intern order).
   - Importen visar betydelsen per rad och en sammanställning per färg.
   - Blå och röd text visas som märken på kunden (dagens lista, kundadministration, profilen) och går att filtrera på under Kundadministration.

@@ -128,7 +128,8 @@ def summary(c, today=None):
             credits[y] += x["net"]
             n_cred[y] += 1
     recon = [{"month": m, "net": round(months[m]), "invoices": sum(1 for x in inv if x["d"][:7] == m), "credits": round(sum(x["net"] for x in inv if x["d"][:7] == m and x["credit"])),
-              "goods": round(sum((x["goods"] or 0) for x in inv if x["d"][:7] == m)), "freight_fees": round(sum(x["freight"] for x in inv if x["d"][:7] == m))}
+              "goods": round(sum((x["goods"] or 0) for x in inv if x["d"][:7] == m)), "freight_fees": round(sum(x["freight"] for x in inv if x["d"][:7] == m)),
+              "credit_count": sum(1 for x in inv if x["d"][:7] == m and x["credit"]), "estimated": sum(1 for x in inv if x["d"][:7] == m and x["estimated"])}
              for m in sorted(months)[-24:]]
     return {"available": True, "history_from": first, "estimated": sum(1 for x in inv if x["estimated"]), "invoices": len(inv), "periods": per,
             "years": [{"y": y, "v": round(v), "credits": round(credits[y]), "credit_count": n_cred[y]} for y, v in sorted(years.items())],
@@ -193,4 +194,25 @@ def api_summary(h, u):
                  "note": "Fakturerad nettoförsäljning exkl. moms efter krediteringar. Orderingång visas separat och adderas aldrig."})
 
 
-ROUTES = [("GET", r"/api/forsaljning", api_summary, "mgmt_view")]
+def month_invoices(c, month):
+    """Alla fakturor (och krediter) en månad, en rad per faktura – för avstämning faktura för faktura mot Fortnox (återkoppling [9])."""
+    inv, _ = _load(c)
+    xs = sorted((x for x in inv if x["d"][:7] == month), key=lambda x: (x["d"], len(str(x["doc"])), str(x["doc"])))
+    out = [{"doc": x["doc"], "date": x["d"], "customer": x["cn"], "name": x["name"], "goods": None if x["goods"] is None else round(x["goods"], 2),
+            "freight_fees": round(x["freight"], 2), "net": round(x["net"], 2), "credit": x["credit"], "estimated": x["estimated"]} for x in xs]
+    return {"month": month, "invoices": out, "count": len(out), "credit_count": sum(1 for x in out if x["credit"]),
+            "net": round(sum(x["net"] for x in out), 2), "goods": round(sum(x["goods"] or 0 for x in out), 2),
+            "freight_fees": round(sum(x["freight_fees"] for x in out), 2), "estimated": sum(1 for x in out if x["estimated"])}
+
+
+def api_month(h, u):
+    import re
+    m = (getattr(h, "query", {}) or {}).get("m", "")
+    if not re.fullmatch(r"\d{4}-\d{2}", m or ""):
+        raise srv.ApiError(400, "Ange månad som ÅÅÅÅ-MM")
+    with srv.db_lock:
+        h.send_json(month_invoices(srv.db(), m))
+
+
+ROUTES = [("GET", r"/api/forsaljning", api_summary, "mgmt_view"),
+          ("GET", r"/api/forsaljning/manad", api_month, "mgmt_view")]

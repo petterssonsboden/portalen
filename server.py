@@ -849,6 +849,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/workspace.html"
         if path == "/admin/budget":
             path = "/budget.html"
+        if path in ("/admin/forsaljning", "/admin/fakturerat"):
+            path = "/forsaljning.html"
         if path == "/admin/project-status":  # projektdashboard (data skyddas av /api/project-status)
             path = "/project-status.html"
         full = os.path.normpath(os.path.join(STATIC, path.lstrip("/")))

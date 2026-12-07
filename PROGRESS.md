@@ -1,6 +1,6 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-04 21:49 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-07 08:54 (genererad av devtools/build_status.py)
 
 - **Implementerat:** 47 % (viktat efter arbetsinsats)
 - **Färdigtestat:** 41 %
@@ -13,15 +13,14 @@ Senast uppdaterad: 2026-12-04 21:49 (genererad av devtools/build_status.py)
 | Pågående | 5 |
 | Implementerad | 11 |
 | Under testning | 3 |
-| Färdigtestad | 85 |
+| Färdigtestad | 86 |
 | Blockerad | 1 |
 | Kräver godkännande | 4 |
 
 ## Just nu
-- Nattpass 2026-12-04 21:35: återkoppling [5] – ändra flera leveransformer samtidigt + mindre att fylla i. Testat 22/22, väntar på installation (PENDING_DEPLOY.md) tillsammans med Budget- och Drift-ändringarna.
+- Nattpass 2026-12-07 07:45: återkoppling [11]/[10]/[9] – förklaring av bruttomarginalen (Lönsamhet), vad Kontrollcentret är till för, och ny sida Fakturerad försäljning för avstämning mot Fortnox. Testat 22/22, väntar på installation (PENDING_DEPLOY.md) tillsammans med Leveransformer, Budget och Drift.
 
 ## Nästa steg
-- Återkoppling [11]/[10]/[9]: förklara i appen var bruttomarginalen kommer ifrån (Lönsamhet), vad Kontrollcentret är till för, och hur man stämmer av fakturerad försäljning – svar + förklaringstext i respektive vy
 - Drift: automatisk omstart efter installation (så att nattens installationer gäller utan att Mattias startar om) – kräver ändring i kor_server.bat som börjar gälla vid nästa manuella omstart
 - Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata)
 - Säljskärm med namn bara på säljkontorets skärm (d-screen-names)
@@ -219,13 +218,14 @@ Senast uppdaterad: 2026-12-04 21:49 (genererad av devtools/build_status.py)
 - [ ] Röstanteckningar → strukturerade anteckningar — *Ej påbörjad*
 - [ ] Nyttodashboard (uppmätt vs uppskattat) — *Ej påbörjad*
 
-## Lönsamhet (Profit Intelligence) – 35 % implementerat, 34 % testat
+## Lönsamhet (Profit Intelligence) – 36 % implementerat, 35 % testat
 
 - [x] Kalkylerad bruttovinst per artikel och kund ur fakturor + receptkalkyl/lagerpris/Fortnox inköpspris, täckning, underlagsinventering — *Färdigtestad*
 - [x] Möjligheter: prisspridning mellan kunder, under målmarginal, kostnad stigit mer än pris – utan dubbelräkning — *Färdigtestad*
 - [x] Förbättringslista med ansvarig, status, uppföljning (notis) och verkligt utfall — *Färdigtestad*
 - [x] Simulator: pris, volym, råvara, förpackning, utbyte, svinn, övervikt, mix, omsättningsmål – tre scenarier — *Färdigtestad*
 - [ ] AI-frågor på verifierade beräkningar (underlaget visas) — *Implementerad* (AI-svaret verifieras hos er)
+- [x] Förklaringar i appen: varifrån bruttomarginalen kommer (Lönsamhet), vad Kontrollcentret är till för, och avstämning av fakturerad försäljning (ny sida /admin/forsaljning) — *Färdigtestad* (återkoppling [11]/[10]/[9])
 - [x] Redovisad bruttovinst ur bokföringen (SIE 2) + avstämning mot fakturor och kalkyl + lagersignal — *Färdigtestad*
 - [ ] Bruttovinstbudget och avvikelseanalys (volym/pris/mix/råvara/rabatt) — *Ej påbörjad*
 - [ ] Kampanjanalys och break-even-volym — *Ej påbörjad*
