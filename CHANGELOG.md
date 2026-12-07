@@ -1,5 +1,13 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 55)
+- **Orderhistorik för kunden:** ny flik "Orderhistorik" bredvid "Beställ kampanj" på beställningssidan. Kundens order ur Fortnox (Portalens kopia), nyast först, med leveransdag, er referens, läge och rader. Varuvärdet är exkl. moms och utan emballage. Kunden ser bara sina egna order; inga interna anteckningar lämnas ut. Säljare ser samma flik för vald kund.
+- **Merförsäljning:** när man trycker "Lägg kampanjorder" visas först högst tre förslag på kampanjvaror som inte ligger i ordern – "1 back …" till kampanjpris. Förslagen räknas ur kundens egen orderhistorik (det ni brukar köpa, sedan nyheter med viktiga varor först). Inget läggs till utan en bock, och ingen AI gissar priser.
+- **E-post per inloggning:** varje kundinloggning kan ha en e-postadress för utskick. Säljledaren fyller i den under "Kundens inloggningar", och kunden kan själv ändra den och tacka nej till utskick. Själva utskicket är inte byggt än.
+- **Kunden kan inte titta bakåt:** en kundinloggning ser bara innevarande kampanjvecka och högst åtta veckor framåt.
+- **Rättat: antal i back** i kampanjregistret hämtas nu från `PACK_SIZE` på artikelkortet i Fortnox, i stället för det som skrevs in senast.
+- Test: test_kampanjorder.py utökad. 36/36 testgrupper gröna.
+
 ## 2026-12-07 (V1, del 54)
 - **Kundinloggning (intern, inte publicerad):** kunden loggar in på /kund med sitt kundnummer från Fortnox och ett lösenord. Lösenordet sparas som hash i Portalens databas, aldrig i klartext och aldrig i Fortnox. Kunden ser bara sin egen butik, sin kampanjlista och sina egna order; vår referens blir "B2B" och er referens personens namn.
 - **Flera inloggningar per butik:** den första heter kundnumret (t.ex. 30016), nästa 30016-2, 30016-3 … med eget namn och lösenord. Säljledaren skapar dem på Kampanjbeställning (rutan "Kundens inloggningar"), får ett engångslösenord som visas en gång, och kan ge nytt lösenord eller stänga av. Personal som byter butik får en ny inloggning i den nya butiken.
