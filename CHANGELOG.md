@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 57)
+- **Egen följesedel med pris** (/foljesedel?order=nr, knappen "Följesedel" i orderhistoriken). Byggd efter exemplet från Fortnox-mallen "Följesedel med pris" men mer lättläst: leveransdatum med veckodag, total vikt, antal emballage och leveransform överst; mottagare med kundnummer och er referens; leverantör med vår referens och orderdatum; rader med levererat antal, enhet, pris och radsumma.
+- **Tillagt jämfört med Fortnox-mallen:** radsumma och summor (varor, emballage, summa exkl. moms), avvikelse mot beställt ("beställt 10" under raden), textrader på ordern som ett tydligt meddelande, etiketten Kampanjorder, kvittensrad (mottaget av, datum och signatur) och sidfot med org.nr och certifiering.
+- Hämtas ur Portalens kopia av ordern – inget anrop till Fortnox, så den fungerar även när Fortnox är nere. Den tidigare hämtningen av PDF från Fortnox är borttagen. En kund når bara sina egna order. Order som inte är klara visar beställt antal och säger det.
+- Totalvikt = kg-rader + styck × artikelns vikt; emballage räknas inte. Raden KORDER skrivs inte ut.
+- Test: test_kampanjorder.py utökad. 36/36 testgrupper gröna.
+
 ## 2026-12-07 (V1, del 56)
 - **Orderhistoriken:** läget heter nu "Klar för fakturering" i stället för "Levererad". Kolumnen "Vår referens" är tillagd.
 - **Kampanjorder i historiken:** order med raden KORDER märks med etiketten "Kampanj", och knapparna "Alla order" / "Kampanjorder" filtrerar listan. KORDER-raden visas inte som orderrad för kunden.
