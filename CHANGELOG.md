@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-07 (V1, del 53)
+- **Kampanjbeställning i Portalen** (Sälj → Kampanjbeställning, /bestallning): välj kund, se veckans kampanj för kundens prislista och fyll i antal per leveransdag i de gula rutorna – som i gamla B2B-portalen. En order sparas per leveransdag, med vår referens = inloggad säljare, er referens och meddelande.
+- **Mejl till orderkontoret:** varje order mejlas till order@petterssonschark.se med artiklar, antal, kampanjpris och raden KORDER. Går mejlet inte iväg ligger ordern kvar, felet visas på ordern och mejlet kan skickas igen. **Ingenting skrivs till Fortnox.**
+- **Regler:** priset räknas alltid på servern (ordinarie pris i prislistan × (1 − rabatt)); bara kundens leveransdagar (DELIVERY_DAYS i kundens anteckning, annars mån–fre) i kampanjveckan fredag före–torsdag; minsta order respekteras; dubbelklick ger inte dubbla ordrar; order makuleras, raderas aldrig.
+- Anteckningar på kund- och artikelkort läses nu rad för rad ur hela kortet (gemensam funktion).
+- Test: ny testgrupp test_kampanjorder.py. 36/36 testgrupper gröna.
+
 ## 2026-12-07 (V1, del 52)
 - **Recepturkostnad för alla recept som PDF:** ny knapp "Recepturkostnad (PDF)" under Recept (bara för administratörer). Sidan listar alla recept med råvaror, tarm, arbete, förpackning, övrigt material, självkostnad, marginal och pris per kg färdig vara – räknat av samma kalkyl som i receptet. Välj grupp, sortering och om råvarorna ska visas under varje recept, och tryck "Skriv ut / spara som PDF". Recept med råvaror utan pris markeras rött. Dolda recept och gamla original är inte med.
 - **Att göra-listan:** ny rubrik "Arbeta vidare när Fortnox är nere" med fem uppgifter (varning, orderkö, plocklista, etiketter, avstämning).
