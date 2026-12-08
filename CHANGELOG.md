@@ -1,6 +1,6 @@
 # CHANGELOG – Petterssons 4.0
 
-## 2026-12-08 – del 89: spärr mot skrivning till Fortnox i produktion
+## 2026-12-08 – del 90: spärr mot skrivning till Fortnox i produktion
 
 - Mattias 2026-12-08 19:28: "Knappen för att skriva till fortnox ska inte användas i produktion förrän vi är i drift".
 - `fortnox.api_post` (Portalens enda väg att skriva till Fortnox) vägrar nu innan något anrop görs, så länge inställningen
@@ -8,6 +8,28 @@
 - Överskottserbjudanden: knappen "Skapa order i Fortnox" visas inte, anropet nekas med 403, den automatiska Fortnox-ordern
   efter en beställning hoppas över och rutan för den är avstängd. Beställningar hanteras med "Hanterad" som tidigare.
 - Nytt test test_fortnox_skrivsparr.py. run_tests.py 49/49.
+
+## 2026-12-08 – del 89: säljkontakter kopplade till varningarna (crm-activities)
+
+- Mattias: "bygga någon aktivitet för säljarna". Hans val: registrering i **både arbetslistan och ringlistan**, **fast lista över utfall +
+  anteckning**, **alla säljare ser alla kontakter**.
+- **Registrera säljkontakt** (gemensam dialog, `static/aktivitet.js`): typ (Samtal, Besök, Mejl/sms, Annat), utfall (Beställer igen, Lade
+  order direkt, Tillfälligt uppehåll, Inget behov just nu, Bytt leverantör, Priset, Kvalitet/sortiment, Inget svar, Annat), anteckning och
+  valfritt "hör av dig igen"-datum. Varningarna som gällde sparas med kontakten.
+- Nås från **Sälj → Idag** (knappen ✓ Registrera kontakt ersätter ✓ Kontaktad; kunden döljs till uppföljningsdagen, annars 7 dagar,
+  Inget svar = imorgon), **kundsidan i Säljinsikter** (rutan Säljkontakter) och **ringlistans kundpanel** (rutan Säljvarningar och säljkontakter).
+  Dagens lista visar senaste säljkontakten per kund.
+- **Uppföljning ur ordrarna:** beställde kunden (order som inte är makulerad, registreringsdag) inom 14 dagar efter kontakten visas
+  "✓ Beställde <datum>", annars "Ingen order inom 14 dagar" eller "Följs upp till <datum>". Antalet dagar = inställningen `act_followup_days`.
+- **Idag → 📞 Säljkontakter – översikt:** 7/30/90/365 dagar, per person antal kontakter, beställde efteråt och vanligaste utfall, lista över kontakterna.
+- Felregistrering tas bort av den som registrerade (samma dag) eller administratör.
+- Rutter i `worklist.py` (modulen Arbetslista, ingen ny programfil): `GET/POST /api/aktiviteter`, `GET /api/aktiviteter/kund/<nr>`,
+  `DELETE /api/aktiviteter/<id>` – behörighet calls/calls_admin/sale. Ny tabell `crm_activity` (additiv, CREATE TABLE IF NOT EXISTS).
+- **Beroendeanalys:** `worklist.py` (arbetslistan får `last_act` och en intern parameter i `build`), `static/worklist.js`, `static/insikter.js`
+  (kundsidan), `static/ringlista.html` (kundpanelen), `static/index.html` (laddar aktivitet.js). Ingen ändring i server.py, inloggning,
+  Fortnox-kopian, kpi/signage, ps-ui/ps-nav eller sysmap. Inga Fortnox-anrop, ingen AI, inga mejl.
+- Test: `test_aktivitet.py` (ny, 20 kontroller: behörighet, indata, uppföljning, arbetslistan, översikt, borttagning, dialogen, kundsidan, ringlistan).
+- Installerad 2026-12-08 19:19 (Mattias i chatten: "installera"). Backup `kod-backup\2026-12-08_1919\`. run_tests.py 49/49 (med del 87 sammanfogad).
 
 ## 2026-12-08 – del 88: MCP-verktyg för driftstatus och utvecklingsuppgifter, nekade försök syns på MCP-sidan
 

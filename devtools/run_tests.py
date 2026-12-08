@@ -215,6 +215,7 @@ def t_live(tmp):
         t_suite("El- och fraktleverantörer (test_costsup.py)", "test_costsup.py")
         t_suite("Produktionsprognos (test_prognos.py)", "test_prognos.py")
         t_suite("Säljinsikter – träffsäkerhet (test_insikter_backtest.py)", "test_insikter_backtest.py")
+        t_suite("Säljkontakter (test_aktivitet.py)", "test_aktivitet.py")
         t_suite("Grok som AI-motor (test_grok.py)", "test_grok.py")
         t_suite("Datapaket för AI (test_datapaket.py)", "test_datapaket.py")
         t_suite("HACCP-planer – granskning och utgåvor (test_haccp.py)", "test_haccp.py")
