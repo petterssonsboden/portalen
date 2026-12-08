@@ -39,6 +39,7 @@ import systatus
 import books
 import control
 import plock
+import prislista
 import itemprop
 import ordermejl
 import saljaktivitet
@@ -469,6 +470,7 @@ def init_db():
         books.init(sys.modules[__name__], c)
         control.init(sys.modules[__name__], c)
         plock.init(sys.modules[__name__], c)
+        prislista.init(sys.modules[__name__], c)
         itemprop.init(sys.modules[__name__], c)
         ordermejl.init(sys.modules[__name__], c)
         saljaktivitet.init(sys.modules[__name__], c)
@@ -910,6 +912,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/development.html"
         if path in ("/admin/kontrollcenter", "/kontrollcenter"):
             path = "/control.html"
+        if path in ("/prislista", "/admin/prislista"):  # prislista för personalen: PDF, Excel, mejl
+            path = "/prislista.html"
         if path in ("/plocklista", "/admin/plocklista"):  # plocklista ur Portalens kopia (fungerar när Fortnox är nere)
             path = "/plocklista.html"
         if path in ("/admin/prognos", "/prognos"):
@@ -2062,7 +2066,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + kampanj.ROUTES + kampanjorder.ROUTES + sysmap.ROUTES + costsup.ROUTES + prognos.ROUTES + datapaket.ROUTES + haccp.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + restart.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES + plock.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + kampanj.ROUTES + kampanjorder.ROUTES + sysmap.ROUTES + costsup.ROUTES + prognos.ROUTES + datapaket.ROUTES + haccp.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + restart.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES + plock.ROUTES + prislista.ROUTES
 
 
 def reset_admin_password():

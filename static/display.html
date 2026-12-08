@@ -11,7 +11,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;overflow:hidden;cursor:none;-webkit-font-smoothing:antialiased}
 body.preview{cursor:auto}
-.app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;padding:calc(var(--u)*1.8) calc(var(--u)*2.4) calc(var(--u)*1.2);gap:calc(var(--u)*1.4)}
+.app{position:fixed;top:0;right:0;bottom:0;left:0;display:grid;grid-template-rows:auto 1fr auto;padding:calc(var(--u)*1.8) calc(var(--u)*2.4) calc(var(--u)*1.2);gap:calc(var(--u)*1.4)}
 .hd{display:flex;align-items:center;gap:calc(var(--u)*1.6)}
 .hd img{height:calc(var(--u)*4.4)}
 .hd .ttl{display:flex;flex-direction:column}
@@ -29,7 +29,7 @@ body.preview{cursor:auto}
 .clock b{display:block;font-size:calc(var(--u)*3.2);font-weight:600;font-variant-numeric:tabular-nums;line-height:1}
 .clock span{font-size:calc(var(--u)*1.15);color:var(--sec)}
 .stage{position:relative;min-height:0}
-.view{position:absolute;inset:0;display:grid;gap:calc(var(--u)*1.4);opacity:0;transform:translateY(calc(var(--u)*1));transition:opacity .8s ease,transform .8s ease;pointer-events:none}
+.view{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;gap:calc(var(--u)*1.4);opacity:0;transform:translateY(calc(var(--u)*1));transition:opacity .8s ease,transform .8s ease;pointer-events:none}
 .view.on{opacity:1;transform:none}
 .card{background:var(--card);border-radius:calc(var(--u)*1.6);padding:calc(var(--u)*1.3) calc(var(--u)*1.8);display:flex;flex-direction:column;min-height:0;min-width:0;position:relative;overflow:hidden}
 .card>*{flex-shrink:0}.card>.chart,.card>.list{flex-shrink:1}
@@ -65,7 +65,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 .cele span{font-size:calc(var(--u)*1.6);color:var(--sec)}
 .spark{position:fixed;width:calc(var(--u)*.8);height:calc(var(--u)*.8);border-radius:2px;z-index:19;animation:fall 3.2s linear forwards}
 @keyframes fall{from{transform:translateY(-10vh) rotate(0)}to{transform:translateY(110vh) rotate(720deg)}}
-.pairing{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*2);background:var(--bg);z-index:30;cursor:auto}
+.pairing{position:fixed;top:0;right:0;bottom:0;left:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*2);background:var(--bg);z-index:30;cursor:auto}
 .pairing.on{display:flex}
 .pairing img{height:calc(var(--u)*8)}
 .pairing h1{font-size:calc(var(--u)*3);margin:0}
@@ -158,7 +158,7 @@ body.preview.fxdown .app{top:calc(34px + var(--u)*2.4)}
     HIDE.on = on;
     if (on) {
       HIDE.el = document.createElement("div"); HIDE.el.id = "hideAll";
-      HIDE.el.style.cssText = "position:fixed;inset:0;z-index:99999;background:#101722;display:flex;align-items:center;justify-content:center";
+      HIDE.el.style.cssText = "position:fixed;top:0;right:0;bottom:0;left:0;z-index:99999;background:#101722;display:flex;align-items:center;justify-content:center";
       HIDE.el.innerHTML = `<img src="/brand/petterssons-white-192.png" alt="Petterssons" style="width:min(38vw,60vh);height:auto">`;
       document.body.appendChild(HIDE.el);
     } else { HIDE.el && HIDE.el.remove(); HIDE.el = null; load(); }
@@ -308,17 +308,17 @@ body.preview.fxdown .app{top:calc(34px + var(--u)*2.4)}
       const T = d.team, U = "calc(var(--u)*", ku = n => `${n} ${n === 1 ? "kund" : "kunder"}`;
       const dot = n => n == null ? `<i style="display:inline-block;vertical-align:middle;box-sizing:border-box;width:1.25em;height:1.25em;border-radius:50%;border:1px dashed var(--line);margin-right:${U}.4)"></i>`
         : `<i style="display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;width:1.736em;height:1.736em;border-radius:50%;margin-right:${U}.4);font-style:normal;font-size:.72em;line-height:1;font-weight:700;${n ? "background:var(--pos);color:#0E1622" : "background:#2B3A4F;color:var(--sec)"}">${n || ""}</i>`;
-      const pace = s => s.pace_pct == null || !s.week.n ? `<span class="sub" style="margin:0;font-size:.84em">${s.week.value ? "för få veckor för eget snitt" : "–"}</span>`
-        : `<div style="display:flex;align-items:center;gap:${U}1);min-width:${U}15)"><div class="bar thin${s.pace_pct >= 100 ? "" : " blue"}" style="flex:1"><i style="width:0" data-w="${Math.min(100, Math.round(s.pace_pct / 1.5))}"></i></div><b class="${s.pace_pct >= 100 ? "pos" : ""}" style="min-width:${U}5.5);text-align:right">${s.pace_pct} %</b></div>`;
+      const pace = s => s.pace_pct == null || !s.week.n ? `<span class="sub" style="margin:0;font-size:.84em">${s.week.value && s.pace_pct == null ? "inget snitt än" : "–"}</span>`
+        : `<div style="display:flex;align-items:center;gap:${U}1);min-width:${U}12)"><div class="bar thin${s.pace_pct >= 100 ? "" : " blue"}" style="flex:1"><i style="width:0" data-w="${Math.min(100, s.pace_pct)}"></i></div><b class="${s.pace_pct >= 100 ? "pos" : ""}" style="min-width:${U}5.5);text-align:right;white-space:nowrap">${nf.format(s.pace_pct)} %</b></div>`;
       const fs = 1.5, td = `padding:.26em ${U}.9)`;
       const card = (l, v, s, x = "") => `<div class="card" style="padding-top:${U}.9);padding-bottom:${U}.9)"><div class="lbl">${l}</div><div class="big" style="font-size:${U}2.4);margin-top:${U}.2)">${v}</div>${x}<div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s}</div></div>`;
       el.innerHTML = card("Kampanjorder idag", `${N(T.today.n, "st")}`, `${kr(T.today.value)} · ${ku(T.today.customers)}`)
         + card(`Vecka ${d.week_nr} hittills`, kr(T.week.value), `${N(T.week.n, "st")} kampanjorder · ${ku(T.week.customers)}`)
         + card("Mot förra veckan", T.vs_last_pct == null ? "–" : `<span class="${T.vs_last_pct >= 0 ? "pos" : "warn"}">${T.vs_last_pct >= 0 ? "+" : ""}${T.vs_last_pct} %</span>`, T.vs_last_pct == null ? "ingen kampanjorder förra veckan vid samma tid" : `samma tid förra v: ${kr(T.last_same.value)}`)
         + (T.best_week ? card("Mot bästa veckan", `${T.best_pct} %`, `bästa av åtta: v ${T.best_week.nr} · ${kr(T.best_week.value)}`, `<div class="bar thin" style="margin-top:${U}.5)"><i style="width:0" data-w="${T.best_pct}"></i></div>`) : card("Mot bästa veckan", "–", "ingen tidigare kampanjvecka att jämföra med"))
-        + `<div class="card span4" style="min-height:0;overflow:hidden;padding-top:${U}1)"><div class="row"><div class="lbl" style="flex-shrink:0;overflow:visible">Kampanjorder per säljare</div><div class="sub" style="margin:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">eget tempo = veckan mot ditt eget snitt så här långt in i veckan · kr exkl. moms, utan emballage och frakt</div></div>
-          ${d.sellers.length ? `<table class="tbl" data-fit style="font-size:${U}${fs});margin-top:${U}.3);width:100%"><tr><td class="sub">Säljare</td><td class="sub" style="${td}">Aktivitet i dag</td><td class="n sub" style="${td}">I dag</td><td class="n sub" style="${td}">Veckan</td><td class="sub" style="${td}">Mån–fre</td><td class="sub" style="${td}">Eget tempo</td><td class="sub" style="${td}"></td></tr>
-          ${d.sellers.map(s => `<tr><td style="white-space:nowrap;padding:.26em 0"><b>${esc(s.seller)}</b></td>
+        + `<div class="card span4" style="min-height:0;overflow:hidden;padding-top:${U}1)"><div class="row"><div class="lbl" style="flex-shrink:0;overflow:visible">Kampanjorder per säljare</div><div class="sub" style="margin:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">eget snitt = din genomsnittliga kampanjvecka de senaste åtta veckorna · kr exkl. moms, utan emballage och frakt</div></div>
+          ${d.sellers.length ? `<table class="tbl" data-fit style="font-size:${U}${fs});margin-top:${U}.3);width:100%"><tr><td class="sub">Säljare</td><td class="sub" style="${td}">Aktivitet i dag</td><td class="n sub" style="${td}">I dag</td><td class="n sub" style="${td}">Veckan</td><td class="sub" style="${td}">Mån–fre</td><td class="sub" style="${td};white-space:nowrap">Mot eget snitt</td><td class="sub" style="${td}"></td></tr>
+          ${d.sellers.map(s => `<tr${s.system ? ` style="opacity:.62"` : ""}><td style="white-space:nowrap;padding:.26em 0"><b>${esc(s.seller)}</b>${s.system ? ` <span class="sub" style="margin:0;font-size:.78em">ej säljare</span>` : ""}</td>
             <td class="sub" style="${td};margin:0;white-space:nowrap;font-size:.84em">${s.opened || s.contacts ? `${s.opened} öppnade · ${s.contacts} kontakter` : "–"}</td>
             <td class="n" style="${td};white-space:nowrap">${s.today.n ? `<b>${s.today.n} st</b> · ${kr(s.today.value)}` : `<span class="sub" style="margin:0">–</span>`}</td>
             <td class="n" style="${td};white-space:nowrap">${s.week.n ? `<b>${kr(s.week.value)}</b> <span class="sub" style="margin:0;font-size:.84em">· ${s.week.n} st</span>` : `<span class="sub" style="margin:0">–</span>`}</td>
@@ -326,9 +326,10 @@ body.preview.fxdown .app{top:calc(34px + var(--u)*2.4)}
             <td style="padding:0;white-space:nowrap;text-align:right">${s.record_day ? `<span class="chip">★ bästa dag</span> ` : ""}${s.streak >= 2 ? `<span class="chip">${s.streak} dagar i rad</span>` : ""}</td></tr>`).join("")}</table>`
           : `<div class="empty" style="margin-top:${U}2)">${d.has_marks ? "Inga kampanjorder från säljarna de senaste veckorna." : "Artikeln KORDER finns inte i artikelregistret – kampanjorder kan inte kännas igen."}</div>`}</div>`
         + `<div class="card span4" style="flex-direction:row;align-items:center;gap:${U}.3) ${U}2.2);flex-wrap:wrap;padding-top:${U}.8);padding-bottom:${U}.8)">${d.highlights.slice(0, 3).map(h => `<span style="font-size:${U}1.35);white-space:nowrap">${/^Ingen/.test(h) ? "" : `<span class="pos">●</span> `}${esc(h)}</span>`).join("") || `<span class="sub" style="margin:0">Veckan har precis börjat.</span>`}
-            <span style="flex:1"></span><span class="sub" style="margin:0;white-space:nowrap">Kunderna själva via B2B i veckan: ${d.self.n} kampanjorder · ${kr(d.self.value)}</span></div>`;
+            <span style="flex:1"></span><span class="sub" style="margin:0;white-space:nowrap">Laget = säljarna. B2B och Mattias räknas inte i lagets siffror.</span></div>`;
       const tb = el.querySelector("table[data-fit]"), cd = tb && tb.closest(".card");   // krymp texten tills alla säljare får plats
-      for (let f = fs; tb && cd.scrollHeight > cd.clientHeight + 1 && f > .95; f -= .05) tb.style.fontSize = `calc(var(--u)*${f.toFixed(2)})`;
+      const wide = () => tb.getBoundingClientRect().right > cd.getBoundingClientRect().right - parseFloat(getComputedStyle(cd).paddingRight) + 1;
+      for (let f = fs; tb && (cd.scrollHeight > cd.clientHeight + 1 || wide()) && f > .95; f -= .05) tb.style.fontSize = `calc(var(--u)*${f.toFixed(2)})`;
     },
     activity(el, d) {
       // Säljkontorets skärm: dagens och veckans aktivitet per säljare. Kampanj = ordrar med raden KORDER, övrigt = utan (defektering m.m.).

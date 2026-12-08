@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prislista – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:12.5px}h2{font-size:16px;margin:0 0 8px}
+.cust{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ks{position:relative;flex:1;min-width:240px;max-width:560px}.ks input{width:100%}
+.ksl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--ps-card,#fff);border:1px solid var(--ps-line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:340px;overflow:auto;display:none}.ksl.on{display:block}
+.hit{padding:8px 10px;border-bottom:1px solid var(--ps-line);cursor:pointer}.hit:last-child{border-bottom:0}.hit:hover,.hit.on{background:rgba(94,159,232,.16)}.hit mark{background:none;color:inherit;font-weight:800;text-decoration:underline}
+table.t{width:100%;border-collapse:collapse;font-size:14px}table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--ps-line);text-align:left}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;white-space:nowrap}table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.g td{font-weight:800;font-size:15px;padding-top:16px;border-bottom:2px solid var(--ps-text,#222)}tr.hid td{opacity:.45}tr.hid td:last-child{opacity:1}
+.wrap{overflow:auto}small.b{display:block;color:var(--ps-sec);font-size:11px}
+dialog.dl{border:1px solid var(--ps-line);border-radius:14px;padding:20px;max-width:520px;width:calc(100% - 32px);background:var(--ps-card,#fff);color:inherit}dialog.dl::backdrop{background:rgba(0,0,0,.45)}
+dialog.dl label{display:block;margin-top:10px}dialog.dl input[type=email],dialog.dl textarea{width:100%}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Prislista</h1><div class="s" id="sub">Aktuella priser per prislista – ordinarie pris, utan kampanjer</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="ps-card" id="pick"></div>
+  <div id="body"></div>
+</div>
+<dialog class="dl" id="dl"></dialog>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const f2 = new Intl.NumberFormat("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), f1 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 2 });
+  const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "ps-toast on"; e.style.borderColor = bad ? "var(--ps-neg)" : ""; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "ps-toast", 5000); };
+  const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+  let LISTS = [], ADM = false, D = null, CODE = "", ALL = false, FQ = "", MAILTO = "";
+
+  // Smart kundsök: förslag direkt under fältet medan man skriver. Pil upp/ned + Enter väljer, Esc avbryter. Ingen ny sida.
+  function custSearch(inp, list, onPick, onCancel) {
+    let hits = [], at = 0, t, seq = 0;
+    const mark = (s, ws) => { let h = esc(s); ws.forEach(w => { if (w) h = h.replace(new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")(?![^<]*>)", "ig"), "<mark>$1</mark>"); }); return h; };
+    const draw = (more) => { const ws = inp.value.trim().split(/\s+/).map(esc);
+      list.innerHTML = hits.map((c, i) => `<div class="hit ${i === at ? "on" : ""}" data-i="${i}"><b>${mark(c.name, ws)}</b> <span class="muted">${mark(c.customer_number, ws)}${c.city ? " · " + mark(c.city, ws) : ""}${c.price_list ? " · prislista " + esc(c.price_list) : ""}</span></div>`).join("")
+        + (more ? `<div class="muted" style="padding:8px 10px">${more} kunder till – skriv mer för att hitta rätt</div>` : "") || `<div class="muted" style="padding:8px 10px">Ingen kund matchar.</div>`;
+      list.classList.add("on");
+      list.querySelectorAll(".hit").forEach(e => e.onmousedown = ev => { ev.preventDefault(); onPick(hits[+e.dataset.i]); }); };
+    const run = async () => { const my = ++seq; try { const r = await api("/api/kampanjorder/kunder?q=" + encodeURIComponent(inp.value)); if (my !== seq) return; hits = r.customers.slice(0, 8); at = 0; draw(r.more + Math.max(0, r.customers.length - 8)); } catch (e) { toast(e.message, true); } };
+    inp.oninput = () => { clearTimeout(t); t = setTimeout(run, 150); };
+    inp.onkeydown = e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (hits.length) { at = (at + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length; draw(0); const o = list.querySelector(".hit.on"); if (o) o.scrollIntoView({ block: "nearest" }); } }
+      else if (e.key === "Enter") { e.preventDefault(); if (hits[at]) onPick(hits[at]); } else if (e.key === "Escape") { list.classList.remove("on"); if (onCancel) onCancel(); } };
+    inp.onfocus = run; inp.onblur = () => setTimeout(() => list.classList.remove("on"), 150);
+    inp.focus();
+  }
+
+  function pick() {
+    $("#pick").innerHTML = `<h2>Välj prislista</h2><div class="ps-chips" id="lists">${LISTS.map(l => `<button type="button" class="ps-chip ${l.code === CODE ? "on" : ""}" data-l="${esc(l.code)}" title="${l.articles} artiklar · ${l.customers} kunder">${esc(l.label)}</button>`).join("") || `<span class="muted">Det finns inga prislistor med priser. Hämta prislistor under Fortnox.</span>`}</div>
+      <div class="cust" style="margin-top:10px"><span class="muted">eller sök upp en kund och få kundens prislista:</span><div class="ks"><input class="ps-in" id="cq" placeholder="Sök kund – namn, kundnummer eller ort" autocomplete="off"><div class="ksl" id="hits"></div></div></div>`;
+    document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { MAILTO = ""; load("lista=" + encodeURIComponent(b.dataset.l)); });
+    custSearch($("#cq"), $("#hits"), c => { if (!c.price_list) { toast("Kunden har ingen prislista i Fortnox", true); return; } load("kund=" + encodeURIComponent(c.customer_number)); });
+    $("#cq").blur();
+  }
+  async function load(q) {
+    try { D = await api("/api/prislista?" + q + (ALL ? "&alla=1" : "")); } catch (e) { toast(e.message, true); return; }
+    CODE = D.list.code; if (q.startsWith("kund=")) MAILTO = D.customer_email || "";
+    history.replaceState(null, "", location.pathname + "?lista=" + encodeURIComponent(CODE)); pick(); render();
+  }
+  function render() {
+    const ws = FQ.toLowerCase().split(/\s+/).filter(Boolean), rows = D.rows.filter(r => ws.every(w => (r.name + " " + r.article + " " + r.ean + " " + r.group).toLowerCase().includes(w)));
+    let g = null; const q = "lista=" + encodeURIComponent(CODE);
+    $("#body").innerHTML = `<div class="ps-card wrap" style="margin-top:12px"><div class="cust" style="margin-bottom:8px"><h2 style="margin:0">Prislista ${esc(D.list.label)}</h2><span class="muted">${D.rows.filter(r => !r.hidden).length} artiklar · priser per ${esc(D.date)} · kr exkl. moms</span><div class="ps-grow"></div>
+        <a class="ps-btn primary" id="bpdf" href="/api/prislista/pdf?${q}">PDF</a><a class="ps-btn" id="bxls" href="/api/prislista/excel?${q}">Excel</a><button type="button" class="ps-btn" id="bmail">Mejla till kund</button></div>
+      <div class="cust" style="margin-bottom:6px"><input class="ps-in" id="fq" type="search" value="${esc(FQ)}" placeholder="Sök i listan – namn, artikelnummer, EAN eller grupp" style="flex:1;min-width:220px;max-width:420px">
+        ${D.can_admin ? `<label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="all" ${ALL ? "checked" : ""}> Visa dolda och välj vad som ska synas${D.hidden ? ` (${D.hidden} dolda)` : ""}</label><button type="button" class="ps-btn" id="bname">Byt visningsnamn</button>` : ""}</div>
+      ${rows.length ? `<table class="t"><thead><tr><th>Art.nr</th><th>Benämning</th><th>EAN</th><th>Förpackning</th><th>Enhet</th><th class="n">Pris</th>${ALL ? "<th></th>" : ""}</tr></thead><tbody>
+        ${rows.map(r => `${r.group !== g ? (g = r.group, `<tr class="g"><td colspan="${ALL ? 7 : 6}">${esc(r.group)}</td></tr>`) : ""}<tr class="${r.hidden ? "hid" : ""}" data-a="${esc(r.article)}"><td>${esc(r.article)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.ean)}</td><td>${r.pack ? f1.format(r.pack) + " per back" : ""}</td><td>${esc(r.unit)}</td>
+          <td class="n"><b>${f2.format(r.price)}</b>${r.tiers.map(t => `<small class="b">från ${f1.format(t.from)}: ${f2.format(t.price)}</small>`).join("")}</td>${ALL ? `<td class="n"><button type="button" class="ps-btn" data-hide="${esc(r.article)}" data-on="${r.hidden ? 0 : 1}">${r.hidden ? "Visa igen" : "Dölj"}</button></td>` : ""}</tr>`).join("")}</tbody></table>`
+        : `<div class="muted">${D.rows.length ? "Ingen artikel matchar sökningen." : "Prislistan har inga artiklar att visa."}</div>`}
+      <div class="muted" style="margin-top:10px">Priset är prislistans pris i Fortnox, exkl. moms. Veckans kampanjer är inte med. Bara aktiva artiklar som har ett pris i den här prislistan visas; emballage och frakt visas inte. PDF, Excel och mejl innehåller hela listan (inte bara sökningen) och aldrig dolda artiklar.</div></div>`;
+    const fq = $("#fq"); fq.oninput = () => { FQ = fq.value; render(); const n = $("#fq"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+    if ($("#all")) $("#all").onchange = e => { ALL = e.target.checked; load(q); };
+    document.querySelectorAll("[data-hide]").forEach(b => b.onclick = async () => { try { await api("/api/prislista/dolj", { method: "PUT", body: { article: b.dataset.hide, hidden: b.dataset.on === "1" } }); toast(b.dataset.on === "1" ? "Artikeln är dold i alla prislistor" : "Artikeln visas igen"); load(q); } catch (e) { toast(e.message, true); } });
+    if ($("#bname")) $("#bname").onclick = async () => { const v = prompt("Visningsnamn på prislistan (står på PDF och i mejl). Lämna tomt för namnet i Fortnox.", D.list.label); if (v == null) return;
+      try { await api("/api/prislista/namn", { method: "PUT", body: { code: CODE, label: v } }); LISTS = (await api("/api/prislista/listor")).lists; load(q); } catch (e) { toast(e.message, true); } };
+    $("#bmail").onclick = () => { const dl = $("#dl");
+      dl.innerHTML = `<h2>Mejla prislistan ${esc(D.list.label)}</h2><div class="muted">Listan skickas som bilaga. Kundens namn står inte på listan.</div>
+        <label class="muted">Till (e-post)<input class="ps-in" type="email" id="mto" value="${esc(MAILTO)}" maxlength="120" placeholder="namn@butiken.se"></label>
+        <label class="muted">Meddelande (valfritt)<textarea class="ps-in" id="mmsg" rows="4" maxlength="1500" placeholder="Hej! …"></textarea></label>
+        <div class="cust" style="margin-top:10px"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="mpdf" checked> PDF</label><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="mxls"> Excel</label>
+          <div class="ps-grow"></div><button type="button" class="ps-btn" id="mno">Avbryt</button><button type="button" class="ps-btn primary" id="msend">Skicka</button></div>`;
+      $("#mno").onclick = () => dl.close();
+      $("#msend").onclick = async () => { const b = $("#msend"); b.disabled = true;
+        try { const r = await api("/api/prislista/mejl", { method: "POST", body: { lista: CODE, to: $("#mto").value, message: $("#mmsg").value, pdf: $("#mpdf").checked, excel: $("#mxls").checked } }); dl.close(); toast(`Prislistan är skickad till ${r.to}`); }
+        catch (e) { b.disabled = false; toast(e.message, true); } };
+      dl.showModal(); };
+  }
+  let me; try { me = await api("/api/me"); } catch (e) { return; }
+  const sc = document.createElement("script"); sc.src = "/ps-nav.js"; document.body.appendChild(sc);
+  try { const r = await api("/api/prislista/listor"); LISTS = r.lists; ADM = r.can_admin; } catch (e) { $("#pick").innerHTML = esc(e.message); return; }
+  pick();
+  const p = new URLSearchParams(location.search);
+  if (p.get("kund")) load("kund=" + encodeURIComponent(p.get("kund"))); else if (p.get("lista")) load("lista=" + encodeURIComponent(p.get("lista"))); else if (LISTS.length === 1) load("lista=" + encodeURIComponent(LISTS[0].code));
+})();
+</script>
+</body>
+</html>

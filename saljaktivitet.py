@@ -179,11 +179,12 @@ def korder(c, today=None):
     Tanken: varje säljare jämförs med SIG SJÄLV – inte med ett påhittat mål. Allt räknas ur kampanjordrarna (order med raden KORDER)
     där säljaren står som Vår referens, på orderdatum. Värde = exkl. moms, utan emballage och frakt. Inga kundnamn lämnar servern.
       * idag och veckan (mån–sön): antal kampanjorder, värde och antal olika kunder
-      * eget tempo: veckans värde mot säljarens eget snitt "så här långt in i veckan" de senaste åtta veckorna (bara veckor sedan
-        säljarens första kampanjorder i perioden, minst två veckor – annars visas inget tempo)
+      * mot eget snitt: veckans värde mot säljarens genomsnittliga kampanjvecka de senaste åtta veckorna (alla åtta veckorna räknas,
+        även veckor utan kampanjorder) – Mattias 2026-12-08: "mot deras snitt de senaste 8 veckorna"
       * dag för dag mån–fre, dagar i rad med minst en kampanjorder, bästa dag i perioden
       * laget: veckan mot förra veckan vid samma tid, och mot bästa veckan av de åtta senaste
-    Order som kunden lagt själv (Vår referens B2B) visas för sig och räknas inte till någon säljare. Mattias och andra som inte är säljare räknas inte."""
+    B2B (order kunden lagt själv) och Mattias visas som egna rader märkta "ej säljare" (Mattias 2026-12-08) men räknas inte i lagets
+    siffror. Bara den som har minst en kampanjorder i perioden står med – att ha öppnat kunder räcker inte (då kom "Administratör" med)."""
     import crm
     import insikter
     import signage
@@ -198,21 +199,26 @@ def korder(c, today=None):
     rmap, sysr, b2b = crm.ref_map(c), crm.system_refs(), crm._norm("B2B")
     per = defaultdict(lambda: defaultdict(lambda: {"n": 0, "value": 0.0, "cust": set()}))   # säljare -> dag -> tal
     team = defaultdict(lambda: {"n": 0, "value": 0.0, "cust": set()})
-    self_ = {"n": 0, "value": 0.0}
+    self_, system = {"n": 0, "value": 0.0}, set()
     if marks:
         val = signage.order_values(c, los)
         q = ("SELECT o.doc, o.order_date d, TRIM(COALESCE(o.our_ref,'')) ref, o.customer_number cn FROM fx_orders o WHERE o.cancelled=0 AND o.order_date>=? AND o.order_date<=? "
              "AND EXISTS (SELECT 1 FROM fx_order_rows r WHERE r.doc=o.doc AND r.article_number IN (%s))" % ",".join("?" * len(marks)))
         for r in c.execute(q, (los, today.isoformat(), *sorted(marks))):
             v = val(r["doc"])
-            if crm._norm(r["ref"]) == b2b:
-                if r["d"] >= wk0.isoformat():
-                    self_["n"] += 1
-                    self_["value"] += v
+            nrm = crm._norm(r["ref"])
+            if nrm == b2b and r["d"] >= wk0.isoformat():
+                self_["n"] += 1
+                self_["value"] += v
+            if not r["ref"]:
                 continue
-            if not r["ref"] or crm.is_system_ref(r["ref"], sysr):
-                continue
-            for x in (team[r["d"]],) + ((per[rmap[crm._norm(r["ref"])]][r["d"]],) if crm._norm(r["ref"]) in rmap else ()):
+            if crm.is_system_ref(r["ref"], sysr):   # B2B och personer som inte är säljare: egen rad, inte i lagets siffror
+                name = "B2B" if nrm == b2b else "Mattias Vestberg" if ("mattias" in nrm or "matte" in nrm or "estberg" in nrm) else r["ref"]
+                system.add(name)
+                targets = (per[name][r["d"]],)
+            else:
+                targets = (team[r["d"]],) + ((per[rmap[nrm]][r["d"]],) if nrm in rmap else ())
+            for x in targets:
                 x["n"] += 1
                 x["value"] += v
                 x["cust"].add(r["cn"])
@@ -242,38 +248,35 @@ def korder(c, today=None):
                 return d
 
     sellers, hi = [], []
-    for name in set(per) | {k for k in act if k != "?" and k in set(rmap.values())}:
+    for name in set(per):
         dd = per.get(name, {})
-        first = min(dd) if dd else None
-        mine = [w for w in weeks if first and (w + timedelta(days=6)).isoformat() >= first]   # veckor sedan säljarens första kampanjorder
-        same = [span(dd, w, w + off)["value"] for w in mine]
-        full = [span(dd, w, w + timedelta(days=6))["value"] for w in mine]
+        full = [span(dd, w, w + timedelta(days=6))["value"] for w in weeks]   # alla åtta veckorna, även de utan kampanjorder
         wk, td = span(dd, wk0, today), span(dd, today, today)
-        pace_avg = round(sum(same) / len(same)) if len(same) >= 2 else None
+        pace_avg = round(sum(full) / len(full)) if any(full) else None
         best_day = max((round(v["value"]) for ds, v in dd.items() if ds < today.isoformat()), default=0)
         d, streak = today if td["n"] else workdays_back(today), 0
         while d >= lo and dd.get(d.isoformat(), {}).get("n"):
             streak += 1
             d = workdays_back(d)
         a = act.get(name, {"opened": 0, "contacts": 0})
-        if not (wk["n"] or a["opened"] or a["contacts"] or any(full[:2])):   # ingen aktivitet nu och inga kampanjorder de två senaste veckorna
+        if not (wk["n"] or any(full)):
             continue
-        s = {"seller": name, "today": td, "week": wk, "opened": a["opened"], "contacts": a["contacts"],
+        s = {"seller": name, "system": name in system, "today": td, "week": wk, "opened": a["opened"], "contacts": a["contacts"],
              "days": [dd.get((wk0 + timedelta(days=i)).isoformat(), {}).get("n", 0) if wk0 + timedelta(days=i) <= today else None for i in range(5)],
              "pace_avg": pace_avg, "pace_pct": round(wk["value"] / pace_avg * 100) if pace_avg else None,
-             "avg_week": round(sum(full) / len(full)) if len(full) >= 2 else None, "best_week": max(full, default=0),
+             "avg_week": pace_avg, "best_week": max(full, default=0),
              "streak": streak, "record_day": bool(td["value"] and best_day and td["value"] > best_day)}
         sellers.append(s)
+        if s["system"]:
+            continue
         short = name.split()[0]
         if s["record_day"]:
             hi.append((0, f"{short} har sin bästa kampanjdag på åtta veckor – {round(td['value']):,} kr".replace(",", " ")))
         if s["avg_week"] and wk["value"] > s["avg_week"]:
             hi.append((1, f"{short} har redan passerat sitt eget veckosnitt"))
-        elif s["pace_pct"] and s["pace_pct"] >= 110:
-            hi.append((3, f"{short} ligger {s['pace_pct'] - 100} % över sitt eget tempo"))
         if streak >= 3:
             hi.append((2, f"{short} har lagt kampanjorder {streak} arbetsdagar i rad"))
-    sellers.sort(key=lambda s: (-s["week"]["value"], -s["week"]["n"], s["seller"]))
+    sellers.sort(key=lambda s: (s["system"], -s["week"]["value"], -s["week"]["n"], s["seller"]))
     t_wk, t_td = span(team, wk0, today), span(team, today, today)
     last_same, last_full = span(team, weeks[0], weeks[0] + off), span(team, weeks[0], weeks[0] + timedelta(days=6))
     best = max(((span(team, w, w + timedelta(days=6))["value"], w) for w in weeks), default=(0, None))

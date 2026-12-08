@@ -199,7 +199,7 @@ try:
         chk["historik: sidan visar vår referens, etiketten Kampanj, filterknappen och länken Följesedel"] = "Felicia Nilsson" in ht and "Kampanj" in ht and "Kampanjorder (1)" in ht and kp.locator('a[data-slip][href="/foljesedel?order=KOH1"]').inner_text() == "Följesedel" and kp.locator('a[data-slip][href="/foljesedel?order=KOH2"]').inner_text() == "Orderbekräftelse"
         kp.screenshot(path="/tmp/kund_historik.png", full_page=True)
         kp.locator("#hq").fill("skinka"); kp.wait_for_timeout(1500); hq = kp.inner_text("#body")
-        chk["historik: sökfältet filtrerar listan medan man skriver och visar den träffade raden direkt"] = "KOH2" in hq and "KOH1" not in hq and "Testskinka 500g" in hq and kp.locator(".prod").count() == 1 and "köpt" in kp.inner_text(".prod").lower() and "5 st" in kp.inner_text(".prod") and "76,00" in hq and kp.evaluate("document.activeElement.id") == "hq"
+        chk["historik: sökfältet filtrerar listan medan man skriver och visar den träffade raden direkt"] = "KOH2" in hq and "KOH1" not in hq and "Testskinka 500g" in hq and kp.locator(".prod").count() == 1 and kp.locator("tr.hitrow").count() == 1 and "Testskinka 500g" in kp.inner_text("tr.hitrow") and "Er referens".lower() in hq.lower() and "köpt" in kp.inner_text(".prod").lower() and "5 st" in kp.inner_text(".prod") and "76,00" in hq and kp.evaluate("document.activeElement.id") == "hq"
         kp.locator("#hq").fill(""); kp.wait_for_timeout(1500)
         chk["historik: tomt sökfält visar alla order igen"] = "KOH1" in kp.inner_text("#body") and "KOH2" in kp.inner_text("#body")
         # flera följesedlar/orderbekräftelser på en gång (Mattias 2026-12-08)

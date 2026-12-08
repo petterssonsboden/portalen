@@ -1,5 +1,26 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 67: prislista (PDF, Excel, mejl), skärmarna fyller hela skärmen, säljarskärmen mot eget 8-veckorssnitt
+
+- **Ny sida Prislista** (/prislista, Meny → Sälj → Prislista) för personalen: välj prislista (ICA, Coop …) eller sök upp en kund och få
+  kundens prislista. På listan står bara prislistans namn, aldrig kundens. Ordinarie pris ur Fortnox prislista (exkl. moms), inga
+  kampanjer. Bara aktiva artiklar med pris i prislistan; emballage, frakt och KORDER visas inte. Grupperad på produktgrupp (CATEGORY),
+  med EAN, antal per back och prissteg. Sök i listan.
+  - **PDF** med logga, sidfot och sidnummer (egen PDF-skrivare `minipdf.py`, inget installerat), **Excel**, och **Mejla till kund**
+    med PDF och/eller Excel som bilaga (kundens e-post föreslås när kunden är vald; varje försök loggas i `pl_mail`).
+  - Säljledning/admin: **dölj artiklar** (gäller alla prislistor) och ge en prislista ett eget visningsnamn.
+  - Nya filer `prislista.py`, `minipdf.py`, `static/prislista.html`; nya tabeller `pl_hidden`, `pl_mail` (additiva). Rutter under
+    /api/prislista (läsa: säljbehörigheter, dölja/byta namn: säljledning/admin; kundinloggningar nekas). `salj.send_mail` har fått
+    den valfria parametern `attachments` (inget annat ändrat – befintliga utskick påverkas inte).
+- **Informationsskärmarna använde bara halva skärmen** på Raspberry Pi: äldre Chromium förstår inte CSS-förkortningen `inset`.
+  Bytt till top/right/bottom/left i `display.html`, `skylt.html` och menyn (`ps-nav.js`).
+- **Skärmen Säljarna – kampanjorder:** jämförelsen är nu veckan mot säljarens **snitt de senaste åtta veckorna**. B2B och Mattias står
+  med som egna rader märkta "ej säljare" (räknas inte i laget). Bara den som har kampanjorder i perioden står med (inte den som bara
+  öppnat kunder – därför kom "Administratör" med).
+- **Orderhistorik, sök på produkt:** orderraderna är tillbaka som förut, med de träffade varorna i en markerad ruta under ordern
+  (art.nr, vara, antal, à-pris, summa). Sammanställningen per vara överst är kvar.
+- Test: ny test_prislista.py; 43/43 grupper godkända.
+
 ## 2026-12-08 – del 66: produktgrupper – tom CATEGORY= gav påhittade grupper på skärmen
 
 - Skärmen "Veckans försäljning" visade grupperna "\\NPACK_SIZE=\\NVIP=TRUE" och "\\NVIP=TRUE": artiklar där raden CATEGORY= står tom

@@ -26,6 +26,7 @@
       ["Säljaraktivitet", "/ringlista#aktivitet", "calls calls_admin sale", "Öppnade kunder, ordrar och ordervärde per säljare"],
       ["Kampanjer", "/kampanj", "calls calls_admin sale mgmt_view manage_users", "Lägg upp kampanjer och följ upp kampanjförsäljningen per vecka, kedja, kund och säljare"],
       ["Beställ kampanjer", "/bestallning", "calls calls_admin sale mgmt_view manage_users", "Lägg kampanjorder åt en kund: alla kommande kampanjer, varor per leveransdag, mejlas till orderkontoret"],
+      ["Prislista", "/prislista", "calls calls_admin sale mgmt_view manage_users", "Aktuella priser per prislista (ICA, Coop …): PDF, Excel och mejl till kund"],
       ["Ordermejl", "/ordermejl", "calls calls_admin sale manage_users", "Klistra in en kunds mejl och få ett orderförslag"],
       ["Säljinsikter", A + "insights", "sale", "Mönster, tapp och möjligheter per kund"],
       ["Kunder", A + "customers", "sale", "Kundregister, kedjor och kundansvar"],
@@ -55,7 +56,7 @@
   const css = document.createElement("style");
   css.textContent = `#psNavB{display:inline-flex;align-items:center;gap:6px;font:600 14px system-ui,sans-serif;padding:8px 12px;border-radius:10px;border:1px solid rgba(128,140,160,.45);background:rgba(128,140,160,.12);color:inherit;cursor:pointer;white-space:nowrap}
 #psNavB:hover{background:rgba(128,140,160,.25)}#psNavB.fix{position:fixed;left:10px;top:10px;z-index:8999;background:#161d29;color:#e6edf3}
-#psNavO{position:fixed;inset:0;z-index:9500;background:rgba(5,9,15,.55)}#psNavO.hidden{display:none}
+#psNavO{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9500;background:rgba(5,9,15,.55)}#psNavO.hidden{display:none}
 #psNavP{position:absolute;left:0;top:0;bottom:0;width:min(430px,94vw);background:#131a26;color:#e6edf3;font:14px system-ui,sans-serif;display:flex;flex-direction:column;box-shadow:6px 0 30px rgba(0,0,0,.45)}
 #psNavP header{all:unset;display:flex;gap:8px;align-items:center;padding:14px 14px 10px}#psNavP header b{font-size:17px;flex:1}
 #psNavP input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#0d131d;color:#e6edf3;font:15px system-ui,sans-serif}

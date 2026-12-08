@@ -124,8 +124,8 @@ def smtp_ready():
     return bool(_get("smtp_host") and _get("from_email"))
 
 
-def send_mail(to_list, subject, text, html_body=None, reply_to=None, conn=None, headers=None):
-    """Skickar ett mejl. to_list: lista av (namn, adress). Returnerar None eller felmeddelande."""
+def send_mail(to_list, subject, text, html_body=None, reply_to=None, conn=None, headers=None, attachments=None):
+    """Skickar ett mejl. to_list: lista av (namn, adress). attachments: lista av (filnamn, bytes, mimetyp). Returnerar None eller felmeddelande."""
     host, port = _get("smtp_host"), int(_get("smtp_port", "587") or 587)
     sec, user, pw = _get("smtp_security", "starttls"), _get("smtp_user"), _get("smtp_password")
     if not host or not _get("from_email"):
@@ -150,6 +150,9 @@ def send_mail(to_list, subject, text, html_body=None, reply_to=None, conn=None, 
     msg.set_content(text)
     if html_body:
         msg.add_alternative(html_body, subtype="html")
+    for fn, data, ctype in attachments or []:   # bilagor (t.ex. prislistan som PDF/Excel)
+        mt, _, st = (ctype or "application/octet-stream").partition("/")
+        msg.add_attachment(data, maintype=mt, subtype=st or "octet-stream", filename=fn)
     try:
         s = conn
         if s is None:

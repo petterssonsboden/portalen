@@ -56,9 +56,9 @@ with sync_playwright() as p:
     # skärmen Säljarna – kampanjorder (Mattias 2026-12-08): var och en mot sitt eget snitt, inga kundnamn
     st, k = A("GET", "/api/saljaktivitet/kampanj"); KS = {s["seller"]: s for s in (k or {}).get("sellers", [])}; ka = KS.get("Anna Aktiv", {})
     chk["kampanjskärm: säljarens kampanjorder idag och i veckan (2 st, 3 000 kr, 1 kund) – övriga order räknas inte"] = st == 200 and ka.get("today") == {"n": 2, "value": 3000, "customers": 1} and ka["week"]["n"] == 2 and ka["week"]["value"] == 3000
-    chk["kampanjskärm: eget tempo = veckan mot eget snitt så här långt in i veckan (snitt 500 → 600 %), bästa dag märks"] = ka.get("pace_avg") == 500 and ka.get("pace_pct") == 600 and ka.get("record_day") is True and ka.get("streak") == 1
+    chk["kampanjskärm: veckan mot eget snitt de senaste åtta veckorna ((400 + 600) / 8 = 125 → 2 400 %), bästa dag märks"] = ka.get("pace_avg") == 125 and ka.get("pace_pct") == 2400 and ka.get("record_day") is True and ka.get("streak") == 1
     chk["kampanjskärm: dagens aktivitet och dag-för-dag följer med"] = ka.get("opened") == 2 and ka.get("contacts") == 3 and ka["days"][date.today().weekday()] == 2 if date.today().weekday() < 5 else True
-    chk["kampanjskärm: B2B (kunden själv) visas för sig, Mattias och B2B är inga säljare, säljare utan kampanjorder står inte med"] = k["self"] == {"n": 1, "value": 500} and not any("B2B" in x or "Mattias" in x for x in KS) and "Bo Blyg" not in KS
+    chk["kampanjskärm: B2B och Mattias står med som egna rader märkta ej säljare, sist, och räknas inte i laget; den som saknar kampanjorder (Bo, Administratör) står inte med"] = KS.get("B2B", {}).get("system") is True and KS["B2B"]["week"] == {"n": 1, "value": 500, "customers": 1} and KS.get("Mattias Vestberg", {}).get("system") is True and KS["Mattias Vestberg"]["today"]["value"] == 8000 and [x["system"] for x in k["sellers"]] == sorted(x["system"] for x in k["sellers"]) and "Bo Blyg" not in KS and not any("dministrat" in x for x in KS) and k["team"]["week"]["value"] == 3000
     chk["kampanjskärm: laget mot förra veckan vid samma tid (3 000 mot 400 = +650 %) och uppmuntrande rader"] = k["team"]["week"]["value"] == 3000 and k["team"]["last_same"]["value"] == 400 and k["team"]["vs_last_pct"] == 650 and any("Anna" in h for h in k["highlights"]) and any("Laget" in h for h in k["highlights"])
     chk["kampanjskärm: inga kundnamn eller kundnummer i datat"] = "Aktivitetskund" not in str(k) and "SAK1" not in str(k)
     st, adm_ = A("GET", "/api/display/admin"); kp_ = [x for x in adm_["profiles"] if "kampanjorder per säljare" in x["name"]]
@@ -66,8 +66,8 @@ with sync_playwright() as p:
     if kp_:
         sp = b.new_context(viewport={"width": 1920, "height": 1080}).new_page(); sp.on("pageerror", lambda e: errs.append(str(e)))
         sp.goto(B + "/?app=1"); sp.evaluate(P, ["POST", "/api/login", {"username": "admin", "password": "Admin12345"}])
-        sp.goto(f"{B}/display?preview={kp_[0]['id']}"); sp.wait_for_timeout(3500); stx = sp.inner_text("body")
-        chk["kampanjskärm: skärmen visar säljaren, veckan, eget tempo och B2B-raden utan att något hamnar utanför"] = "Anna Aktiv" in stx and "600 %" in stx and "bästa dag" in stx and "Kunderna själva via B2B" in stx and sp.evaluate("document.documentElement.scrollHeight <= innerHeight + 2 && document.documentElement.scrollWidth <= innerWidth + 2")
+        sp.goto(f"{B}/display?preview={kp_[0]['id']}"); sp.wait_for_timeout(3500); stx = sp.inner_text("body").replace("\xa0", " ").replace("\u202f", " ")
+        chk["kampanjskärm: skärmen visar säljaren, veckan, eget tempo och B2B-raden utan att något hamnar utanför"] = "Anna Aktiv" in stx and "2 400 %" in stx and "bästa dag" in stx and "ej säljare" in stx and "B2B" in stx and sp.evaluate("document.documentElement.scrollHeight <= innerHeight + 2 && document.documentElement.scrollWidth <= innerWidth + 2")
         sp.screenshot(path="/tmp/skarm_korder.png")
     pg.goto(B + "/ringlista#aktivitet"); pg.wait_for_timeout(2500)
     if not pg.locator("#v-aktivitet table").count():
