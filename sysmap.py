@@ -54,6 +54,7 @@ MODULES = {
     "kampanjorder": ("Kundportal och kampanjorder", "Kampanjbeställning, kundinloggning, orderhistorik, följesedel, merförsäljning", "Under testning – inte publicerad"),
     "prognos": ("Produktionsplanering", "Orderprognos, satser per recept, veckans behov", "Under testning"),
     "control": ("Orderregistrering", "Kontrollcenter: granskning av order före plock", "Under testning"),
+    "direktorder": ("Kundportal och kampanjorder", "Direktorder: personalen skriver in en order på en kund; sparas i Portalen och mejlas till orderkontoret (skriver inte till Fortnox)", "Under testning – inte publicerad"),
     "prislista": ("Prislista", "Prislista för personalen per prislista i Fortnox: sida, PDF, Excel, mejl till kund; dölja artiklar", "Under testning"),
     "minipdf": ("Prislista", "Egen PDF-skrivare (standardbiblioteket): text, linjer, logga", "Under testning"),
     "plock": ("Orderregistrering", "Plocklista per avgångsdag ur Portalens kopia av ordrarna – fungerar när Fortnox är nere; avstämning efter avbrott (nya, ändrade, makulerade och flyttade order)", "Under testning"),

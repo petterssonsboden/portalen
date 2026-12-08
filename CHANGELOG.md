@@ -1,5 +1,21 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 73: direktorder, kampanjen beställs fredag–fredag, "Produktionsplanerad"
+
+- **Ny sida Direktorder** (/direktorder, Meny → Sälj): personalen skriver in en order på en kund, uppställd som orderbilden i Fortnox –
+  kund, orderdatum, leveransdatum, referenser, rader med artikelsök (nummer eller namn), antal, enhet, à-pris, radrabatt, summa, moms.
+  Än så länge finns ordern bara i Portalen: den sparas och mejlas till orderkontoret. **Inget skrivs till Fortnox.**
+  À-pris räknas på servern ur kundens prislista (prissteget för antalet), annars artikelkortets pris (märks). Radrabatt högst 15 %
+  (`do_max_discount`), rabatterade order märks. Kopiera, makulera, skicka mejlet igen; i testläge kan administratören ta bort testorder,
+  och rensningen inför driftstart tar även direktorder. Nya filer `direktorder.py`, `static/direktorder.html`; tabeller `do_orders`,
+  `do_rows`, `do_orders_removed` (additiva). Rutter under /api/direktorder (säljbehörigheter; kundinloggningar nekas).
+- **Beställ kampanjer – ny regel för leveransdagar** (Mattias: "du ska kunna beställa till fredagen före och fredagen i kampanjveckan,
+  alla öppna dagar"): en kampanj går att beställa till alla kundens leveransdagar från fredagen före kampanjveckan till och med fredagen
+  i veckan. En tabell per kampanj igen, alla rutor går att fylla i. Samma fredag kan därför stå på två kampanjer (två order, var sin
+  kampanjs pris). Innevarande veckas kampanj är öppen till och med fredag. Uppföljningen i Kampanjer är inte ändrad.
+- **Orderhistorik:** läget "Under arbete" heter nu "Produktionsplanerad".
+- Test: ny test_direktorder.py, test_kampanjorder.py uppdaterad; 44/44 grupper godkända.
+
 ## 2026-12-08 – del 72: kundordrar hämtas från Fortnox varje minut
 
 - Den automatiska orderhämtningen går nu varje minut i stället för var tionde (`fortnox.ORDER_EVERY_S = 60`). Bara ordrar som ändrats

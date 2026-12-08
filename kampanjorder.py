@@ -7,7 +7,8 @@ Regler:
  * Ordern sparas i Portalen. INGENTING skrivs till Fortnox – det kräver Mattias uttryckliga godkännande och kommer senare.
    I stället går ett mejl till orderkontoret (standard order@petterssonschark.se) som lägger in ordern.
  * Priset räknas alltid på servern: ordinarie pris ur kundens prislista × (1 − kampanjrabatt). Klienten kan inte skicka pris.
- * Kampanjvecka: leveransdag mån–tor hör till den veckans kampanj, fre–sön till nästa veckas (kampanj.camp_week).
+ * En kampanj går att beställa till från fredagen före kampanjveckan t.o.m. fredagen i veckan (window) – Mattias 2026-12-08.
+   Uppföljningen (kampanj.camp_week) räknar fortfarande en fredagsleverans till nästa veckas kampanj.
    En kampanjvecka kan alltså beställas till fredagen före t.o.m. torsdagen.
  * Bara kundens leveransdagar går att välja: DELIVERY_DAYS=Mån, Tis, … i kundens anteckning i Fortnox. Saknas raden gäller mån–fre.
  * Alla belopp är exkl. moms och utan emballage.
@@ -242,11 +243,13 @@ def _customer(c, nr):
 
 
 def window(monday, days, today):
-    """Leveransdagar som hör till kampanjveckan: fredagen före t.o.m. torsdagen, bara kundens dagar och bara framåt i tiden."""
+    """Leveransdagar som går att beställa till på en kampanj (Mattias 2026-12-08): från FREDAGEN FÖRE kampanjveckan till och med
+    FREDAGEN I kampanjveckan – alla kundens leveransdagar däremellan, bara framåt i tiden. En fredag går alltså att beställa till
+    på två kampanjer: som sista dag på veckans kampanj och som "fredagen före" på nästa veckas."""
     out = []
-    for i in range(-3, 4):
+    for i in range(-3, 5):
         d = monday + timedelta(days=i)
-        if d.weekday() in days and d > today and kampanj.camp_week(d) == monday:
+        if d.weekday() in days and d > today:
             out.append(d)
     return out
 
@@ -323,8 +326,14 @@ def _order_dict(c, o, rows=True):
     return d
 
 
+def first_open(today):
+    """Måndagen i den tidigaste kampanjvecka som fortfarande går att beställa till: veckan som morgondagen ligger i (öppen t.o.m. fredag)."""
+    t = today + timedelta(days=1)
+    return min(kampanj.camp_week(t), t - timedelta(days=t.weekday()))
+
+
 def _monday(q, today, own=None):
-    first = kampanj.camp_week(today + timedelta(days=1))
+    first = first_open(today)
     mon = kampanj._yw(q, first)
     if own:  # en kund ser aldrig veckor bakåt i tiden (Mattias 2026-12-07) och högst åtta veckor framåt
         mon = min(max(mon, first), first + timedelta(weeks=8))
@@ -335,41 +344,24 @@ UPCOMING_WEEKS = 9  # innevarande kampanjvecka och åtta framåt – samma grän
 
 
 def weeks(c, cust, today, flags=None, also=None):
-    """Hela beställningsunderlaget, en tabell per KALENDERVECKA (mån–sön) så att alla kundens leveransdagar står med – även fredagen
-    (Mattias 2026-12-08: "det ska inkludera leveransdag fredag om man har det"). Priset följer ändå kampanjveckan: varje leveransdag
-    hör till en kampanj (fredag–torsdag, kampanj.camp_week), så fredagens kolumn har nästa kampanjs varor och priser. Varje dag bär
-    sin kampanjnyckel (camp), och kampanjernas rader ligger i camps. Bara publicerade kampanjer; dagar utan kampanj visas inte.
-    `also` är en uttryckligen vald kampanjvecka (måndag) vars kalendervecka alltid tas med, så att personalen kan se lagda ordrar."""
+    """Alla kommande kampanjer för kundens prislista, en tabell per kampanjvecka, så att hela beställningen kan fyllas i på en gång.
+    Varje kampanj går att beställa till alla kundens leveransdagar från fredagen före till och med fredagen i veckan (se window).
+    Bara publicerade kampanjer. `also` är en uttryckligen vald vecka som alltid tas med (så att personalen kan se lagda ordrar)."""
     flags = _flags(c) if flags is None else flags
-    nr, out, cache = cust["customer_number"], [], {}
-    key = lambda m: "%d-%02d" % m.isocalendar()[:2]
-
-    def camp(m):
-        if m not in cache:
-            camp_id, rows = _rows(c, cust, m, flags)
-            cache[m] = {"camp_id": camp_id, "week": m.isocalendar()[1], "monday": m.isoformat(), "rows": rows, "suggestions": suggestions(c, nr, rows, today) if rows else []}
-        return cache[m]
-    first = (today + timedelta(days=1)) - timedelta(days=(today + timedelta(days=1)).weekday())
+    first, nr, out = first_open(today), cust["customer_number"], []
     mons = [first + timedelta(weeks=i) for i in range(UPCOMING_WEEKS)]
     if also and also not in mons:
         mons.append(also)
     for mon in sorted(mons):
-        days, camps = [], {}
-        for i in range(7):
-            d = mon + timedelta(days=i)
-            if d <= today or d.weekday() not in cust["delivery_days"]:
-                continue
-            cm = kampanj.camp_week(d)
-            if camp(cm)["rows"]:
-                camps[key(cm)] = camp(cm)
-                days.append({"date": d.isoformat(), "wd": WD[d.weekday()], "camp": key(cm), "camp_week": cm.isocalendar()[1]})
-        orders = [_order_dict(c, o) for o in c.execute("SELECT * FROM camp_orders WHERE customer_number=? AND delivery_date>=? AND delivery_date<=? ORDER BY delivery_date, id",
-                                                       (nr, mon.isoformat(), (mon + timedelta(days=6)).isoformat()))]
-        if not days and not (orders and mon >= first) and mon != also:
+        camp_id, rows = _rows(c, cust, mon, flags)
+        days = window(mon, cust["delivery_days"], today)
+        orders = [_order_dict(c, o) for o in c.execute("SELECT * FROM camp_orders WHERE customer_number=? AND week_monday=? ORDER BY delivery_date, id", (nr, mon.isoformat()))]
+        if mon != also and not (rows and days) and not (orders and mon >= first):
             continue
         y, w, _ = mon.isocalendar()
-        out.append({"key": "%d-%02d" % (y, w), "week": w, "year": y, "monday": mon.isoformat(), "from": mon.isoformat(), "to": (mon + timedelta(days=6)).isoformat(),
-                    "days": days, "camps": camps, "orders": orders})
+        out.append({"key": "%d-%02d" % (y, w), "week": w, "year": y, "monday": mon.isoformat(), "from": (mon - timedelta(days=3)).isoformat(), "to": (mon + timedelta(days=4)).isoformat(),
+                    "camp_id": camp_id, "rows": rows, "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days], "orders": orders,
+                    "suggestions": suggestions(c, nr, rows, today) if rows else []})
     return out
 
 
@@ -397,9 +389,9 @@ def basis(h, u):
         explicit = bool((h.query.get("vecka") or "").strip())
         wks = weeks(c, cust, today, flags, mon if explicit else None)
         if not rows and wks and not explicit:  # ingen vecka vald och ingen kampanj just nu: närmaste vecka som har en
-            firsts = [cm for w in wks for cm in w["camps"].values()]
+            firsts = [w["monday"] for w in wks if w["rows"]]
             if firsts:
-                mon = date.fromisoformat(min(cm["monday"] for cm in firsts))
+                mon = date.fromisoformat(min(firsts))
                 camp_id, rows = _rows(c, cust, mon, flags)
         days = window(mon, cust["delivery_days"], today)
         sugg = suggestions(c, nr, rows, today)
@@ -408,7 +400,7 @@ def basis(h, u):
         mine = c.execute("SELECT email, mail_ok FROM users WHERE id=?", (u["id"],)).fetchone() if own else None
     y, w, _ = mon.isocalendar()
     h.send_json({"customer": cust, "week": {"monday": mon.isoformat(), "year": y, "week": w, "key": "%d-%02d" % (y, w),
-                                             "prev": "" if own and mon <= kampanj.camp_week(today + timedelta(days=1)) else "%d-%02d" % (mon - timedelta(days=7)).isocalendar()[:2], "next": "%d-%02d" % (mon + timedelta(days=7)).isocalendar()[:2]},
+                                             "prev": "" if own and mon <= first_open(today) else "%d-%02d" % (mon - timedelta(days=7)).isocalendar()[:2], "next": "%d-%02d" % (mon + timedelta(days=7)).isocalendar()[:2]},
                  "camp_id": camp_id, "rows": rows, "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days],
                  "orders": orders, "mail_to": "" if own else srv.get_setting("ko_order_email", DEFAULT_MAIL), "today": today.isoformat(),
                  "customer_mode": bool(own), "can_accounts": can_acc, "can_remove": bool(not own and srv.can(u, "manage_users") and test_mode()), "weeks": wks, "me": u["display_name"] or u["username"], "suggestions": sugg,
@@ -536,7 +528,7 @@ def history(h, u):
         elif r["rf"] and not r["nc"]:
             st = "Klar för fakturering"
         else:
-            st = "Under arbete"
+            st = "Produktionsplanerad"   # Mattias 2026-12-08 (hette "Under arbete")
         out.append({"doc": r["doc"], "order_date": r["order_date"] or "", "delivery_date": r["delivery_date"] or "", "status": st, "your_ref": r["yref"] or "",
                     "our_ref": r["oref"] or "", "campaign": r["doc"] in camp_docs,
                     "value": None if r["cancelled"] else round(vals.get(r["doc"]) or 0, 2), "rows": lines.get(r["doc"], [])})
@@ -886,10 +878,15 @@ def test_orders(h, u):
             x["orders"] += 1
             x["value"] += o["total"] or 0
         removed = c.execute("SELECT COUNT(*) FROM camp_orders_removed").fetchone()[0]
+        before = _before(h.query.get("fore"))
+        try:   # direktorder (direktorder.py) rensas i samma veva
+            direct = c.execute("SELECT COUNT(*) FROM do_orders" + (" WHERE COALESCE(created_at,'')<>'' AND created_at < ?" if before else ""), (before,) if before else ()).fetchone()[0]
+        except Exception:
+            direct = 0
     h.send_json({"orders": len(rows), "first": min((o["created_at"] or "" for o in rows), default=""), "last": max((o["created_at"] or "" for o in rows), default=""),
                  "saved": sum(1 for o in rows if o["status"] == "sparad"), "cancelled": sum(1 for o in rows if o["status"] == "makulerad"),
                  "customers": sorted(({**x, "value": round(x["value"], 2)} for x in per.values()), key=lambda x: -x["orders"]), "removed_before": removed,
-                 "test_mode": test_mode()})
+                 "direct_orders": direct, "test_mode": test_mode()})
 
 
 def test_orders_clear(h, u):
@@ -908,10 +905,18 @@ def test_orders_clear(h, u):
         rows = _test_scope(c, before)
         for o in rows:
             _archive_delete(c, o, who)
+        nd = 0
+        try:
+            import direktorder
+            for o in c.execute("SELECT * FROM do_orders" + (" WHERE COALESCE(created_at,'')<>'' AND created_at < ?" if before else ""), (before,) if before else ()).fetchall():
+                direktorder.archive_delete(c, o, who)
+                nd += 1
+        except ImportError:
+            pass
         c.commit()
         left = c.execute("SELECT COUNT(*) FROM camp_orders").fetchone()[0]
-    print(f"Kampanjorder: {len(rows)} order rensade inför driftstart av {who} (kvar: {left})")
-    h.send_json({"removed": len(rows), "left": left})
+    print(f"Kampanjorder: {len(rows)} kampanjorder och {nd} direktorder rensade inför driftstart av {who} (kvar: {left})")
+    h.send_json({"removed": len(rows), "removed_direct": nd, "left": left})
 
 
 ROUTES = [("GET", r"/api/kampanjorder/kunder", customers, PERMS),
