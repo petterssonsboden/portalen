@@ -154,3 +154,13 @@ Samtliga tidigare säkerhetskrav gäller fortsatt (inga Fortnox-skrivningar, ing
 
 ## Ägardirektiv 2026-12-08 – under införande
 Mattias ägardirektiv "Övergripande vision, ägardirektiv och permanenta utvecklingskrav" (2026-12-08) gäller. Sammanfattning och status står i `PROJECT_PLAN.md` avsnitt 12. Skapa inga parallella projektplaner, kunskapsbanker, administrationslösningar eller uppgiftssystem – bygg vidare på PROJECT_PLAN.md, projektregistret, arbetslistan, notifieringscentret och Min arbetsyta. Den AI som utvecklar en funktion får inte ensam godkänna att kraven är uppfyllda.
+
+## Modellval efter uppgiftens svårighet (beslut av Mattias 2026-12-08) – gäller permanent
+Alla modeller följer samma ägardirektiv, affärsregler, säkerhetskrav och utvecklingsinstruktioner (den här filen, PROJECT_PLAN.md, ARCHITECTURE.md).
+- **Fable** – i första hand: övergripande systemarkitektur, större utvecklingsplaner, komplex problemlösning, säkerhetsgranskning och analys av modulberoenden.
+- **Opus** – huvudmodell för kvalificerad systemutveckling: programmering, integrationer och felsökning.
+- **Sonnet** – enklare utvecklingsuppgifter, dokumentation, designförbättringar och rutinmässiga tester.
+- **Eskalering:** klarar en enklare modell inte uppgiften (testerna blir inte gröna, osäker beroendeanalys, säkerhet eller gemensamma komponenter berörs) lämnas den till en mer avancerad modell i stället för att lösas halvvägs. Skriv i PENDING_DEPLOY/CHANGELOG vilken modell som gjorde arbetet när det avviker från ordningen ovan.
+- **Så väljs modellen i praktiken:** modellen väljs per chatt och per schemalagt pass av Mattias – en session kan inte byta modell på sig själv. En session får lämna avgränsade, fristående deluppgifter till en annan modell (delegering); det startar utan sammanhang och kostar extra, så använd det för större deluppgifter, inte småsaker. Den som delegerar ansvarar för att resultatet testas och följer reglerna.
+- **Granskning:** den modell som utvecklat en funktion får inte ensam godkänna att kraven är uppfyllda (ägardirektivet).
+- **Portalens egna AI-funktioner** är en annan sak: där väljs leverantör och modell i AI-gatewayen (`aigw.py`) under Systemadministration → AI-inställningar. Modell per funktion, automatiskt val på verifierade testresultat och kostnadsgränser per modell är planerat (AI-planens etapp 1 och 9), inte byggt.
