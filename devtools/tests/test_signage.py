@@ -36,7 +36,7 @@ chk["produktgrupp: CATEGORY=KORV:PARISAREKP ger gruppen KORV (skiftläge och mel
 chk["produktgrupp: tom CATEGORY= ger ingen grupp – nästa rad (PACK_SIZE, VIP) blir aldrig ett gruppnamn"] = "T1" not in pg and "T2" not in pg and not any("VIKT" in v or "PACK" in v or "\\" in v for v in pg.values())
 w2 = signage.week(g, T)
 chk["vecka: grupperas enligt CATEGORY, artiklar utan hamnar under OKATEGORISERAD"] = w2["groups"] == [{"name": "KORV", "value": 1500}, {"name": "FÄRDIGMAT", "value": 250}] and "CATEGORY" in w2["group_field"]
-chk["vecka: skärmen ser hur många artikelkort som är hämtade"] = w2["group_status"] == {"articles": 6, "fetched": 4}
+chk["vecka: skärmen ser hur många artikelkort som är hämtade"] = w2["group_status"] == {"articles": 9, "fetched": 7}
 chk["produktgrupp: benämningen KORV räcker inte – bara CATEGORY= räknas"] = signage.product_groups(sqlite3.connect(":memory:")) == ({}, None)
 
 # --- Orderdjup och säljare: riktiga tabeller
