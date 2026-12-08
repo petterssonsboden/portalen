@@ -36,7 +36,7 @@ jws = HTTPServer(("127.0.0.1", 8768), JW); threading.Thread(target=jws.serve_for
 TEN, APP, CLI = "11111111-2222-3333-4444-555555555555", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "cccccccc-0000-0000-0000-000000000001"
 def etok(**kw):
     n = time.time()
-    return test_entra.sign({"iss": f"https://login.microsoftonline.com/{TEN}/v2.0", "tid": TEN, "aud": APP, "exp": n + 3600, "nbf": n - 5, "scp": "mcp.read", "preferred_username": "mattias@exempel.se", "azp": CLI, **kw}, KN, KD, "kid1")
+    return test_entra.sign({"iss": f"https://login.microsoftonline.com/{TEN}/v2.0", "tid": TEN, "aud": APP, "exp": n + 3600, "nbf": n - 5, "scp": "mcp.read", "preferred_username": "mattias@exempel.se", "oid": "0a0a0a0a-1111-2222-3333-444444444444", "azp": CLI, **kw}, KN, KD, "kid1")
 
 env = {**os.environ, "LAGER_DB": DB, "PYTHONDONTWRITEBYTECODE": "1", "PS_MCP_JWKS_URL": "http://127.0.0.1:8768/keys"}
 proc = subprocess.Popen([sys.executable, os.path.join(SRC, "mcpserver.py"), "--port", str(PORT)], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -165,6 +165,17 @@ try:
         chk["Entra: annat klient-id (annan app) nekas"] = rpc(etok(azp="dddddddd-0000-0000-0000-000000000009"), "tools/list")[0] == 401
         chk["Entra: utgången token, fel katalog och fel mottagare nekas"] = rpc(etok(exp=time.time() - 999), "tools/list")[0] == 401 and rpc(etok(tid="99999999-2222-3333-4444-555555555555"), "tools/list")[0] == 401 and rpc(etok(aud="00000003-0000-0000-c000-000000000000"), "tools/list")[0] == 401
         chk["Entra: förfalskad signatur nekas"] = rpc(etok()[:-6] + "AAAAAA", "tools/list")[0] == 401
+        chk["granskning: samma adress med ett annat konto-id nekas (adressen kan ha bytt ägare)"] = rpc(etok(oid="0b0b0b0b-1111-2222-3333-444444444444"), "tools/list")[0] == 401 and rpc(etok(), "tools/list")[0] == 200
+        chk["granskning: token utan konto-id nekas; email-anspråket ger ingen behörighet"] = rpc(etok(oid=None), "tools/list")[0] == 401 and rpc(etok(preferred_username=None, email="mattias@exempel.se"), "tools/list")[0] == 401
+        chk["granskning: mottagare som lista nekas med 401, tjänsten kör vidare"] = rpc(etok(aud=[APP]), "tools/list")[0] == 401 and rpc(etok(), "tools/list")[0] == 200
+        chk["granskning: samma klient-id kan inte läggas på två anslutningar"] = A("POST", "/api/mcp", {"name": "Dubblett", "provider": "grok", "auth_mode": "entra", "oauth_client_id": CLI})[0] == 400
+        A("PUT", "/api/mcp/entra", {"tenant": TEN, "app_id": APP, "users": ""}); A("PUT", "/api/mcp/entra", {"tenant": TEN, "app_id": APP, "users": "mattias@exempel.se"})
+        chk["granskning: tas kontot bort och läggs till igen låses det på nytt vid nästa inloggning"] = rpc(etok(oid="0b0b0b0b-1111-2222-3333-444444444444"), "tools/list")[0] == 200 and rpc(etok(), "tools/list")[0] == 401
+        A("PUT", "/api/mcp/entra", {"tenant": TEN, "app_id": APP, "users": ""}); A("PUT", "/api/mcp/entra", {"tenant": TEN, "app_id": APP, "users": "mattias@exempel.se"})
+        cdb = sqlite3.connect(DB); n0 = cdb.execute("SELECT COUNT(*) FROM mcp_log").fetchone()[0]
+        for _ in range(90): rpc("psmcp_skrap", "tools/list")
+        n1 = cdb.execute("SELECT COUNT(*) FROM mcp_log").fetchone()[0]; cdb.close()
+        chk["granskning: nekade försök kan inte fylla loggen (högst 60 rader per minut)"] = n1 - n0 <= 60 and rpc(etok(), "tools/list")[0] == 200
         A("PUT", f"/api/mcp/{ce['id']}", {"enabled": False})
         chk["Entra: avstängd anslutning nekas direkt"] = rpc(etok(), "tools/list")[0] == 403
         A("PUT", f"/api/mcp/{ce['id']}", {"enabled": True})

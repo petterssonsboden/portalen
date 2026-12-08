@@ -64,7 +64,7 @@ if __name__ == "__main__":
     keys = entra.Keys(fetch=lambda url: (calls.append(url), {"keys": [jwk(n, e, "k1")]})[1])
     now = time.time()
     base = {"iss": f"https://login.microsoftonline.com/{TEN}/v2.0", "tid": TEN, "aud": APP, "exp": now + 3600, "nbf": now - 10, "scp": "mcp.read",
-            "preferred_username": "Mattias@Exempel.se", "azp": "cccccccc-0000-0000-0000-000000000001"}
+            "preferred_username": "Mattias@Exempel.se", "oid": "0a0a0a0a-1111-2222-3333-444444444444", "azp": "cccccccc-0000-0000-0000-000000000001"}
     V = lambda tok, **kw: entra.verify(tok, TEN, [APP, f"api://{APP}"], keys, scope=kw.get("scope", "mcp.read"))
     def bad(tok, why):
         try:
@@ -100,6 +100,22 @@ if __name__ == "__main__":
         entra.verify(sign(base, small_n, small_d, "s1"), TEN, [APP], k2); chk["nycklar kortare än 2048 bitar godtas inte"] = False
     except entra.TokenError:
         chk["nycklar kortare än 2048 bitar godtas inte"] = True
+    # granskningen 2026-12-08
+    chk["granskning: mottagare eller utfärdare som lista nekas utan krasch"] = bad(sign({**base, "aud": [APP]}, n, d, "k1"), "gäller inte Portalens") and bad(sign({**base, "iss": [base["iss"]]}, n, d, "k1"), "utfärdare")
+    nan_tok = sign(base, n, d, "k1")
+    hh, pp, _ = nan_tok.split("."); pj = json.dumps(base).replace(str(base["exp"]), "NaN")
+    def raw_sign(payload_json):
+        h_ = b64(json.dumps({"alg": "RS256", "kid": "k1"}).encode()); p_ = b64(payload_json.encode()); si = (h_ + "." + p_).encode(); k_ = (n.bit_length() + 7) // 8
+        t_ = bytes.fromhex("3031300d060960864801650304020105000420") + hashlib.sha256(si).digest(); em = b"\x00\x01" + b"\xff" * (k_ - len(t_) - 3) + b"\x00" + t_
+        return h_ + "." + p_ + "." + b64(pow(int.from_bytes(em, "big"), d, n).to_bytes(k_, "big"))
+    chk["granskning: giltighetstid NaN, sträng eller true nekas"] = "NaN" in pj and bad(raw_sign(pj), "giltighetstid") and bad(sign({**base, "exp": "9999999999"}, n, d, "k1"), "giltighetstid") and bad(sign({**base, "exp": True}, n, d, "k1"), "giltighetstid")
+    chk["granskning: behörighet som lista nekas"] = bad(sign({**base, "scp": ["mcp.read"]}, n, d, "k1"), "behörigheten")
+    chk["granskning: ID-token (utan scp) för samma app nekas"] = bad(sign({k: v for k, v in base.items() if k != "scp"}, n, d, "k1"), "behörigheten")
+    chk["granskning: kontot läses bara ur preferred_username/upn – aldrig ur email eller unique_name"] = entra.user_of({"email": "a@b.se", "unique_name": "a@b.se"}) == "" and entra.user_of({"upn": "A@B.se"}) == "a@b.se" and entra.user_of({"preferred_username": ["a@b.se"]}) == ""
+    chk["granskning: konto-id (oid) måste vara ett GUID"] = entra.oid_of(base) == "0a0a0a0a-1111-2222-3333-444444444444" and entra.oid_of({"oid": "x"}) == "" and entra.oid_of({}) == ""
+    os.environ["PS_MCP_JWKS_URL"] = "https://ond.example/keys"
+    chk["granskning: nyckeladressen går bara att styra om till en lokal testserver"] = entra.jwks_url(TEN).startswith("https://login.microsoftonline.com/")
+    os.environ["PS_MCP_JWKS_URL"] = "http://127.0.0.1:1/keys"; chk["…lokal testadress godtas"] = entra.jwks_url(TEN) == "http://127.0.0.1:1/keys"; del os.environ["PS_MCP_JWKS_URL"]
     src = open(os.path.join(SRC, "entra.py"), encoding="utf-8").read()
     chk["signaturen jämförs i konstant tid och inget signeras i Portalen"] = "hmac.compare_digest" in src and "def sign" not in src
     bad_ = [k for k, v in chk.items() if not v]

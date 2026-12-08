@@ -48,6 +48,9 @@ CREATE TABLE IF NOT EXISTS mcp_log (
   ok INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '', ms INTEGER
 );
 CREATE INDEX IF NOT EXISTS mcp_log_conn ON mcp_log(conn_id, id);
+CREATE TABLE IF NOT EXISTS mcp_entra_subjects (
+  email TEXT PRIMARY KEY, oid TEXT NOT NULL, first_seen TEXT
+);
 """
 SCOPE = "mcp.read"   # behörigheten (scope) som Portalens MCP-app i Entra exponerar
 
@@ -248,6 +251,8 @@ def create(h, u):
     tok = new_token()
     with srv.db_lock:
         c = srv.db()
+        if mode == "entra" and c.execute("SELECT 1 FROM mcp_connections WHERE oauth_client_id=? AND revoked_at IS NULL", (cli,)).fetchone():
+            raise srv.ApiError(400, "Klient-id:t används redan av en annan anslutning")   # granskning 2026-12-08: ett klient-id = en anslutning
         cid = c.execute("INSERT INTO mcp_connections(name, provider, token_hash, token_hint, enabled, areas, tools, created_at, created_by, updated_at, auth_mode, oauth_client_id) VALUES(?,?,?,?,1,?,?,?,?,?,?,?)",
                         (name, prov, token_hash(tok) if mode == "key" else "", tok[-4:] if mode == "key" else "", json.dumps(areas), json.dumps(tools), srv.now(), u["id"], srv.now(), mode, cli)).lastrowid
         c.commit()
@@ -365,8 +370,16 @@ def entra_put(h, u):
         raise srv.ApiError(400, "Tillåtna konton ska vara e-postadresser (Microsoft-konton), åtskilda med komma")
     with srv.db_lock:
         c = srv.db()
+        old = entra_settings(srv.get_setting)
         for k, v in (("mcp_entra_tenant", t), ("mcp_entra_app_id", a), ("mcp_entra_users", ", ".join(users))):
             c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, v))
+        # kontots låsta identitet (oid) glöms när kontot tas bort ur listan eller katalogen byts – läggs det till igen låses det på nytt
+        if old["tenant"] != t:
+            c.execute("DELETE FROM mcp_entra_subjects")
+        elif users:
+            c.execute("DELETE FROM mcp_entra_subjects WHERE email NOT IN (%s)" % ",".join("?" * len(users)), users)
+        else:
+            c.execute("DELETE FROM mcp_entra_subjects")
         c.commit()
     h.send_json({"entra": entra_settings(srv.get_setting)})
 

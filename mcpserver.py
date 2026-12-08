@@ -11,7 +11,7 @@ Körs som en EGEN process bredvid Portalen:   python mcpserver.py [--port 8765]
   (/.well-known/oauth-protected-resource och /.well-known/oauth-authorization-server) pekar mot Entra.
   Varje anslutning har egna tillåtna verktyg och kunskapsområden, egen logg och kan stängas av eller återkallas direkt.
 - Affärsdata läses med en SKRIVSKYDDAD databasanslutning (SQLite mode=ro). Den enda skrivning tjänsten gör är loggen
-  (mcp_log) och anslutningens statistik (mcp_connections) – via en separat anslutning som bara används till det.
+  (mcp_log), anslutningens statistik (mcp_connections) och Entra-kontots låsta id (mcp_entra_subjects) – via en separat anslutning som bara används till det.
 - Inga verktyg skriver, inga verktyg anropar Fortnox, inga svar innehåller inställningar, nycklar eller kontaktuppgifter.
   Siffror räknas i Python/SQL med Portalens egna funktioner (utan moms och emballage, kpi.lines).
 - Stoppas tjänsten påverkas inte Portalen.
@@ -300,14 +300,27 @@ def _auth(header):
             claims = entra.verify(tok, es["tenant"], es["audiences"], _KEYS, scope=es["scope"])
         except entra.TokenError as e:
             return None, "", str(e)
-        user, client = entra.user_of(claims), entra.client_of(claims)
+        except Exception:   # granskning 2026-12-08: allt oväntat i en token betyder nekad, aldrig ett avbrott
+            return None, "", "Ingen giltig token"
+        user, client, oid = entra.user_of(claims), entra.client_of(claims), entra.oid_of(claims)
         if not user or user not in es["users"]:
             return None, user, "Kontot får inte ansluta (lägg till det under Tillåtna konton)"
+        if not oid or not client:
+            return None, user, "Token saknar konto-id eller klient-id"
         with _lock:
-            r = rw().execute("SELECT * FROM mcp_connections WHERE auth_mode='entra' AND lower(oauth_client_id)=? AND oauth_client_id<>'' AND revoked_at IS NULL", (client,)).fetchone()
-        if not r:
-            return None, user, "Ingen anslutning har det här klient-id:t"
-        return r, user, ""
+            c = rw()
+            rows = c.execute("SELECT * FROM mcp_connections WHERE auth_mode='entra' AND lower(oauth_client_id)=? AND oauth_client_id<>'' AND revoked_at IS NULL ORDER BY id", (client,)).fetchall()
+            if len(rows) != 1:
+                return None, user, "Ingen anslutning har det här klient-id:t" if not rows else "Flera anslutningar har samma klient-id"
+            # Kontot låses vid sitt oföränderliga id (oid) första gången det loggar in. Samma adress med ett annat id nekas
+            # (adressen kan ha fått en ny ägare) tills kontot tagits bort och lagts till igen under Tillåtna konton.
+            pin = c.execute("SELECT oid FROM mcp_entra_subjects WHERE email=?", (user,)).fetchone()
+            if pin and pin[0] != oid:
+                return None, user, "Kontots identitet har ändrats sedan första inloggningen – ta bort och lägg till kontot igen om det är rätt"
+            if not pin:
+                c.execute("INSERT INTO mcp_entra_subjects(email, oid, first_seen) VALUES(?,?,?)", (user, oid, now()))
+                c.commit()
+        return rows[0], user, ""
     hsh = _hash(tok)
     with _lock:
         c = rw()
@@ -452,7 +465,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "Endast lokala anrop"})
         conn, user, why = _auth(self.headers.get("Authorization"))
         if not conn:
-            _log(None, "", "", False, why or "Nyckeln saknas eller godtogs inte", (time.time() - t0) * 1000, user)
+            if _rate_ok("nekad"):   # granskning 2026-12-08: nekade försök loggas högst 60 gånger per minut, så loggen inte kan fyllas
+                _log(None, "", "", False, why or "Nyckeln saknas eller godtogs inte", (time.time() - t0) * 1000, user)
             wa = 'Bearer realm="Portalen"'
             if _entra()["configured"]:
                 wa += f', resource_metadata="http://{self.headers.get("Host") or "127.0.0.1"}/.well-known/oauth-protected-resource"'
@@ -462,7 +476,8 @@ class Handler(BaseHTTPRequestHandler):
             _log(conn["id"], "", "", False, "Anslutningen är avstängd", (time.time() - t0) * 1000, user)
             return self._send(403, {"error": "Anslutningen är avstängd i Portalen"})
         if not _rate_ok(conn["id"]):
-            _log(conn["id"], "", "", False, "För många anrop", (time.time() - t0) * 1000)
+            if _rate_ok(("over", conn["id"])):
+                _log(conn["id"], "", "", False, "För många anrop", (time.time() - t0) * 1000, user)
             return self._send(429, {"error": f"Högst {RATE_PER_MIN} anrop per minut"}, {"Retry-After": "30"})
         n = int(self.headers.get("Content-Length") or 0)
         if n <= 0 or n > MAX_BODY:

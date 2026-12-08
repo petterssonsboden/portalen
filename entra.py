@@ -17,6 +17,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import threading
@@ -43,7 +44,10 @@ def _int(b):
 
 def jwks_url(tenant):
     """Microsofts publika nycklar för katalogen. PS_MCP_JWKS_URL används bara av testerna (en lokal låtsasserver)."""
-    return os.environ.get("PS_MCP_JWKS_URL") or f"https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys"
+    test = os.environ.get("PS_MCP_JWKS_URL") or ""
+    if test.startswith("http://127.0.0.1:"):   # granskning 2026-12-08: bara en lokal testserver godtas, aldrig en annan adress
+        return test
+    return f"https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys"
 
 
 def issuers(tenant):
@@ -126,26 +130,37 @@ def verify(token, tenant, audiences, keys, scope=None, now=None):
     if not rs256_verify((parts[0] + "." + parts[1]).encode(), sig, *key):
         raise TokenError("Signaturen stämmer inte")
     t = now if now is not None else time.time()
-    if claims.get("iss") not in issuers(tenant) or str(claims.get("tid") or "").lower() != tenant.lower():
+    # granskning 2026-12-08: anspråken måste ha rätt typ – listor, NaN och liknande godtas aldrig
+    iss, tid, aud = claims.get("iss"), claims.get("tid"), claims.get("aud")
+    if not isinstance(iss, str) or not isinstance(tid, str) or iss not in issuers(tenant) or tid.lower() != tenant.lower():
         raise TokenError("Fel utfärdare")
-    if claims.get("aud") not in set(audiences or ()):
+    if not isinstance(aud, str) or aud not in set(audiences or ()):
         raise TokenError("Token gäller inte Portalens MCP-tjänst")
-    try:
-        exp, nbf = float(claims["exp"]), float(claims.get("nbf", 0))
-    except (KeyError, TypeError, ValueError):
+    exp, nbf = claims.get("exp"), claims.get("nbf", 0)
+    if isinstance(exp, bool) or isinstance(nbf, bool) or not isinstance(exp, (int, float)) or not isinstance(nbf, (int, float)) or not math.isfinite(exp) or not math.isfinite(nbf):
         raise TokenError("Token saknar giltighetstid")
     if exp < t - SKEW:
         raise TokenError("Token har gått ut")
     if nbf > t + SKEW:
         raise TokenError("Token gäller inte ännu")
-    if scope and scope not in str(claims.get("scp") or "").split():
+    if scope and (not isinstance(claims.get("scp"), str) or scope not in claims["scp"].split()):
         raise TokenError("Token saknar behörigheten " + scope)
     return claims
 
 
 def user_of(claims):
-    return str(claims.get("preferred_username") or claims.get("upn") or claims.get("email") or claims.get("unique_name") or "").strip().lower()
+    """Kontots inloggningsnamn. Bara preferred_username (v2) och upn (v1) – anspråken email och unique_name kan sättas
+    friare och används därför aldrig för behörighet (granskning 2026-12-08)."""
+    v = claims.get("preferred_username") or claims.get("upn")
+    return v.strip().lower() if isinstance(v, str) else ""
+
+
+def oid_of(claims):
+    """Kontots oföränderliga id i katalogen. Inloggningsnamn kan byta ägare; det kan inte oid."""
+    v = claims.get("oid")
+    return v.strip().lower() if isinstance(v, str) and GUID.match(v.strip()) else ""
 
 
 def client_of(claims):
-    return str(claims.get("azp") or claims.get("appid") or "").strip().lower()
+    v = claims.get("azp") or claims.get("appid")
+    return v.strip().lower() if isinstance(v, str) else ""
