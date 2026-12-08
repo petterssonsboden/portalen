@@ -1,5 +1,18 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 77: förslag på artiklar till kampanjveckor
+
+- **Kampanjer – Lägg upp och ändra: knappen "Föreslå artiklar" på varje vecka.** Förslagen räknas ur kampanjordrarna (order med
+  raden KORDER) hos kedjans kunder: det som sålt mest de senaste 26 veckorna, exkl. moms och utan emballage. Ingenting skickas till
+  någon AI-tjänst och ingenting sparas förrän man trycker "Lägg till markerade".
+- **Mellanrum:** samma artikel föreslås inte om den ligger på kampanj i prislistan inom 4 veckor (`camp_ai_min_gap`).
+- **Högtid:** sålde artikeln minst 1,5 gånger sitt veckosnitt samma vecka förra året, ±1 vecka (`camp_ai_season_factor`), får den
+  komma tätare och står först, märkt Högtid.
+- **Antal:** 7 konsumentpackade och 2 lösvikt (enhet kg) per vecka (`camp_ai_kp`, `camp_ai_bulk`).
+- **Villkor:** det som läggs till får rabatt (under 11 %), utpris, min order och meddelande från förra gången – inga priser hittas på.
+- Har kedjan inga egna kampanjordrar används alla kedjors, och det står i rutan. `kampanj.week_suggestions`,
+  GET `/api/kampanjer/forslag`.
+
 ## 2026-12-08 – del 76: emballage först på ordern, referenser ifyllda, kalender med leveransdagar
 
 - **Emballage först på varje order:** kundens förvalda emballage (`EMBALLAGE=<art.nr>` på kundkortet) läggs som första rad på

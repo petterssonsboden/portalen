@@ -54,6 +54,56 @@ chk["artiklar: emballage och KORDER är inte med"] = set(A) == {"1007", "1026"}
 chk["artikel mot snittet de åtta veckorna före (julkorv 150 mot 130/8)"] = A["1026"]["qty"] == 150 and A["1026"]["avg_qty"] == round(130 / 8, 1) and A["1026"]["weeks_sold"] == 3 and A["1007"]["diff_pct"] is None
 d2 = kampanj.build(c, T, week="2026-12-03")
 chk["annan vecka går att välja (v49)"] = d2["week"]["nr"] == 49 and d2["week"]["orders"] == 2
+# Förslag på artiklar till en kampanjvecka (Mattias 2026-12-08): ur kampanjordrarna, 4 veckor mellan, högtid, 7 packade + 2 lösvikt
+from datetime import timedelta
+_old_srv = getattr(kampanj, "srv", None)
+kampanj.srv = type("S", (), {"get_setting": staticmethod(lambda k, d="": d)})
+s2 = sqlite3.connect(":memory:"); s2.row_factory = sqlite3.Row
+s2.executescript("""CREATE TABLE fx_articles(article_number TEXT, description TEXT, unit TEXT, sales_price REAL, active INTEGER DEFAULT 1, raw TEXT);
+CREATE TABLE fx_customers(customer_number TEXT, price_list TEXT);
+CREATE TABLE fx_orders(doc TEXT, customer_number TEXT, delivery_date TEXT, cancelled INTEGER DEFAULT 0);
+CREATE TABLE fx_order_rows(doc TEXT, article_number TEXT, unit TEXT, ordered REAL, delivered REAL, price REAL, total REAL);
+CREATE TABLE fx_prices(price_list TEXT, article_number TEXT, from_qty REAL, price REAL);""" + kampanj.SCHEMA)
+for i in range(1, 11):
+    s2.execute("INSERT INTO fx_articles VALUES(?,?,?,?,1,NULL)", (f"P{i}", f"Packad {i}", "st", 20.0))
+for i in range(1, 4):
+    s2.execute("INSERT INTO fx_articles VALUES(?,?,?,?,1,NULL)", (f"L{i}", f"Lösvikt {i}", "kg", 90.0))
+s2.execute("INSERT INTO fx_articles VALUES('JUL','Julkorv','st',25.0,1,NULL)"); s2.execute("INSERT INTO fx_articles VALUES('GAM','Utgången','st',25.0,0,NULL)")
+s2.execute("INSERT INTO fx_articles VALUES('601','SRS back','st',50.0,1,NULL)"); s2.execute("INSERT INTO fx_articles VALUES('KORDER','Korder','st',0,1,NULL)")
+s2.executemany("INSERT INTO fx_customers VALUES(?,?)", [("S1", "ICA"), ("S2", "COOP")])
+_n = [0]
+def so(cn, dd, rows, canc=0):
+    _n[0] += 1; doc = f"S{_n[0]}"
+    s2.execute("INSERT INTO fx_orders VALUES(?,?,?,?)", (doc, cn, dd.isoformat(), canc))
+    for a_, v_ in rows:
+        s2.execute("INSERT INTO fx_order_rows VALUES(?,?,'st',1,NULL,?,?)", (doc, a_, v_, v_))
+    s2.execute("INSERT INTO fx_order_rows VALUES(?,'KORDER','st',1,NULL,0,0)", (doc,))
+MON = date(2026, 12, 21)                      # veckan som ska planeras: v52
+for k in range(1, 9):                         # åtta veckor bakåt: P1 säljer mest, P10 minst; L1 > L2 > L3
+    dd = date(2026, 12, 8) - timedelta(weeks=k)
+    so("S1", dd, [(f"P{i}", 1100 - 100 * i) for i in range(1, 11)] + [(f"L{i}", 500 - 100 * i) for i in range(1, 4)] + [("601", 5000), ("GAM", 9000)])
+so("S1", date(2026, 12, 1), [("P10", 99999)], canc=1)                 # makulerad räknas inte
+so("S2", date(2026, 12, 1), [("P9", 99999)])                          # annan kedja räknas inte
+so("S1", date(2025, 12, 23), [("JUL", 6000)]); so("S1", date(2026, 12, 1), [("JUL", 50)])   # julkorv: sålde stort samma vecka förra året
+cid = s2.execute("INSERT INTO camp(name, price_list, date_from, date_to, status) VALUES('v50','ICA','2026-12-07','2026-12-11','publicerad')").lastrowid   # två veckor före v52
+s2.execute("INSERT INTO camp_rows(camp_id, article_number, discount_pct, rec_price, min_order, message) VALUES(?,?,?,?,?,?)", (cid, "P1", 8, 29.9, 6, "Bra vara"))
+s2.execute("INSERT INTO camp_rows(camp_id, article_number, discount_pct) VALUES(?,?,?)", (cid, "JUL", 5))
+cid2 = s2.execute("INSERT INTO camp(name, price_list, date_from, date_to, status) VALUES('v46','ICA','2026-11-09','2026-11-13','publicerad')").lastrowid  # sex veckor före
+s2.execute("INSERT INTO camp_rows(camp_id, article_number, discount_pct, rec_price) VALUES(?,?,?,?)", (cid2, "P2", 9, 24.9))
+cid3 = s2.execute("INSERT INTO camp(name, price_list, date_from, date_to, status) VALUES('v52','ICA','2026-12-21','2026-12-25','publicerad')").lastrowid
+s2.execute("INSERT INTO camp_rows(camp_id, article_number, discount_pct) VALUES(?,?,?)", (cid3, "P3", 5))
+S = kampanj.week_suggestions(s2, "ICA", MON, T)
+SA = [x["article"] for x in S["rows"]]; SM = {x["article"]: x for x in S["rows"]}
+chk["förslag: 7 konsumentpackade och 2 lösvikt, det som sålt mest på kampanjorder först"] = [x for x in SA if not SM[x]["bulk"]] == ["JUL", "P2", "P4", "P5", "P6", "P7", "P8"] and [x for x in SA if SM[x]["bulk"]] == ["L1", "L2"]
+chk["förslag: artikel som låg på kampanj för två veckor sedan föreslås inte (minst 4 veckor), sex veckor sedan går bra"] = "P1" not in SA and "P2" in SA and "6 veckor före" in " ".join(SM["P2"]["why"])
+chk["förslag: högtid – julkorven sålde stort samma vecka förra året och får komma tätare, märkt"] = SM["JUL"]["season"] is True and any("högtid" in y for y in SM["JUL"]["why"]) and any("tillåtet vid högtid" in y for y in SM["JUL"]["why"])
+chk["förslag: det som redan ligger i veckan, emballage, KORDER, inaktiva, makulerade och andra kedjors ordrar är inte med"] = not ({"P3", "601", "KORDER", "GAM"} & set(SA)) and SM["P8"]["recent"] == 8 * 300
+chk["förslag: villkoren är de från förra gången (rabatt, utpris) – inga priser hittas på"] = SM["P2"]["discount_pct"] == 9 and SM["P2"]["rec_price"] == 24.9 and SM["P4"]["discount_pct"] is None and SM["P4"]["rec_price"] is None
+chk["förslag: ingenting sparas av att be om förslag"] = s2.execute("SELECT COUNT(*) FROM camp_rows").fetchone()[0] == 4
+S3 = kampanj.week_suggestions(s2, "WILLYS", MON, T)
+chk["förslag: kedja utan egna kampanjordrar får förslag ur alla kedjors, och det sägs"] = S3["basis"] == "alla kedjor" and len(S3["rows"]) > 0
+if _old_srv is not None:
+    kampanj.srv = _old_srv
 insikter._mark_articles = lambda c, a, b: set()
 chk["saknas artikeln KORDER sägs det, inget räknas"] = kampanj.build(c, T)["has_mark"] is False
 src = open(os.path.join(SRC, "kampanj.py"), encoding="utf-8").read()
@@ -142,6 +192,11 @@ try:
         chk["veckovy: Kampanj netto % räknas ut från Förslag brutto (139 → 16,56)"] = pg.inner_text(f'{W4} tr[data-a="KT2"] .mar') == "16,56"
         pg.on("dialog", lambda d: d.accept()); pg.click(f'{W4} tr[data-a="KT2"] [data-del]'); pg.wait_for_timeout(900)
         chk["veckovy: × tar bort artikeln ur veckan"] = pg.locator(f'{W4} tr[data-a="KT2"]').count() == 0 and A("GET", f"/api/kampanjer/veckor?lista={PL}&fran=2027-04&till=2027-04")[1]["weeks"][0]["rows"] == []
+        st, fj = A("GET", f"/api/kampanjer/forslag?lista={PL}&monday=2027-01-25")
+        pg.click(f"{W4} [data-sug]"); pg.wait_for_timeout(1200)
+        chk["förslag på sidan: knappen Föreslå artiklar öppnar en ruta under veckan, och inget sparas av det"] = st == 200 and "rows" in fj and pg.locator(f"{W4} .sug").count() == 1 and A("GET", f"/api/kampanjer/veckor?lista={PL}&fran=2027-04&till=2027-04")[1]["weeks"][0]["rows"] == []
+        pg.click(f"{W4} [data-sugx]"); pg.wait_for_timeout(400)
+        chk["förslag på sidan: Stäng tar bort rutan"] = pg.locator(f"{W4} .sug").count() == 0
         chk["registret: inga JS-fel"] = not errs
         if errs: print("JS-fel:", errs[:3])
         b.close()

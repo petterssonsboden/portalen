@@ -513,6 +513,110 @@ def suggest(c, art, pl):
     return out
 
 
+def _setnum(key, default):
+    try:
+        return float(str(srv.get_setting(key, default)).replace(",", "."))
+    except (ValueError, TypeError):
+        return float(default)
+
+
+def week_suggestions(c, pl, mon, today=None):
+    """Förslag på artiklar till en kampanjvecka (Mattias 2026-12-08). Räknas ur kampanjordrarna (order med raden KORDER) hos kedjans
+    kunder – ingenting skickas till någon AI-tjänst och ingenting sparas förrän användaren lägger till förslaget.
+    - Rangordning: det som sålt mest på kampanjorder de senaste 26 veckorna (exkl. moms, utan emballage).
+    - Mellanrum: samma artikel föreslås inte om den legat (eller ligger) på kampanj i prislistan inom camp_ai_min_gap veckor (4).
+    - Högtid: sålde artikeln minst camp_ai_season_factor (1,5) gånger sitt veckosnitt samma vecka förra året (±1 vecka) får den
+      komma oftare och går före övriga.
+    - Antal: camp_ai_kp (7) konsumentpackade och camp_ai_bulk (2) lösvikt (enhet kg).
+    Villkoren (rabatt under 11 %, utpris, min order, meddelande) är de från förra gången artikeln låg på kampanj – inga priser hittas på."""
+    today = today or date.today()
+    gap, factor = int(_setnum("camp_ai_min_gap", 4)), _setnum("camp_ai_season_factor", 1.5)
+    n_kp, n_bulk = int(_setnum("camp_ai_kp", 7)), int(_setnum("camp_ai_bulk", 2))
+    try:
+        import insikter
+        marks, exc = list(insikter._mark_articles(c, "korder", "korder")), insikter.excluder()
+    except Exception:
+        marks, exc = [], (lambda a_: False)
+    out = {"monday": mon.isoformat(), "price_list": pl, "has_mark": bool(marks), "rows": [], "min_gap": gap, "season_factor": factor, "kp": n_kp, "bulk": n_bulk, "basis": "kedjan"}
+    if not marks:
+        return out
+    cur = camp_week(today)
+    lo = mon - timedelta(weeks=60)
+    try:
+        chain = {r[0] for r in c.execute("SELECT customer_number FROM fx_customers WHERE TRIM(COALESCE(price_list,''))=?", (pl,))}
+    except Exception:
+        chain = set()
+    q = ",".join("?" * len(marks))
+    docs, alld = {}, {}
+    for r in c.execute(f"SELECT o.doc, o.customer_number cn, o.delivery_date dd FROM fx_orders o WHERE o.cancelled=0 AND o.delivery_date>=? "
+                       f"AND o.doc IN (SELECT doc FROM fx_order_rows WHERE article_number IN ({q}))", (lo.isoformat(), *marks)):
+        d = _d(r["dd"])
+        if d and camp_week(d) <= cur:
+            alld[r["doc"]] = camp_week(d)
+            if r["cn"] in chain:
+                docs[r["doc"]] = camp_week(d)
+    if not docs:   # kedjan har inga kampanjordrar ännu: då används alla kedjors kampanjordrar, och det sägs
+        docs, out["basis"] = alld, "alla kedjor"
+    rcols = {r[1] for r in c.execute("PRAGMA table_info(fx_order_rows)")}
+    money = "COALESCE(NULLIF(total,0), COALESCE(NULLIF(delivered,0), ordered, 0) * COALESCE(price,0), 0)" if {"price", "total", "delivered"} <= rcols else "0"
+    val = defaultdict(lambda: defaultdict(float))   # artikel -> kampanjvecka -> kr
+    dl = list(docs)
+    for k in range(0, len(dl), 500):
+        part = dl[k:k + 500]
+        for r in c.execute(f"SELECT doc, article_number a, {money} v FROM fx_order_rows WHERE doc IN ({','.join('?' * len(part))}) AND article_number<>''", part):
+            if r["a"] in marks or exc(r["a"]) or not r["v"] or r["v"] <= 0:
+                continue
+            val[r["a"]][docs[r["doc"]]] += r["v"]
+    arts = {r["article_number"]: r for r in c.execute("SELECT article_number, description, unit, sales_price FROM fx_articles WHERE active=1")}
+    prices = _prices(c, pl)
+    camps = defaultdict(list)   # artikel -> måndagar den ligger på kampanj i prislistan
+    for r in c.execute("SELECT r.article_number a, k.date_from f FROM camp_rows r JOIN camp k ON k.id=r.camp_id WHERE k.price_list=?", (pl,)):
+        d = _d(r["f"])
+        if d:
+            camps[r["a"]].append(d - timedelta(days=d.weekday()))
+    recent_lo, ly = cur - timedelta(weeks=26), mon - timedelta(weeks=52)
+    cand = []
+    for a, weeks in val.items():
+        art = arts.get(a)
+        if not art or mon in camps.get(a, ()):
+            continue
+        recent = sum(v for w, v in weeks.items() if w > recent_lo)
+        if recent <= 0:
+            continue
+        yr = [v for w, v in weeks.items() if w > cur - timedelta(weeks=52)]
+        avg = sum(yr) / 52.0
+        season_v = max((weeks.get(ly + timedelta(weeks=k), 0.0) for k in (-1, 0, 1)), default=0.0)
+        season = bool(avg > 0 and season_v >= factor * avg and season_v > 0)
+        near = [m for m in camps.get(a, ()) if abs((m - mon).days) < gap * 7]
+        if near and not season:
+            continue
+        last = max((m for m in camps.get(a, ()) if m < mon), default=None)
+        bulk = (art["unit"] or "").strip().lower() in ("kg", "kilo")
+        why = [f"sålt för {round(recent):,} kr på kampanjorder senaste 26 veckorna".replace(",", " ")]
+        if season:
+            why.append(f"högtid: sålde {season_v / avg:.1f} gånger sitt veckosnitt samma vecka förra året".replace(".", ","))
+        why.append(f"senast på kampanj v{last.isocalendar()[1]} ({(mon - last).days // 7} veckor före)" if last else "har inte legat på kampanj i prislistan")
+        if near and season:
+            why.append(f"tätare än {gap} veckor – tillåtet vid högtid")
+        sg = suggest(c, a, pl)
+        cand.append({"article": a, "name": art["description"] or "", "unit": art["unit"] or "", "bulk": bulk, "season": season, "recent": round(recent, 2),
+                     "score": max(recent, season_v) if season else recent, "why": why, "price": prices.get(a, (art["sales_price"] or None, None))[0],
+                     "discount_pct": sg["discount_pct"], "rec_price": sg["rec_price"], "min_order": sg["min_order"], "message": sg["message"] or ""})
+    cand.sort(key=lambda x: (not x["season"], -x["score"], x["article"]))   # högtidsvaror först, sedan det som sålt mest
+    kp, bl = [x for x in cand if not x["bulk"]][:n_kp], [x for x in cand if x["bulk"]][:n_bulk]
+    out["rows"] = kp + bl
+    return out
+
+
+def suggestions_get(h, u):
+    """GET /api/kampanjer/forslag?lista=ICA&monday=2026-12-28"""
+    pl, mon = str(h.query.get("lista") or "").strip(), _d(str(h.query.get("monday") or ""))
+    if not pl or not mon:
+        raise srv.ApiError(400, "Prislista och vecka behövs")
+    with srv.db_lock:
+        h.send_json(week_suggestions(srv.db(), pl, mon - timedelta(days=mon.weekday())))
+
+
 def row_put(h, u):
     """Sparar EN rad direkt (en ruta ändrad). Body: {lista, monday, article, discount_pct|price, rec_price, min_order, per_back, message}.
     Veckans kampanj skapas om den inte finns. Anges price räknas rabatten ut mot ordinarie pris i prislistan – priset i Fortnox ändras aldrig."""
@@ -601,6 +705,7 @@ def week_action(h, u):
 
 ROUTES = [("GET", r"/api/kampanj", api, PERMS),
           ("GET", r"/api/kampanjer/veckor", weeks_get, PERMS),
+          ("GET", r"/api/kampanjer/forslag", suggestions_get, ADMIN),
           ("PUT", r"/api/kampanjer/rad", row_put, ADMIN),
           ("DELETE", r"/api/kampanjer/rad", row_delete, ADMIN),
           ("POST", r"/api/kampanjer/vecka", week_action, ADMIN),
