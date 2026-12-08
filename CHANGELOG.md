@@ -1,5 +1,20 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 75: kampanjförslag från förra gången, direktorder för kund, vår referens, leveransdagar
+
+- **Kampanjer – förslag när en artikel läggs på en kampanjvecka igen:** minsta beställning, förslag till utpris, meddelande och antal
+  i back fylls i med det artikeln hade senast. Rabatten föreslås bara om den var lägre än 11 % (`camp_suggest_max_discount`); var den
+  senaste högre används den senaste tidigare rabatten under 11 %. Rabatten hämtas bara från samma prislista (kedjor har olika rabatt).
+  Allt går att ändra som vanligt. `kampanj.suggest`.
+- **Direktorder nås från Beställ kampanjer** (fliken Direktorder bredvid Orderhistorik), och direktordern har flikar tillbaka.
+  `?flik=historik` öppnar orderhistoriken direkt.
+- **Direktorder – Vår referens** väljs i en lista: säljarna i säljarregistret och den inloggade. Namn utanför listan godtas inte.
+- **Direktorder – leveransdagar:** kundens närmaste tio leveransdagar visas som knappar. Personalen kan också välja valfritt datum
+  (avvikande dag påpekas). **En inloggad kund kan nu lägga direktorder på sin egen butik:** bara egna leveransdagar går att välja,
+  ingen rabatt, Vår referens B2B, er referens = personens namn. Kunden når underlag, artikelsök, spara, lista och makulera – inget annat
+  (kontrollistan i test_sysmap.py är utökad med just de fem funktionerna). Inga säljarnamn, mejladresser eller mejlfel visas för kunden.
+- Test: test_kampanj.py, test_direktorder.py och test_sysmap.py utökade; 44/44 grupper godkända.
+
 ## 2026-12-08 – del 74: direktorder, kampanjen beställs fredag–fredag, "Produktionsplanerad"
 
 - **Ny sida Direktorder** (/direktorder, Meny → Sälj): personalen skriver in en order på en kund, uppställd som orderbilden i Fortnox –

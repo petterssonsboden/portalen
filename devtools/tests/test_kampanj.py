@@ -114,7 +114,15 @@ try:
         chk["veckovy: skriver man priset räknas rabatten ut (18,81 av 19,00 = 1 %)"] = st == 200 and o["row"]["net"] == 18.81 and round(o["row"]["discount_pct"], 2) == 1.0 and o["row"]["per_back"] == 50
         chk["veckovy: pris över ordinarie pris stoppas, okänd artikel stoppas"] = A("PUT", "/api/kampanjer/rad", {"lista": PL, "monday": "2027-01-11", "article": "KT1", "price": 25})[0] == 400 and A("PUT", "/api/kampanjer/rad", {"lista": PL, "monday": "2027-01-11", "article": "NEJ"})[0] == 400
         st, o2 = A("PUT", "/api/kampanjer/rad", {"lista": PL, "monday": "2027-01-18", "article": "KT1"})
-        chk["veckovy: antal i back och min order följer med artikeln till nästa vecka"] = o2["row"]["per_back"] == 50 and o2["row"]["min_order"] == 25 and o2["row"]["discount_pct"] == 0
+        chk["veckovy: antal i back och min order följer med artikeln till nästa vecka"] = o2["row"]["per_back"] == 50 and o2["row"]["min_order"] == 25 and round(o2["row"]["discount_pct"], 2) == 1.0
+        # förslag från förra gången artikeln låg på kampanj (Mattias 2026-12-08): min order, utpris, meddelande – och rabatt bara om den var under 11 %
+        PL2 = PL + "B"
+        A("PUT", "/api/kampanjer/rad", {"lista": PL2, "monday": "2027-03-01", "article": "KT1", "discount_pct": 8, "rec_price": "29,90", "min_order": 12, "message": "Nyhet i disken"})
+        A("PUT", "/api/kampanjer/rad", {"lista": PL2, "monday": "2027-03-08", "article": "KT1", "discount_pct": 20, "message": ""})
+        st, s3 = A("PUT", "/api/kampanjer/rad", {"lista": PL2, "monday": "2027-03-15", "article": "KT1"}); r3 = s3["row"]
+        chk["förslag: min order, utpris och meddelande följer med till nästa kampanjvecka; rabatt över 11 % föreslås inte – den senaste under 11 % används (8 %)"] = st == 200 and r3["min_order"] == 12 and r3["rec_price"] == 29.9 and r3["message"] == "Nyhet i disken" and r3["discount_pct"] == 8
+        import kampanj as _k
+        chk["förslag: exakt 11 % räknas inte som lägre än 11; utan tidigare kampanj föreslås inget"] = A("PUT", "/api/kampanjer/rad", {"lista": PL2, "monday": "2027-03-15", "article": "KT1", "discount_pct": 11})[0] == 200 and A("PUT", "/api/kampanjer/rad", {"lista": PL2, "monday": "2027-03-22", "article": "KT1"})[1]["row"]["discount_pct"] == 8 and _k.SUGGEST_MAX_DISCOUNT == 11
         chk["veckovy: kopiera förra veckan stoppas om veckan redan har artiklar"] = A("POST", "/api/kampanjer/vecka", {"lista": PL, "monday": "2027-01-18", "copy_prev": True})[0] == 400
         chk["veckovy: kopiera förra veckan till en tom vecka"] = A("DELETE", f"/api/kampanjer/rad?id={o2['id']}&artikel=KT1")[0] == 200 and A("POST", "/api/kampanjer/vecka", {"lista": PL, "monday": "2027-01-18", "copy_prev": True})[0] == 200 \
             and round(A("GET", f"/api/kampanjer/veckor?lista={PL}&fran=2027-03&till=2027-03")[1]["weeks"][0]["rows"][0]["discount_pct"], 2) == 1.0

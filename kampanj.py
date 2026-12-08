@@ -487,6 +487,32 @@ def weeks_get(h, u):
                                   **{a: {"per_back": pk, "min_order": (back.get(a) or (None, None))[1]} for a, pk in packs.items()}}})
 
 
+SUGGEST_MAX_DISCOUNT = 11.0   # rabatt föreslås bara om den var LÄGRE än så här många procent (inställningen camp_suggest_max_discount)
+
+
+def suggest(c, art, pl):
+    """Förslag när en artikel läggs på en kampanjvecka igen (Mattias 2026-12-08), så att man slipper skriva om det:
+    minsta beställning, förslag till utpris, meddelande och antal i back = det artikeln hade senast (samma prislista i första hand,
+    senaste ifyllda värdet per fält). Rabatten föreslås bara om den var lägre än 11 %: var den senaste högre används den senaste
+    tidigare rabatten som var under 11 %. Rabatten hämtas bara från samma prislista (kedja). Finns ingen sådan föreslås ingen rabatt. Förslagen går att ändra som vanligt."""
+    try:
+        mx = float(str(srv.get_setting("camp_suggest_max_discount", SUGGEST_MAX_DISCOUNT)).replace(",", "."))
+    except (ValueError, TypeError):
+        mx = SUGGEST_MAX_DISCOUNT
+    rows = c.execute("SELECT r.discount_pct, r.rec_price, r.min_order, r.per_back, r.message, k.price_list pl FROM camp_rows r JOIN camp k ON k.id=r.camp_id WHERE r.article_number=? "
+                     "ORDER BY (k.price_list=?) DESC, k.date_from DESC, r.id DESC", (art, pl)).fetchall()
+    out = {"discount_pct": None, "rec_price": None, "min_order": None, "per_back": None, "message": None}
+    for r in rows:
+        for k in ("rec_price", "min_order", "per_back"):
+            if out[k] is None and r[k] is not None:
+                out[k] = r[k]
+        if out["message"] is None and (r["message"] or "").strip():
+            out["message"] = r["message"]
+        if out["discount_pct"] is None and r["pl"] == pl and r["discount_pct"] and 0 < r["discount_pct"] < mx:   # rabatten skiljer sig mellan kedjor: bara samma prislista
+            out["discount_pct"] = r["discount_pct"]
+    return out
+
+
 def row_put(h, u):
     """Sparar EN rad direkt (en ruta ändrad). Body: {lista, monday, article, discount_pct|price, rec_price, min_order, per_back, message}.
     Veckans kampanj skapas om den inte finns. Anges price räknas rabatten ut mot ordinarie pris i prislistan – priset i Fortnox ändras aldrig."""
@@ -504,10 +530,8 @@ def row_put(h, u):
         cur_camp = _week_camp(c, pl, mon)
         cur = c.execute("SELECT * FROM camp_rows WHERE camp_id=? AND article_number=?", (cur_camp["id"], art)).fetchone() if cur_camp else None
         v = {k: (cur[k] if cur else None) for k in ("discount_pct", "rec_price", "min_order", "per_back", "message")}
-        if not cur:   # ny rad: antal i back och min order som artikeln hade senast
-            last = c.execute("SELECT per_back, min_order FROM camp_rows WHERE article_number=? ORDER BY id DESC LIMIT 1", (art,)).fetchone()
-            if last:
-                v["per_back"], v["min_order"] = last["per_back"], last["min_order"]
+        if not cur:   # ny rad: förslag från förra gången artikeln låg på en kampanj (Mattias 2026-12-08)
+            v.update(suggest(c, art, pl))
             pk = _pack_sizes(c).get(art)  # PACK_SIZE på artikelkortet i Fortnox går före det som skrevs in senast
             if pk:
                 v["per_back"] = pk

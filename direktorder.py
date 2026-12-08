@@ -8,11 +8,13 @@ den sparas här och mejlas till orderkontoret, som lägger in den i Fortnox. Ing
     do_max_discount procent (förvalt 15); rabatterade rader märks i listan och i mejlet. À-priset går inte att skriva över.
   * Allt är exkl. moms. Moms visas bara när momssatsen är känd för alla rader (ur Fortnox, se kampanjorder.vat_map) – den gissas inte.
   * Ordern raderas aldrig av sig själv: den makuleras. I testläge (kampanjorder.test_mode) kan administratören ta bort testorder.
-En kundinloggning når inte direktordern.
+En inloggad kund kan lägga direktorder på sin egen butik (Mattias 2026-12-08): alltid egen kund, ingen rabatt, Vår referens B2B, och
+bara kundens leveransdagar går att välja. Kunden når underlag, artikelsök, spara, lista och makulera – inget annat.
+Personalen väljer Vår referens bland säljarna i säljarregistret och ser kundens leveransdagar markerade, men får välja valfri dag.
 """
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 
 srv = None
 PERMS = ("calls", "calls_admin", "sale", "mgmt_view", "manage_users")
@@ -40,6 +42,35 @@ def init(server_module, c):
     srv = server_module
     c.executescript(SCHEMA)
     c.commit()
+    ko = _ko()   # det här är allt en kundinloggning når av direktordern (servern släpper bara fram funktionerna i CUSTOMER_OK)
+    ko.CUSTOMER_OK = tuple(f for f in ko.CUSTOMER_OK if f not in (basis, articles, create, listing, cancel)) + (basis, articles, create, listing, cancel)
+    ko.STATIC_OK = tuple(dict.fromkeys(ko.STATIC_OK + ("/direktorder", "/direktorder.html")))
+
+
+def _own(u):
+    return _ko().is_customer(u)
+
+
+def _refs(c, u):
+    """Vår referens att välja bland: säljarna i säljarregistret (aktiva) och den inloggade själv."""
+    me = u["display_name"] or u["username"]
+    try:
+        names = [r[0] for r in c.execute("SELECT name FROM crm_sellers WHERE COALESCE(active,1)=1 ORDER BY lower(name)")]
+    except Exception:
+        names = []
+    return list(dict.fromkeys([me] + names))
+
+
+def _next_days(cust, today, n=10):
+    """Kundens närmaste leveransdagar (från i morgon)."""
+    out, d = [], today
+    for _ in range(60):
+        d += timedelta(days=1)
+        if d.weekday() in cust["delivery_days"]:
+            out.append(d.isoformat())
+            if len(out) >= n:
+                break
+    return out
 
 
 def _ko():
@@ -112,19 +143,25 @@ def _order_dict(c, o):
 
 def basis(h, u):
     """GET /api/direktorder/underlag?kund=NR – kunden, förvalda uppgifter och kundens senaste direktorder."""
-    nr = str(h.query.get("kund") or "").strip()
+    own = _own(u)
+    nr = own or str(h.query.get("kund") or "").strip()   # en kund ser alltid bara sin egen kund
     with srv.db_lock:
         c = srv.db()
         cust = _ko()._customer(c, nr)
         orders = [_order_dict(c, o) for o in c.execute("SELECT * FROM do_orders WHERE customer_number=? ORDER BY id DESC LIMIT 15", (nr,))]
-    h.send_json({"customer": cust, "today": date.today().isoformat(), "our_ref": u["display_name"] or u["username"], "max_discount": max_discount(),
-                 "mail_to": srv.get_setting("ko_order_email", _ko().DEFAULT_MAIL), "orders": orders,
-                 "can_remove": bool(srv.can(u, "manage_users") and _ko().test_mode())})
+        refs = [] if own else _refs(c, u)
+    if own:
+        for o in orders:
+            o["mail_error"] = ""
+    h.send_json({"customer": cust, "today": date.today().isoformat(), "our_ref": "B2B" if own else (u["display_name"] or u["username"]), "refs": refs,
+                 "max_discount": 0 if own else max_discount(), "next_days": _next_days(cust, date.today()), "customer_mode": bool(own),
+                 "me": u["display_name"] or u["username"], "mail_to": "" if own else srv.get_setting("ko_order_email", _ko().DEFAULT_MAIL), "orders": orders,
+                 "can_remove": bool(not own and srv.can(u, "manage_users") and _ko().test_mode())})
 
 
 def articles(h, u):
     """GET /api/direktorder/artiklar?kund=NR&q=falu – aktiva artiklar som matchar (nummer eller namn), med kundens pris."""
-    nr = str(h.query.get("kund") or "").strip()
+    nr = _own(u) or str(h.query.get("kund") or "").strip()
     words = str(h.query.get("q") or "")[:60].casefold().split()
     with srv.db_lock:
         c = srv.db()
@@ -187,16 +224,26 @@ def create(h, u):
     if dd < today:
         raise srv.ApiError(400, "Leveransdatum kan inte vara bakåt i tiden")
     your_ref, message = srv.txt(d, "your_ref", 50) or "", srv.txt(d, "message", 500) or ""
-    who, mx = u["display_name"] or u["username"], max_discount()
+    own = _own(u)
+    who, mx = u["display_name"] or u["username"], (0.0 if own else max_discount())
     with srv.db_lock:
         c = srv.db()
         done = c.execute("SELECT * FROM do_orders WHERE token=?", (token,)).fetchone()
-        if done:   # samma order skickad två gånger (dubbelklick, dålig uppkoppling)
+        if done and (not own or done["customer_number"] == own):   # samma order skickad två gånger (dubbelklick, dålig uppkoppling)
             h.send_json({"order": _order_dict(c, done), "duplicate": True})
             return
-        cust = _ko()._customer(c, str(d.get("customer") or "").strip())
+        if done:
+            raise srv.ApiError(400, "Ordern saknar kontrollnyckel – ladda om sidan")
+        cust = _ko()._customer(c, own or str(d.get("customer") or "").strip())
         if not cust["active"]:
             raise srv.ApiError(400, "Kunden är inte aktiv i Fortnox")
+        if own:   # kunden: bara egna leveransdagar, från i morgon; Vår referens B2B; er referens = personens namn om inget annat skrivs
+            if dd <= today or dd.weekday() not in cust["delivery_days"]:
+                raise srv.ApiError(400, "Välj en av era leveransdagar")
+            ref, your_ref = "B2B", your_ref or who
+        else:
+            ref = (srv.txt(d, "our_ref", 60) or "").strip()
+            ref = ref if ref in _refs(c, u) else who
         pr = Pricer(c, cust["price_list"])
         lines = []
         for i, r in enumerate(d["rows"][:200], 1):
@@ -222,17 +269,20 @@ def create(h, u):
             raise srv.ApiError(400, "Ordern har inga rader")
         total = round(sum(l[3] * l[7] for l in lines), 2)
         oid = c.execute("INSERT INTO do_orders(token, customer_number, customer_name, price_list, order_date, delivery_date, our_ref, your_ref, message, status, total, created_at, created_by) "
-                        "VALUES(?,?,?,?,?,?,?,?,?,'sparad',?,?,?)", (token, cust["customer_number"], cust["name"], cust["price_list"], today.isoformat(), dd.isoformat(), who, your_ref, message, total, srv.now(), u["id"])).lastrowid
+                        "VALUES(?,?,?,?,?,?,?,?,?,'sparad',?,?,?)", (token, cust["customer_number"], cust["name"], cust["price_list"], today.isoformat(), dd.isoformat(), ref, your_ref, message, total, srv.now(), u["id"])).lastrowid
         c.executemany("INSERT INTO do_rows(order_id, article_number, description, unit, qty, list_price, price_source, discount_pct, price, vat_pct) VALUES(?,?,?,?,?,?,?,?,?,?)", [(oid, *l) for l in lines])
         c.commit()
         od = _order_dict(c, c.execute("SELECT * FROM do_orders WHERE id=?", (oid,)).fetchone())
         err = _send(c, od, who)
-    h.send_json({"order": od, "mail_error": err or "", "mail_to": srv.get_setting("ko_order_email", _ko().DEFAULT_MAIL)}, 201)
+    if own:
+        od["mail_error"] = ""
+    h.send_json({"order": od, "mail_error": "" if own else (err or ""), "mail_to": "" if own else srv.get_setting("ko_order_email", _ko().DEFAULT_MAIL)}, 201)
 
 
 def listing(h, u):
     """GET /api/direktorder?kund=&q=&sida= – direktorder, nyast först. q söker på kund, ordernummer (D12), artikel och referens."""
-    nr = str(h.query.get("kund") or "").strip()
+    own = _own(u)
+    nr = own or str(h.query.get("kund") or "").strip()
     words = str(h.query.get("q") or "")[:60].casefold().split()
     try:
         page = max(1, int(h.query.get("sida") or 1))
@@ -247,9 +297,11 @@ def listing(h, u):
             od = _order_dict(c, o)
             txt = " ".join([f"d{o['id']}", o["customer_number"], o["customer_name"], o["our_ref"], o["your_ref"]] + [f"{r['article_number']} {r['description']}" for r in od["rows"]]).casefold()
             if all(w in txt for w in words):
+                if own:
+                    od["mail_error"] = ""
                 out.append(od)
     h.send_json({"orders": out[(page - 1) * per:page * per], "total": len(out), "page": page, "pages": max(1, -(-len(out) // per)),
-                 "can_remove": bool(srv.can(u, "manage_users") and _ko().test_mode())})
+                 "can_remove": bool(not own and srv.can(u, "manage_users") and _ko().test_mode())})
 
 
 def _get(c, oid):
@@ -265,7 +317,10 @@ def cancel(h, u, oid):
     with srv.db_lock:
         c = srv.db()
         o = _get(c, oid)
-        if o["created_by"] != u["id"] and not any(srv.can(u, p) for p in ADMIN):
+        own = _own(u)
+        if own and o["customer_number"] != own:
+            raise srv.ApiError(404, "Ordern finns inte")
+        if not own and o["created_by"] != u["id"] and not any(srv.can(u, p) for p in ADMIN):
             raise srv.ApiError(403, "Bara den som lade ordern eller en säljledare kan makulera den")
         if o["status"] == "makulerad":
             raise srv.ApiError(409, "Ordern är redan makulerad")
@@ -273,7 +328,7 @@ def cancel(h, u, oid):
         c.commit()
         od = _order_dict(c, _get(c, oid))
         err = _send(c, od, who, cancelled=True)
-    h.send_json({"order": od, "mail_error": err or ""})
+    h.send_json({"order": od, "mail_error": "" if own else (err or "")})
 
 
 def resend(h, u, oid):

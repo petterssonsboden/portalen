@@ -46,10 +46,11 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
   const num = v => { const x = parseFloat(String(v).replace(",", ".").replace(/\s/g, "")); return isFinite(x) ? x : NaN; };
   const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "ps-toast on"; e.style.borderColor = bad ? "var(--ps-neg)" : ""; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "ps-toast", 5000); };
   const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: o.body ? JSON.stringify(o.body) : undefined });
-    const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+    const d = await r.json().catch(() => ({})); if (r.status === 401) { let k = false; try { k = localStorage.getItem("ps_kund") === "1"; } catch (e) {} location.href = k ? "/kund" : "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
   const newToken = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2, 12));
   const WD = ["sön", "mån", "tis", "ons", "tor", "fre", "lör"];
-  let D = null, CUST = null, ROWS = [], TOKEN = newToken(), BUSY = false, EDIT = false, HEAD = { delivery: "", yref: "", msg: "" };
+  let D = null, CUST = null, ROWS = [], TOKEN = newToken(), BUSY = false, EDIT = false, ME = null, HEAD = { delivery: "", yref: "", msg: "", oref: "" };
+  const KUND = () => !!(ME && ME.customer_number);
 
   // Smart kundsök: förslag direkt under fältet medan man skriver. Pil upp/ned + Enter väljer, Esc avbryter. Ingen ny sida.
   function custSearch(inp, list, onPick, onCancel) {
@@ -69,6 +70,7 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
   }
 
   function pick() {
+    if (CUST && KUND()) { $("#pick").innerHTML = `<div class="cust"><div><b style="font-size:16px">${esc(CUST.name)}</b> <span class="muted">${esc(CUST.customer_number)}${CUST.city ? " · " + esc(CUST.city) : ""}</span></div></div>`; return; }
     if (CUST && !EDIT) {
       $("#pick").innerHTML = `<div class="cust"><div id="cname" style="cursor:pointer" title="Klicka för att byta kund"><span class="muted">Kund</span><br><b style="font-size:16px">${esc(CUST.customer_number)} – ${esc(CUST.name)}</b> <span class="muted">${esc(CUST.city)}</span></div>
         <span class="ps-pill blue">Prislista ${esc(CUST.price_list || "saknas")}</span><div class="ps-grow"></div><button type="button" class="ps-btn" id="change">Byt kund</button></div>`;
@@ -82,8 +84,10 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
   async function load(nr, keepRows) {
     try { D = await api("/api/direktorder/underlag?kund=" + encodeURIComponent(nr)); } catch (e) { toast(e.message, true); return; }
     const changed = !CUST || CUST.customer_number !== D.customer.customer_number; CUST = D.customer;
-    history.replaceState(null, "", location.pathname + "?kund=" + encodeURIComponent(nr));
-    if (!HEAD.delivery) HEAD.delivery = D.today;
+    history.replaceState(null, "", location.pathname + (KUND() ? "" : "?kund=" + encodeURIComponent(nr)));
+    if (changed || !HEAD.delivery) HEAD.delivery = KUND() ? (D.next_days[0] || "") : (HEAD.delivery || D.today);
+    if (KUND() && !D.next_days.includes(HEAD.delivery)) HEAD.delivery = D.next_days[0] || "";
+    if (changed || !HEAD.oref) HEAD.oref = D.our_ref;
     if (changed && ROWS.some(r => r.article)) { for (const r of ROWS) if (r.article) await reprice(r); }   // ny kund: samma varor, kundens priser
     if (!keepRows && !ROWS.length) ROWS = [];
     pick(); render();
@@ -104,7 +108,7 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
       <td class="ro">${r.article ? `<b>${esc(r.name)}</b>${r.pack ? `<small class="b">${f1.format(r.pack)} ${esc(r.unit)}/back</small>` : ""}${r.price_source === "artikelkort" ? `<small class="b" style="color:var(--ps-warn,#a15c00)">pris ur artikelkortet – saknas i kundens prislista</small>` : ""}${r.article && r.price == null ? `<small class="b" style="color:var(--ps-neg)">pris saknas – raden går inte att lägga</small>` : ""}` : `<span class="muted">sök en vara</span>`}</td>
       <td style="width:90px"><input class="num ${badQ ? "bad" : ""}" data-f="qty" inputmode="decimal" value="${esc(r.qty)}" placeholder="0" ${r.article ? "" : "disabled"}></td><td class="ro" style="width:60px">${esc(r.unit || "")}</td>
       <td class="ro n" style="width:90px">${r.price == null ? "" : f2.format(r.price)}</td>
-      <td style="width:80px"><input class="num ${badD ? "bad" : ""}" data-f="disc" inputmode="decimal" value="${esc(r.disc)}" placeholder="0" title="Radrabatt i procent, högst ${D.max_discount} %" ${r.article ? "" : "disabled"}></td>
+      ${KUND() ? "" : `<td style="width:80px"><input class="num ${badD ? "bad" : ""}" data-f="disc" inputmode="decimal" value="${esc(r.disc)}" placeholder="0" title="Radrabatt i procent, högst ${D.max_discount} %" ${r.article ? "" : "disabled"}></td>`}
       <td class="ro n" style="width:110px"><b>${r.article && q > 0 && p != null ? f2.format(q * p) : ""}</b>${num(r.disc) > 0 && p != null ? `<small class="b">à ${f2.format(p)}</small>` : ""}</td>
       <td class="ro n" style="width:60px">${r.vat == null ? "" : f1.format(r.vat) + " %"}</td><td style="width:36px">${r.article ? `<button type="button" class="xb" data-rm title="Ta bort raden">×</button>` : ""}</td></tr>`;
   }
@@ -116,24 +120,32 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
   function render() {
     if (!ROWS.length || ROWS[ROWS.length - 1].article) ROWS.push({ article: "", name: "", qty: "", disc: "", unit: "", price: null });
     const dd = new Date(HEAD.delivery + "T12:00:00"), wd = isNaN(dd) ? "" : WD[dd.getDay()], dno = isNaN(dd) ? -1 : (dd.getDay() + 6) % 7;
-    const dayNote = dno >= 0 && CUST.delivery_days_stated && !CUST.delivery_days.includes(dno) ? `<small class="b" style="color:var(--ps-warn,#a15c00)">${wd} är inte en av kundens leveransdagar (${CUST.delivery_days.map(i => ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"][i]).join(", ")})</small>` : `<small class="b">${wd}</small>`;
-    $("#body").innerHTML = `<div class="ps-card" style="margin-top:12px"><div class="cust"><h2 style="margin:0">Ny order</h2><span class="muted">sparas i Portalen och mejlas till ${esc(D.mail_to)} – läggs inte in i Fortnox automatiskt</span></div>
-        <div class="fld"><label class="muted">Orderdatum<input class="ps-in" value="${esc(D.today)}" disabled></label><label class="muted">Leveransdatum<input class="ps-in" type="date" id="deliv" min="${esc(D.today)}" value="${esc(HEAD.delivery)}">${dayNote}</label>
-          <label class="muted">Vår referens<input class="ps-in" value="${esc(D.our_ref)}" disabled></label><label class="muted">Er referens<input class="ps-in" id="yref" maxlength="50" value="${esc(HEAD.yref)}"></label>
-          <label class="muted" style="grid-column:span 2">Meddelande till orderkontoret<input class="ps-in" id="msg" maxlength="500" value="${esc(HEAD.msg)}"></label></div>
-        <table class="t rows" style="margin-top:14px"><thead><tr><th>Artikelnr</th><th>Benämning</th><th class="n">Antal</th><th>Enhet</th><th class="n">À-pris</th><th class="n">Rabatt %</th><th class="n">Summa</th><th class="n">Moms</th><th></th></tr></thead>
+    const dnames = CUST.delivery_days.map(i => ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"][i]).join(", ");
+    const dayNote = KUND() ? "" : dno >= 0 && !CUST.delivery_days.includes(dno) ? `<small class="b" style="color:var(--ps-warn,#a15c00)">${wd} är inte en av kundens leveransdagar (${dnames})</small>` : `<small class="b">${wd}${dno >= 0 ? " – kundens leveransdag" : ""}</small>`;
+    // Leveransdagar: kunden kan bara välja sina leveransdagar (knappar). Personalen ser dem som snabbval men får välja valfri dag.
+    const dchips = `<div class="ps-chips" id="dchips" style="margin-top:8px">${D.next_days.map(x => { const t = new Date(x + "T12:00:00"); return `<button type="button" class="ps-chip ${x === HEAD.delivery ? "on" : ""}" data-day="${x}">${WD[t.getDay()]} ${t.getDate()}/${t.getMonth() + 1}</button>`; }).join("") || `<span class="muted">Inga leveransdagar är angivna.</span>`}</div>`;
+    const tabs = `<div class="ps-chips" style="margin:14px 0 0"><a class="ps-chip" href="/bestallning${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Beställ kampanjer</a><a class="ps-chip" href="/bestallning?${KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number) + "&"}flik=historik">Orderhistorik</a><span class="ps-chip on">Direktorder</span></div>`;
+    $("#body").innerHTML = tabs + `<div class="ps-card" style="margin-top:12px"><div class="cust"><h2 style="margin:0">Ny order</h2><span class="muted">${KUND() ? "beställningen skickas till Petterssons orderkontor" : `sparas i Portalen och mejlas till ${esc(D.mail_to)} – läggs inte in i Fortnox automatiskt`}</span></div>
+        <div class="fld"><label class="muted">Orderdatum<input class="ps-in" value="${esc(D.today)}" disabled></label>
+          ${KUND() ? `<label class="muted">Leveransdatum<input class="ps-in" id="deliv" value="${esc(HEAD.delivery)}" disabled><small class="b">${wd} · välj bland era leveransdagar nedan</small></label>`
+            : `<label class="muted">Leveransdatum<input class="ps-in" type="date" id="deliv" min="${esc(D.today)}" value="${esc(HEAD.delivery)}">${dayNote}</label>`}
+          ${KUND() ? "" : `<label class="muted">Vår referens<select class="ps-in" id="oref" style="width:100%">${D.refs.map(x => `<option ${x === HEAD.oref ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>`}
+          <label class="muted">Er referens<input class="ps-in" id="yref" maxlength="50" value="${esc(HEAD.yref)}" placeholder="${KUND() ? esc(D.me) : ""}"></label>
+          <label class="muted" style="grid-column:span 2">Meddelande till ${KUND() ? "Petterssons" : "orderkontoret"}<input class="ps-in" id="msg" maxlength="500" value="${esc(HEAD.msg)}"></label></div>
+        <div class="muted" style="margin-top:8px">${KUND() ? "Era leveransdagar" : `Kundens leveransdagar (${esc(dnames)}${CUST.delivery_days_stated ? "" : " – DELIVERY_DAYS saknas på kunden, mån–fre används"})`}:</div>${dchips}
+        <table class="t rows" style="margin-top:14px"><thead><tr><th>Artikelnr</th><th>Benämning</th><th class="n">Antal</th><th>Enhet</th><th class="n">À-pris</th>${KUND() ? "" : `<th class="n">Rabatt %</th>`}<th class="n">Summa</th><th class="n">Moms</th><th></th></tr></thead>
           <tbody id="rows">${ROWS.map(rowHtml).join("")}</tbody></table>
         <div class="sumbar" id="sumbar">${sumHtml()}</div>
-        <div class="muted" style="margin-top:8px">À-priset är kundens pris i Fortnox prislista (prissteget för antalet) och går inte att ändra här. Radrabatt högst ${D.max_discount} %; rabatterade rader märks i mejlet. Tab eller Enter går till nästa fält.</div></div>` + listHtml(D.orders, `Kundens senaste direktorder`);
+        <div class="muted" style="margin-top:8px">${KUND() ? "Priserna är era priser exkl. moms. Tab eller Enter går till nästa fält." : `À-priset är kundens pris i Fortnox prislista (prissteget för antalet) och går inte att ändra här. Radrabatt högst ${D.max_discount} %; rabatterade rader märks i mejlet. Tab eller Enter går till nästa fält.`}</div></div>` + listHtml(D.orders, KUND() ? "Era senaste direktorder" : "Kundens senaste direktorder");
     bind();
   }
   function listHtml(orders, title) {
     return orders.length ? `<div class="ps-card" style="margin-top:12px"><h2>${title}</h2><table class="t"><thead><tr><th>Order</th><th>Leveransdag</th><th>Orderdatum</th><th>Vår referens</th><th>Er referens</th><th>Läge</th><th class="n">Summa</th><th></th></tr></thead><tbody>
       ${orders.map(o => `<tr class="hashit ${o.status === "makulerad" ? "x" : ""}" data-do="${o.id}"><td><b>D${o.id}</b>${o.discounted ? ` <span class="ps-pill yellow" title="Ordern har radrabatt">Rabatt</span>` : ""}</td><td>${esc(o.delivery_date)}</td><td>${esc(o.order_date)}</td><td>${esc(o.our_ref)}</td><td>${esc(o.your_ref)}</td>
-        <td><span class="ps-pill ${o.status === "makulerad" ? "grey" : "green"}">${esc(o.status_sv)}</span>${o.status === "sparad" ? (o.mail_at ? ` <span class="ps-pill blue">Mejlad ${esc(o.mail_at.slice(11, 16))}</span>` : ` <span class="ps-pill red" title="${esc(o.mail_error)}">Mejlet gick inte iväg</span>`) : ""}</td>
-        <td class="n"><b>${f2.format(o.total)} kr</b></td><td class="n"><button type="button" class="ps-btn" data-copy="${o.id}" title="Lägg samma varor i en ny order">Kopiera</button>${o.status === "sparad" && !o.mail_at ? ` <button type="button" class="ps-btn" data-mail="${o.id}">Skicka mejlet igen</button>` : ""}${o.status === "sparad" ? ` <button type="button" class="ps-btn" data-del="${o.id}">Makulera</button>` : ""}${D.can_remove ? ` <button type="button" class="ps-btn" data-rm="${o.id}" style="border-color:var(--ps-neg);color:var(--ps-neg)" title="Testläge: tar bort ordern helt ur Portalen. Inget mejl skickas.">Ta bort testorder</button>` : ""}</td></tr>
+        <td><span class="ps-pill ${o.status === "makulerad" ? "grey" : "green"}">${esc(KUND() && o.status === "sparad" ? "Skickad" : o.status_sv)}</span>${o.status === "sparad" && !KUND() ? (o.mail_at ? ` <span class="ps-pill blue">Mejlad ${esc(o.mail_at.slice(11, 16))}</span>` : ` <span class="ps-pill red" title="${esc(o.mail_error)}">Mejlet gick inte iväg</span>`) : ""}</td>
+        <td class="n"><b>${f2.format(o.total)} kr</b></td><td class="n"><button type="button" class="ps-btn" data-copy="${o.id}" title="Lägg samma varor i en ny order">Kopiera</button>${o.status === "sparad" && !o.mail_at && !KUND() ? ` <button type="button" class="ps-btn" data-mail="${o.id}">Skicka mejlet igen</button>` : ""}${o.status === "sparad" ? ` <button type="button" class="ps-btn" data-del="${o.id}">Makulera</button>` : ""}${D.can_remove ? ` <button type="button" class="ps-btn" data-rm="${o.id}" style="border-color:var(--ps-neg);color:var(--ps-neg)" title="Testläge: tar bort ordern helt ur Portalen. Inget mejl skickas.">Ta bort testorder</button>` : ""}</td></tr>
         <tr class="hitrow ${o.status === "makulerad" ? "x" : ""}"><td colspan="8"><div class="hits">${o.rows.map(r => `<div><span class="muted">${esc(r.article_number)}</span><b>${esc(r.description)}</b><span class="n"><b>${f1.format(r.qty)}</b> ${esc(r.unit)}</span><span class="n muted">à ${f2.format(r.price)}${r.discount_pct ? ` (−${f1.format(r.discount_pct)} %)` : ""}</span><span class="n"><b>${f2.format(r.qty * r.price)} kr</b></span></div>`).join("")}
-          ${o.message ? `<div style="display:block" class="muted">Meddelande: ${esc(o.message)}</div>` : ""}${o.status === "sparad" && !o.mail_at && o.mail_error ? `<div style="display:block;color:var(--ps-neg)">${esc(o.mail_error)}</div>` : ""}</div></td></tr>`).join("")}</tbody></table></div>` : "";
+          ${o.message ? `<div style="display:block" class="muted">Meddelande: ${esc(o.message)}</div>` : ""}${o.status === "sparad" && !o.mail_at && o.mail_error && !KUND() ? `<div style="display:block;color:var(--ps-neg)">${esc(o.mail_error)}</div>` : ""}</div></td></tr>`).join("")}</tbody></table></div>` : "";
   }
   function refreshRow(i, focus) {
     const tr = document.querySelector(`#rows tr[data-i="${i}"]`); if (!tr) return; const tmp = document.createElement("tbody"); tmp.innerHTML = rowHtml(ROWS[i], i); tr.replaceWith(tmp.firstElementChild); bindRow(i); $("#sumbar").innerHTML = sumHtml(); bindSum();
@@ -165,7 +177,8 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
   }
   function bind() {
     ROWS.forEach((_, i) => bindRow(i)); bindSum();
-    $("#deliv").onchange = e => { HEAD.delivery = e.target.value; keep(); render(); };
+    if (!KUND()) $("#deliv").onchange = e => { keep(); HEAD.delivery = e.target.value; render(); };
+    document.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { keep(); HEAD.delivery = b.dataset.day; render(); });
     document.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => { const o = D.orders.find(x => x.id === +b.dataset.copy); if (!o) return; if (ROWS.some(r => r.article) && !confirm("Ersätta raderna i den nya ordern?")) return;
       ROWS = o.rows.map(r => ({ article: r.article_number, name: r.description, unit: r.unit, qty: String(r.qty).replace(".", ","), disc: r.discount_pct ? String(r.discount_pct).replace(".", ",") : "", price: null }));
       for (const r of ROWS) await reprice(r); TOKEN = newToken(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); toast("Raderna är kopierade med dagens priser – välj leveransdatum och spara"); });
@@ -174,21 +187,31 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
     act("[data-mail]", async b => { try { const r = await api(`/api/direktorder/${b.dataset.mail}/mejl`, { method: "POST", body: {} }); toast(r.mail_error || "Mejlet är skickat", !!r.mail_error); keep(); load(CUST.customer_number, true); } catch (e) { toast(e.message, true); } });
     act("button.ps-btn[data-rm]", async b => { if (!confirm(`Ta bort testorder D${b.dataset.rm} helt ur Portalen? Inget mejl skickas.`)) return; try { await api(`/api/direktorder/${b.dataset.rm}/tabort`, { method: "POST", body: {} }); toast("Testordern är borttagen"); keep(); load(CUST.customer_number, true); } catch (e) { toast(e.message, true); } });
   }
-  const keep = () => { if ($("#yref")) { HEAD.yref = $("#yref").value; HEAD.msg = $("#msg").value; HEAD.delivery = $("#deliv").value; } };
+  const keep = () => { if ($("#yref")) { HEAD.yref = $("#yref").value; HEAD.msg = $("#msg").value; if (!KUND()) HEAD.delivery = $("#deliv").value; if ($("#oref")) HEAD.oref = $("#oref").value; } };
   async function save() {
     if (BUSY) return; keep();
     if (document.querySelector("table.rows input.bad")) { toast("Rätta de rödmarkerade rutorna först", true); return; }
     const rows = ROWS.filter(r => r.article).map(r => ({ article: r.article, qty: num(r.qty), discount_pct: num(r.disc) || 0 }));
     if (rows.some(r => !(r.qty > 0))) { toast("Alla rader behöver ett antal", true); return; }
     BUSY = true; $("#save").disabled = true;
-    try { const r = await api("/api/direktorder", { method: "POST", body: { customer: CUST.customer_number, delivery_date: HEAD.delivery, your_ref: HEAD.yref, message: HEAD.msg, token: TOKEN, rows } });
-      toast(r.mail_error ? `Order D${r.order.id} sparad – men mejlet gick inte iväg: ${r.mail_error}` : `Order D${r.order.id} sparad och mejlad till ${r.mail_to}`, !!r.mail_error);
+    try { const r = await api("/api/direktorder", { method: "POST", body: { customer: CUST.customer_number, delivery_date: HEAD.delivery, our_ref: HEAD.oref, your_ref: HEAD.yref, message: HEAD.msg, token: TOKEN, rows } });
+      toast(KUND() ? `Order D${r.order.id} är skickad till Petterssons` : r.mail_error ? `Order D${r.order.id} sparad – men mejlet gick inte iväg: ${r.mail_error}` : `Order D${r.order.id} sparad och mejlad till ${r.mail_to}`, !!r.mail_error);
       ROWS = []; HEAD.yref = HEAD.msg = ""; TOKEN = newToken(); BUSY = false; await load(CUST.customer_number);
     } catch (e) { BUSY = false; $("#save").disabled = false; toast(e.message, true); }
   }
-  try { await api("/api/me"); } catch (e) { return; }
-  const sc = document.createElement("script"); sc.src = "/ps-nav.js"; document.body.appendChild(sc);
-  pick(); const nr = new URLSearchParams(location.search).get("kund"); if (nr) load(nr);
+  try { ME = await api("/api/me"); } catch (e) { return; }
+  if (ME.must_change) { location.href = "/kund"; return; }
+  if (KUND()) {   // kundinloggning: bara den egna butiken, ingen meny och inga länkar in i Portalen
+    try { localStorage.setItem("ps_kund", "1"); } catch (e) {}
+    document.querySelector(".ps-head .ps-grow").nextElementSibling.remove(); document.querySelector(".ps-head a[href='/?app=1']").remove();
+    document.querySelector(".ps-head").insertAdjacentHTML("beforeend", `<a class="ps-btn" href="/kund#byt">Byt lösenord</a><button type="button" class="ps-btn" id="out">Logga ut</button>`);
+    $("#sub").textContent = "Beställ ur ordinarie sortiment – skickas till Petterssons orderkontor";
+    $("#out").onclick = async () => { try { await api("/api/logout", { method: "POST", body: {} }); } catch (e) {} location.href = "/kund"; };
+    load(ME.customer_number);
+  } else {
+    const sc = document.createElement("script"); sc.src = "/ps-nav.js"; document.body.appendChild(sc);
+    pick(); const nr = new URLSearchParams(location.search).get("kund"); if (nr) load(nr);
+  }
 })();
 </script>
 </body>

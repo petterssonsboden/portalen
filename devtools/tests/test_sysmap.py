@@ -11,7 +11,7 @@ PUBLIC_OK = {"POST /api/login", "POST /api/logout", "POST /api/reset/request", "
              "GET /api/skylt/data", "GET /api/fortnox/callback", "GET /api/bestall/<länk>", "POST /api/bestall/<länk>", "POST /api/bestall/<länk>/avregistrera"}
 FX_WRITE_OK = {"salj._create_fortnox_order POST /orders"}
 HOSTS_OK = {"api.fortnox.se", "apps.fortnox.se", "api.anthropic.com", "api.x.ai", "api.celsiview.se", "bestall.petterssonscharkuteri.se", "(e-postserver enligt inställning)"}
-CUSTOMER_OK = {"GET /api/kampanjorder/underlag", "POST /api/kampanjorder", "DELETE /api/kampanjorder/<id>", "GET /api/kampanjorder/historik", "GET /api/kampanjorder/foljesedel/<x>", "PUT /api/kampanjorder/mina-uppgifter"}
+CUSTOMER_OK = {"GET /api/direktorder/underlag", "GET /api/direktorder/artiklar", "POST /api/direktorder", "GET /api/direktorder", "DELETE /api/direktorder/<id>", "GET /api/kampanjorder/underlag", "POST /api/kampanjorder", "DELETE /api/kampanjorder/<id>", "GET /api/kampanjorder/historik", "GET /api/kampanjorder/foljesedel/<x>", "PUT /api/kampanjorder/mina-uppgifter"}
 import glob, re
 _known = set(re.findall(r'^    "(\w+)": \("', open(os.path.join(SRC, "sysmap.py"), encoding="utf-8").read(), re.M))
 _files = {os.path.basename(f)[:-3] for f in glob.glob(os.path.join(SRC, "*.py"))}
