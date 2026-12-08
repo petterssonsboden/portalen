@@ -1,6 +1,6 @@
 # CHANGELOG – Petterssons 4.0
 
-## 2026-12-08 – del 73: direktorder, kampanjen beställs fredag–fredag, "Produktionsplanerad"
+## 2026-12-08 – del 74: direktorder, kampanjen beställs fredag–fredag, "Produktionsplanerad"
 
 - **Ny sida Direktorder** (/direktorder, Meny → Sälj): personalen skriver in en order på en kund, uppställd som orderbilden i Fortnox –
   kund, orderdatum, leveransdatum, referenser, rader med artikelsök (nummer eller namn), antal, enhet, à-pris, radrabatt, summa, moms.
