@@ -150,6 +150,10 @@ try:
         chk["historik: vår referens visas, kampanjorder (raden KORDER) märks och KORDER-raden visas inte som orderrad"] = HO["KOH1"]["our_ref"] == "Felicia Nilsson" and HO["KOH1"]["campaign"] is True and HO["KOH2"]["campaign"] is False and [r["article"] for r in HO["KOH1"]["rows"]] == ["KOA1", "600"] and hs["campaign_orders"] == 1 and hs["all"] == 3
         st, hc = K("GET", "/api/kampanjorder/historik?kampanj=1")
         chk["historik: filtret Kampanjorder visar bara kampanjordrarna"] = st == 200 and [o["doc"] for o in hc["orders"]] == ["KOH1"] and hc["total"] == 1
+        Q = lambda q: K("GET", "/api/kampanjorder/historik?" + q)[1]
+        q1, q2, q3, q4, q5, q6 = Q("q=korv"), Q("q=TESTSKINKA"), Q("q=250%20koa1"), Q("q=korder"), Q("q=finnsinte"), Q("kampanj=1&q=skinka")
+        chk["historik: sök på produkt hittar bara egna order med varan (namn eller artikelnummer, flera ord, oavsett versaler) och märker raden"] = [o["doc"] for o in q1["orders"]] == ["KOH1"] and q1["total"] == 1 and [r["hit"] for r in q1["orders"][0]["rows"]] == [True, False] and [o["doc"] for o in q2["orders"]] == ["KOH2"] and [o["doc"] for o in q3["orders"]] == ["KOH1"]
+        chk["historik: sök ger tomt när inget matchar, kampanjmärkningen går inte att söka på, och sök + kampanjfilter gäller samtidigt"] = q4["orders"] == [] and q5["total"] == 0 and q6["orders"] == [] and [o["doc"] for o in Q("kampanj=1&q=korv")["orders"]] == ["KOH1"]
         db.execute("CREATE TABLE IF NOT EXISTS fx_wayofdelivery (code TEXT PRIMARY KEY, description TEXT NOT NULL DEFAULT '', fetched_at TEXT)")
         db.execute("INSERT OR REPLACE INTO fx_wayofdelivery(code, description) VALUES('EU','EGEN UTKÖRNING')"); db.execute("UPDATE fx_articles SET raw=? WHERE article_number='KOA1'", (json.dumps({"Weight": 250}),))
         db.execute("INSERT INTO fx_order_rows(doc, article_number, description, ordered, delivered, unit, price, total) VALUES('KOH1','054','HÄSTINNANLÅR CA 2500G',3,2.88,'kg',229.0,659.52)")
@@ -194,6 +198,10 @@ try:
         chk["historik: fliken Orderhistorik visar orderna och raderna i kundens vy"] = "KOH1" in ht and "KOH2" in ht and "KOH3" not in ht and "Emballage back" in ht and "619,52" in ht
         chk["historik: sidan visar vår referens, etiketten Kampanj, filterknappen och länken Följesedel"] = "Felicia Nilsson" in ht and "Kampanj" in ht and "Kampanjorder (1)" in ht and kp.locator('a[data-slip][href="/foljesedel?order=KOH1"]').inner_text() == "Följesedel" and kp.locator('a[data-slip][href="/foljesedel?order=KOH2"]').inner_text() == "Orderbekräftelse"
         kp.screenshot(path="/tmp/kund_historik.png", full_page=True)
+        kp.locator("#hq").fill("skinka"); kp.wait_for_timeout(1500); hq = kp.inner_text("#body")
+        chk["historik: sökfältet filtrerar listan medan man skriver och visar den träffade raden direkt"] = "KOH2" in hq and "KOH1" not in hq and "Testskinka 500g" in hq and kp.locator("tr[data-hit]").count() == 1 and kp.evaluate("document.activeElement.id") == "hq"
+        kp.locator("#hq").fill(""); kp.wait_for_timeout(1500)
+        chk["historik: tomt sökfält visar alla order igen"] = "KOH1" in kp.inner_text("#body") and "KOH2" in kp.inner_text("#body")
         db.execute("DELETE FROM fx_order_rows WHERE doc IN ('KOH1','KOH2','KOH3','KOH4')"); db.execute("DELETE FROM fx_orders WHERE doc IN ('KOH1','KOH2','KOH3','KOH4')"); db.commit()
         kp.goto(B + "/?app=1"); kp.wait_for_timeout(1500); u1 = kp.url; kp.goto(B + "/kampanj"); kp.wait_for_timeout(1200); u2 = kp.url; kp.goto(B + "/ledning"); kp.wait_for_timeout(1200); u3 = kp.url
         chk["kund: Portalens sidor skickar kunden till beställningssidan"] = all(u.split("?")[0].endswith("/bestallning") for u in (u1, u2, u3))

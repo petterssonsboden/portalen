@@ -389,7 +389,7 @@ def suggestions(c, nr, rows, today, limit=3):
 
 
 def history(h, u):
-    """GET /api/kampanjorder/historik?kund=NR&sida=1 – kundens orderhistorik ur Fortnox (Portalens kopia, bara läsning).
+    """GET /api/kampanjorder/historik?kund=NR&sida=1[&kampanj=1][&q=falukorv] – kundens orderhistorik ur Fortnox (Portalens kopia, bara läsning).
     Mattias 2026-12-07: kunden ska kunna se sin orderhistorik. En kundinloggning ser alltid bara sin egen kund.
     Lämnar bara ut det kunden redan har på sin order: nummer, datum, er referens, rader och läge – inga interna anteckningar.
     Varuvärdet följer systemets regel: exkl. moms och utan emballage/frakt (signage.doc_values)."""
@@ -410,9 +410,25 @@ def history(h, u):
         camp_docs = {r[0] for r in c.execute("SELECT DISTINCT r.doc FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc WHERE o.customer_number=? AND r.article_number IN (%s)"
                                              % ",".join("?" * len(marks)), [nr] + sorted(marks))} if marks else set()
         n_all = c.execute("SELECT COUNT(*) FROM fx_orders WHERE customer_number=?", (nr,)).fetchone()[0]
-        total = len(camp_docs) if only_camp else n_all
-        flt = (" AND doc IN (%s)" % ",".join("?" * len(camp_docs))) if only_camp and camp_docs else (" AND 0" if only_camp else "")
-        fargs = sorted(camp_docs) if only_camp else []
+        # Sök på produkt (Mattias 2026-12-08): alla ord ska finnas i samma orderrad (artikelnummer eller benämning), eller i ordernumret
+        words = [w for w in str(h.query.get("q") or "")[:60].casefold().split() if w][:6]
+        allowed = set(camp_docs) if only_camp else None
+        hit_rows = set()
+        if words:
+            qdocs = set()
+            for r in c.execute("SELECT r.id, r.doc, r.article_number a, r.description t FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc WHERE o.customer_number=?", (nr,)):
+                if r["a"] in marks:
+                    continue
+                txt = f"{r['a'] or ''} {r['t'] or ''}".casefold()
+                if all(w in txt for w in words):
+                    qdocs.add(r["doc"])
+                    hit_rows.add(r["id"])
+            if len(words) == 1:
+                qdocs |= {r[0] for r in c.execute("SELECT doc FROM fx_orders WHERE customer_number=? AND doc=?", (nr, words[0]))}
+            allowed = qdocs if allowed is None else allowed & qdocs
+        total = n_all if allowed is None else len(allowed)
+        flt = "" if allowed is None else (" AND doc IN (%s)" % ",".join("?" * len(allowed))) if allowed else " AND 0"
+        fargs = sorted(allowed or ())
         yref = "json_extract(raw,'$.YourReference')" if "raw" in ocols else "''"
         sel = ("SELECT doc, order_date, delivery_date, cancelled, %s nc, %s rf, %s inv, %s oref, %s yref FROM fx_orders WHERE customer_number=?" + flt +
                " ORDER BY COALESCE(NULLIF(delivery_date,''), order_date) DESC, doc DESC LIMIT ? OFFSET ?") % (
@@ -431,11 +447,14 @@ def history(h, u):
         lines = {}
         if docs:
             price = "price" if "price" in rcols else "NULL"
-            for r in c.execute("SELECT doc, article_number a, description t, unit, COALESCE(ordered,0) q, %s dq, %s price FROM fx_order_rows WHERE doc IN (%s) ORDER BY id"
+            for r in c.execute("SELECT id, doc, article_number a, description t, unit, COALESCE(ordered,0) q, %s dq, %s price FROM fx_order_rows WHERE doc IN (%s) ORDER BY id"
                                % ("COALESCE(delivered,0)" if "delivered" in rcols else "0", price, ",".join("?" * len(docs))), docs):
                 if r["a"] in marks:   # KORDER är vår egen märkning – visas som etiketten Kampanj, inte som en orderrad
                     continue
-                lines.setdefault(r["doc"], []).append({"article": r["a"], "name": r["t"] or "", "unit": r["unit"] or "", "ordered": r["q"], "delivered": r["dq"], "price": r["price"]})
+                ln = {"article": r["a"], "name": r["t"] or "", "unit": r["unit"] or "", "ordered": r["q"], "delivered": r["dq"], "price": r["price"]}
+                if words:
+                    ln["hit"] = r["id"] in hit_rows
+                lines.setdefault(r["doc"], []).append(ln)
     out = []
     for r in rows:
         if r["cancelled"]:
@@ -450,7 +469,7 @@ def history(h, u):
                     "our_ref": r["oref"] or "", "campaign": r["doc"] in camp_docs,
                     "value": None if r["cancelled"] else round(vals.get(r["doc"]) or 0, 2), "rows": lines.get(r["doc"], [])})
     h.send_json({"customer": {"customer_number": cust["customer_number"], "name": cust["name"]}, "orders": out, "page": page, "pages": max(1, -(-total // per)), "total": total,
-                 "all": n_all, "campaign_orders": len(camp_docs), "only_campaign": only_camp})
+                 "all": n_all, "campaign_orders": len(camp_docs), "only_campaign": only_camp, "q": " ".join(words)})
 
 
 def _f(v):

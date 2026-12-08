@@ -51,7 +51,7 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
   const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: o.body ? JSON.stringify(o.body) : undefined });
     const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/kund"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
   const newToken = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2, 12));
-  let CUST = null, WEEK = "", D = null, QTY = {}, TOKEN = newToken(), BUSY = false, ME = null, TAB = "order", H = null, HOPEN = null, HCAMP = false;
+  let CUST = null, WEEK = "", D = null, QTY = {}, TOKEN = newToken(), BUSY = false, ME = null, TAB = "order", H = null, HOPEN = null, HCAMP = false, HQ = "";
   const KUND = () => !!(ME && ME.customer_number);
   const num = v => { const x = parseFloat(String(v).replace(",", ".").replace(/\s/g, "")); return isFinite(x) ? x : NaN; };
 
@@ -91,7 +91,7 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
   async function load(nr, week, keepPw) {
     try { D = await api(`/api/kampanjorder/underlag?kund=${encodeURIComponent(nr)}${week ? "&vecka=" + encodeURIComponent(week) : ""}`); }
     catch (e) { toast(e.message, true); return; }
-    if (!CUST || CUST.customer_number !== D.customer.customer_number) { H = null; TAB = "order"; }
+    if (!CUST || CUST.customer_number !== D.customer.customer_number) { H = null; HQ = ""; TAB = "order"; }
     CUST = D.customer; WEEK = D.week.key; EXPL = !!week; QTY = {}; TOKEN = newToken();
     history.replaceState(null, "", location.pathname + (KUND() ? (EXPL ? "?vecka=" + WEEK : "") : "?kund=" + encodeURIComponent(nr) + (EXPL ? "&vecka=" + WEEK : "")));
     pickHtml(); render();
@@ -165,25 +165,27 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
   }
 
   function bindTabs() { document.querySelectorAll("[data-tab]").forEach(b => b.onclick = async () => { TAB = b.dataset.tab; if (TAB === "hist" && !H) await loadHist(1); else render(); }); }
-  async function loadHist(page) { try { H = await api(`/api/kampanjorder/historik?kund=${encodeURIComponent(CUST.customer_number)}&sida=${page}${HCAMP ? "&kampanj=1" : ""}`); HOPEN = null; } catch (e) { toast(e.message, true); H = { orders: [], page: 1, pages: 1, total: 0 }; } render(); }
+  async function loadHist(page) { try { H = await api(`/api/kampanjorder/historik?kund=${encodeURIComponent(CUST.customer_number)}&sida=${page}${HCAMP ? "&kampanj=1" : ""}${HQ ? "&q=" + encodeURIComponent(HQ) : ""}`); HOPEN = null; } catch (e) { toast(e.message, true); H = { orders: [], page: 1, pages: 1, total: 0 }; } render(); }
   function histHtml() {
     if (!H) return `<div class="ps-card" style="margin-top:14px">Laddar…</div>`;
     const pill = { "Fakturerad": "grey", "Klar för fakturering": "green", "Under arbete": "blue", "Makulerad": "red" };
-    return `<div class="ps-card wrap" style="margin-top:14px"><div class="cust" style="margin-bottom:8px"><h2 style="margin:0">Orderhistorik</h2><div class="ps-grow"></div>
+    return `<div class="ps-card wrap" style="margin-top:14px"><div class="cust" style="margin-bottom:8px"><h2 style="margin:0">Orderhistorik</h2><input class="ps-in" id="hq" type="search" value="${esc(HQ)}" placeholder="Sök produkt – namn eller artikelnummer" autocomplete="off" style="flex:1;min-width:200px;max-width:340px"><div class="ps-grow"></div>
         <div class="ps-chips"><button type="button" class="ps-chip ${HCAMP ? "" : "on"}" data-hc="0">Alla order (${H.all})</button><button type="button" class="ps-chip ${HCAMP ? "on" : ""}" data-hc="1">Kampanjorder (${H.campaign_orders})</button></div></div>
       ${H.orders.length ? `<table class="t"><thead><tr><th>Order</th><th>Leveransdag</th><th>Orderdatum</th><th>Vår referens</th><th>Er referens</th><th>Läge</th><th class="n">Rader</th><th class="n">Varuvärde</th><th></th></tr></thead><tbody>
         ${H.orders.map(o => `<tr data-h="${esc(o.doc)}" style="cursor:pointer"><td><b>${esc(o.doc)}</b>${o.campaign ? ` <span class="ps-pill yellow" title="Kampanjorder">Kampanj</span>` : ""}</td><td>${esc(o.delivery_date)}</td><td>${esc(o.order_date)}</td><td>${esc(o.our_ref)}</td><td>${esc(o.your_ref)}</td><td><span class="ps-pill ${pill[o.status] || "grey"}">${esc(o.status)}</span></td><td class="n">${o.rows.length}</td><td class="n">${o.value == null ? "–" : f2.format(o.value) + " kr"}</td>
             <td class="n">${o.status === "Makulerad" ? "" : `<a class="ps-btn" data-slip href="/foljesedel?order=${encodeURIComponent(o.doc)}" target="_blank" rel="noopener" title="${o.status === "Under arbete" ? "Öppnar orderbekräftelsen för utskrift" : "Öppnar följesedeln med pris för utskrift"}">${o.status === "Under arbete" ? "Orderbekräftelse" : "Följesedel"}</a>`}</td></tr>
+          ${HQ && HOPEN !== o.doc && o.rows.some(r => r.hit) ? `<tr data-hit><td colspan="9" class="muted" style="padding-top:0;border-top:0">${o.rows.filter(r => r.hit).map(r => `<b>${esc(r.name)}</b> ${esc(r.article)} · ${f1.format(r.delivered || r.ordered)} ${esc(r.unit)}${r.price == null ? "" : " à " + f2.format(r.price)}`).join(" &nbsp;·&nbsp; ")}</td></tr>` : ""}
           ${HOPEN === o.doc ? `<tr><td colspan="9" style="background:rgba(128,128,128,.07)">${o.rows.length ? `<table class="t"><thead><tr><th>Art.nr</th><th>Benämning</th><th class="n">Beställt</th><th class="n">Levererat</th><th class="n">Pris</th></tr></thead><tbody>
-            ${o.rows.map(r => `<tr><td>${esc(r.article)}</td><td>${esc(r.name)}</td><td class="n">${f1.format(r.ordered)} ${esc(r.unit)}</td><td class="n">${r.delivered ? f1.format(r.delivered) + " " + esc(r.unit) : "–"}</td><td class="n">${r.price == null ? "–" : f2.format(r.price)}</td></tr>`).join("")}</tbody></table>` : `<span class="muted">Orderns rader är inte hämtade än.</span>`}</td></tr>` : ""}`).join("")}
+            ${o.rows.map(r => `<tr${r.hit ? ' style="font-weight:700"' : ""}><td>${esc(r.article)}</td><td>${esc(r.name)}</td><td class="n">${f1.format(r.ordered)} ${esc(r.unit)}</td><td class="n">${r.delivered ? f1.format(r.delivered) + " " + esc(r.unit) : "–"}</td><td class="n">${r.price == null ? "–" : f2.format(r.price)}</td></tr>`).join("")}</tbody></table>` : `<span class="muted">Orderns rader är inte hämtade än.</span>`}</td></tr>` : ""}`).join("")}
         </tbody></table>
-        <div class="cust" style="margin-top:10px"><span class="muted">Varuvärde är exkl. moms och utan emballage och frakt. Klicka på en order för att se raderna.</span><div class="ps-grow"></div>
+        <div class="cust" style="margin-top:10px"><span class="muted">${HQ ? `${H.total} order innehåller ”${esc(HQ)}”. ` : ""}Varuvärde är exkl. moms och utan emballage och frakt. Klicka på en order för att se raderna.</span><div class="ps-grow"></div>
           ${H.pages > 1 ? `<button type="button" class="ps-btn" id="hprev" ${H.page <= 1 ? "disabled" : ""}>← Nyare</button><span class="muted">sida ${H.page} av ${H.pages}</span><button type="button" class="ps-btn" id="hnext" ${H.page >= H.pages ? "disabled" : ""}>Äldre →</button>` : ""}</div>`
-        : `<div class="muted">Det finns inga order att visa.</div>`}</div>`;
+        : `<div class="muted">${HQ ? `Ingen order innehåller ”${esc(HQ)}”.` : "Det finns inga order att visa."}</div>`}</div>`;
   }
   function bindHist() {
     document.querySelectorAll("[data-h]").forEach(tr => tr.onclick = e => { if (e.target.closest("[data-slip]")) return; HOPEN = HOPEN === tr.dataset.h ? null : tr.dataset.h; render(); });
     document.querySelectorAll("[data-hc]").forEach(b => b.onclick = () => { HCAMP = b.dataset.hc === "1"; loadHist(1); });
+    const hq = $("#hq"); if (hq) { hq.oninput = () => { clearTimeout(hq.t); hq.t = setTimeout(async () => { HQ = hq.value.trim(); await loadHist(1); const n = $("#hq"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 300); }; }
     if ($("#hprev")) $("#hprev").onclick = () => loadHist(H.page - 1);
     if ($("#hnext")) $("#hnext").onclick = () => loadHist(H.page + 1);
   }

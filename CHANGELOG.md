@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 61: sök på produkt i orderhistoriken
+
+- Orderhistoriken (Beställ kampanjer → Orderhistorik, både för personal och inloggad kund) har ett sökfält. Skriv produktnamn eller
+  artikelnummer – listan visar bara order som innehåller varan, och den träffade raden visas direkt under ordern (fet när ordern öppnas).
+  Flera ord måste finnas i samma orderrad. Går att kombinera med filtret Kampanjorder. En kund söker bara i sina egna order.
+- GET /api/kampanjorder/historik har fått parametern q. Test: 37/37 godkända.
+
 ## 2026-12-08 – del 60: Beställ kampanjer – alla kampanjveckor på samma sida
 
 - Kortet "Kommande kampanjer" (del 59) är borttaget. I stället visas **alla kommande kampanjveckor under varandra**, var och en med sin
