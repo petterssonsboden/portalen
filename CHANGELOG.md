@@ -1,6 +1,6 @@
 # CHANGELOG – Petterssons 4.0
 
-## 2026-12-08 – del 68: knappen "Till toppen"
+## 2026-12-08 – del 69: knappen "Till toppen"
 
 - Alla sidor med menyn har fått en knapp "↑ Till toppen" nere till höger. Den syns när man har rullat ned en bit (t.ex. på
   Drift och omstart) och tar en till sidans topp. Syns inte i utskrifter, och inte på skärmvyer eller kundens sidor.
