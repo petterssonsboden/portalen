@@ -1,5 +1,14 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 89: spärr mot skrivning till Fortnox i produktion
+
+- Mattias 2026-12-08 19:28: "Knappen för att skriva till fortnox ska inte användas i produktion förrän vi är i drift".
+- `fortnox.api_post` (Portalens enda väg att skriva till Fortnox) vägrar nu innan något anrop görs, så länge inställningen
+  `fortnox_order_write` inte är 1. Inställningen finns inte i gränssnittet och slås på först när orderskrivningen beslutas.
+- Överskottserbjudanden: knappen "Skapa order i Fortnox" visas inte, anropet nekas med 403, den automatiska Fortnox-ordern
+  efter en beställning hoppas över och rutan för den är avstängd. Beställningar hanteras med "Hanterad" som tidigare.
+- Nytt test test_fortnox_skrivsparr.py. run_tests.py 49/49.
+
 ## 2026-12-08 – del 88: MCP-verktyg för driftstatus och utvecklingsuppgifter, nekade försök syns på MCP-sidan
 
 - Två nya skrivskyddade MCP-verktyg (område System): `driftstatus` (backup, Fortnox-synk, omstart, schemalagda jobb, öppna aviseringar,

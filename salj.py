@@ -256,6 +256,8 @@ def _offer_full(c, oid):
                                                   "WHERE offer_id=? ORDER BY name COLLATE NOCASE", (oid,))]
     o["orders"] = [dict(r) for r in c.execute("SELECT * FROM s_orders WHERE offer_id=? ORDER BY id DESC", (oid,))]
     o["sending"] = _sending.get(oid)
+    import fortnox
+    o["fortnox_write"] = fortnox.order_write_enabled()
     return o
 
 
@@ -501,6 +503,9 @@ def to_fortnox(h, u, sid):
         oid = srv.db().execute("SELECT offer_id FROM s_orders WHERE id=?", (sid,)).fetchone()
     if not oid:
         raise srv.ApiError(404, "Beställningen finns inte")
+    import fortnox
+    if not fortnox.order_write_enabled():
+        raise srv.ApiError(403, fortnox.WRITE_OFF_MSG)
     err = _create_fortnox_order(sid)
     if err:
         raise srv.ApiError(502, err)
@@ -549,7 +554,7 @@ def settings_get(h, u):
     h.send_json({k: _get(k, dflt) for k, dflt in (("smtp_host", ""), ("smtp_port", "587"), ("smtp_security", "starttls"), ("smtp_user", ""),
                                                   ("from_email", ""), ("from_name", "Petterssons Charkuteri"), ("reply_to", ""),
                                                   ("notify_email", ""), ("public_url", ""), ("auto_fortnox", ""))}
-                | {"has_password": bool(_get("smtp_password"))})
+                | {"has_password": bool(_get("smtp_password")), "fortnox_write": __import__("fortnox").order_write_enabled()})
 
 
 def settings_put(h, u):
@@ -667,7 +672,8 @@ def _after_order(sid):
         s = dict(c.execute("SELECT * FROM s_orders WHERE id=?", (sid,)).fetchone())
         o = _offer(c, s["offer_id"])
     fx = ""
-    if _get("auto_fortnox") == "1":
+    import fortnox
+    if _get("auto_fortnox") == "1" and fortnox.order_write_enabled():
         err = _create_fortnox_order(sid)
         with srv.db_lock:
             doc = srv.db().execute("SELECT fortnox_doc FROM s_orders WHERE id=?", (sid,)).fetchone()[0]

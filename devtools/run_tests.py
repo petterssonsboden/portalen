@@ -220,6 +220,7 @@ def t_live(tmp):
         t_suite("HACCP-planer – granskning och utgåvor (test_haccp.py)", "test_haccp.py")
         t_suite("Gemensam meny (test_nav.py)", "test_nav.py")
         t_suite("Fortnox nekad koppling – invalid_scope (test_fortnox_scope.py)", "test_fortnox_scope.py")
+        t_suite("Spärr mot skrivning till Fortnox (test_fortnox_skrivsparr.py)", "test_fortnox_skrivsparr.py")
         t_suite("Skärmar: veckans försäljning, orderdjup, säljare (test_signage.py)", "test_signage.py")
         t_suite("Dölj skärmarna (test_dolj.py)", "test_dolj.py")
         t_suite("Utloggad flik – inga bakgrundsfrågor (test_sessiongone.py)", "test_sessiongone.py")

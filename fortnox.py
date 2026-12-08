@@ -612,8 +612,26 @@ def api_get(path, params=None):
     raise FortnoxError("Fortnox svarar inte just nu (för många anrop). Försök igen om en stund.")
 
 
+WRITE_OFF_MSG = "Skrivning till Fortnox är avstängd tills Portalen är i drift för order (beslut av Mattias 2026-12-08) – lägg in ordern i Fortnox för hand"
+
+
+def order_write_enabled():
+    """Får Portalen skriva till Fortnox? Bara i produktion OCH när inställningen fortnox_order_write = 1.
+    Inställningen finns inte i gränssnittet: den slås på genom ett beslut när orderskrivningen tas i drift (Mattias 2026-12-08:
+    "Knappen för att skriva till fortnox ska inte användas i produktion förrän vi är i drift")."""
+    try:
+        import env
+        if not env.fortnox_write_allowed():
+            return False
+        return srv is not None and str(srv.get_setting("fortnox_order_write", "") or "").strip() == "1"
+    except Exception:
+        return False
+
+
 def api_post(path, body):
-    """POST med JSON, t.ex. ny kundorder: api_post("/orders", {"Order": {...}})."""
+    """POST med JSON, t.ex. ny kundorder: api_post("/orders", {"Order": {...}}). Spärrad tills orderskrivningen är beslutad."""
+    if not order_write_enabled():
+        raise FortnoxError(WRITE_OFF_MSG)
     url = API_BASE + path
     data = json.dumps(body).encode("utf-8")
     for attempt in range(3):

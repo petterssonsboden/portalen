@@ -54,7 +54,7 @@
             ${s.fortnox_error && s.status !== "fortnox" ? `<span class="small" style="color:var(--out);display:block">Fortnox: ${esc(s.fortnox_error)}</span>` : ""}</td>
           <td class="num"><b>${nq.format(s.qty)}</b> ${esc(o.unit)}</td><td class="small">${esc(s.delivery_date || "–")}${s.reference ? "<br>" + esc(s.reference) : ""}</td>
           <td><span class="${ST[s.status][1]}">${ST[s.status][0]}${s.fortnox_doc ? " " + esc(s.fortnox_doc) : ""}</span></td>
-          <td class="nowrap">${s.status === "ny" ? `<button type="button" class="btn sm primary" data-fx="${s.id}" ${s.customer_number ? "" : 'disabled title="Saknar kundnummer"'}>Skapa order i Fortnox</button>
+          <td class="nowrap">${s.status === "ny" ? `${o.fortnox_write ? `<button type="button" class="btn sm primary" data-fx="${s.id}" ${s.customer_number ? "" : 'disabled title="Saknar kundnummer"'}>Skapa order i Fortnox</button>` : ""}
               <button type="button" class="btn sm" data-st="hanterad" data-s="${s.id}" title="Ordern är lagd på annat sätt">Hanterad</button><button type="button" class="btn sm" data-st="avböjd" data-s="${s.id}">Avböj</button>`
             : s.status === "avböjd" || s.status === "hanterad" ? `<button type="button" class="btn sm" data-st="ny" data-s="${s.id}">Ångra</button>` : ""}</td></tr>`).join("")}</tbody></table>`
         : `<div class="small muted" style="margin-top:6px">Inga beställningar än.</div>`}
@@ -197,7 +197,7 @@
     let d; try { d = await api("/api/salj/settings"); } catch (e) { return toast(e.message, true); }
     const f = $("#msForm"); $("#msErr").textContent = "";
     ["smtp_host", "smtp_port", "smtp_security", "smtp_user", "from_email", "from_name", "reply_to", "notify_email", "public_url"].forEach(k => f[k].value = d[k] || "");
-    f.smtp_password.value = ""; f.auto_fortnox.checked = d.auto_fortnox === "1"; $("#msHasPw").textContent = d.has_password ? "(sparat)" : "";
+    f.smtp_password.value = ""; f.auto_fortnox.checked = d.auto_fortnox === "1" && d.fortnox_write; f.auto_fortnox.disabled = !d.fortnox_write; f.auto_fortnox.title = d.fortnox_write ? "" : "Avstängt tills orderskrivning till Fortnox är i drift"; $("#msHasPw").textContent = d.has_password ? "(sparat)" : "";
     if (!$("#msTestTo").value) $("#msTestTo").value = state.me.email || "";
     $("#dlgMailSet").showModal();
   }
