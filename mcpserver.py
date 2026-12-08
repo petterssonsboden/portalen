@@ -1,0 +1,458 @@
+"""Portalens MCP-tjänst – leverantörsoberoende, bara läsning (Mattias 2026-12-08, AI-planens etapp 3, steg 1).
+
+Körs som en EGEN process bredvid Portalen:   python mcpserver.py [--port 8765]
+- Lyssnar bara på 127.0.0.1. Ingen publik adress, ingen öppen port, ingen DNS. Externa AI-tjänster når den först när
+  Mattias uttryckligen godkänt en väg dit (för ChatGPT: OpenAI:s Secure MCP Tunnel, som kopplar upp sig utåt).
+- MCP över HTTP (Streamable HTTP, JSON-svar): POST /mcp med JSON-RPC 2.0 – initialize, ping, tools/list, tools/call.
+- Varje anrop kräver en anslutningsnyckel (Authorization: Bearer …) som skapats under Systemadministration → MCP-anslutningar.
+  Varje anslutning har egna tillåtna verktyg och kunskapsområden, egen logg och kan stängas av eller återkallas direkt.
+- Affärsdata läses med en SKRIVSKYDDAD databasanslutning (SQLite mode=ro). Den enda skrivning tjänsten gör är loggen
+  (mcp_log) och anslutningens statistik (mcp_connections) – via en separat anslutning som bara används till det.
+- Inga verktyg skriver, inga verktyg anropar Fortnox, inga svar innehåller inställningar, nycklar eller kontaktuppgifter.
+  Siffror räknas i Python/SQL med Portalens egna funktioner (utan moms och emballage, kpi.lines).
+- Stoppas tjänsten påverkas inte Portalen.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import sys
+import threading
+import time
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, BASE)
+DB_PATH = os.environ.get("LAGER_DB", os.path.join(BASE, "lager.db"))
+VERSION = "1.0 (2026-12-08)"
+PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+MAX_BODY = 256 * 1024
+RATE_PER_MIN = 60
+DOCS = {"README.md": "Systemdokumentation", "ARCHITECTURE.md": "Arkitektur och tekniska beslut", "PROJECT_PLAN.md": "Projektplan, mål, affärsregler och ägardirektiv",
+        "VISION.md": "Långsiktig vision och moduler", "CHANGELOG.md": "Genomförda ändringar (senaste först)", "CLAUDE.md": "Permanenta utvecklingsinstruktioner och fasta affärsregler"}
+INSTRUCTIONS = ("Portalen är Petterssons Charkuteris interna verksamhetssystem. Verktygen läser sammanställd information; inga verktyg kan ändra något. "
+                "Belopp är exkl. moms och utan emballage och frakt. Ange alltid källa och datum när du återger siffror. Hitta inte på siffror som inte finns i svaren.")
+
+
+def now():
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+# ---------------------------------------------------------------------------- databas
+_lock = threading.Lock()
+_ro = None
+_rw = None
+
+
+def ro():
+    """Skrivskyddad anslutning för affärsdata."""
+    global _ro
+    if _ro is None:
+        _ro = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, check_same_thread=False, timeout=20)
+        _ro.row_factory = sqlite3.Row
+    return _ro
+
+
+def rw():
+    """Används BARA för mcp_log och mcp_connections (statistik)."""
+    global _rw
+    if _rw is None:
+        _rw = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=20)
+        _rw.row_factory = sqlite3.Row
+    return _rw
+
+
+class _Srv:
+    """Det lilla av Portalens servermodul som räknefunktionerna behöver – läser inställningar ur den skrivskyddade kopian."""
+    class ApiError(Exception):
+        def __init__(self, status, msg):
+            super().__init__(msg)
+            self.status = status
+    db_lock = threading.RLock()
+
+    @staticmethod
+    def db():
+        return ro()
+
+    @staticmethod
+    def now():
+        return now()
+
+    @staticmethod
+    def get_setting(key, default=""):
+        r = ro().execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return r[0] if r else default
+
+
+def _modules():
+    import insikter, kpi, kampanj, crm, signage
+    for m in (insikter, kpi, kampanj, crm, signage):
+        m.srv = _Srv
+    return insikter, kpi, kampanj
+
+
+# ---------------------------------------------------------------------------- hemligheter tvättas bort ur dokument
+_SCRUB = [(re.compile(r"[A-Za-z]:\\Users\\[^`\s|)]*(?:\s[^`\s|)\\]*)*[^`\s|)]*"), "(sökväg på servern)"),
+          (re.compile(r"[A-Za-z]:\\Petterssons-dev[^`\s|)]*"), "(utvecklingsmappen)"),
+          (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b"), "(nätverksadress)"),
+          (re.compile(r"Admin12345"), "(testlösenord)"),
+          (re.compile(r"\b(?:sk-[A-Za-z0-9_\-]{16,}|xai-[A-Za-z0-9]{16,}|psmcp_[A-Za-z0-9_\-]{16,})"), "(nyckel)")]
+
+
+def scrub(s):
+    for rx, rep in _SCRUB:
+        s = rx.sub(rep, s)
+    return s
+
+
+# ---------------------------------------------------------------------------- verktyg (bara läsning)
+def _d(s, default):
+    try:
+        return date.fromisoformat(str(s)[:10]) if s else default
+    except ValueError:
+        raise ValueError(f"Ogiltigt datum: {s} (skriv ÅÅÅÅ-MM-DD)")
+
+
+def _period(a):
+    today = date.today()
+    t = _d(a.get("till"), today)
+    f = _d(a.get("fran"), t - timedelta(days=90))
+    if f > t:
+        f, t = t, f
+    if (t - f).days > 3 * 366:
+        raise ValueError("Perioden får vara högst tre år")
+    return f, t
+
+
+_cache = {"t": 0, "lines": None}
+
+
+def _lines():
+    if _cache["lines"] is None or time.time() - _cache["t"] > 60:
+        _, kpi, _ = _modules()
+        with _Srv.db_lock:
+            _cache["lines"], _cache["t"] = kpi.lines(ro()), time.time()
+    return _cache["lines"]
+
+
+def t_status(a):
+    import sysmap
+    mods = [{"modul": k, "omrade": v[0], "beskrivning": v[1], "status": v[2] if len(v) > 2 else ""} for k, v in sysmap.MODULES.items()]
+    tests = None
+    try:
+        tr = json.load(open(os.path.join(BASE, "devtools", "last_test_run.json"), encoding="utf-8"))
+        tests = {k: tr.get(k) for k in ("finished", "started", "passed", "total", "ok") if k in tr}
+    except Exception:
+        pass
+    with _Srv.db_lock:
+        sync = _Srv.get_setting("fx_ord_last_sync", "") or _Srv.get_setting("fx_last_sync", "")
+    return {"system": "Portalen (Petterssons 4.0)", "kalla": "Portalens modulregister (sysmap.py) och senaste testkörning", "hamtad": now(),
+            "senaste_fortnox_hamtning": sync, "moduler": mods, "senaste_testkorning": tests}
+
+
+def t_doc_list(a):
+    out = []
+    for n, desc in DOCS.items():
+        p = os.path.join(BASE, n)
+        if os.path.isfile(p):
+            out.append({"namn": n, "beskrivning": desc, "andrad": datetime.fromtimestamp(os.path.getmtime(p)).strftime("%Y-%m-%d %H:%M"), "tecken": os.path.getsize(p)})
+    return {"dokument": out, "kalla": "Filer i Portalens programmapp", "hamtad": now()}
+
+
+def t_doc_read(a):
+    n = str(a.get("namn") or "")
+    if n not in DOCS:
+        raise ValueError("Okänt dokument – välj ett namn från dokument_lista")
+    p = os.path.join(BASE, n)
+    s = scrub(open(p, encoding="utf-8").read())
+    off = max(0, int(a.get("fran_tecken") or 0))
+    part = s[off:off + 20000]
+    return {"namn": n, "andrad": datetime.fromtimestamp(os.path.getmtime(p)).strftime("%Y-%m-%d %H:%M"), "fran_tecken": off,
+            "nasta_fran_tecken": off + len(part) if off + len(part) < len(s) else None, "totalt_tecken": len(s), "text": part,
+            "kalla": n + " i Portalens programmapp (sökvägar, adresser och nycklar bortplockade)"}
+
+
+def _chains():
+    with _Srv.db_lock:
+        return {r[0]: (r[1] or "").strip() or "(utan prislista)" for r in ro().execute("SELECT customer_number, price_list FROM fx_customers")}
+
+
+def t_sales_period(a):
+    f, t = _period(a)
+    per = a.get("per") or "vecka"
+    if per not in ("vecka", "manad", "dag"):
+        raise ValueError("per ska vara vecka, manad eller dag")
+    kedja = str(a.get("kedja") or "").strip()
+    ch = _chains() if kedja else {}
+    agg = defaultdict(lambda: {"belopp": 0.0, "kg": 0.0, "ordrar": set()})
+    for od, dd, doc, cn, art, q, v, kg in _lines():
+        d = _d(dd, None) if dd else None
+        if not d or not (f <= d <= t) or (kedja and ch.get(str(cn), "") != kedja):
+            continue
+        k = d.isoformat() if per == "dag" else (f"{d.isocalendar()[0]}-V{d.isocalendar()[1]:02d}" if per == "vecka" else d.strftime("%Y-%m"))
+        agg[k]["belopp"] += v
+        agg[k]["kg"] += kg or 0
+        agg[k]["ordrar"].add(doc)
+    rows = [{"period": k, "belopp_kr": round(x["belopp"]), "kg": round(x["kg"]), "ordrar": len(x["ordrar"])} for k, x in sorted(agg.items())]
+    return {"fran": f.isoformat(), "till": t.isoformat(), "per": per, "kedja": kedja or "alla", "rader": rows,
+            "summa_kr": sum(r["belopp_kr"] for r in rows), "definition": "Orderrader per leveransdag, exkl. moms, utan emballage, frakt, kundersättningar och korder-raden. Makulerade ordrar räknas inte. Orderbaserat – inte fakturerat.",
+            "kalla": "Portalens kopia av Fortnox-ordrarna (kpi.lines)", "hamtad": now()}
+
+
+def t_sales_chain(a):
+    f, t = _period(a)
+    ch = _chains()
+    agg = defaultdict(lambda: {"belopp": 0.0, "kg": 0.0, "kunder": set(), "ordrar": set()})
+    for od, dd, doc, cn, art, q, v, kg in _lines():
+        d = _d(dd, None) if dd else None
+        if not d or not (f <= d <= t):
+            continue
+        k = ch.get(str(cn), "(okänd kund)")
+        agg[k]["belopp"] += v
+        agg[k]["kg"] += kg or 0
+        agg[k]["kunder"].add(cn)
+        agg[k]["ordrar"].add(doc)
+    rows = sorted(({"kedja": k, "belopp_kr": round(x["belopp"]), "kg": round(x["kg"]), "kunder": len(x["kunder"]), "ordrar": len(x["ordrar"])} for k, x in agg.items()), key=lambda r: -r["belopp_kr"])
+    return {"fran": f.isoformat(), "till": t.isoformat(), "rader": rows, "definition": "Kedja = kundens prislista i Fortnox. Exkl. moms, utan emballage.",
+            "kalla": "Portalens kopia av Fortnox-ordrarna (kpi.lines)", "hamtad": now()}
+
+
+def t_top_articles(a):
+    f, t = _period(a)
+    n = max(1, min(100, int(a.get("antal") or 20)))
+    with _Srv.db_lock:
+        names = {r[0]: r[1] for r in ro().execute("SELECT article_number, description FROM fx_articles")}
+    agg = defaultdict(lambda: {"belopp": 0.0, "antal": 0.0, "kg": 0.0})
+    for od, dd, doc, cn, art, q, v, kg in _lines():
+        d = _d(dd, None) if dd else None
+        if d and f <= d <= t:
+            agg[art]["belopp"] += v
+            agg[art]["antal"] += q
+            agg[art]["kg"] += kg or 0
+    rows = sorted(({"artikel": k, "benamning": names.get(k, ""), "belopp_kr": round(x["belopp"]), "antal": round(x["antal"], 1), "kg": round(x["kg"])} for k, x in agg.items()), key=lambda r: -r["belopp_kr"])[:n]
+    return {"fran": f.isoformat(), "till": t.isoformat(), "rader": rows, "kalla": "Portalens kopia av Fortnox-ordrarna (kpi.lines)", "hamtad": now()}
+
+
+def t_campaign_week(a):
+    _, _, kampanj = _modules()
+    v = a.get("vecka")
+    with _Srv.db_lock:
+        d = kampanj.build(ro(), date.today(), week=_d(v, None).isoformat() if v else None)
+    w = d.get("week") or {}
+    return {"vecka": w.get("nr"), "mandag": d.get("selected"), "har_korder_artikel": d.get("has_mark"),
+            "ordrar": w.get("orders"), "kunder": w.get("customers"), "belopp_kr": w.get("value"), "kg": w.get("kg"),
+            "per_kedja": w.get("by_list"), "artiklar": (w.get("articles") or [])[:25], "forklaring": d.get("notes"),
+            "kalla": "Kampanjuppföljningen i Portalen (ordrar med raden KORDER)", "hamtad": now()}
+
+
+_PERIOD = {"fran": {"type": "string", "description": "Från och med datum ÅÅÅÅ-MM-DD (standard: 90 dagar före till)"},
+           "till": {"type": "string", "description": "Till och med datum ÅÅÅÅ-MM-DD (standard: idag)"}}
+TOOLS = {
+    "portalen_status": ("system", "Systemets moduler med status, senaste testkörning och senaste hämtning från Fortnox.", {}, t_status),
+    "dokument_lista": ("dokumentation", "Lista över systemdokumentationen (arkitektur, projektplan, ägardirektiv, ändringslogg, regler).", {}, t_doc_list),
+    "dokument_las": ("dokumentation", "Läser ett dokument ur dokument_lista, 20 000 tecken åt gången. Sökvägar, adresser och nycklar är bortplockade.",
+                     {"namn": {"type": "string", "description": "Dokumentets namn, t.ex. PROJECT_PLAN.md"}, "fran_tecken": {"type": "integer", "description": "Läs från detta tecken (för långa dokument)"}}, t_doc_read),
+    "forsaljning_per_period": ("forsaljning", "Försäljning (orderbaserad, exkl. moms och emballage) per dag, vecka eller månad, valfritt för en kedja.",
+                               {**_PERIOD, "per": {"type": "string", "enum": ["dag", "vecka", "manad"]}, "kedja": {"type": "string", "description": "Prislista, t.ex. ICA"}}, t_sales_period),
+    "forsaljning_per_kedja": ("forsaljning", "Försäljning per kedja (kundens prislista) för en period, exkl. moms och emballage.", dict(_PERIOD), t_sales_chain),
+    "toppartiklar": ("forsaljning", "De artiklar som sålt mest i kronor under en period.", {**_PERIOD, "antal": {"type": "integer", "description": "Hur många (1–100, standard 20)"}}, t_top_articles),
+    "kampanjvecka": ("kampanjer", "Kampanjförsäljning för en kampanjvecka: ordrar, belopp, per kedja och per artikel (ordrar med raden KORDER).",
+                     {"vecka": {"type": "string", "description": "Ett datum i veckan ÅÅÅÅ-MM-DD (standard: pågående kampanjvecka)"}}, t_campaign_week),
+}
+
+
+# ---------------------------------------------------------------------------- anslutningar, logg och gränser
+def _hash(tok):
+    return hashlib.sha256(tok.encode()).hexdigest()
+
+
+def _auth(header):
+    """Returnerar anslutningsraden för nyckeln, eller None. Testnycklar från Portalens Testa anslutning gäller i 60 s."""
+    m = re.fullmatch(r"\s*Bearer\s+(\S+)\s*", header or "")
+    if not m:
+        return None
+    hsh = _hash(m.group(1))
+    with _lock:
+        c = rw()
+        r = c.execute("SELECT * FROM mcp_connections WHERE token_hash=? AND token_hash<>'' AND revoked_at IS NULL", (hsh,)).fetchone()
+        if not r:
+            r = c.execute("SELECT * FROM mcp_connections WHERE test_hash=? AND test_hash<>'' AND test_expires>=? AND revoked_at IS NULL", (hsh, now())).fetchone()
+    return r
+
+
+def _log(conn_id, method, tool, ok, error, ms):
+    try:
+        with _lock:
+            c = rw()
+            c.execute("INSERT INTO mcp_log(ts, conn_id, method, tool, ok, error, ms) VALUES(?,?,?,?,?,?,?)", (now(), conn_id, method or "", tool or "", 1 if ok else 0, (error or "")[:300], int(ms)))
+            if conn_id:
+                if ok:
+                    c.execute("UPDATE mcp_connections SET last_used=?, calls=calls+1 WHERE id=?", (now(), conn_id))
+                else:
+                    c.execute("UPDATE mcp_connections SET last_used=?, calls=calls+1, last_error=?, last_error_at=? WHERE id=?", (now(), (error or "")[:300], now(), conn_id))
+            c.commit()
+    except Exception:
+        pass
+
+
+_rate = defaultdict(list)
+
+
+def _rate_ok(cid):
+    t = time.time()
+    q = [x for x in _rate[cid] if t - x < 60]
+    if len(q) >= RATE_PER_MIN:
+        _rate[cid] = q
+        return False
+    q.append(t)
+    _rate[cid] = q
+    return True
+
+
+def _allowed(conn):
+    try:
+        areas, tools = set(json.loads(conn["areas"] or "[]")), set(json.loads(conn["tools"] or "[]"))
+    except ValueError:
+        return []
+    return [n for n, (area, *_r) in TOOLS.items() if n in tools and area in areas]
+
+
+def handle_rpc(msg, conn):
+    """Ett JSON-RPC-meddelande. Returnerar svaret (dict) eller None för notiser."""
+    mid, method, params = msg.get("id"), msg.get("method"), msg.get("params") or {}
+    if "id" not in msg:   # notis (t.ex. notifications/initialized) – inget svar
+        return None
+    def ok(res):
+        return {"jsonrpc": "2.0", "id": mid, "result": res}
+    def err(code, text):
+        return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": text}}
+    if method == "initialize":
+        pv = params.get("protocolVersion")
+        return ok({"protocolVersion": pv if pv in PROTOCOLS else PROTOCOLS[0], "capabilities": {"tools": {"listChanged": False}},
+                   "serverInfo": {"name": "Portalen", "title": "Portalen – Petterssons Charkuteri (läsbehörighet)", "version": VERSION}, "instructions": INSTRUCTIONS})
+    if method == "ping":
+        return ok({})
+    if method == "tools/list":
+        return ok({"tools": [{"name": n, "description": TOOLS[n][1], "inputSchema": {"type": "object", "properties": TOOLS[n][2], "additionalProperties": False},
+                              "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False}} for n in _allowed(conn)]})
+    if method == "tools/call":
+        name = params.get("name")
+        if name not in _allowed(conn):
+            return err(-32602, f"Okänt verktyg: {name}")
+        args = params.get("arguments") or {}
+        if not isinstance(args, dict) or set(args) - set(TOOLS[name][2]):
+            return err(-32602, "Ogiltiga argument")
+        try:
+            data = TOOLS[name][3](args)
+            return ok({"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, default=str)}], "structuredContent": data, "isError": False})
+        except ValueError as e:
+            return ok({"content": [{"type": "text", "text": str(e)}], "isError": True})
+    return err(-32601, f"Metoden finns inte: {method}")
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "PortalenMCP"
+    sys_version = ""
+
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, obj=None, extra=None):
+        raw = b"" if obj is None else json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        if obj is not None:
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if raw:
+            self.wfile.write(raw)
+
+    def _local_only(self):
+        """Skydd mot DNS-rebinding: bara lokala Host/Origin godtas."""
+        p = self.server.server_address[1]
+        hosts = {f"127.0.0.1:{p}", f"localhost:{p}", "127.0.0.1", "localhost"}
+        if (self.headers.get("Host") or "").lower() not in hosts:
+            return False
+        o = self.headers.get("Origin")
+        return not o or o.lower() in {f"http://127.0.0.1:{p}", f"http://localhost:{p}"}
+
+    def do_GET(self):
+        if self.path == "/health":
+            return self._send(200, {"ok": True, "name": "Portalen MCP", "version": VERSION})
+        self._send(405, {"error": "Använd POST /mcp"}, {"Allow": "POST"})
+
+    def do_DELETE(self):
+        self._send(405, {"error": "Använd POST /mcp"}, {"Allow": "POST"})
+
+    def do_POST(self):
+        t0 = time.time()
+        if self.path.split("?")[0] != "/mcp":
+            return self._send(404, {"error": "Finns inte"})
+        if not self._local_only():
+            return self._send(403, {"error": "Endast lokala anrop"})
+        conn = _auth(self.headers.get("Authorization"))
+        if not conn:
+            _log(None, "", "", False, "Nyckeln saknas eller godtogs inte", (time.time() - t0) * 1000)
+            return self._send(401, {"error": "Nyckel saknas eller är ogiltig"}, {"WWW-Authenticate": 'Bearer realm="Portalen"'})
+        if not conn["enabled"]:
+            _log(conn["id"], "", "", False, "Anslutningen är avstängd", (time.time() - t0) * 1000)
+            return self._send(403, {"error": "Anslutningen är avstängd i Portalen"})
+        if not _rate_ok(conn["id"]):
+            _log(conn["id"], "", "", False, "För många anrop", (time.time() - t0) * 1000)
+            return self._send(429, {"error": f"Högst {RATE_PER_MIN} anrop per minut"}, {"Retry-After": "30"})
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > MAX_BODY:
+            return self._send(413 if n > MAX_BODY else 400, {"error": "Ogiltig storlek"})
+        try:
+            msg = json.loads(self.rfile.read(n))
+        except ValueError:
+            return self._send(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Ogiltig JSON"}})
+        if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
+            return self._send(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Ogiltigt anrop"}})
+        method = str(msg.get("method") or "")
+        tool = str((msg.get("params") or {}).get("name") or "") if method == "tools/call" else ""
+        try:
+            res = handle_rpc(msg, conn)
+        except Exception as e:
+            res = {"jsonrpc": "2.0", "id": msg.get("id"), "error": {"code": -32603, "message": "Internt fel i Portalens MCP-tjänst"}}
+            _log(conn["id"], method, tool, False, e.__class__.__name__, (time.time() - t0) * 1000)
+            return self._send(200, res)
+        bad = res is not None and ("error" in res or (res.get("result") or {}).get("isError"))
+        if method not in ("ping",) and not method.startswith("notifications/"):
+            _log(conn["id"], method, tool, not bad, ((res or {}).get("error") or {}).get("message", "") if bad and "error" in res else ("Verktyget svarade med fel" if bad else ""), (time.time() - t0) * 1000)
+        if res is None:
+            return self._send(202)
+        self._send(200, res)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Portalens MCP-tjänst (bara läsning, bara 127.0.0.1)")
+    ap.add_argument("--port", type=int, default=None)
+    a = ap.parse_args()
+    port = a.port
+    if port is None:
+        try:
+            port = int(_Srv.get_setting("mcp_port", "8765") or 8765)
+        except Exception:
+            port = 8765
+    with _lock:   # tabellerna skapas av Portalen; finns de inte (äldre databas) skapas de här, additivt
+        import mcp
+        rw().executescript(mcp.SCHEMA)
+        rw().commit()
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    print(f"Portalens MCP-tjänst lyssnar på http://127.0.0.1:{port}/mcp (bara den här datorn). Stoppa med Ctrl+C.", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

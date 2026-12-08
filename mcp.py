@@ -1,0 +1,248 @@
+"""MCP-anslutningar – administration i Portalen (Mattias 2026-12-08, AI-planens etapp 3, steg 1).
+
+Själva MCP-tjänsten är en egen process (`mcpserver.py`) som bara lyssnar på 127.0.0.1 och bara har läsverktyg.
+Här i Portalen administreras anslutningarna: en per AI-tjänst (ChatGPT, Grok, Claude …) med egen nyckel, egna tillåtna
+verktyg och kunskapsområden, egen logg och egen avstängning. Nyckeln visas EN gång när den skapas och sparas bara som
+hash (sha256). Skrivbehörighet finns inte – det finns inga skrivande verktyg.
+
+Inställningar: mcp_port (standard 8765). Tjänsten binder alltid 127.0.0.1 – adressen går inte att ändra härifrån.
+"""
+import hashlib
+import json
+import secrets
+import time
+import urllib.error
+import urllib.request
+
+srv = None
+ADMIN = ("manage_users",)
+DEFAULT_PORT = 8765
+PROVIDERS = {"chatgpt": "ChatGPT (OpenAI)", "grok": "Grok (xAI)", "claude": "Claude (chatt)", "claude_code": "Claude Code", "other": "Annan AI-tjänst"}
+AREAS = {"system": "Systemstatus och moduler", "dokumentation": "Systemdokumentation (utan hemligheter)",
+         "forsaljning": "Försäljning – sammanställd, utan kontaktuppgifter", "kampanjer": "Kampanjer – sammanställd"}
+# Verktygen finns i mcpserver.TOOLS; här står bara namn → område, så att Portalen kan visa och spara behörigheter utan att läsa in tjänsten.
+TOOL_AREAS = {"portalen_status": "system", "dokument_lista": "dokumentation", "dokument_las": "dokumentation",
+              "forsaljning_per_period": "forsaljning", "forsaljning_per_kedja": "forsaljning", "toppartiklar": "forsaljning",
+              "kampanjvecka": "kampanjer"}
+DEFAULT_AREAS = ["system", "dokumentation"]   # affärsdata måste kryssas i aktivt per anslutning
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS mcp_connections (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, provider TEXT NOT NULL, token_hash TEXT NOT NULL DEFAULT '', token_hint TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 1, areas TEXT NOT NULL DEFAULT '[]', tools TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT, created_by INTEGER, updated_at TEXT, revoked_at TEXT,
+  last_used TEXT, calls INTEGER NOT NULL DEFAULT 0, last_error TEXT NOT NULL DEFAULT '', last_error_at TEXT,
+  test_hash TEXT NOT NULL DEFAULT '', test_expires TEXT
+);
+CREATE TABLE IF NOT EXISTS mcp_log (
+  id INTEGER PRIMARY KEY, ts TEXT NOT NULL, conn_id INTEGER, method TEXT NOT NULL DEFAULT '', tool TEXT NOT NULL DEFAULT '',
+  ok INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '', ms INTEGER
+);
+CREATE INDEX IF NOT EXISTS mcp_log_conn ON mcp_log(conn_id, id);
+"""
+
+
+def init(server_module, c):
+    global srv
+    srv = server_module
+    c.executescript(SCHEMA)
+    c.commit()
+
+
+def token_hash(tok):
+    return hashlib.sha256(tok.encode()).hexdigest()
+
+
+def new_token():
+    return "psmcp_" + secrets.token_urlsafe(32)
+
+
+def port():
+    try:
+        p = int(str(srv.get_setting("mcp_port", DEFAULT_PORT)).strip() or DEFAULT_PORT)
+        return p if 1024 <= p <= 65535 else DEFAULT_PORT
+    except ValueError:
+        return DEFAULT_PORT
+
+
+def url():
+    return f"http://127.0.0.1:{port()}/mcp"
+
+
+def _local(path, body=None, token=None, timeout=3):
+    """Anrop till den lokala MCP-tjänsten (bara 127.0.0.1)."""
+    req = urllib.request.Request(f"http://127.0.0.1:{port()}{path}", data=json.dumps(body).encode() if body is not None else None,
+                                 method="POST" if body is not None else "GET",
+                                 headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+                                          **({"Authorization": "Bearer " + token} if token else {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.status, json.loads(r.read() or b"null")
+
+
+def service_status():
+    t0 = time.time()
+    try:
+        st, d = _local("/health", timeout=1.5)
+        return {"running": st == 200 and bool((d or {}).get("ok")), "version": (d or {}).get("version", ""), "ms": int((time.time() - t0) * 1000)}
+    except Exception as e:
+        return {"running": False, "error": e.__class__.__name__}
+
+
+def _row(r):
+    d = dict(r)
+    for k in ("areas", "tools"):
+        try:
+            d[k] = json.loads(d[k] or "[]")
+        except ValueError:
+            d[k] = []
+    for k in ("token_hash", "test_hash", "test_expires"):
+        d.pop(k, None)
+    d["provider_name"] = PROVIDERS.get(d["provider"], d["provider"])
+    d["write"] = False
+    d["auth"] = "Nyckel i HTTP-header (Authorization: Bearer)"
+    d["revoked"] = bool(d.get("revoked_at"))
+    return d
+
+
+def _get_conn(c, cid):
+    r = c.execute("SELECT * FROM mcp_connections WHERE id=?", (int(cid),)).fetchone()
+    if not r:
+        raise srv.ApiError(404, "Anslutningen finns inte")
+    return r
+
+
+def _clean_lists(d, cur_areas=None, cur_tools=None):
+    areas = [a for a in (d.get("areas") if "areas" in d else cur_areas or DEFAULT_AREAS) if a in AREAS]
+    if "tools" in d:
+        tools = [t for t in d.get("tools") or [] if t in TOOL_AREAS]
+    else:
+        tools = [t for t, a in TOOL_AREAS.items() if a in areas] if cur_tools is None else [t for t in cur_tools if t in TOOL_AREAS]
+    tools = [t for t in tools if TOOL_AREAS[t] in areas]   # ett verktyg kräver alltid att dess område är tillåtet
+    return areas, tools
+
+
+def overview(h, u):
+    """GET /api/mcp – anslutningar (utan nycklar), verktyg, områden och tjänstens status."""
+    with srv.db_lock:
+        c = srv.db()
+        rows = [_row(r) for r in c.execute("SELECT * FROM mcp_connections ORDER BY revoked_at IS NOT NULL, id")]
+    h.send_json({"connections": rows, "url": url(), "port": port(), "service": service_status(), "providers": PROVIDERS, "areas": AREAS,
+                 "tools": [{"name": t, "area": a} for t, a in TOOL_AREAS.items()], "write_tools": [], "default_areas": DEFAULT_AREAS})
+
+
+def create(h, u):
+    """POST /api/mcp {name, provider, areas?, tools?} – ny anslutning. Nyckeln returneras EN gång."""
+    d = h.body()
+    name = srv.txt(d, "name", 60)
+    prov = str(d.get("provider") or "")
+    if not name:
+        raise srv.ApiError(400, "Ge anslutningen ett namn")
+    if prov not in PROVIDERS:
+        raise srv.ApiError(400, "Okänd AI-tjänst")
+    areas, tools = _clean_lists(d)
+    tok = new_token()
+    with srv.db_lock:
+        c = srv.db()
+        cid = c.execute("INSERT INTO mcp_connections(name, provider, token_hash, token_hint, enabled, areas, tools, created_at, created_by, updated_at) VALUES(?,?,?,?,1,?,?,?,?,?)",
+                        (name, prov, token_hash(tok), tok[-4:], json.dumps(areas), json.dumps(tools), srv.now(), u["id"], srv.now())).lastrowid
+        c.commit()
+        row = _row(_get_conn(c, cid))
+    h.send_json({"connection": row, "token": tok, "url": url()}, 201)
+
+
+def update(h, u, cid):
+    """PUT /api/mcp/<id> {enabled?, areas?, tools?, name?}"""
+    d = h.body()
+    with srv.db_lock:
+        c = srv.db()
+        r = _get_conn(c, cid)
+        if r["revoked_at"]:
+            raise srv.ApiError(400, "Anslutningen är återkallad – skapa en ny")
+        cur = _row(r)
+        areas, tools = _clean_lists(d, cur["areas"], cur["tools"])
+        en = (1 if d.get("enabled") else 0) if "enabled" in d else r["enabled"]
+        name = srv.txt(d, "name", 60) if "name" in d else r["name"]
+        if not name:
+            raise srv.ApiError(400, "Ge anslutningen ett namn")
+        c.execute("UPDATE mcp_connections SET name=?, enabled=?, areas=?, tools=?, updated_at=? WHERE id=?", (name, en, json.dumps(areas), json.dumps(tools), srv.now(), r["id"]))
+        c.commit()
+        h.send_json({"connection": _row(_get_conn(c, cid))})
+
+
+def rotate(h, u, cid):
+    """POST /api/mcp/<id>/nyckel – ny nyckel; den gamla slutar gälla direkt."""
+    tok = new_token()
+    with srv.db_lock:
+        c = srv.db()
+        r = _get_conn(c, cid)
+        if r["revoked_at"]:
+            raise srv.ApiError(400, "Anslutningen är återkallad – skapa en ny")
+        c.execute("UPDATE mcp_connections SET token_hash=?, token_hint=?, updated_at=? WHERE id=?", (token_hash(tok), tok[-4:], srv.now(), r["id"]))
+        c.commit()
+        row = _row(_get_conn(c, cid))
+    h.send_json({"connection": row, "token": tok, "url": url()})
+
+
+def revoke(h, u, cid):
+    """DELETE /api/mcp/<id> – återkallar anslutningen för gott (nyckeln raderas, loggen sparas)."""
+    with srv.db_lock:
+        c = srv.db()
+        r = _get_conn(c, cid)
+        c.execute("UPDATE mcp_connections SET token_hash='', test_hash='', enabled=0, revoked_at=?, updated_at=? WHERE id=?", (srv.now(), srv.now(), r["id"]))
+        c.commit()
+    h.send_json({"ok": True})
+
+
+def test(h, u, cid):
+    """POST /api/mcp/<id>/test – riktigt anrop till den lokala tjänsten med anslutningens behörigheter (en tillfällig
+    testnyckel som gäller i 60 sekunder): initialize + tools/list. Visar vilka verktyg AI-tjänsten skulle se."""
+    tok = new_token()
+    with srv.db_lock:
+        c = srv.db()
+        r = _get_conn(c, cid)
+        if r["revoked_at"]:
+            raise srv.ApiError(400, "Anslutningen är återkallad")
+        exp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() + 60))
+        c.execute("UPDATE mcp_connections SET test_hash=?, test_expires=? WHERE id=?", (token_hash(tok), exp, r["id"]))
+        c.commit()
+    out = {"service": service_status(), "enabled": bool(r["enabled"])}
+    try:
+        if not out["service"]["running"]:
+            out["error"] = "MCP-tjänsten kör inte på den här datorn"
+        else:
+            t0 = time.time()
+            st, ini = _local("/mcp", {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "Portalen-test", "version": "1"}}}, tok)
+            st2, tl = _local("/mcp", {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}, tok)
+            out.update(ok=True, ms=int((time.time() - t0) * 1000), protocol=((ini or {}).get("result") or {}).get("protocolVersion"),
+                       tools=[t["name"] for t in ((tl or {}).get("result") or {}).get("tools", [])])
+    except urllib.error.HTTPError as e:
+        out["error"] = {401: "Nyckeln godtogs inte", 403: "Anslutningen är avstängd eller saknar behörighet"}.get(e.code, f"MCP-tjänsten svarade {e.code}")
+    except Exception as e:
+        out["error"] = f"Kunde inte nå MCP-tjänsten: {e.__class__.__name__}"
+    with srv.db_lock:
+        c = srv.db()
+        c.execute("UPDATE mcp_connections SET test_hash='', test_expires=NULL WHERE id=?", (int(cid),))
+        c.commit()
+    out["ok"] = bool(out.get("ok"))
+    h.send_json(out)
+
+
+def log(h, u):
+    """GET /api/mcp/logg?id=<anslutning> – senaste anropen (aldrig frågor, svar eller nycklar)."""
+    cid = h.query.get("id")
+    with srv.db_lock:
+        c = srv.db()
+        q, a = "SELECT l.*, c.name conn_name FROM mcp_log l LEFT JOIN mcp_connections c ON c.id=l.conn_id", []
+        if cid:
+            q += " WHERE l.conn_id=?"
+            a.append(int(cid))
+        rows = [dict(r) for r in c.execute(q + " ORDER BY l.id DESC LIMIT 300", a)]
+    h.send_json({"rows": rows})
+
+
+ROUTES = [("GET", r"/api/mcp", overview, ADMIN),
+          ("POST", r"/api/mcp", create, ADMIN),
+          ("GET", r"/api/mcp/logg", log, ADMIN),
+          ("PUT", r"/api/mcp/(\d+)", update, ADMIN),
+          ("DELETE", r"/api/mcp/(\d+)", revoke, ADMIN),
+          ("POST", r"/api/mcp/(\d+)/nyckel", rotate, ADMIN),
+          ("POST", r"/api/mcp/(\d+)/test", test, ADMIN)]

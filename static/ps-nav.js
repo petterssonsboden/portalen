@@ -49,6 +49,7 @@
       ["Systemadministration", "/admin/system", "manage_users", "Alla inställningar på ett ställe, sökbart"],
       ["E-postinställningar", "/?app=1&open=epost#offers", "manage_users", "Konto som order, erbjudanden och prislistor mejlas från"],
       ["AI-inställningar", "/?app=1&open=ai#insights", "manage_users", "Claude, Grok eller OpenAI: nycklar, modell, dygnsgräns och avstängning"],
+      ["MCP-anslutningar", "/admin/mcp", "manage_users", "ChatGPT, Grok och Claude läser Portalen: anslutningar, nycklar, behörigheter, logg"],
       ["Skärmar och mål", A + "screens", "display_admin budget_admin", "Informationsskärmar, temperaturskylt och budget"],
       ["Fortnox", A + "fortnox", "manage_users manage_stock rec_ingredients fx_invoices fx_customers", "Anslutning, hämtning och register"],
       ["Användare och behörigheter", A + "users", "manage_users", "Användare, grupper och behörighetsöversikt"],

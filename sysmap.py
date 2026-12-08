@@ -41,6 +41,8 @@ MODULES = {
     "profit": ("Lönsamhet", "Marginaler, produktkalkyler, kostnader, förbättringslista, AI-fråga", "Under testning"),
     "costsup": ("Lönsamhet", "El och frakt från leverantörsfakturor", "Under testning"),
     "salj": ("Överskottserbjudanden", "Erbjudanden per e-post, publik beställningslänk, e-postinställningar, order till Fortnox", "Delvis använd"),
+    "mcp": ("Säljinsikter och AI", "MCP-anslutningar: en anslutning per AI-tjänst (ChatGPT, Grok, Claude) med egen nyckel, egna verktyg och områden, logg och avstängning", "Under testning"),
+    "mcpserver": ("Säljinsikter och AI", "Portalens MCP-tjänst: egen process, bara 127.0.0.1, bara läsverktyg, skrivskyddad databasanslutning", "Under testning"),
     "aigw": ("Säljinsikter och AI", "AI-gateway: alla utgående AI-anrop (Anthropic, xAI, OpenAI), logg per anrop, avstängning och dygnsgräns", "Under testning"),
     "insikter": ("Säljinsikter och AI", "Köpmönster per kund, förslag, AI-analys, regler för emballage och Korder", "Driftsatt"),
     "sales": ("Säljanalys", "Försäljningsstatistik", "Driftsatt"),

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MCP-anslutningar – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:12.5px}h2{font-size:16px;margin:0 0 8px}h3{font-size:14px;margin:14px 0 6px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cn{border:1px solid var(--ps-line);border-radius:12px;padding:12px 14px;margin-top:10px}.cn.off{opacity:.6}.cn.rev{opacity:.45}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 18px;margin-top:8px;font-size:13px}
+.kv div{display:flex;gap:6px;border-bottom:1px dotted var(--ps-line);padding:3px 0}.kv b{font-weight:600;min-width:110px;color:var(--ps-sec)}
+.chk{display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 14px 3px 0}
+.copy{display:flex;gap:6px;align-items:center;margin:4px 0}.copy code{flex:1;padding:7px 9px;border:1px solid var(--ps-line);border-radius:8px;background:rgba(128,140,160,.08);font-size:12.5px;word-break:break-all}
+.tok{border:2px solid #d9a400;border-radius:12px;padding:12px 14px;margin-top:12px;background:rgba(217,164,0,.08)}
+.guide{border:1px solid var(--ps-line);border-radius:12px;padding:10px 14px;margin-top:8px}.guide ol{margin:6px 0 4px 18px;padding:0}.guide li{margin:3px 0}
+.st{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700}.st.g{background:rgba(63,195,131,.2);color:#1d7a4c}.st.r{background:rgba(220,70,70,.16);color:#b03030}.st.y{background:rgba(217,164,0,.2);color:#8a6a00}
+table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td{padding:5px 7px;border-bottom:1px solid var(--ps-line);text-align:left}table.t th{font-size:11px;color:var(--ps-sec)}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>MCP-anslutningar</h1><div class="s">Systemadministration → AI → MCP-anslutningar · ChatGPT, Grok och Claude läser Portalen</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/admin/system">⚙ Systemadministration</a></div>
+  <div id="body"><div class="ps-card">Laddar …</div></div>
+</div>
+<script>
+(async function () {
+  "use strict";
+  const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  async function api(m, u, b) { const r = await fetch(u, { method: m, headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, credentials: "same-origin", body: b ? JSON.stringify(b) : undefined }); let j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && j.error) || ("Fel " + r.status)); return j; }
+  function toast(t, bad) { const d = document.createElement("div"); d.className = "ps-toast" + (bad ? " bad" : ""); d.textContent = t; d.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99;padding:10px 16px;border-radius:10px;background:" + (bad ? "#b03030" : "#1d2a3a") + ";color:#fff"; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+  const copyBox = (v, label) => `<div class="copy">${label ? `<span class="muted" style="min-width:120px">${esc(label)}</span>` : ""}<code>${esc(v)}</code><button type="button" class="ps-btn sm" data-copy="${esc(v)}">Kopiera</button></div>`;
+  let D = null, NEW = null, LOG = {};
+  async function load() { try { D = await api("GET", "/api/mcp"); draw(); } catch (e) { $("#body").innerHTML = `<div class="ps-card">${esc(e.message)}</div>`; } }
+  function guide(prov, tok) {
+    const t = tok || "<nyckeln>", url = D.url;
+    if (prov === "claude_code") return `<div class="guide"><b>Claude Code</b> <span class="st g">Fungerar lokalt</span><ol>
+      <li>Öppna en terminal på servern där Portalen körs.</li><li>Kör kommandot:</li></ol>${copyBox(`claude mcp add --transport http portalen ${url} --header "Authorization: Bearer ${t}"`)}
+      <div class="muted">Ingen publik adress behövs – Claude Code och tjänsten finns på samma dator.</div></div>`;
+    if (prov === "chatgpt") return `<div class="guide"><b>ChatGPT</b> <span class="st y">Kan inte slutföras ännu</span><ol>
+      <li>Kräver ChatGPT Business eller Enterprise/Edu och admin- eller ägarroll i arbetsytan.</li>
+      <li>OpenAI:s program <i>tunnel-client</i> installeras på servern och pekar på ${esc(url)}. Det kopplar upp sig <b>utåt</b> – ingen port öppnas, ingen DNS ändras. Installationen kräver ditt godkännande.</li>
+      <li>I ChatGPT: Plugins → + → Add custom MCP server → Connection: <b>Tunnel</b> → välj tunneln.</li>
+      <li>Autentisering: ChatGPT använder OAuth. Portalens tjänst har i den här versionen bara nyckel i header – OAuth byggs innan ChatGPT ansluts.</li></ol>
+      ${copyBox(url, "Lokal adress")}</div>`;
+    if (prov === "grok" || prov === "claude") return `<div class="guide"><b>${prov === "grok" ? "Grok" : "Claude (chatt)"}</b> <span class="st r">Kräver publik adress</span><ol>
+      <li>${prov === "grok" ? "Grok" : "Claude"} anropar MCP-tjänsten från leverantörens egna servrar och når därför inte en adress som bara finns på er server.</li>
+      <li>En publik HTTPS-adress kräver ditt uttryckliga godkännande och ett separat beslutsunderlag (risker, kostnader, alternativ).</li>
+      <li>När det finns: Server URL = den publika adressen, Transport = HTTP, Header <code>Authorization</code> = <code>Bearer ${esc(t)}</code>.</li></ol></div>`;
+    return `<div class="guide"><b>Annan AI-tjänst</b><ol><li>Adress: ${esc(url)} (bara på servern).</li><li>Transport: HTTP (Streamable HTTP, JSON-RPC).</li><li>Header: <code>Authorization: Bearer ${esc(t)}</code></li></ol></div>`;
+  }
+  function connHtml(c) {
+    const areas = Object.entries(D.areas).map(([k, v]) => `<label class="chk"><input type="checkbox" data-area="${k}" ${c.areas.includes(k) ? "checked" : ""} ${c.revoked ? "disabled" : ""}>${esc(v)}</label>`).join("");
+    const tools = D.tools.map(t => `<label class="chk" title="Område: ${esc(D.areas[t.area])}"><input type="checkbox" data-tool="${t.name}" ${c.tools.includes(t.name) ? "checked" : ""} ${c.revoked || !c.areas.includes(t.area) ? "disabled" : ""}><code>${esc(t.name)}</code></label>`).join("");
+    const st = c.revoked ? `<span class="st r">Återkallad</span>` : c.enabled ? `<span class="st g">Aktiv</span>` : `<span class="st y">Avstängd</span>`;
+    const L = LOG[c.id];
+    return `<div class="cn ${c.revoked ? "rev" : c.enabled ? "" : "off"}" data-id="${c.id}">
+      <div class="row"><b style="font-size:15px">${esc(c.name)}</b>${st}<span class="ps-grow"></span>
+        ${c.revoked ? "" : `<button class="ps-btn sm" data-act="test">Testa anslutning</button><button class="ps-btn sm" data-act="toggle">${c.enabled ? "Stäng av" : "Aktivera"}</button><button class="ps-btn sm" data-act="rotate">Ny nyckel</button><button class="ps-btn sm" data-act="revoke">Återkalla</button>`}
+        <button class="ps-btn sm" data-act="log">${L ? "Dölj logg" : "Visa logg"}</button></div>
+      <div class="kv"><div><b>Leverantör</b>${esc(c.provider_name)}</div><div><b>Adress</b>${esc(D.url)}</div><div><b>Autentisering</b>${esc(c.auth)} · slutar på …${esc(c.token_hint)}</div>
+        <div><b>Behörighet</b>Läsa: ja · Skriva: <b style="min-width:0;color:inherit">låst</b></div><div><b>Senaste aktivitet</b>${esc(c.last_used || "–")}</div><div><b>Antal anrop</b>${c.calls}</div>
+        <div><b>Senaste fel</b>${c.last_error ? esc(c.last_error) + " (" + esc(c.last_error_at || "") + ")" : "–"}</div><div><b>Skapad</b>${esc((c.created_at || "").slice(0, 16))}</div></div>
+      <h3>Kunskapsområden</h3><div class="row">${areas}</div>
+      <h3>Tillåtna verktyg (bara läsning)</h3><div class="row">${tools}</div>
+      <div class="tres"></div>
+      ${L ? `<h3>Logg</h3>${L.length ? `<table class="t"><thead><tr><th>Tid</th><th>Anrop</th><th>Verktyg</th><th>Resultat</th><th>ms</th></tr></thead><tbody>${L.map(r => `<tr><td>${esc(r.ts)}</td><td>${esc(r.method)}</td><td>${esc(r.tool)}</td><td>${r.ok ? "OK" : `<span style="color:#b03030">${esc(r.error)}</span>`}</td><td>${r.ms ?? ""}</td></tr>`).join("")}</tbody></table>` : `<div class="muted">Inga anrop ännu.</div>`}` : ""}
+      ${c.revoked ? "" : `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Installationsguide för ${esc(c.provider_name)}</summary>${guide(c.provider)}</details>`}
+    </div>`;
+  }
+  function draw() {
+    const s = D.service;
+    $("#body").innerHTML = `<div class="ps-card"><h2>MCP-tjänsten</h2>
+        <div class="row">${s.running ? `<span class="st g">Kör</span> <span class="muted">version ${esc(s.version)} · svarade på ${s.ms} ms</span>` : `<span class="st r">Kör inte</span> <span class="muted">Tjänsten är en egen process: <code>python mcpserver.py</code> i Portalens mapp. I produktionen startas den först när du godkänt det.</span>`}</div>
+        ${copyBox(D.url, "Adress")}
+        <div class="muted">Bara den här datorn (127.0.0.1) – ingen publik adress, ingen öppen port, ingen DNS. Bara läsverktyg, skrivskyddad databasanslutning, inga anrop till Fortnox, inga inställningar, nycklar eller kontaktuppgifter i svaren. Varje anrop loggas per anslutning. Högst 60 anrop per minut och anslutning.</div></div>
+      <div class="ps-card" style="margin-top:14px"><h2>Ny anslutning</h2>
+        <div class="row"><input class="ps-in" id="nName" placeholder="Namn, t.ex. ChatGPT – Mattias" style="min-width:260px">
+          <select class="ps-in" id="nProv">${Object.entries(D.providers).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select>
+          <button class="ps-btn primary" id="nAdd">Skapa anslutning</button></div>
+        <div class="muted" style="margin-top:6px">En anslutning per AI-tjänst. Ny anslutning får bara ${D.default_areas.map(a => esc(D.areas[a].toLowerCase())).join(" och ")} – affärsdata kryssar du i själv.</div>
+        ${NEW ? `<div class="tok"><b>Nyckel för ${esc(NEW.connection.name)} – visas bara nu</b>${copyBox(NEW.token)}<div class="muted">Kopiera den till AI-tjänsten. Portalen sparar bara en kontrollsumma och kan inte visa nyckeln igen; tappar du den, tryck Ny nyckel.</div>${guide(NEW.connection.provider, NEW.token)}<button class="ps-btn sm" id="tokDone" style="margin-top:8px">Klar – dölj nyckeln</button></div>` : ""}</div>
+      <div class="ps-card" style="margin-top:14px"><h2>Anslutningar (${D.connections.filter(c => !c.revoked).length})</h2>${D.connections.map(connHtml).join("") || `<div class="muted">Inga anslutningar ännu.</div>`}</div>`;
+  }
+  document.addEventListener("click", async e => {
+    const t = e.target;
+    if (t.matches("[data-copy]")) { try { await navigator.clipboard.writeText(t.dataset.copy); toast("Kopierat"); } catch (err) { toast("Markera och kopiera texten själv", true); } return; }
+    if (t.id === "tokDone") { NEW = null; draw(); return; }
+    if (t.id === "nAdd") { try { NEW = await api("POST", "/api/mcp", { name: $("#nName").value.trim(), provider: $("#nProv").value }); await load(); toast("Anslutningen är skapad"); } catch (err) { toast(err.message, true); } return; }
+    const box = t.closest(".cn"); if (!box || !t.dataset.act) return;
+    const id = +box.dataset.id, c = D.connections.find(x => x.id === id);
+    try {
+      if (t.dataset.act === "toggle") { await api("PUT", "/api/mcp/" + id, { enabled: !c.enabled }); toast(c.enabled ? "Anslutningen är avstängd" : "Anslutningen är aktiv"); }
+      if (t.dataset.act === "rotate") { if (!confirm("Skapa ny nyckel? Den gamla slutar gälla direkt.")) return; NEW = await api("POST", `/api/mcp/${id}/nyckel`); toast("Ny nyckel skapad"); }
+      if (t.dataset.act === "revoke") { if (!confirm(`Återkalla ${c.name}? Nyckeln slutar gälla för gott. Loggen sparas.`)) return; await api("DELETE", "/api/mcp/" + id); toast("Anslutningen är återkallad"); }
+      if (t.dataset.act === "log") { if (LOG[id]) delete LOG[id]; else LOG[id] = (await api("GET", "/api/mcp/logg?id=" + id)).rows; }
+      if (t.dataset.act === "test") { t.disabled = true; const r = await api("POST", `/api/mcp/${id}/test`); await load(); const b2 = document.querySelector(`.cn[data-id="${id}"] .tres`);
+        if (b2) b2.innerHTML = r.ok ? `<div style="margin-top:8px;padding:10px 14px;border-radius:10px;background:rgba(63,195,131,.15);color:#1d7a4c">✓ Anslutningen fungerar (${r.ms} ms, protokoll ${esc(r.protocol)}). AI-tjänsten ser ${r.tools.length} verktyg: ${r.tools.map(esc).join(", ") || "inga – kryssa i områden och verktyg"}.</div>` : `<div class="ps-err" style="margin-top:8px">✗ ${esc(r.error || "Testet misslyckades")}</div>`; return; }
+      await load();
+    } catch (err) { toast(err.message, true); }
+  });
+  document.addEventListener("change", async e => {
+    const t = e.target, box = t.closest(".cn"); if (!box || !(t.dataset.area || t.dataset.tool)) return;
+    const id = +box.dataset.id, areas = [...box.querySelectorAll("[data-area]:checked")].map(x => x.dataset.area), tools = [...box.querySelectorAll("[data-tool]:checked")].map(x => x.dataset.tool);
+    if (t.dataset.area && t.checked) D.tools.filter(x => x.area === t.dataset.area).forEach(x => tools.includes(x.name) || tools.push(x.name));   // nytt område: dess verktyg kryssas i
+    try { await api("PUT", "/api/mcp/" + id, { areas, tools }); toast("Sparat"); await load(); } catch (err) { toast(err.message, true); }
+  });
+  let me = null; try { const r = await fetch("/api/me", { headers: { "X-Requested-With": "lagerapp" }, credentials: "same-origin" }); if (r.ok) me = await r.json(); } catch (e) {}
+  if (!me) { location.href = "/?app=1"; return; }
+  load();
+})();
+</script>
+<script src="/ps-nav.js"></script>
+</body>
+</html>
