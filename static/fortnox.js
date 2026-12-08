@@ -344,7 +344,7 @@
           <label class="f">En order räknas som klar när<select id="fsRule" ${ed ? "" : "disabled"}>${ruleOpts}</select></label>
           <label class="f">Från och med leveransdatum<input type="date" id="fsFrom" value="${esc(d.from)}" ${ed ? "" : "disabled"}></label>
         </div>
-        <div class="small muted">${d.from_set ? "" : `Förvalt: dagen efter senaste inventeringen. `}Ordrar med tidigare leveransdatum rörs inte. Ordrar hämtas var 10:e minut när avdraget är på.${d.last ? ` Senast kontrollerat ${esc(d.last.slice(0, 16))}.` : ""}</div>
+        <div class="small muted">${d.from_set ? "" : `Förvalt: dagen efter senaste inventeringen. `}Ordrar med tidigare leveransdatum rörs inte. Ordrar hämtas varje minut när avdraget är på.${d.last ? ` Senast kontrollerat ${esc(d.last.slice(0, 16))}.` : ""}</div>
       </div>
       <div class="card pad"><h3>Läget just nu</h3>
         <div class="kpis">

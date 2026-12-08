@@ -1440,9 +1440,12 @@ def start_sync_background():
     time.sleep(0.2)
 
 
+ORDER_EVERY_S = 60   # kundordrar hämtas varje minut (Mattias 2026-12-08; förut var tionde). Bara ändrade ordrar frågas efter (lastmodified).
+
+
 def _scheduler():
     while True:
-        time.sleep(600)
+        time.sleep(ORDER_EVERY_S)
         try:
             if not connected() or _get("auto", "1") != "1":
                 continue

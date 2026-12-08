@@ -1,5 +1,13 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 72: kundordrar hämtas från Fortnox varje minut
+
+- Den automatiska orderhämtningen går nu varje minut i stället för var tionde (`fortnox.ORDER_EVERY_S = 60`). Bara ordrar som ändrats
+  sedan förra hämtningen frågas efter (lastmodified), så det blir ett till några få anrop per minut. Kunder, artiklar, prislistor och
+  fakturor hämtas som förut (vid start och en gång per dygn). Gäller när automatisk hämtning är på och försäljningen (Order) är påslagen.
+- Följd att känna till: varningen "Fortnox nås inte" kommer efter två misslyckade försök i rad, alltså nu efter ungefär två minuter.
+- Filer: `fortnox.py` (en konstant), `static/fortnox.js` (hjälptexten). Test: 43/43 godkända.
+
 ## 2026-12-08 – del 71: ta bort testorder och rensa inför driftstart
 
 - **Testläge** (på tills ni går i drift, inställningen `ko_test_mode`): administratören kan ta bort enstaka kampanjorder med knappen
