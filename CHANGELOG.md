@@ -1,5 +1,19 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 78: AI-gateway med OpenAI, logg, avstängning och dygnsgräns
+
+- **AI-gateway (`aigw.py`, ny):** alla AI-anrop i Portalen går nu en väg. `insikter._ai_call` anropar gatewayen, så säljanalysen,
+  lönsamhetsfrågan, samtalsförberedelsen och arbetsytans kravhjälp är oförändrade för användaren.
+- **OpenAI som tredje leverantör** (Responses API, `POST /v1/responses`) bredvid Claude och Grok. Nyckel och modellnamn läggs in under
+  AI-inställningarna (Säljinsikter → Inställningar). Modellnamnet gissas aldrig. Ny extern adress i systemkartan: `api.openai.com`
+  (godkänd av Mattias 2026-12-08).
+- **Logg per anrop** (tabellen `ai_calls`, additiv): tid, leverantör, modell, funktion, tokens in/ut, svarstid, fel. Aldrig frågan,
+  svaret eller nyckeln. GET `/api/insikter/ai-logg` (admin).
+- **Avstängning och gräns:** AI-funktionerna kan stängas av direkt (`ai_enabled`), och antal anrop per dygn begränsas
+  (`ai_daily_max_calls`, standard 500; 0 = ingen gräns). Dagens förbrukning visas i inställningsrutan.
+- Beroendeanalys: `insikter.py` (AI-anropet), `profit.py`, `ringlista.py`, `workspace.py` (anropar som förut), `sysmap.py`,
+  `index.html`/`insikter.js` (inställningsrutan). Testat mot låtsasservrar – inget anrop har gått till någon riktig AI-tjänst.
+
 ## 2026-12-08 – del 77: förslag på artiklar till kampanjveckor
 
 - **Kampanjer – Lägg upp och ändra: knappen "Föreslå artiklar" på varje vecka.** Förslagen räknas ur kampanjordrarna (order med

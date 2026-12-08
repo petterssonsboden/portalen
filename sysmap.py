@@ -41,6 +41,7 @@ MODULES = {
     "profit": ("Lönsamhet", "Marginaler, produktkalkyler, kostnader, förbättringslista, AI-fråga", "Under testning"),
     "costsup": ("Lönsamhet", "El och frakt från leverantörsfakturor", "Under testning"),
     "salj": ("Överskottserbjudanden", "Erbjudanden per e-post, publik beställningslänk, e-postinställningar, order till Fortnox", "Delvis använd"),
+    "aigw": ("Säljinsikter och AI", "AI-gateway: alla utgående AI-anrop (Anthropic, xAI, OpenAI), logg per anrop, avstängning och dygnsgräns", "Under testning"),
     "insikter": ("Säljinsikter och AI", "Köpmönster per kund, förslag, AI-analys, regler för emballage och Korder", "Driftsatt"),
     "sales": ("Säljanalys", "Försäljningsstatistik", "Driftsatt"),
     "kpi": ("Säljanalys", "Gemensamma nyckeltal (orderrader, vikter)", "Driftsatt"),
@@ -102,6 +103,7 @@ EXTERNAL = {
     "apps.fortnox.se": ("Fortnox inloggning (OAuth)", "Kopplingen till Fortnox – hämtar och förnyar åtkomst", "Client ID, Client Secret och åtkomstkod skickas till Fortnox", "Fortnox AB"),
     "api.anthropic.com": ("Anthropic (Claude)", "AI-analys av sammanställda siffror", "Sammanställda köp- och försäljningssiffror, kundnamn i vissa analyser; inga kontaktuppgifter", "Anthropic"),
     "api.x.ai": ("xAI (Grok)", "Valbar AI-motor för samma analyser", "Samma underlag som till Claude", "xAI"),
+    "api.openai.com": ("OpenAI", "Valbar AI-motor för samma analyser (Responses API)", "Samma underlag som till Claude", "OpenAI"),
     "api.celsiview.se": ("Celsiview", "Temperaturmätning till skylten", "Bara en applikationsnyckel skickas; mätvärden hämtas", "Celsiview"),
     "bestall.petterssonscharkuteri.se": ("Publik beställningsadress", "Förvald adress för beställningslänkar i erbjudandemejl – inte publicerad", "–", "Petterssons (egen adress)"),
 }

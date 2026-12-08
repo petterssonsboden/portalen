@@ -855,8 +855,23 @@ def overview(h, u):
                  "declining": a["declining"][:40], "trends": a["trends"], "due": a["due"][:40], "cross_top": a["cross_top"][:60],
                  "customers": sorted(({"customer_number": k, "customer": v} for k, v in a["cust_name"].items()), key=lambda x: x["customer"].lower()),
                  "settings": {"history_from": srv.get_setting("fx_ord_history_from", ""), "has_ai_key": has_key(), "provider": provider(), "has_claude_key": bool(_get("key")), "has_xai_key": bool(_get("xkey")),
-                              "xai_model": _get("xmodel"), "ai_name": "Grok" if provider() == "xai" else "Claude",
+                              "xai_model": _get("xmodel"), "ai_name": {"xai": "Grok", "openai": "OpenAI"}.get(provider(), "Claude"),
+                              "has_openai_key": bool(_get("okey")), "openai_model": _get("omodel"), "ai_usage": _ai_usage(),
                               "model": _get("model") or "claude-sonnet-5-5", "rules": get_rules(), "hidden_customers": hid}, "comp": comp})
+
+
+def _ai_usage():
+    try:
+        import aigw
+        return aigw.usage_today()
+    except Exception:
+        return None
+
+
+def ai_log(h, u):
+    """GET /api/insikter/ai-logg – AI-gatewayens logg: de senaste anropen (aldrig frågor, svar eller nycklar) och dagens förbrukning."""
+    import aigw
+    h.send_json({"today": aigw.usage_today(), "rows": aigw.log_rows(200)})
 
 
 def _hidden_named(c):
@@ -944,8 +959,24 @@ def settings_put(h, u):
         _set(xkey="")
     if "xai_model" in d:
         _set(xmodel=str(d.get("xai_model") or "").strip()[:60])
+    if d.get("openai_key"):
+        k = str(d["openai_key"]).strip()
+        if len(k) < 20 or " " in k or k.startswith("sk-ant") or k.startswith("xai-"):
+            raise srv.ApiError(400, "Det ser inte ut som en OpenAI-nyckel (skapas på platform.openai.com och börjar oftast med sk-)")
+        _set(okey=k[:300])
+    if d.get("clear_openai_key"):
+        _set(okey="")
+    if "openai_model" in d:
+        _set(omodel=str(d.get("openai_model") or "").strip()[:60])
+    if "ai_enabled" in d:
+        _set(enabled="1" if d.get("ai_enabled") else "0")
+    if "ai_daily_max_calls" in d:
+        v = str(d.get("ai_daily_max_calls") or "").strip()
+        if v and (not v.isdigit() or int(v) > 100000):
+            raise srv.ApiError(400, "Gränsen för AI-anrop per dygn ska vara ett heltal (tomt = ingen gräns)")
+        _set(daily_max_calls=v or "0")
     if "provider" in d:
-        if d["provider"] not in ("anthropic", "xai"):
+        if d["provider"] not in ("anthropic", "xai", "openai"):
             raise srv.ApiError(400, "Okänd AI-motor")
         _set(provider=d["provider"])
     return overview(h, u)
@@ -960,72 +991,26 @@ SYSTEM = ("Du är en erfaren säljcoach för Petterssons Charkuteri, en charkute
 
 
 def provider():
-    """Vilken AI-motor som används: 'anthropic' (Claude, standard) eller 'xai' (Grok). Väljs under AI-inställningarna."""
-    return "xai" if _get("provider") == "xai" else "anthropic"
+    """Vilken AI-motor som används: 'anthropic' (Claude, standard), 'xai' (Grok) eller 'openai'. Väljs under AI-inställningarna."""
+    import aigw
+    return aigw.provider()
 
 
 def has_key():
-    return bool(_get("xkey") if provider() == "xai" else _get("key"))
-
-
-def model_name():
-    return (_get("xmodel") or "Grok (modell saknas)") if provider() == "xai" else (_get("model") or "claude-sonnet-5-5")
+    import aigw
+    return aigw.has_key()
 
 
 def _ai_call_xai(prompt, max_tokens, system):
-    """Grok via xAI:s API (OpenAI-kompatibelt: POST /v1/chat/completions, Authorization: Bearer). Samma underlag och samma
-    systemtext som för Claude – bara motorn byts. Appen anropar xAI; ingenting öppnas mot internet."""
-    key, model = _get("xkey"), _get("xmodel")
-    if not key:
-        raise srv.ApiError(400, "Ingen xAI-nyckel inlagd – lägg in en API-nyckel för Grok under AI-inställningarna")
-    if not model:
-        raise srv.ApiError(400, "Ange vilken Grok-modell som ska användas under AI-inställningarna (namnet står i xAI:s konsol)")
-    body = json.dumps({"model": model, "max_tokens": max_tokens,
-                       "messages": [{"role": "system", "content": system or SYSTEM}, {"role": "user", "content": prompt}]}).encode()
-    base = srv.get_setting("ai_xbase", "") or "https://api.x.ai"
-    req = urllib.request.Request(base.rstrip("/") + "/v1/chat/completions", data=body, method="POST",
-                                 headers={"Authorization": "Bearer " + key, "content-type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=180) as r:
-            d = json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        try:
-            er = json.loads(e.read())
-            msg = er.get("error") if isinstance(er.get("error"), str) else (er.get("error") or {}).get("message", "")
-        except Exception:
-            msg = ""
-        raise srv.ApiError(502, f"Grok (xAI) svarade {e.code}{': ' + str(msg)[:300] if msg else ''}")
-    except Exception as e:
-        raise srv.ApiError(502, f"Kunde inte nå Grok (xAI): {e.__class__.__name__}")
-    try:
-        return (d["choices"][0]["message"]["content"] or "").strip()
-    except (KeyError, IndexError, TypeError):
-        raise srv.ApiError(502, "Grok (xAI) svarade i ett oväntat format")
+    """Grok via xAI – ligger sedan 2026-12-08 i AI-gatewayen (aigw.py). Kvar för äldre anrop."""
+    import aigw
+    return aigw.call(prompt, max_tokens, system or SYSTEM, provider_name="xai")
 
 
 def _ai_call(prompt, max_tokens=1400, system=None):
-    if provider() == "xai":
-        return _ai_call_xai(prompt, max_tokens, system)
-    key = _get("key")
-    if not key:
-        raise srv.ApiError(400, "Ingen AI-nyckel inlagd – lägg in en Anthropic API-nyckel under Inställningar")
-    body = json.dumps({"model": _get("model") or "claude-sonnet-5-5", "max_tokens": max_tokens, "system": system or SYSTEM,
-                       "messages": [{"role": "user", "content": prompt}]}).encode()
-    base = srv.get_setting("ai_base", "") or "https://api.anthropic.com"
-    req = urllib.request.Request(base.rstrip("/") + "/v1/messages", data=body, method="POST",
-                                 headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=90) as r:
-            d = json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        try:
-            msg = json.loads(e.read()).get("error", {}).get("message", "")
-        except Exception:
-            msg = ""
-        raise srv.ApiError(502, f"AI-tjänsten svarade {e.code}{': ' + msg if msg else ''}")
-    except Exception as e:
-        raise srv.ApiError(502, f"Kunde inte nå AI-tjänsten: {e.__class__.__name__}")
-    return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text").strip()
+    """Alla AI-anrop i Portalen går genom AI-gatewayen (aigw.py): vald leverantör, logg per anrop, avstängning och dygnsgräns."""
+    import aigw
+    return aigw.call(prompt, max_tokens, system or SYSTEM)
 
 
 # ---------------------------------------------------------------------------- analys per säljare
@@ -1163,6 +1148,7 @@ ROUTES = [
     ("GET", r"/api/insikter", overview, "sale"),
     ("GET", r"/api/insikter/kund/([^/]+)", customer, "sale"),
     ("PUT", r"/api/insikter/settings", settings_put, ADMIN),
+    ("GET", r"/api/insikter/ai-logg", ai_log, ADMIN),
     ("POST", r"/api/insikter/dolj", hide, ADMIN),
     ("GET", r"/api/insikter/kundersattning", compensations, "sale"),
     ("GET", r"/api/insikter/saljare", sellers, "sale"),

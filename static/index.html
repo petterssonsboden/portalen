@@ -1287,12 +1287,18 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
       <div id="isHidden" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
       <select id="isHideSel" style="margin-bottom:14px;max-width:340px"></select>
       <div class="permsec"><h4>AI-motor</h4></div>
-      <label class="f">Vilken AI ska svara på AI-knapparna?<select name="provider"><option value="anthropic">Claude (Anthropic)</option><option value="xai">Grok (xAI)</option></select></label>
+      <label class="f">Vilken AI ska svara på AI-knapparna?<select name="provider"><option value="anthropic">Claude (Anthropic)</option><option value="xai">Grok (xAI)</option><option value="openai">OpenAI</option></select></label>
       <div class="small muted" style="margin-bottom:10px">Samma underlag skickas oavsett motor. Portalen anropar AI-tjänsten – ingenting öppnas mot internet och AI:n kan inte ändra något.</div>
       <label class="f">xAI API-nyckel (Grok) <span class="small muted" id="isHasX"></span><input type="password" name="xai_key" autocomplete="off" placeholder="xai-… (tomt = behåll)"></label>
       <label class="f">Grok-modell<input type="text" name="xai_model" placeholder="modellnamnet från console.x.ai"></label>
       <div class="small muted" style="margin-bottom:10px">Nyckeln skapas på console.x.ai och sparas bara på servern. Modellnamnet står under Models i samma konsol. När Grok är vald skickas underlaget (kundnamn, produkter, belopp) till xAI i stället för Anthropic. <button type="button" class="linkbtn" id="isClearX">Ta bort xAI-nyckeln</button></div>
       <div class="permsec"><h4>Claude (Anthropic)</h4></div>
+      <label class="f">OpenAI API-nyckel <span class="small muted" id="isHasO"></span><input type="password" name="openai_key" autocomplete="off" placeholder="sk-… (tomt = behåll)"></label>
+      <label class="f">OpenAI-modell<input type="text" name="openai_model" placeholder="modellnamnet från platform.openai.com"></label>
+      <div class="small muted" style="margin-bottom:10px">Nyckeln skapas på platform.openai.com (API, inte ChatGPT-abonnemanget) och sparas bara på servern. När OpenAI är vald skickas underlaget (kundnamn, produkter, belopp) till OpenAI. <button type="button" class="linkbtn" id="isClearO">Ta bort OpenAI-nyckeln</button></div>
+      <label class="f">Högst antal AI-anrop per dygn<input type="text" name="ai_daily_max_calls" inputmode="numeric" placeholder="500 (0 = ingen gräns)"></label>
+      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="ai_enabled" style="width:auto"> AI-funktionerna är påslagna</label>
+      <div class="small muted" id="isUsage" style="margin-bottom:10px"></div>
       <label class="f">Anthropic API-nyckel <span class="small muted" id="isHas"></span><input type="password" name="ai_key" autocomplete="off" placeholder="sk-ant-… (tomt = behåll)"></label>
       <label class="f">Modell<input type="text" name="model" placeholder="claude-sonnet-5-5"></label>
       <div class="small muted">Nyckeln skapas på console.anthropic.com och sparas bara på servern. När du trycker på en AI-knapp skickas sammanställd försäljningsdata (kundnamn, produkter, belopp) till Anthropic för analys. <button type="button" class="linkbtn" id="isClear">Ta bort nyckeln</button></div>

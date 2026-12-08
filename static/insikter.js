@@ -386,6 +386,9 @@
     f.history_from.value = s.history_from || (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 2); return d.toISOString().slice(0, 10); })();
     f.ai_key.value = ""; f.model.value = s.model || ""; $("#isHas").textContent = (s.has_claude_key != null ? s.has_claude_key : s.has_ai_key) ? "(sparad)" : "";
     f.provider.value = s.provider || "anthropic"; f.xai_key.value = ""; f.xai_model.value = s.xai_model || ""; $("#isHasX").textContent = s.has_xai_key ? "(sparad)" : "";
+    f.openai_key.value = ""; f.openai_model.value = s.openai_model || ""; $("#isHasO").textContent = s.has_openai_key ? "(sparad)" : "";
+    const us = s.ai_usage || {}; f.ai_enabled.checked = us.enabled !== false; f.ai_daily_max_calls.value = us.limit != null ? us.limit : "";
+    $("#isUsage").textContent = s.ai_usage ? `AI-anrop idag: ${us.calls}${us.limit ? " av högst " + us.limit : ""}${us.failed ? ` (${us.failed} misslyckade)` : ""} · tokens in ${us.in_tokens}, ut ${us.out_tokens}. Varje anrop loggas med leverantör, modell, funktion och svarstid – aldrig frågan eller svaret.` : "";
     const ru = s.rules || { variants: [], rules: [] };
     f.variants.value = (ru.variants || []).join(", ");
     f.ex_words.value = (ru.exclude_words || []).join(", "); f.ex_arts.value = (ru.exclude_articles || []).join(", "); f.ex_zero.checked = ru.exclude_zero !== false;
@@ -430,9 +433,12 @@
     if (f.ai_key.value.trim()) body.ai_key = f.ai_key.value.trim();
     body.provider = f.provider.value; body.xai_model = f.xai_model.value.trim();
     if (f.xai_key.value.trim()) body.xai_key = f.xai_key.value.trim();
+    body.openai_model = f.openai_model.value.trim(); if (f.openai_key.value.trim()) body.openai_key = f.openai_key.value.trim();
+    body.ai_enabled = f.ai_enabled.checked; body.ai_daily_max_calls = f.ai_daily_max_calls.value.trim();
     try { await api("/api/insikter/settings", { method: "PUT", body }); $("#dlgInSet").close(); toast("Sparat"); window.openInsights(); }
     catch (err) { $("#isErr").textContent = err.message; }
   });
   $("#isClearX").onclick = async () => { if (!confirm("Ta bort xAI-nyckeln?")) return; try { await api("/api/insikter/settings", { method: "PUT", body: { clear_xai_key: true } }); $("#isHasX").textContent = ""; toast("xAI-nyckeln är borttagen"); } catch (err) { toast(err.message, true); } };
+  $("#isClearO").onclick = async () => { if (!confirm("Ta bort OpenAI-nyckeln?")) return; try { await api("/api/insikter/settings", { method: "PUT", body: { clear_openai_key: true } }); $("#isHasO").textContent = ""; toast("OpenAI-nyckeln är borttagen"); } catch (err) { toast(err.message, true); } };
   $("#isClear").onclick = async () => { if (!confirm("Ta bort AI-nyckeln?")) return; try { await api("/api/insikter/settings", { method: "PUT", body: { clear_ai_key: true } }); $("#isHas").textContent = ""; toast("Nyckeln togs bort"); window.openInsights(); } catch (e) { toast(e.message, true); } };
 })();
