@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import urllib.error
+from datetime import datetime
 import urllib.parse
 import urllib.request
 
@@ -28,6 +29,22 @@ PART_SCOPE = {"articles": "article", "customers": "customer", "invoices": "suppl
 
 
 FORBIDDEN_SCOPES = {"warehouse", "inbound-v1", "outbound-v1"}  # Fortnox Lager används inte (ingen licens) – får aldrig begäras
+
+
+SCOPE_NAMES = {"settings": "Inställningar", "article": "Artikel", "customer": "Kund", "supplierinvoice": "Leverantörsfaktura", "connectfile": "Filkoppling",
+               "archive": "Arkivplats", "bookkeeping": "Bokföring", "order": "Order", "invoice": "Faktura", "price": "Pris",
+               "companyinformation": "Företagsinformation"}
+
+
+def scopes_ok():
+    """Behörigheterna vid senaste lyckade kopplingen (tom lista = okänt, kopplat före 2026-12-04)."""
+    return [x for x in (_get("scopes_ok") or "").split() if x in ALL_SCOPES]
+
+
+def new_scopes():
+    """Valda behörigheter som inte fanns med vid senaste lyckade kopplingen."""
+    ok = set(scopes_ok())
+    return [x for x in scopes() if ok and x not in ok]
 
 
 def scopes():
@@ -308,6 +325,117 @@ def cert_help(e):
             f"[Python {platform.python_version()}, {ssl.OPENSSL_VERSION}, {sys.executable}]")
 
 
+# ---------------------------------------------------------------------------- Nåbarhet
+# Mattias 2026-12-07: tydlig varning i Portalen och på skärmarna när Fortnox inte nås – sedan när, och hur gamla
+# siffrorna är. Varje anrop som går ut på nätet registreras här: svarar Fortnox (även med 4xx) nås Fortnox; nätverksfel,
+# certifikatfel och 5xx (driftstörning hos Fortnox) räknas som "nås inte". Utvecklingsmiljöns spärrar räknas inte.
+# Läget sparas i settings (fx_down_since, fx_down_count, fx_down_reason, fx_data_ok) så att det överlever en omstart.
+# Ingen extra trafik till Fortnox – bara det som redan hämtas.
+DOWN_MIN_FAILS = 2      # varning först efter två misslyckade försök i rad …
+DOWN_GRACE_MIN = 10     # … eller när det första misslyckade försöket är minst så här många minuter gammalt
+_reach = {"loaded": False, "down_since": "", "count": 0, "reason": "", "data_ok": "", "saved": 0.0}
+_reach_lock = threading.Lock()
+
+
+def _reach_load():
+    if _reach["loaded"] or srv is None:
+        return
+    _reach.update(loaded=True, down_since=_get("down_since"), count=int(_get("down_count", "0") or 0),
+                  reason=_get("down_reason"), data_ok=_get("data_ok"))
+
+
+def _reach_save(**kv):
+    if srv is None:
+        return
+    try:
+        _set(**kv)
+    except Exception as e:  # pragma: no cover – status får aldrig stoppa själva hämtningen
+        print("Fortnox: kunde inte spara nåbarhet:", e)
+
+
+def _reach_answered(data=False):
+    """Fortnox svarade. data=True när svaret innehöll data (200 på ett GET) – då uppdateras 'siffrorna är från'."""
+    with _reach_lock:
+        _reach_load()
+        now = srv.now() if srv is not None else time.strftime("%Y-%m-%dT%H:%M:%S")
+        was = _reach["down_since"]
+        kv = {}
+        if was or _reach["count"]:
+            kv.update(down_since="", down_count="0", down_reason="")
+            _reach.update(down_since="", count=0, reason="")
+        if data:
+            _reach["data_ok"] = now
+            if kv or time.time() - _reach["saved"] > 60:  # sparas högst en gång i minuten under en hämtning
+                kv["data_ok"] = now
+                _reach["saved"] = time.time()
+        if kv:
+            _reach_save(**kv)
+        if was:
+            print(f"Fortnox: nås igen (nåddes inte sedan {was.replace('T', ' ')[:16]}).")
+
+
+def _reach_failed(reason):
+    with _reach_lock:
+        _reach_load()
+        now = srv.now() if srv is not None else time.strftime("%Y-%m-%dT%H:%M:%S")
+        first = not _reach["down_since"]
+        _reach.update(down_since=_reach["down_since"] or now, count=_reach["count"] + 1, reason=str(reason)[:300])
+        _reach_save(down_since=_reach["down_since"], down_count=str(_reach["count"]), down_reason=_reach["reason"])
+        if first:
+            print(f"Fortnox: nås inte ({str(reason)[:160]}). Portalen visar en varning om det håller i sig.")
+
+
+def _minutes_since(ts):
+    try:
+        return (datetime.now() - datetime.fromisoformat(str(ts).replace(" ", "T")[:19])).total_seconds() / 60
+    except Exception:
+        return None
+
+
+def health():
+    """Läget för varningen (bara läsning, inga anrop till Fortnox). down=True när Fortnox inte nåtts sedan down_since
+    och det hållit i sig (DOWN_MIN_FAILS försök eller DOWN_GRACE_MIN minuter). data_at = senaste gången data hämtades."""
+    with _reach_lock:
+        _reach_load()
+        since, cnt, reason, data_ok = _reach["down_since"], _reach["count"], _reach["reason"], _reach["data_ok"]
+    if srv is not None:
+        data_ok = data_ok or _get("ord_last_sync") or ""  # äldre installation: ingen data_ok sparad än
+    mins = _minutes_since(since) if since else None
+    down = bool(since) and connected() and (cnt >= DOWN_MIN_FAILS or (mins is not None and mins >= DOWN_GRACE_MIN))
+    age = _minutes_since(data_ok) if data_ok else None
+    if "certifikat" in reason:
+        kind = "Certifikatet kunde inte kontrolleras på datorn där Portalen körs"
+    elif "Fortnox svarade 5" in reason or "svarar inte just nu" in reason:
+        kind = "Fortnox har driftstörning eller svarar inte"
+    else:
+        kind = "Ingen kontakt med Fortnox (internet eller Fortnox nere)"
+    return {"down": down, "since": since if down else "", "attempts": cnt if down else 0, "kind": kind if down else "",
+            "data_at": data_ok, "data_age_min": None if age is None else int(age)}
+
+
+def age_text(minutes):
+    """'45 min' / '3 tim' / '2 dygn' – hur gamla siffrorna är."""
+    if minutes is None:
+        return "okänd ålder"
+    if minutes < 90:
+        return f"{max(0, int(minutes))} min"
+    if minutes < 48 * 60:
+        return f"{int(round(minutes / 60))} tim"
+    return f"{int(minutes // 1440)} dygn"
+
+
+def down_text(hl):
+    """En rad på svenska för statusrad och skärmar, eller '' när Fortnox nås."""
+    if not hl or not hl.get("down"):
+        return ""
+    since = str(hl["since"]).replace("T", " ")[:16]
+    if since[:10] == time.strftime("%Y-%m-%d"):
+        since = "kl " + since[11:]
+    data = str(hl.get("data_at") or "").replace("T", " ")[:16]
+    tail = f"siffrorna är från {data} ({age_text(hl.get('data_age_min'))} gamla)" if data else "inga siffror är hämtade än"
+    return f"Fortnox nås inte sedan {since} – {tail}. Portalen visar det som senast hämtades."
+
+
 def _http(method, url, headers=None, data=None, timeout=30):
     import env
     if env.is_dev():  # utvecklingsmiljön: aldrig skriva till Fortnox; läsa bara om det uttryckligen tillåtits
@@ -323,16 +451,24 @@ def _http(method, url, headers=None, data=None, timeout=30):
     try:
         with _urlopen(req, timeout) as r:
             raw = r.read()
-            return r.status, (json.loads(raw) if raw else {})
+            out = r.status, (json.loads(raw) if raw else {})
+        _reach_answered(data=method.upper() == "GET" and out[0] == 200)
+        return out
     except urllib.error.HTTPError as e:
         raw = e.read()
+        if e.code >= 500:
+            _reach_failed(f"Fortnox svarade {e.code}")
+        else:
+            _reach_answered()
         try:
             return e.code, json.loads(raw)
         except ValueError:
             return e.code, {"error": raw.decode("utf-8", "replace")[:300]}
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         if _is_cert_error(e):
+            _reach_failed("certifikat")
             raise FortnoxError(cert_help(e))
+        _reach_failed(f"Kunde inte nå Fortnox ({getattr(e, 'reason', e)})")
         raise FortnoxError(f"Kunde inte nå Fortnox ({getattr(e, 'reason', e)}). Kontrollera att servern har internetåtkomst.")
 
 
@@ -378,14 +514,13 @@ def handle_callback(params):
         return False, "Kopplingen hann gå ut eller startades inte härifrån. Försök igen."
     if params.get("error"):
         if params.get("error") == "invalid_scope":
-            names = {"settings": "Inställningar", "article": "Artikel", "customer": "Kund", "supplierinvoice": "Leverantörsfaktura", "connectfile": "Filkoppling", "archive": "Arkivplats",
-                     "bookkeeping": "Bokföring", "order": "Order", "invoice": "Faktura", "price": "Pris", "companyinformation": "Företagsinformation"}
-            ok_before = set((_get("scopes_ok") or "").split())
-            new = [names.get(x, x) for x in scopes() if ok_before and x not in ok_before]
+            new = [SCOPE_NAMES.get(x, x) for x in new_scopes()]
+            _set(scope_fail=srv.now())  # visas som ruta på Anslutning tills det är löst – ett meddelande som försvinner räcker inte
             hint = (f"Troligen gäller det: {', '.join(new)} (valdes efter senaste lyckade kopplingen). " if new else "")
+            still = " Den nuvarande kopplingen till Fortnox fungerar som förut." if connected() else ""
             return False, ("Fortnox godkände inte alla behörigheter som är valda. " + hint +
                            "Antingen lägger du till samma behörighet på integrationen i Fortnox Developer Portal (Mina appar → appen → Behörigheter), "
-                           "eller bockar ur den under Fortnox → Anslutning och kopplar igen. Ingen data har försvunnit.")
+                           "eller bockar ur den under Fortnox → Anslutning och kopplar igen. Ingen data har försvunnit." + still)
         return False, "Fortnox: " + (params.get("error_description") or params.get("error"))
     code = params.get("code")
     if not code:
@@ -411,7 +546,7 @@ def handle_callback(params):
     except FortnoxError:
         pass
     _set(tenant_id=tenant or "", refresh_token=d.get("refresh_token", ""), company=company,
-         connected_at=srv.now(), connected_by=entry[0], last_error="", scopes_ok=" ".join(scopes()))
+         connected_at=srv.now(), connected_by=entry[0], last_error="", scopes_ok=" ".join(scopes()), scope_fail="")
     return True, f"Kopplad till Fortnox{(' (' + company + ')') if company else ''}."
 
 
@@ -1392,6 +1527,9 @@ def status(h, u):
            "see_invoices": srv.can(u, "fx_invoices"), "see_customers": srv.can(u, "fx_customers")}
     if srv.can(u, "manage_users"):
         out["scopes"] = scopes()
+        out["scopes_ok"] = scopes_ok()
+        out["scopes_new"] = new_scopes()
+        out["scope_fail"] = _get("scope_fail")  # tid för senaste nekade kopplingen (invalid_scope), tom = inget problem
         out["redirect"] = _get("redirect")
         out["client_id"] = _get("client_id")
         out["has_secret"] = bool(_get("client_secret"))
@@ -1417,6 +1555,9 @@ def save_settings(h, u):
         if not any(x in sel for x in PART_SCOPE.values()):
             raise srv.ApiError(400, "Välj minst en av Artikel, Kund, Leverantörsfaktura eller Order")
         kv["scopes"] = " ".join(sel)
+        ok = set(scopes_ok())
+        if ok and set(sel) <= ok:  # tillbaka till godkända behörigheter – det nekade försöket är inte längre aktuellt
+            kv["scope_fail"] = ""
     if "auto" in d:
         kv["auto"] = "1" if d["auto"] else "0"
     if kv:

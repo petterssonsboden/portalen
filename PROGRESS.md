@@ -1,11 +1,11 @@
 # PROGRESS – Petterssons 4.0
 
-Senast uppdaterad: 2026-12-07 09:52 (genererad av devtools/build_status.py)
+Senast uppdaterad: 2026-12-08 07:39 (genererad av devtools/build_status.py)
 
 - **Implementerat:** 47 % (viktat efter arbetsinsats)
 - **Färdigtestat:** 41 %
 - **Produktionsklart:** 0 % (ingen funktion är driftsatt i produktionsmiljö än)
-- **Uppskattad återstående insats:** ca 195 utvecklingsdagar
+- **Uppskattad återstående insats:** ca 201 utvecklingsdagar
 
 | Status | Antal uppgifter |
 |---|---|
@@ -13,26 +13,27 @@ Senast uppdaterad: 2026-12-07 09:52 (genererad av devtools/build_status.py)
 | Pågående | 5 |
 | Implementerad | 11 |
 | Under testning | 3 |
-| Färdigtestad | 87 |
-| Blockerad | 1 |
-| Kräver godkännande | 4 |
+| Färdigtestad | 94 |
+| Blockerad | 2 |
+| Kräver godkännande | 5 |
 
 ## Just nu
-- Nattpass 2026-12-07 09:45: Drift – omstart efter installation (rutan 'Programfiler och omstart', Starta om nu, automatisk omstart natt/tyst/av, provstart före omstart, kor_server.bat sätter PS_SUPERVISED=1). Testat 24/24, väntar på installation (PENDING_DEPLOY.md). OBS: Lönsamhet/Fakturerad försäljning (installerat 09:34) gäller först efter omstart av appen.
+- Chatten 2026-12-08 07:30: alla sex väntande ändringar installerade i produktionen (Mattias: 'Uppdatera'). Appen behöver startas om. Ny fråga d-label (etiketter) i beslutskön.
 
 ## Nästa steg
-- Säljskärm med namn bara på säljkontorets skärm (d-screen-names)
-- Quality: HACCP-planer som förslag i Quality (d-haccp-plans)
 - Säsongsregel Marinera* v10–v34 när Mattias svarat på d-seasonal-marinera
+- Fördelning av el och frakt (Mattias 2026-12-07: el per produkt, frakt per order – de betalar per kg). VÄNTAR på svar: el per producerat kg lika för alla? frakt = snittpris per kg × orderns vikt? Kontrollera först hur många artiklar som har vikt i Fortnox.
+- Ordermejl steg 2 (läsa orderbrevlådan) – väntar på Mattias svar om mejltjänst och gemensam adress.
+- Säkerhetsgranskningen 2026-12-07: åtgärdsplan väntar på Mattias beslut – inga ändringar innan dess.
+- Om inget svar finns: fd-label väntar på d-label, fd-queue kräver godkännande. Nästa oberoende uppgift: te-modules (flytta kvarvarande modultester in i devtools/tests) eller rk-score – men lägg först fråga om vikterna i riskvärdet i beslutskön, gissa inte gränsvärden.
 
 ## Problem / hinder
+- Fortnox i produktionen 2026-12-07 14:48–14:51: fem försök att koppla om nekades med invalid_scope (en ikryssad behörighet finns inte på integrationen i Developer Portal). Hämtningen fungerar ändå (15:21 'data hämtad vid start'). Lägg till behörigheten i Developer Portal eller bocka ur den.
 - Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan
 - AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)
 - Databasen ligger i OneDrive – se beslutet i Min arbetsyta
 - Lönsamhetssignalen kräver att målmarginal är satt under Lönsamhet → Inställningar (annars visas bara röd)
-- CLAUDE.md (Nattpass punkt 7) säger 'installera alltid', men nattpassets schemalagda instruktion förbjuder att skriva programkod i produktionen. Nattpassen följer instruktionen och installerar inte – säg till i chatten om CLAUDE.md eller nattpassets instruktion ska ändras.
-- CLAUDE.md i produktionsmappen (15,8 kB, 2026-12-04 kl 17) är nyare än den i utvecklingsmappen (14,6 kB) – nattpasset läser bara utvecklingsmappens. Kopiera gärna produktionens CLAUDE.md till C:\Petterssons-dev\lagerapp så att nattpassen följer samma regler.
-- Appen har inte startats om efter installationen 2026-12-07 09:34 (profit.py, sales.py, server.py, costsup.py) – Lönsamhetsförklaringen, Fakturerad försäljning och El och frakt syns först efter omstart.
+- CLAUDE.md (Nattpass punkt 7) säger 'installera alltid', men nattpassets schemalagda instruktion förbjuder programkod i produktionen. Nattpassen installerar inte – säg 'Uppdatera' i chatten som 2026-12-08.
 
 ## Beslut som kräver godkännande
 - Aktivera budget (budgeten aktiveras aldrig automatiskt)
@@ -57,6 +58,14 @@ Senast uppdaterad: 2026-12-07 09:52 (genererad av devtools/build_status.py)
 - [x] Automatisk fortsättning av orderhämtning + hämtning vid start — *Färdigtestad*
 - [ ] Kundfakturor + krediteringar (fakturerad nettoförsäljning) — *Under testning* (Synk + analys byggd; behörigheten Faktura tillagd av Mattias – verifieras vid hans nästa hämtning)
 - [ ] Skrivning av ordrar till Fortnox (idempotent, avstämning) — *Kräver godkännande* (Väntar på ditt beslut om testmetod (beslutskön))
+
+## Arbeta vidare när Fortnox är nere – 40 % implementerat, 40 % testat
+
+- [x] Tydlig varning i Portalen och på skärmarna när Fortnox inte nås (sedan när, hur gamla siffrorna är) — *Färdigtestad* (Nattpass 2026-12-08 – installerat 2026-12-08 07:30. Röd remsa på alla sidor med statusraden, statusrad 1–2 röda, röd remsa på skärmarna)
+- [ ] Orderkö: order sparas i Portalen under avbrott och skickas till Fortnox när det svarar igen, utan dubbletter — *Kräver godkännande* (Kräver godkännande att skriva order till Fortnox och test mot Fortnox testbolag. Byggs ihop med kampanjbeställningen)
+- [x] Plocklista och följesedel från Portalens egen kopia, utan Fortnox — *Färdigtestad* (Nattpass 2026-12-08 03:40 – installerat 2026-12-08 07:30. /plocklista per avgångsdag och leveranssätt, summa per artikel, utskrift; följesedeln fanns redan (kampanjorder.slip))
+- [ ] Etiketter från Portalen (ZT231, 90x65 backetikett), oberoende av Fortnox — *Blockerad* (Väntar på beslut d-label: skrivarens IP-adress och dagens etikett som förlaga)
+- [x] Avstämning efter avbrott: vad som skickades i kapp och vad som ska ses över för hand — *Färdigtestad* (Nattpass 2026-12-08 06:45 – installerat 2026-12-08 07:30. Plocklistan som visades under avbrottet jämförs med Fortnox efteråt (ny, ändrad, makulerad, flyttad). 'Skickat i kapp' kommer med orderkön (fd-queue, kräver godkännande))
 
 ## Databas och arkitektur – 50 % implementerat, 50 % testat
 
@@ -289,12 +298,16 @@ Senast uppdaterad: 2026-12-07 09:52 (genererad av devtools/build_status.py)
 - [ ] Gemensamt designsystem ps-ui.css (från skärmdesignen) – successiv omdesign av appen — *Pågående*
 - [x] PROJECT_PLAN/PROGRESS/CHANGELOG/TEST_REPORT/ARCHITECTURE + statusdashboard — *Färdigtestad*
 
-## Framtida produktionsdrift – 66 % implementerat, 50 % testat
+## Framtida produktionsdrift – 70 % implementerat, 56 % testat
 
 - [x] Miljö produktion/utveckling (env.py): Fortnox-skrivning och e-post spärrade i utveckling, egen databas/port, röd list — *Färdigtestad*
 - [x] Nattlig säkerhetskopia med kontroll och gallring, notis vid fel, återställning från kommandoraden — *Färdigtestad*
-- [ ] Loggfil med rotation, omstart vid krasch, autostart-skript (Windows), Drift-vy — *Implementerad* (autostart-skripten körs av Mattias på servern-PC:n; Drift nås via knappar och hopplänk (2026-12-04, ej installerat))
+- [ ] Loggfil med rotation, omstart vid krasch, autostart-skript (Windows), Drift-vy — *Implementerad* (autostart-skripten körs av Mattias på servern-PC:n; Drift nås via knappar och hopplänk (2026-12-04, installerat 2026-12-07))
 - [x] Omstart efter installation: väntande programfiler syns i Drift, Starta om nu, automatisk omstart (natt/tyst/av), provstart före omstart — *Färdigtestad* (Gäller när appen startats med kor_server.bat (PS_SUPERVISED=1))
+- [x] Fortnox certifikatfel: tydligt felmeddelande med åtgärder och Python/OpenSSL-version, andra försök mot certifi/PS_CA_FILE, kontrollen stängs aldrig av — *Färdigtestad* (Felet sågs i produktionen 2026-12-07 12:15 (CERTIFICATE_VERIFY_FAILED) – installerat 2026-12-07 13:20)
+- [x] Fortnox nekad koppling (invalid_scope): ruta på Anslutning med nya behörigheter, knapp Återställ till senast godkända, öppnar Anslutning efter nekad koppling — *Färdigtestad* (Sågs i produktionen 2026-12-07 14:48–14:51 (5 försök) – installerat 2026-12-08 07:30)
+- [x] Loggbrus: avbruten anslutning (WinError 10053) ger en rad i app.log i stället för tracebacks och falskt 500 — *Färdigtestad* (Sågs i produktionen 2026-12-07 (16:17, 16:18, 17:23) – installerat 2026-12-08 07:30)
+- [x] Utloggad flik: när inloggningen gått ut visas inloggningen med förklaring och bakgrundsfrågorna (Fortnox-indikator, notiser, statusrad, skärmförhandsgranskning) slutar — *Färdigtestad* (Sågs i produktionen 2026-12-07 20:57–21:36 (~800 anrop/timme med 401/403) – installerat 2026-12-08 07:30)
 - [x] Samlad testkörning devtools/run_tests.py (start, spärrar, backup, budget, ledning, arbetsyta, ringlista) — *Färdigtestad*
 - [ ] HTTPS (reverse proxy), fjärråtkomst via VPN — *Kräver godkännande* (Driftbeslut – görs inte utan ditt OK)
 - [ ] Git, releaser, återgång till föregående version — *Pågående* (Git-repo skapat lokalt; releaserutin saknas)

@@ -14,6 +14,7 @@
       ["Inventering", A + "report", "inventory_admin", "Inventeringsrapport och avstämning"],
       ["Ändringslogg", A + "log", "view_log", "Vem ändrade vad och när"],
       ["Kategorier", A + "cats", "manage_stock", "Kategorier och säkerhetskopia"],
+      ["Plocklista", "/plocklista", "calls calls_admin sale manage_stock manage_users", "Vad som ska plockas per avgångsdag – ur Portalens kopia, fungerar även när Fortnox är nere"],
       ["Produktionsprognos", "/admin/prognos", "forecast mgmt_view manage_stock calls_admin manage_users", "Förväntad utleverans per artikel och dag"]]],
     ["Recept", [
       ["Recept", A + "recipes", "rec_view rec_edit rec_ingredients", "Recept och kalkyler"],

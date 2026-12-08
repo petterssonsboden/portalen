@@ -545,6 +545,33 @@
    "blocks": [
     "Säsongsregel för Marinera* i Ledning (återkoppling [7])"
    ]
+  },
+  {
+   "id": "d-label",
+   "priority": "normal",
+   "module": "Arbeta vidare när Fortnox är nere",
+   "created": "2026-12-08",
+   "question": "Etiketter från Portalen (ZT231, 90x65 backetikett): vilken skrivare och vad ska stå på etiketten?",
+   "background": "Uppgift fd-label: kunna skriva backetiketter ur Portalen även när Fortnox är nere. För att bygga den behövs skrivarens IP-adress på det interna nätet och exakt vad etiketten ska innehålla (fält, ordning, streckkod och i så fall vilken typ). Jag hittar inte på innehåll eller lagkrav på etiketten – det kommer från er nuvarande etikett.",
+   "options": [
+    {
+     "id": "A",
+     "label": "Bygg likadan som dagens etikett",
+     "consequence": "Du skickar skrivarens IP-adress och ett foto eller en PDF av en nuvarande 90x65-etikett (helst också vilket program som skriver den idag). Portalen skriver samma innehåll direkt till ZT231 på det interna nätet.",
+     "impact": "ca 1–2 dagar efter att underlaget finns; ingen extern adress, inga Fortnox-anrop"
+    },
+    {
+     "id": "B",
+     "label": "Vänta med etiketter",
+     "consequence": "Etiketterna skrivs som idag. Plocklista, följesedel och avstämning efter avbrott fungerar ändå när Fortnox är nere.",
+     "impact": "ingen tid nu"
+    }
+   ],
+   "recommended": "A",
+   "recommendation_why": "Dagens etikett är redan godkänd i er verksamhet – att kopiera den undviker att jag gissar fält eller märkningskrav.",
+   "blocks": [
+    "fd-label: Etiketter från Portalen (ZT231, 90x65)"
+   ]
   }
  ]
 }

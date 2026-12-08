@@ -7,6 +7,37 @@
   Flera ord måste finnas i samma orderrad. Går att kombinera med filtret Kampanjorder. En kund söker bara i sina egna order.
 - GET /api/kampanjorder/historik har fått parametern q. Test: 37/37 godkända.
 
+## 2026-12-08 07:30 – installation i produktionen (Mattias i chatten: "Uppdatera")
+
+- Del 58–63 som väntade installerade: plocklista + avstämning efter avbrott, varning när Fortnox inte nås, utloggad flik, loggbrus, invalid_scope. Produktionens filer jämfördes först med utvecklingskopian (inga direktändringar), gamla versioner i `kod-backup\2026-12-08_0730\`, testsviten 42/42 före installation. Ny tabell `fd_pick_snap` skapas vid start (additiv). Kräver omstart.
+
+## 2026-12-08 – del 63 (nattpass 06:45): avstämning efter Fortnox-avbrott på plocklistan
+
+- **Ny ruta "Avstämning efter avbrott"** överst på Plocklistan (`/plocklista`, syns bara när det finns något att stämma av, kommer inte med på utskriften). Uppgift fd-reconcile.
+- **Så fungerar det:** när plocklistan visas medan Fortnox inte nås (avbrottsläget från del 61) sparas vad listan innehöll – en bild per avgångsdag och avbrott, bara för dagar från 3 dagar bakåt till 14 dagar framåt. Kopian ändras inte under avbrottet, så bilden är det som plockades. Så länge Fortnox inte nås står "Väntar på Fortnox". När Fortnox svarar och orderhämtningen gått klart efter bilden (`fx_ord_last_sync`) jämförs bilden med kopian: **Ny order** (plocka den), **Ändrad** (rad före → nu), **Makulerad** (ta ur det plockade), **Flyttad** (till annan avgång), **Plocka nu** (raderna saknades i kopian under avbrottet), **Borta**. "Markera som genomgången" sparar namn och tid.
+- **Inget skickat i kapp:** orderkön (fd-queue) finns inte – den kräver Mattias godkännande att skriva order till Fortnox. Det står under rutan.
+- **Påverkade moduler (beroendeanalys):** `plock.py` (ny tabell `fd_pick_snap` – additiv `CREATE TABLE IF NOT EXISTS`, skapas också vid behov i äldre databas; nya rutter GET `/api/plocklista/avstamning` och POST `/api/plocklista/avstamning/<id>/klar`, samma behörigheter som plocklistan, kundkonton nekas; GET `/api/plocklista` sparar bilden under avbrott), `static/plocklista.html`, `sysmap.py` (modultext + scenariot "Fortnox ligger nere"). Läser `fortnox.health()` och inställningen `fx_ord_last_sync` utan att ändra dem. Inga Fortnox-anrop, ingen order ändras.
+- Beslutskön: ny fråga **d-label** (etiketter ZT231: skrivarens IP-adress och dagens etikett som förlaga) – fd-label blockerad tills svar.
+- Test: `test_plock.py` 49/49 (avbrott simuleras med omstart av testservern: bild sparas, väntar, ny/ändrad/makulerad/flyttad/plocka nu, genomgången, 404, 401, utskrift), `run_tests.py` 42/42 inkl. starttest med äldre databas. Inte installerat i produktionen.
+
+## 2026-12-08 – del 62 (nattpass 03:40): plocklista ur Portalens kopia (fungerar när Fortnox är nere)
+
+- **Ny sida Plocklista** (`/plocklista`, ☰ Meny → Lager → Plocklista, knapp i Kontrollcenter): vad som ska plockas en avgångsdag (Fortnox leveransdag = avgång från fabriken), grupperat per leveranssätt (ordern, annars kundkortets). Allt läses ur Portalens kopia – inget anrop till Fortnox och ingenting skrivs.
+- **Per order:** kund, ordernummer, Vår/Er ref, vikt där den är känd, bockruta per rad. KORDER plockas inte, textrader ("Kunden hämtar …") visas som meddelande, emballage märks och räknas inte. Fakturerade order märks; avvikande levererat antal visas. Makulerade order är inte med. Order vars rader inte hämtats listas för sig ("kan inte plockas härifrån"). Länken **Följesedel ↗** öppnar den befintliga följesedeln (som redan byggs ur kopian).
+- **Summa per artikel** per leveranssätt och för hela dagen (antal order, känd vikt). **Utskrift** A4 utan fyllda ytor, valfritt nytt papper per leveranssätt. Inga priser på listan.
+- **Källan syns alltid:** "Ur Portalens kopia – senast hämtat från Fortnox … (x tim sedan)". När Fortnox inte nås visas samma röda text som statusraden (bygger på den väntande ändringen från del 61).
+- **Påverkade moduler (beroendeanalys):** ny fil `plock.py` (ny rutt GET /api/plocklista, behörighet calls/calls_admin/sale/manage_stock/manage_users, kundkonton nekas), `server.py` (import, init, rutt, sidadressen /plocklista – inget annat ändrat), `sysmap.py` (modul i registret + texten "Fortnox ligger nere"), `static/ps-nav.js` (en menyrad), `static/control.html` (en knapp). Läser `kpi._weights`, `insikter`-reglerna och `fortnox.health()` utan att ändra dem. Ingen databasändring.
+- Test: ny `devtools/tests/test_plock.py` 29/29 (påhittade order: leveranssätt, KORDER, emballage, makulerad, saknade rader, summa och vikt, inga priser, felaktigt datum, mobil utan sidledsrullning, utloggad, Fortnox nere). Inte installerat i produktionen.
+
+## 2026-12-08 – del 61 (nattpass 01:00): varning när Fortnox inte nås
+
+- **Röd remsa överst på alla sidor med statusraden** när Fortnox inte går att nå: "Fortnox nås inte sedan kl 12:15 – siffrorna är från 2026-12-07 10:38 (2 tim gamla). Portalen visar det som senast hämtades." Under: orsakstyp (ingen kontakt / certifikat / driftstörning hos Fortnox) och "kontrollera i Fortnox innan du lovar något". Sidan flyttas ned så att menyn inte döljs; "Dölj" gäller fliken tills läget ändras.
+- **Statusraden:** lampa 1 (Fortnox) och 2 (Hämtning) blir röda med samma uppgifter. Förut visade lampa 2 "Senast …" även när hämtningen misslyckats (tiden sätts vid varje försök).
+- **Informationsskärmarna:** röd remsa överst ("Fortnox nås inte sedan 12:15 – siffrorna är från 10:38 (2 tim gamla)"), skärmen flyttas ned så att loggan och klockan syns, och statusraden nere säger "Fortnox nås inte – siffror från …". "Fortnox hämtat" visar nu datum när det inte är i dag.
+- **Hur det mäts (fortnox.py):** varje anrop som redan görs registreras i `_http` – svarar Fortnox (även 4xx) nås Fortnox; nätverksfel, certifikatfel och 5xx räknas som "nås inte". Varningen kommer efter två misslyckade försök i rad eller 10 minuter och försvinner vid första svaret. "Siffrorna är från" = senaste lyckade hämtning (200 på GET). Läget sparas i settings (`fx_down_since`, `fx_down_count`, `fx_down_reason`, `fx_data_ok`) och överlever omstart. Inga extra anrop till Fortnox, utvecklingsmiljöns spärrar räknas inte.
+- **Påverkade moduler (beroendeanalys):** `fortnox.py` (gemensam Fortnox-kopia – bara registrering i `_http`, inga ändrade anrop eller data), `systatus.py` (statusraden, också i Kontrollcenter via `lights()` – samma returformat), `display.py` (skärmdata får `fortnox_down`), `static/ps-status.js` (alla sidor med statusraden), `static/display.html`. Ingen ny rutt, ingen ny behörighet, ingen databasändring utöver nya nycklar i befintliga tabellen settings.
+- Test: ny `devtools/tests/test_fortnox_down.py` 35/35 (låtsas-Fortnox på 127.0.0.1 + egen testserver med skärmbilder dator/mobil/skärm). Inte installerat i produktionen.
+
 ## 2026-12-08 – del 60: Beställ kampanjer – alla kampanjveckor på samma sida
 
 - Kortet "Kommande kampanjer" (del 59) är borttaget. I stället visas **alla kommande kampanjveckor under varandra**, var och en med sin
@@ -54,6 +85,13 @@
 - **Följesedel:** knappen "Följesedel" på varje order öppnar orderns utskrift som PDF direkt från Fortnox. Bara läsning (Fortnox förhandsvisning, som inte markerar ordern som utskriven). Fortnox använder den utskriftsmall som är satt på ordern – "Följesedel med pris" ska alltså vara orderns mall i Fortnox; Portalen ändrar aldrig mallen. En kund når bara sina egna order.
 - Test: test_kampanjorder.py utökad. 36/36 testgrupper gröna. Följesedeln är inte provad mot riktiga Fortnox (spärrat i testmiljön).
 
+## 2026-12-07 (V1, del 56 – nattpass 21:55)
+- **Utloggad flik:** när inloggningen går ut (efter 12 timmar) medan en flik står öppen visar appen inloggningen med texten "Inloggningen har gått ut – logga in igen." Förut såg sidan ut som vanligt medan bakgrundsfrågorna fick 401/403 – i produktionen 2026-12-07 från 20:57 ca 800 anrop i timmen från servern-PC:n.
+- Fortnox-indikatorn och notiserna frågar inte servern förrän någon loggat in igen; Fortnox-hämtningens förlopp slutar fråga. Statusraden (alla sidor) frågar var 5:e minut när den inte är inloggad, och direkt när fönstret får fokus.
+- Skärmförhandsgranskning: servern svarar 401 (inte 403 "kräver behörigheten Skärmar") när inloggningen saknas, och den gula etiketten säger "inloggningen har gått ut, logga in i Portalen igen". Den frågar då var 5:e minut. Kioskskärmarna påverkas inte.
+- Filer: `static/index.html`, `static/ps-status.js`, `static/fortnox.js`, `static/display.html`, `display.py`. Ny test: `devtools/tests/test_sessiongone.py` 17/17 (baslinjen 8/17). run_tests.py 39/39.
+- Inte installerat i produktionen.
+
 ## 2026-12-07 (V1, del 55)
 - **Orderhistorik för kunden:** ny flik "Orderhistorik" bredvid "Beställ kampanj" på beställningssidan. Kundens order ur Fortnox (Portalens kopia), nyast först, med leveransdag, er referens, läge och rader. Varuvärdet är exkl. moms och utan emballage. Kunden ser bara sina egna order; inga interna anteckningar lämnas ut. Säljare ser samma flik för vald kund.
 - **Merförsäljning:** när man trycker "Lägg kampanjorder" visas först högst tre förslag på kampanjvaror som inte ligger i ordern – "1 back …" till kampanjpris. Förslagen räknas ur kundens egen orderhistorik (det ni brukar köpa, sedan nyheter med viktiga varor först). Inget läggs till utan en bock, och ingen AI gissar priser.
@@ -80,6 +118,11 @@
 - **Recepturkostnad för alla recept som PDF:** ny knapp "Recepturkostnad (PDF)" under Recept (bara för administratörer). Sidan listar alla recept med råvaror, tarm, arbete, förpackning, övrigt material, självkostnad, marginal och pris per kg färdig vara – räknat av samma kalkyl som i receptet. Välj grupp, sortering och om råvarorna ska visas under varje recept, och tryck "Skriv ut / spara som PDF". Recept med råvaror utan pris markeras rött. Dolda recept och gamla original är inte med.
 - **Att göra-listan:** ny rubrik "Arbeta vidare när Fortnox är nere" med fem uppgifter (varning, orderkö, plocklista, etiketter, avstämning).
 - Test: ny testgrupp test_receptkostnad.py. 35/35 testgrupper gröna.
+
+## 2026-12-07 (V1, del 52 – nattpass 18:50)
+- **Renare logg:** när webbläsaren eller en skärm stänger anslutningen innan svaret skickats (WinError 10053 på Windows) skrivs nu en rad i `logs\app.log` – "webbläsaren stängde anslutningen innan svaret skickats (ingen åtgärd behövs)" – i stället för två–tre tracebacks och ett falskt "500". Riktiga fel i appen syns precis som förut.
+- Fil: `server.py` (Handler.handle_one_request, dispatch). Ny test: `devtools/tests/test_clientgone.py` 13/13 (återskapar felet: baslinjen gav 6/13). run_tests.py 36/36.
+- Inte installerat i produktionen.
 
 ## 2026-12-07 (V1, del 51)
 - **Rättat: viktiga varor hittades inte.** `VIP` och `PACK_SIZE` lästes bara när de stod först i artikelns anteckning. Anteckningarna har en nyckel per rad, och radbrytningen tolkades fel. Nu hittas nycklarna på vilken rad som helst. Påverkar skärmen Veckans viktiga varor, märkningen i prognosen och backar.
@@ -152,6 +195,12 @@
 - **Orderdjup = allt som ligger på order och inte är klart**, oavsett leveransdag (även gårdagens). Klara, fakturerade och makulerade ordrar är inte med.
 - **Tester:** test_signage.py utökad, run_tests.py 31/31.
 
+## 2026-12-07 (V1, del 37 – nattpass 15:50, ej installerat)
+- **Fortnox – nekad koppling syns tills den är löst:** när Fortnox svarar `invalid_scope` (en ikryssad behörighet finns inte på integrationen i Developer Portal) sparas det och fliken *Anslutning* öppnas med en röd ruta: när det hände, vilka behörigheter som kryssats i sedan senaste lyckade kopplingen (märkta *ej godkänd av Fortnox*), att nuvarande koppling fungerar som förut, och två vägar vidare. Knappen *Återställ till senast godkända behörigheter*. Raden överst på Fortnox-sidan visar varningen. Rutan försvinner när behörigheterna återställs/bockas ur eller nästa koppling lyckas.
+- **Varför:** produktionens logg 14:48–14:51 – fem försök i rad nekades; felet syntes bara som ett kort meddelande och sidan öppnade fliken Artiklar.
+- Efter Fortnox omdirigering hoppas startsidan Min arbetsyta över, så att Fortnox-sidan och meddelandet alltid visas.
+- **Tester:** ny test_fortnox_scope.py (23 kontroller), run_tests.py 32/32.
+
 ## 2026-12-07 (V1, del 36)
 - **Tre nya skärmvyer (Skärmar & mål):** *Veckans försäljning* (orderingång per produktgrupp, vikt, månaden hittills), *Orderdjup* (kommande ordrar per artikel med antal och kg) och *Säljare försäljning* (i dag/vecka/månad delat i K = Korder, Ö = övrigt, T = totalt; visas bara där namn är tillåtna). Två färdiga skärmprofiler läggs upp vid nästa start. B2B och Mattias visas för sig, märkta "ej säljare".
 - **Prognos – satser per artikelnummer:** när receptet fälls ut visas hur stor del av en sats varje artikel motsvarar (artiklarna sprutas var för sig).
@@ -179,13 +228,13 @@
 ## 2026-12-07 (V1, del 32)
 - **Gemensam meny på alla sidor:** knappen "☰ Meny" längst till vänster i sidhuvudet öppnar en panel med allt du har behörighet till, grupperat (Start, Lager, Recept, Sälj, Ekonomi och ledning, Kvalitet, System), sökbart och med "Senast använda". Ctrl+K öppnar menyn. Sidan man står på är markerad. Flikar i en annan del av appen öppnas direkt. Fakturerad försäljning har fått statusraden.
 
-## 2026-12-07 (V1, del 31 – arbetspass 12:40, installerad 13:20)
+## 2026-12-07 (V1, del 30 – installerad 2026-12-07 i chatten)
+- **Kvalitet → HACCP-planer (ny sida /admin/kvalitet/planer, knapp från Kvalitet):** planerna A–H ur pärmen ligger som förslag, 107 kontrollpunkter. Granska punkt för punkt (oförändrad / ändra / stryk), jämförelse mot faroanalysen 2021 där den finns, lägg till punkter ur faroanalysen eller egna. När allt är granskat fastställs planen som ny utgåva – låst kopia med namn, datum och anteckning, med utskriftsvy. All text kommer ur pärmen eller skrivs av er; inga gränsvärden hittas på och inga kontroller aktiveras. Nya tabeller `hp_points`, `hp_log`, `hp_editions`. Beslut d-haccp-plans.
+
+## 2026-12-07 (V1, del 29 – pass 12:40, installerad 13:20)
 - **Fortnox – certifikatfel förklaras:** produktionens logg visar att hämtningen misslyckas sedan omstarten 12:15 med `CERTIFICATE_VERIFY_FAILED` (datorn kan inte kontrollera Fortnox certifikat). Förut stod det bara "Kontrollera att servern har internetåtkomst". Nu: vad som hänt, att inget hämtats eller skickats, stegen (öppna api.fortnox.se i Edge på servern så att Windows hämtar saknade rotcertifikat, kontrollera datum/tid, undanta Fortnox i antivirusets HTTPS-kontroll) samt Python-, OpenSSL-version och sökväg för felsökning. Felet visas en gång, inte en gång per del.
 - **Säkert andra försök:** vid certifikatfel provas certifikatlistan i paketet `certifi` (om det finns installerat) eller filen i miljövariabeln `PS_CA_FILE`. Lyckas det används listan därefter. Certifikatkontrollen stängs aldrig av.
 - **Tester:** ny test_fortnox_cert.py (11 kontroller, låtsas-HTTPS-server med eget testcertifikat – inget mot Fortnox), run_tests.py 28/28.
-
-## 2026-12-07 (V1, del 29)
-- **Kvalitet → HACCP-planer (ny sida /admin/kvalitet/planer, knapp från Kvalitet):** planerna A–H ur pärmen ligger som förslag, 107 kontrollpunkter. Granska punkt för punkt (oförändrad / ändra / stryk), jämförelse mot faroanalysen 2021 där den finns, lägg till punkter ur faroanalysen eller egna. När allt är granskat fastställs planen som ny utgåva – låst kopia med namn, datum och anteckning, med utskriftsvy. All text kommer ur pärmen eller skrivs av er; inga gränsvärden hittas på och inga kontroller aktiveras. Nya tabeller `hp_points`, `hp_log`, `hp_editions`. Beslut d-haccp-plans.
 
 ## 2026-12-07 (V1, del 28)
 - **Lönsamhet → Datapaket (ny flik):** skapar en fil (.md) med sammanställda siffror – nyckeltal, fakturerat per månad, bokförd bruttovinst, artiklar, kunder, möjligheter, produktionsprognos, säljaraktivitet, el och frakt – som laddas upp i Grok eller en annan AI. Kundnamn och säljarnamn bara om det kryssas i. Kontaktuppgifter, recept, nycklar och kundanteckningar finns aldrig med. Varje export loggas. Inget öppnas mot internet. Ny tabell `dp_log`.

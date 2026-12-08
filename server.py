@@ -38,6 +38,7 @@ import profit
 import systatus
 import books
 import control
+import plock
 import itemprop
 import ordermejl
 import saljaktivitet
@@ -467,6 +468,7 @@ def init_db():
         systatus.init(sys.modules[__name__], c)
         books.init(sys.modules[__name__], c)
         control.init(sys.modules[__name__], c)
+        plock.init(sys.modules[__name__], c)
         itemprop.init(sys.modules[__name__], c)
         ordermejl.init(sys.modules[__name__], c)
         saljaktivitet.init(sys.modules[__name__], c)
@@ -726,8 +728,29 @@ def expire_resets(c):
 
 
 # --------------------------------------------------------------------------- HTTP
+# Webbläsaren har stängt anslutningen innan svaret hann skickas (stängd flik, ny sida,
+# avbruten hämtning). Inget fel i appen – loggas med en rad i stället för tracebacks och "500".
+CLIENT_GONE = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Lagersaldo/1.0"
+
+    def handle_one_request(self):
+        try:
+            super().handle_one_request()
+        except CLIENT_GONE:
+            self.client_gone()
+
+    def client_gone(self):
+        """En rad i loggen när webbläsaren gått innan svaret skickats. Anslutningen stängs."""
+        self.close_connection = True
+        try:
+            what = (self.command or "") + " " + urlparse(self.path or "").path
+        except Exception:
+            what = "?"
+        sys.stderr.write("%s - %s: webbläsaren stängde anslutningen innan svaret skickats (ingen åtgärd behövs)\n"
+                         % (self.address_string(), what.strip()))
 
     def log_message(self, fmt, *args):
         if "/api/" in (args[0] if args else ""):
@@ -847,12 +870,20 @@ class Handler(BaseHTTPRequestHandler):
                         print("Kunde inte räkna färdigvarupriser:", e)
                 return res
             raise ApiError(404, "Hittades inte")
+        except CLIENT_GONE:
+            self.client_gone()
         except ApiError as e:
-            self.send_json({"error": e.msg}, e.status)
+            try:
+                self.send_json({"error": e.msg}, e.status)
+            except CLIENT_GONE:
+                self.client_gone()
         except Exception as e:  # pragma: no cover
             import traceback
             traceback.print_exc()
-            self.send_json({"error": "Serverfel: " + str(e)}, 500)
+            try:
+                self.send_json({"error": "Serverfel: " + str(e)}, 500)
+            except CLIENT_GONE:
+                self.client_gone()
 
     def serve_static(self, path):
         if path in ("/", ""):
@@ -879,6 +910,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/development.html"
         if path in ("/admin/kontrollcenter", "/kontrollcenter"):
             path = "/control.html"
+        if path in ("/plocklista", "/admin/plocklista"):  # plocklista ur Portalens kopia (fungerar när Fortnox är nere)
+            path = "/plocklista.html"
         if path in ("/admin/prognos", "/prognos"):
             path = "/prognos.html"
         if path in ("/ordermejl", "/salj/ordermejl"):
@@ -2029,7 +2062,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + kampanj.ROUTES + kampanjorder.ROUTES + sysmap.ROUTES + costsup.ROUTES + prognos.ROUTES + datapaket.ROUTES + haccp.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + restart.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + kampanj.ROUTES + kampanjorder.ROUTES + sysmap.ROUTES + costsup.ROUTES + prognos.ROUTES + datapaket.ROUTES + haccp.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + restart.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES + plock.ROUTES
 
 
 def reset_admin_password():

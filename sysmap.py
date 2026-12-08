@@ -54,6 +54,7 @@ MODULES = {
     "kampanjorder": ("Kundportal och kampanjorder", "Kampanjbeställning, kundinloggning, orderhistorik, följesedel, merförsäljning", "Under testning – inte publicerad"),
     "prognos": ("Produktionsplanering", "Orderprognos, satser per recept, veckans behov", "Under testning"),
     "control": ("Orderregistrering", "Kontrollcenter: granskning av order före plock", "Under testning"),
+    "plock": ("Orderregistrering", "Plocklista per avgångsdag ur Portalens kopia av ordrarna – fungerar när Fortnox är nere; avstämning efter avbrott (nya, ändrade, makulerade och flyttade order)", "Under testning"),
     "display": ("Kioskskärmar", "Informationsskärmar med parkopplade kiosk-PC, dölj alla skärmar", "Driftsatt"),
     "skylt": ("Kioskskärmar", "Skylt med temperaturer (Celsiview)", "Driftsatt"),
     "signage": ("Kioskskärmar", "Räknesätt för veckans försäljning, orderdjup, säljare, viktiga varor", "Driftsatt"),
@@ -113,7 +114,7 @@ FINDINGS = [("H1", "Hög", "Okrypterad trafik (HTTP) och kaka utan Secure", "Hel
             ("L4", "Låg", "All klientkod (sidornas skal) lämnas ut utan inloggning", "Alla sidor"), ("I1", "Låg", "Okända adresser svarar 200 med startsidan", "Drift")]
 # Vad som händer om något faller bort. Text är manuell; listan över berörda moduler räknas fram automatiskt där det går.
 SCENARIOS = [
-    ("Fortnox ligger nere", "fortnox", "Portalen arbetar vidare på sin senaste kopia: prognos, skärmar, kampanjer, ringlista, orderhistorik och följesedel fungerar men visar siffror från senaste hämtningen. Nya order syns inte förrän Fortnox svarar. Ingen tydlig varning finns än (på att göra-listan).", "Delvis – kopia finns, varning och orderkö saknas"),
+    ("Fortnox ligger nere", "fortnox", "Portalen arbetar vidare på sin senaste kopia: prognos, skärmar, kampanjer, ringlista, orderhistorik, plocklista och följesedel fungerar men visar siffror från senaste hämtningen. Nya order syns inte förrän Fortnox svarar. Röd varning på sidor och skärmar; plocklistan som visades under avbrottet stäms av mot Fortnox när det svarar igen (Plocklista → Avstämning efter avbrott).", "Delvis – kopia, varning och avstämning finns, orderkö saknas"),
     ("Internetanslutningen försvinner", "internet", "Allt internt fungerar på det lokala nätet. Fortnox-hämtning, AI-analys, e-post och temperaturer från Celsiview stannar tills anslutningen är tillbaka.", "Ja för det interna, nej för utskick och AI"),
     ("AI-tjänsten svarar inte", "ai", "AI-analyserna ger ett felmeddelande. Alla siffror, listor och förslag som räknas i Portalen fungerar som vanligt – AI ändrar aldrig något.", "Ja – AI är ett tillägg"),
     ("Databasen slutar fungera", "db", "Hela Portalen stannar. Återställning sker från senaste säkerhetskopia (backup/); det som sparats efter kopian går förlorat.", "Säkerhetskopia varje dygn; återläsning testas i testkörningen"),

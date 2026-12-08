@@ -151,6 +151,13 @@ def build(c, p):
     out = {"profile": {"name": p["name"], "views": p["views"], "settings": {x: st.get(x) for x in ("animations", "refresh", "pinned_top", "names", "rotate", "sound")}},
            "generated": srv.now(), "today": o["today"], "history_from": o["history_from"], "sync": o["sync"],
            "top": {"today": k["today"]["value"], "today_goal": o["goals"].get("today"), "week_goal": o["goals"].get("week")}}
+    try:  # Fortnox nås inte: skärmen säger det, sedan när och hur gamla siffrorna är (inga felmeddelanden eller detaljer)
+        import fortnox
+        hl = fortnox.health() if fortnox.connected() else None
+        if hl and hl["down"]:
+            out["fortnox_down"] = {"since": hl["since"], "data_at": hl.get("data_at") or "", "age": fortnox.age_text(hl.get("data_age_min"))}
+    except Exception:
+        pass
     if "sales" in types:
         out["sales"] = {"today": k["today"], "week": k["week"], "month": k["month"], "goals": o["goals"], "last30": o["last30"]}
     if "growth" in types:
@@ -343,7 +350,9 @@ def data(h, u):
         prof = None
         if qs.get("preview"):
             usr = h.current_user()
-            if not usr or not srv.can(usr, "display_admin"):
+            if not usr:   # inloggningen har gått ut (eller saknas) – 401 så att sidan kan säga det
+                raise srv.ApiError(401, "Inloggningen har gått ut – logga in i Portalen igen")
+            if not srv.can(usr, "display_admin"):
                 raise srv.ApiError(403, "Förhandsgranskning kräver behörigheten Skärmar")
             prof = _profile(c, int(qs["preview"]) if str(qs["preview"]).isdigit() else 0)
             if prof and prof["private"] and not srv.can(usr, "mgmt_view"):

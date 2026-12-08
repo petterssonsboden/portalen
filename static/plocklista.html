@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Plocklista – Petterssons 4.0</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+/* Plocklista ur Portalens egen kopia av ordrarna (uppgift fd-pick). Skärm: designsystemet. Utskrift: vitt, tunna linjer, inga fyllda ytor. */
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
+.tools label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ps-sec)}
+.tools input,.tools select{font:inherit;font-size:14px;padding:7px 9px;border-radius:8px;border:1px solid var(--ps-line);background:var(--ps-in);color:var(--ps-txt)}
+.seg{display:inline-flex;border:1px solid var(--ps-line);border-radius:8px;overflow:hidden}.seg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--ps-txt);padding:8px 12px;cursor:pointer}.seg button.on{background:var(--ps-neu);color:#fff}
+.src{border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13.5px;border:1px solid var(--ps-line);background:var(--ps-card)}
+.src.down{border-color:var(--ps-neg);color:var(--ps-neg);font-weight:600}
+.kp{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+.grp{margin:18px 0 8px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.grp h2{margin:0;font-size:18px}
+.ord{margin-bottom:10px;break-inside:avoid}
+.ord h3{margin:0 0 4px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.meta{color:var(--ps-sec);font-size:12.5px;margin-bottom:6px}
+table.t{width:100%;border-collapse:collapse;font-size:13.5px}
+table.t th,table.t td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--ps-line);vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;letter-spacing:.05em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td.q{font-weight:700}
+td.box{width:28px}td.box i{display:inline-block;width:14px;height:14px;border:1.5px solid var(--ps-sec);border-radius:3px}
+tr.emb td{color:var(--ps-sec);font-style:italic}
+.msg{font-size:13px;border-left:3px solid var(--ps-neu);padding:3px 8px;margin:6px 0}
+.muted{color:var(--ps-sec);font-size:12px}
+.printhead{display:none}
+/* Avstämning efter avbrott (fd-reconcile) – visas bara på skärmen */
+#rec .rc{border:1px solid var(--ps-line);border-radius:10px;padding:10px 14px;margin-bottom:10px;background:var(--ps-card)}
+#rec .rc.changes{border-color:var(--ps-warn)}#rec .rc.ok{border-color:var(--ps-pos)}
+#rec h3{margin:0 0 4px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#rec .chg{margin:8px 0 0;font-size:13.5px}#rec .chg li{margin:3px 0}
+#rec .k{font-weight:700}#rec .k.new,#rec .k.rows_now{color:var(--ps-pos)}#rec .k.cancelled,#rec .k.moved,#rec .k.gone{color:var(--ps-neg)}
+.tw{overflow-x:auto}
+@media(max-width:640px){.ps-wrap{padding:16px 16px 60px}table.t{font-size:12.5px}table.t th,table.t td{padding:5px 5px}td.box{width:20px}.ord h3 .ps-btn{margin-left:0!important}}
+@media print{
+  @page{size:A4;margin:12mm}
+  html,body.ps{background:#fff!important;color:#111!important;font-size:10.5pt}
+  .ps-wrap{padding:0;max-width:none}.ps-head,.tools,.noprint,#psNavBtn,.ps-nav,.ps-status,#psFxDown{display:none!important}
+  .printhead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #111;padding-bottom:2mm;margin-bottom:3mm}
+  .printhead b{font-size:15pt}
+  .ps-card{background:#fff!important;box-shadow:none!important;border:1px solid #bbb;border-radius:2mm;padding:2.5mm 3mm}
+  .src{background:#fff;border:1px solid #bbb;color:#111}.src.down{border:1.5px solid #111;color:#111}
+  .kp{display:none}
+  table.t th,table.t td{border-bottom:.5px solid #bbb;padding:1.2mm 2mm;color:#111}
+  td.box i{border-color:#111}
+  .grp{break-after:avoid}.grp h2{font-size:13pt}
+  a{color:#111;text-decoration:none}
+  .ps-pill{border:1px solid #111;background:#fff!important;color:#111!important}
+  body.bygrp .grp.newpage{break-before:page}
+}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Plocklista</h1><div class="s" id="sub">Laddar…</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/admin/kontrollcenter">Kontrollcenter</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="tools">
+    <label>Avgångsdag<input type="date" id="day"></label>
+    <label>Leveranssätt<select id="way"><option value="">Alla</option></select></label>
+    <div class="seg" role="group" aria-label="Visning"><button id="vOrd" class="on" type="button">Per order</button><button id="vSum" type="button">Summa per artikel</button></div>
+    <label class="noprint" style="flex-direction:row;align-items:center;gap:6px;color:var(--ps-txt)"><input type="checkbox" id="pg"> Nytt papper per leveranssätt</label>
+    <div class="ps-grow"></div>
+    <button class="ps-btn" id="print" type="button">Skriv ut</button>
+  </div>
+  <div id="rec" class="noprint"></div>
+  <div class="printhead"><b id="phTitle">Plocklista</b><span id="phSrc"></span></div>
+  <div id="body"></div>
+</div>
+<script>
+(() => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const num = v => (v == null ? "" : (Math.round(v * 1000) / 1000).toLocaleString("sv-SE"));
+  const WD = ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"];
+  const dayName = d => { const x = new Date(d + "T12:00:00"); return isNaN(x) ? d : `${WD[x.getDay()]} ${d}`; };
+  const qs = new URLSearchParams(location.search);
+  let D = null, view = qs.get("visa") === "summa" ? "sum" : "ord";
+  $("#day").value = qs.get("datum") || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+  async function load() {
+    $("#body").innerHTML = `<div class="ps-card">Laddar…</div>`;
+    try {
+      const r = await fetch("/api/plocklista?datum=" + encodeURIComponent($("#day").value), { credentials: "same-origin", headers: { "X-Requested-With": "lagerapp" } });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { $("#body").innerHTML = `<div class="ps-err">Inloggningen har gått ut. <a href="/?app=1">Logga in i Portalen</a> och ladda om sidan.</div>`; $("#sub").textContent = ""; return; }
+      if (!r.ok) throw new Error(d.error || r.status);
+      D = d;
+    } catch (e) { $("#body").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; return; }
+    const sel = $("#way"), cur = sel.value;
+    sel.innerHTML = `<option value="">Alla</option>` + D.groups.map(g => `<option>${esc(g.way)}</option>`).join("");
+    if (D.groups.some(g => g.way === cur)) sel.value = cur;
+    history.replaceState(null, "", "?datum=" + D.date + (view === "sum" ? "&visa=summa" : ""));
+    render();
+  }
+
+  function srcLine() {
+    const s = D.source || {};
+    const base = s.data_at ? `Ur Portalens kopia av ordrarna – senast hämtat från Fortnox ${esc(s.data_at)}${s.age ? ` (${esc(s.age)} sedan)` : ""}. Order som lagts in i Fortnox efter det finns inte med.`
+                           : `Ur Portalens kopia av ordrarna. Ingen hämtning från Fortnox är registrerad.`;
+    return s.down ? `<div class="src down" id="srcDown">⚠ ${esc(s.down)}<br><span style="font-weight:400">${base}</span></div>` : `<div class="src">${base}</div>`;
+  }
+
+  function render() {
+    const way = $("#way").value;
+    const groups = D.groups.filter(g => !way || g.way === way);
+    const nOrd = groups.reduce((a, g) => a + g.orders.length, 0), kg = groups.reduce((a, g) => a + g.kg, 0);
+    $("#sub").textContent = `Avgång ${dayName(D.date)} · ${nOrd} order · utskriven ${String(D.generated_at || "").replace("T", " ").slice(0, 16)}`;
+    $("#phTitle").textContent = `Plocklista – avgång ${dayName(D.date)}${way ? " – " + way : ""}`;
+    $("#phSrc").textContent = D.source && D.source.data_at ? `Kopia från ${D.source.data_at}` : "";
+    $("#vOrd").classList.toggle("on", view === "ord"); $("#vSum").classList.toggle("on", view === "sum");
+    document.body.classList.toggle("bygrp", $("#pg").checked);
+    const miss = D.missing_rows.filter(o => !way || o.way === way);
+    let h = srcLine();
+    h += `<div class="kp"><div class="ps-card"><div class="ps-lbl">Order</div><div class="ps-big">${nOrd}</div></div>
+      <div class="ps-card"><div class="ps-lbl">Leveranssätt</div><div class="ps-big">${groups.length}</div></div>
+      <div class="ps-card"><div class="ps-lbl">Vikt (känd)</div><div class="ps-big">${num(Math.round(kg))} kg</div></div>
+      <div class="ps-card"><div class="ps-lbl">Saknar rader i kopian</div><div class="ps-big ${miss.length ? "ps-warn" : ""}">${miss.length}</div></div></div>`;
+    if (miss.length) {
+      h += `<div class="src" id="missing"><b>${miss.length} order saknar rader i Portalens kopia</b> och kan inte plockas härifrån – se dem i Fortnox när det svarar: `
+        + miss.map(o => `${esc(o.doc)} ${esc(o.customer_name)}`).join(", ") + `</div>`;
+    }
+    if (!nOrd) {
+      h += `<div class="ps-card ps-empty">Inga order med avgång ${esc(dayName(D.date))} i Portalens kopia.`
+        + (D.upcoming && D.upcoming.length ? ` Dagar med order: ${D.upcoming.map(d => `<a href="#" data-day="${esc(d)}">${esc(d)}</a>`).join(" · ")}` : "") + `</div>`;
+    } else if (view === "sum") {
+      groups.forEach((g, i) => {
+        h += `<div class="grp ${i ? "newpage" : ""}"><h2>${esc(g.way)}</h2><span class="muted">${g.orders.length} order · ${num(Math.round(g.kg))} kg känd vikt</span></div>`;
+        h += `<div class="ps-card"><div class="tw"><table class="t sum"><thead><tr><th></th><th>Art.nr</th><th>Benämning</th><th class="n">Antal</th><th>Enhet</th></tr></thead><tbody>`
+          + g.totals.map(t => `<tr><td class="box"><i></i></td><td>${esc(t.article)}</td><td>${esc(t.name)}</td><td class="n q">${num(t.qty)}</td><td>${esc(t.unit)}</td></tr>`).join("") + `</tbody></table></div></div>`;
+      });
+      if (!way && groups.length > 1) {
+        h += `<div class="grp newpage"><h2>Hela dagen</h2><span class="muted">alla leveranssätt</span></div><div class="ps-card"><div class="tw"><table class="t"><thead><tr><th>Art.nr</th><th>Benämning</th><th class="n">Antal</th><th>Enhet</th><th class="n">Order</th><th class="n">Kg</th></tr></thead><tbody>`
+          + D.totals.map(t => `<tr><td>${esc(t.article)}</td><td>${esc(t.name)}</td><td class="n q">${num(t.qty)}</td><td>${esc(t.unit)}</td><td class="n">${t.orders}</td><td class="n">${t.kg == null ? "–" : num(Math.round(t.kg * 10) / 10)}</td></tr>`).join("") + `</tbody></table></div></div>`;
+      }
+    } else {
+      groups.forEach((g, i) => {
+        h += `<div class="grp ${i ? "newpage" : ""}"><h2>${esc(g.way)}</h2><span class="muted">${g.orders.length} order · ${num(Math.round(g.kg))} kg känd vikt</span></div>`;
+        g.orders.forEach(o => {
+          h += `<div class="ps-card ord" data-doc="${esc(o.doc)}"><h3>${esc(o.customer_name)} <span class="muted">kund ${esc(o.customer_number)}</span>
+              <span class="ps-pill grey">Order ${esc(o.doc)}</span>${o.invoiced ? `<span class="ps-pill yellow">Fakturerad</span>` : ""}
+              ${D.can_slip ? `<a class="ps-btn noprint" style="margin-left:auto" href="/foljesedel?order=${encodeURIComponent(o.doc)}" target="_blank" rel="noopener">Följesedel ↗</a>` : ""}</h3>
+            <div class="meta">${[o.our_ref && "Vår ref: " + esc(o.our_ref), o.your_ref && "Er ref: " + esc(o.your_ref), o.items + " artiklar", o.kg ? num(Math.round(o.kg * 10) / 10) + " kg" + (o.no_weight ? " (+ " + o.no_weight + " rader utan vikt)" : "") : (o.no_weight ? "vikt saknas" : "")].filter(Boolean).join(" · ")}</div>
+            ${o.messages.map(m => `<div class="msg">${esc(m)}</div>`).join("")}
+            <div class="tw"><table class="t"><thead><tr><th></th><th>Art.nr</th><th>Benämning</th><th class="n">Antal</th><th>Enhet</th><th></th></tr></thead><tbody>`
+            + o.rows.map(r => `<tr class="${r.packaging ? "emb" : ""}"><td class="box">${r.packaging ? "" : "<i></i>"}</td><td>${esc(r.article)}</td><td>${esc(r.name)}</td><td class="n q">${num(r.qty)}</td><td>${esc(r.unit)}</td>`
+              + `<td class="muted">${r.packaging ? "emballage" : (r.delivered != null ? "levererat " + num(r.delivered) : "")}</td></tr>`).join("")
+            + `</tbody></table></div></div>`;
+        });
+      });
+    }
+    $("#body").innerHTML = h;
+  }
+
+  $("#day").addEventListener("change", load);
+  $("#way").addEventListener("change", () => D && render());
+  $("#pg").addEventListener("change", () => D && render());
+  $("#vOrd").onclick = () => { view = "ord"; D && (history.replaceState(null, "", "?datum=" + D.date), render()); };
+  $("#vSum").onclick = () => { view = "sum"; D && (history.replaceState(null, "", "?datum=" + D.date + "&visa=summa"), render()); };
+  $("#print").onclick = () => window.print();
+  $("#body").addEventListener("click", e => { const a = e.target.closest("[data-day]"); if (a) { e.preventDefault(); $("#day").value = a.dataset.day; load(); } });
+  // Avstämning efter avbrott: plocklistor som visades medan Fortnox inte nåddes, jämförda med kopian efteråt.
+  const KIND = { new: "Ny order", new_norows: "Ny order", rows_now: "Plocka nu", changed: "Ändrad", cancelled: "Makulerad", moved: "Flyttad", gone: "Borta" };
+  const PILL = { waiting: ["grey", "Väntar på Fortnox"], changes: ["yellow", "Skillnader"], ok: ["green", "Stämmer"] };
+  async function loadRec() {
+    let d;
+    try {
+      const r = await fetch("/api/plocklista/avstamning", { credentials: "same-origin", headers: { "X-Requested-With": "lagerapp" } });
+      if (!r.ok) { $("#rec").innerHTML = ""; return; }
+      d = await r.json();
+    } catch (e) { return; }
+    if (!d.items || !d.items.length) { $("#rec").innerHTML = ""; return; }
+    let h = `<div class="grp"><h2>Avstämning efter avbrott</h2><span class="muted">plocklistor som visades medan Fortnox inte nåddes, jämförda med Fortnox efteråt</span></div>`;
+    d.items.forEach(it => {
+      const [pc, pt] = PILL[it.state] || ["grey", it.state];
+      h += `<div class="rc ${esc(it.state)}" data-rec="${it.id}"><h3>Avgång ${esc(dayName(it.day))} <span class="ps-pill ${pc}">${esc(pt)}</span>
+          <span class="muted">${it.orders} order på listan · avbrott från ${esc(String(it.down_since).slice(0, 16))} · visad ${esc(String(it.taken_at).slice(0, 16))}${it.taken_by ? " av " + esc(it.taken_by) : ""}</span>
+          ${it.state !== "waiting" ? `<button class="ps-btn" style="margin-left:auto" type="button" data-done="${it.id}">Markera som genomgången</button>` : ""}</h3>
+        <div>${esc(it.text)}${it.state !== "waiting" && it.unchanged ? ` ${it.unchanged} order oförändrade.` : ""}</div>`;
+      if (it.changes && it.changes.length) {
+        h += `<ul class="chg">` + it.changes.map(x => `<li><span class="k ${esc(x.kind)}">${esc(KIND[x.kind] || x.kind)}</span> · Order ${esc(x.doc)} ${esc(x.customer_name)} <span class="muted">(${esc(x.way || "–")})</span> – ${esc(x.text)}`
+          + (x.diff ? `<br><span class="muted">` + x.diff.map(r => `${esc(r.article ? r.article + " " : "")}${esc(r.name)}: ${num(r.before)} → <b>${num(r.now)}</b> ${esc(r.unit)}`).join(" · ") + `</span>` : "")
+          + (x.rows ? `<br><span class="muted">` + x.rows.map(r => `${esc(r.article ? r.article + " " : "")}${esc(r.name)} ${num(r.qty)} ${esc(r.unit)}`).join(" · ") + `</span>` : "")
+          + `</li>`).join("") + `</ul>`;
+      }
+      h += `</div>`;
+    });
+    h += `<div class="muted" style="margin:-4px 0 14px">${esc(d.queue_note || "")}</div>`;
+    $("#rec").innerHTML = h;
+  }
+  $("#rec").addEventListener("click", async e => {
+    const b = e.target.closest("[data-done]"); if (!b) return;
+    b.disabled = true;
+    const r = await fetch(`/api/plocklista/avstamning/${b.dataset.done}/klar`, { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "lagerapp", "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+    if (!r || !r.ok) { b.disabled = false; b.textContent = "Gick inte – försök igen"; return; }
+    loadRec();
+  });
+  load();
+  loadRec();
+})();
+</script>
+<script src="/ps-status.js"></script>
+<script src="/ps-nav.js"></script>
+</body>
+</html>

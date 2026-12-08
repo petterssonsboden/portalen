@@ -1,17 +1,17 @@
 {
- "updated": "2026-12-07 09:52",
+ "updated": "2026-12-08 07:39",
  "implemented_pct": 47,
  "tested_pct": 41,
  "production_ready_pct": 0,
- "remaining_days": 195,
+ "remaining_days": 201,
  "counts": {
   "not_started": 53,
   "in_progress": 5,
   "implemented": 11,
   "testing": 3,
-  "tested": 87,
-  "blocked": 1,
-  "needs_approval": 4
+  "tested": 94,
+  "blocked": 2,
+  "needs_approval": 5
  },
  "status_names": {
   "not_started": "Ej påbörjad",
@@ -146,6 +146,60 @@
      "note": "Väntar på ditt beslut om testmetod (beslutskön)",
      "test": "",
      "version": "V2"
+    }
+   ]
+  },
+  {
+   "id": "fxdown",
+   "name": "Arbeta vidare när Fortnox är nere",
+   "weight": 10,
+   "implemented_pct": 40,
+   "tested_pct": 40,
+   "tasks": [
+    {
+     "id": "fd-warn",
+     "title": "Tydlig varning i Portalen och på skärmarna när Fortnox inte nås (sedan när, hur gamla siffrorna är)",
+     "weight": 1,
+     "status": "tested",
+     "note": "Nattpass 2026-12-08 – installerat 2026-12-08 07:30. Röd remsa på alla sidor med statusraden, statusrad 1–2 röda, röd remsa på skärmarna",
+     "test": "test_fortnox_down.py 35/35, run_tests.py 41/41",
+     "version": "V4"
+    },
+    {
+     "id": "fd-queue",
+     "title": "Orderkö: order sparas i Portalen under avbrott och skickas till Fortnox när det svarar igen, utan dubbletter",
+     "weight": 4,
+     "status": "needs_approval",
+     "note": "Kräver godkännande att skriva order till Fortnox och test mot Fortnox testbolag. Byggs ihop med kampanjbeställningen",
+     "test": "",
+     "version": "V4"
+    },
+    {
+     "id": "fd-pick",
+     "title": "Plocklista och följesedel från Portalens egen kopia, utan Fortnox",
+     "weight": 2,
+     "status": "tested",
+     "note": "Nattpass 2026-12-08 03:40 – installerat 2026-12-08 07:30. /plocklista per avgångsdag och leveranssätt, summa per artikel, utskrift; följesedeln fanns redan (kampanjorder.slip)",
+     "test": "test_plock.py 29/29, run_tests.py 42/42",
+     "version": "V4"
+    },
+    {
+     "id": "fd-label",
+     "title": "Etiketter från Portalen (ZT231, 90x65 backetikett), oberoende av Fortnox",
+     "weight": 2,
+     "status": "blocked",
+     "note": "Väntar på beslut d-label: skrivarens IP-adress och dagens etikett som förlaga",
+     "test": "",
+     "version": "V4"
+    },
+    {
+     "id": "fd-reconcile",
+     "title": "Avstämning efter avbrott: vad som skickades i kapp och vad som ska ses över för hand",
+     "weight": 1,
+     "status": "tested",
+     "note": "Nattpass 2026-12-08 06:45 – installerat 2026-12-08 07:30. Plocklistan som visades under avbrottet jämförs med Fortnox efteråt (ny, ändrad, makulerad, flyttad). 'Skickat i kapp' kommer med orderkön (fd-queue, kräver godkännande)",
+     "test": "test_plock.py 49/49, run_tests.py 42/42",
+     "version": "V4"
     }
    ]
   },
@@ -918,7 +972,7 @@
      "weight": 1,
      "status": "tested",
      "note": "",
-     "test": "test_budget 53/53 (återkoppling [7]/[8], ej installerat)",
+     "test": "test_budget 53/53 (återkoppling [7]/[8], installerat 2026-12-07 08:55)",
      "version": "V4"
     },
     {
@@ -1709,9 +1763,9 @@
   {
    "id": "ops",
    "name": "Framtida produktionsdrift",
-   "weight": 12,
-   "implemented_pct": 66,
-   "tested_pct": 50,
+   "weight": 13.5,
+   "implemented_pct": 70,
+   "tested_pct": 56,
    "tasks": [
     {
      "id": "op-config",
@@ -1736,7 +1790,7 @@
      "title": "Loggfil med rotation, omstart vid krasch, autostart-skript (Windows), Drift-vy",
      "weight": 2,
      "status": "implemented",
-     "note": "autostart-skripten körs av Mattias på servern-PC:n; Drift nås via knappar och hopplänk (2026-12-04, ej installerat)",
+     "note": "autostart-skripten körs av Mattias på servern-PC:n; Drift nås via knappar och hopplänk (2026-12-04, installerat 2026-12-07)",
      "test": "",
      "version": "V1"
     },
@@ -1748,6 +1802,42 @@
      "note": "Gäller när appen startats med kor_server.bat (PS_SUPERVISED=1)",
      "test": "test_restart.py 30/30, run_tests 24/24",
      "version": "V1"
+    },
+    {
+     "id": "op-fx-cert",
+     "title": "Fortnox certifikatfel: tydligt felmeddelande med åtgärder och Python/OpenSSL-version, andra försök mot certifi/PS_CA_FILE, kontrollen stängs aldrig av",
+     "weight": 0.5,
+     "status": "tested",
+     "note": "Felet sågs i produktionen 2026-12-07 12:15 (CERTIFICATE_VERIFY_FAILED) – installerat 2026-12-07 13:20",
+     "test": "test_fortnox_cert.py 11/11, run_tests 28/28",
+     "version": "V1"
+    },
+    {
+     "id": "op-fx-scope",
+     "title": "Fortnox nekad koppling (invalid_scope): ruta på Anslutning med nya behörigheter, knapp Återställ till senast godkända, öppnar Anslutning efter nekad koppling",
+     "weight": 0.5,
+     "status": "tested",
+     "note": "Sågs i produktionen 2026-12-07 14:48–14:51 (5 försök) – installerat 2026-12-08 07:30",
+     "test": "test_fortnox_scope.py 23/23, run_tests 32/32",
+     "version": "V1"
+    },
+    {
+     "id": "op-log-gone",
+     "title": "Loggbrus: avbruten anslutning (WinError 10053) ger en rad i app.log i stället för tracebacks och falskt 500",
+     "weight": 0.25,
+     "status": "tested",
+     "note": "Sågs i produktionen 2026-12-07 (16:17, 16:18, 17:23) – installerat 2026-12-08 07:30",
+     "test": "test_clientgone.py 13/13, run_tests.py 36/36",
+     "version": "V4"
+    },
+    {
+     "id": "op-session-gone",
+     "title": "Utloggad flik: när inloggningen gått ut visas inloggningen med förklaring och bakgrundsfrågorna (Fortnox-indikator, notiser, statusrad, skärmförhandsgranskning) slutar",
+     "weight": 0.25,
+     "status": "tested",
+     "note": "Sågs i produktionen 2026-12-07 20:57–21:36 (~800 anrop/timme med 401/403) – installerat 2026-12-08 07:30",
+     "test": "test_sessiongone.py 17/17 (baslinjen 8/17), run_tests.py 39/39",
+     "version": "V4"
     },
     {
      "id": "op-tests",
@@ -1788,13 +1878,13 @@
    ]
   }
  ],
- "git_last_commit": "14399e9 2026-12-07 09:36:30 +0100 Baslinje nattpass 2026-12-07",
+ "git_last_commit": "81a22fe 2026-12-08 07:00:13 +0100 Nattpass: avstämning efter Fortnox-avbrott på plocklistan (fd-reconcile), fråga d-label",
  "versions": [
   {
    "id": "V1",
    "name": "Version 1 – grund, statistik, skärmar, ledning, arbetslistor",
-   "tasks": 90,
-   "weight": 158.0,
+   "tasks": 92,
+   "weight": 159.0,
    "implemented_pct": 95,
    "tested_pct": 83,
    "remaining_human_days": 8
@@ -1820,15 +1910,26 @@
   {
    "id": "V4",
    "name": "Version 4 – avancerat",
-   "tasks": 33,
-   "weight": 94.5,
-   "implemented_pct": 16,
-   "tested_pct": 14,
-   "remaining_human_days": 80
+   "tasks": 40,
+   "weight": 105.0,
+   "implemented_pct": 18,
+   "tested_pct": 17,
+   "remaining_human_days": 86
   }
  ],
- "current": "Nattpass 2026-12-07 09:45: Drift – omstart efter installation (rutan 'Programfiler och omstart', Starta om nu, automatisk omstart natt/tyst/av, provstart före omstart, kor_server.bat sätter PS_SUPERVISED=1). Testat 24/24, väntar på installation (PENDING_DEPLOY.md). OBS: Lönsamhet/Fakturerad försäljning (installerat 09:34) gäller först efter omstart av appen.",
+ "current": "Chatten 2026-12-08 07:30: alla sex väntande ändringar installerade i produktionen (Mattias: 'Uppdatera'). Appen behöver startas om. Ny fråga d-label (etiketter) i beslutskön.",
  "last_done": [
+  "Installerat 2026-12-08 07:30 (Mattias: 'Uppdatera'): plocklista + avstämning, Fortnox nås inte-varning, utloggad flik, loggbrus, invalid_scope. Backup kod-backup\\2026-12-08_0730.",
+  "Avstämning efter avbrott (fd-reconcile): plocklistan som visades under avbrottet jämförs med Fortnox efteråt (pass 2026-12-08 06:45, installerat 2026-12-08 07:30). Fråga d-label lagd i beslutskön.",
+  "Plocklista ur Portalens kopia (fd-pick): /plocklista, per order eller summa per artikel, fungerar när Fortnox är nere (pass 2026-12-08 03:40, installerat 2026-12-08 07:30)",
+  "Varning när Fortnox inte nås: röd remsa på sidor och skärmar, statusrad 1–2 röda (pass 2026-12-08 01:00, installerat 2026-12-08 07:30)",
+  "Utloggad flik: inloggningen visas, bakgrundsfrågorna slutar (pass 2026-12-07 21:55, installerat 2026-12-08 07:30)",
+  "Loggbrus: avbruten anslutning (WinError 10053) ger en rad i loggen (pass 2026-12-07 18:50, installerat 2026-12-08 07:30)",
+  "Fortnox: nekad koppling (invalid_scope) – ruta på Anslutning, märkta behörigheter, Återställ-knapp (pass 2026-12-07 15:50, installerat 2026-12-08 07:30)",
+  "Chatten 2026-12-07 13:20: HACCP-planer – plangranskning och utgåvor (haccp.py, /admin/kvalitet/planer) KLAR och installerad. Fortnox certifikatfel (passet 12:40) installerat.",
+  "Fortnox: certifikatfel förklaras + andra försök mot certifi/PS_CA_FILE (fel i produktionens logg 2026-12-07 12:15)",
+  "Chatten 2026-12-07 (allt installerat, starta om appen): omstart efter installation installerad 10:40 – Mattias ska starta med drift\\kor_server.bat; Produktionsprognos (/admin/prognos, behörighet forecast); Grok (xAI) som valbar AI-motor; Datapaket för AI (Lönsamhet → Datapaket); backkonton 3512/3598 under Räknas inte",
+  "Säljskärm med namn (d-screen-names): KLAR sedan 2026-12-04 – skärmvyn 'activity' (Säljaraktivitet med namn) visas bara på skärmprofiler där namn är tillåtna. Bygg inte om den.",
   "Drift: omstart efter installation – Starta om nu + automatisk omstart + provstart (session.json next[0])",
   "Lönsamhet: el- och fraktleverantörer ur leverantörsfakturorna (d-profit-costdata) – chatten 2026-12-07, installerat 09:34",
   "Förklaringar: bruttomarginal, Kontrollcenter, fakturerad försäljning – avstämningssida (återkoppling [11]/[10]/[9])",
@@ -1841,18 +1942,19 @@
   "Kundfakturor och kreditfakturor från Fortnox (synk + analys, fakturerad nettoförsäljning)"
  ],
  "next": [
-  "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
-  "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)",
-  "Säsongsregel Marinera* v10–v34 när Mattias svarat på d-seasonal-marinera"
+  "Säsongsregel Marinera* v10–v34 när Mattias svarat på d-seasonal-marinera",
+  "Fördelning av el och frakt (Mattias 2026-12-07: el per produkt, frakt per order – de betalar per kg). VÄNTAR på svar: el per producerat kg lika för alla? frakt = snittpris per kg × orderns vikt? Kontrollera först hur många artiklar som har vikt i Fortnox.",
+  "Ordermejl steg 2 (läsa orderbrevlådan) – väntar på Mattias svar om mejltjänst och gemensam adress.",
+  "Säkerhetsgranskningen 2026-12-07: åtgärdsplan väntar på Mattias beslut – inga ändringar innan dess.",
+  "Om inget svar finns: fd-label väntar på d-label, fd-queue kräver godkännande. Nästa oberoende uppgift: te-modules (flytta kvarvarande modultester in i devtools/tests) eller rk-score – men lägg först fråga om vikterna i riskvärdet i beslutskön, gissa inte gränsvärden."
  ],
  "issues": [
+  "Fortnox i produktionen 2026-12-07 14:48–14:51: fem försök att koppla om nekades med invalid_scope (en ikryssad behörighet finns inte på integrationen i Developer Portal). Hämtningen fungerar ändå (15:21 'data hämtad vid start'). Lägg till behörigheten i Developer Portal eller bocka ur den.",
   "Fakturor och prislistor är inte verifierade mot er Fortnox än – testa Fortnox-kortet i arbetsytan",
   "AI-förslag på beställningar kräver att Anthropic-nyckeln är inlagd i appen (Säljinsikter → Inställningar)",
   "Databasen ligger i OneDrive – se beslutet i Min arbetsyta",
   "Lönsamhetssignalen kräver att målmarginal är satt under Lönsamhet → Inställningar (annars visas bara röd)",
-  "CLAUDE.md (Nattpass punkt 7) säger 'installera alltid', men nattpassets schemalagda instruktion förbjuder att skriva programkod i produktionen. Nattpassen följer instruktionen och installerar inte – säg till i chatten om CLAUDE.md eller nattpassets instruktion ska ändras.",
-  "CLAUDE.md i produktionsmappen (15,8 kB, 2026-12-04 kl 17) är nyare än den i utvecklingsmappen (14,6 kB) – nattpasset läser bara utvecklingsmappens. Kopiera gärna produktionens CLAUDE.md till C:\\Petterssons-dev\\lagerapp så att nattpassen följer samma regler.",
-  "Appen har inte startats om efter installationen 2026-12-07 09:34 (profit.py, sales.py, server.py, costsup.py) – Lönsamhetsförklaringen, Fakturerad försäljning och El och frakt syns först efter omstart."
+  "CLAUDE.md (Nattpass punkt 7) säger 'installera alltid', men nattpassets schemalagda instruktion förbjuder programkod i produktionen. Nattpassen installerar inte – säg 'Uppdatera' i chatten som 2026-12-08."
  ],
  "approvals": [
   "Aktivera budget (budgeten aktiveras aldrig automatiskt)",
@@ -1940,9 +2042,10 @@
   }
  },
  "queue": [
-  "Säljskärm med namn bara på säljkontorets skärm (d-screen-names)",
-  "Quality: HACCP-planer som förslag i Quality (d-haccp-plans)",
-  "Säsongsregel Marinera* v10–v34 när Mattias svarat på d-seasonal-marinera"
+  "Säsongsregel Marinera* v10–v34 när Mattias svarat på d-seasonal-marinera",
+  "Fördelning av el och frakt (Mattias 2026-12-07: el per produkt, frakt per order – de betalar per kg). VÄNTAR på svar: el per producerat kg lika för alla? frakt = snittpris per kg × orderns vikt? Kontrollera först hur många artiklar som har vikt i Fortnox.",
+  "Ordermejl steg 2 (läsa orderbrevlådan) – väntar på Mattias svar om mejltjänst och gemensam adress.",
+  "Meddelanderuta till kund när kundorder/kampanj byggs (Mattias 2026-12-07 12:54: 'en meddelanderuta så att dom kan meddela oss') – tas med i bygget av kundorder/kampanj, inte före."
  ],
  "future_modules": [
   {

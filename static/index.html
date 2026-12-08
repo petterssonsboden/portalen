@@ -1547,7 +1547,7 @@ async function api(path, opts = {}) {
   if (opts.body !== undefined) { o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(opts.body); }
   const r = await fetch(path, o);
   let data = null; try { data = await r.json(); } catch {}
-  if (r.status === 401 && path !== "/api/login") { showLogin(); throw new Error("Inte inloggad"); }
+  if (r.status === 401 && path !== "/api/login") { if (state.me) sessionGone(); else showLogin(); throw new Error("Inte inloggad"); }
   if (!r.ok) throw new Error((data && data.error) || ("Fel " + r.status));
   return data;
 }
@@ -1558,6 +1558,13 @@ function fmtDate(d) { if (!d) return ""; const [y, m, dd] = d.split("-"); return
 function showLogin() {
   $("#app").classList.add("hidden"); $("#login").classList.remove("hidden"); $$("dialog[open]").forEach(d => d.close());
   if (rsGet()) openReset();
+}
+// Inloggningen gick ut medan sidan stod öppen (ett bakgrundsanrop fick 401): visa inloggningen i stället för gammal data.
+// Bakgrundsfrågorna (Fortnox-indikatorn, notiserna) väntar sedan tills någon loggat in igen.
+function sessionGone() {
+  if (!state.me) return;
+  state.me = null; showLogin();
+  const e = $("#loginErr"); if (e) e.textContent = "Inloggningen har gått ut – logga in igen.";
 }
 $("#loginForm").addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target; $("#loginErr").textContent = "";
@@ -1639,7 +1646,7 @@ function start() {
   if (state.me.must_change) { openPw(true); return; }
   const qp = new URLSearchParams(location.search);
   // Min arbetsyta som personlig startsida under utvecklingen (admin kan välja bort det i arbetsytan)
-  if (!location.hash && !qp.has("app") && !sessionStorage.getItem("wsStart") && (state.me.perms || []).includes("manage_users")) {
+  if (!location.hash && !qp.has("app") && !qp.has("fortnox") && !sessionStorage.getItem("wsStart") && (state.me.perms || []).includes("manage_users")) {
     sessionStorage.setItem("wsStart", "1");
     fetch("/api/dev/startsida", { headers: { "X-Requested-With": "lagerapp" }, credentials: "same-origin" }).then(r => r.ok ? r.json() : {}).then(d => { if (d.page === "workspace") location.href = "/admin/my-workspace"; }).catch(() => {});
   }
@@ -2972,8 +2979,11 @@ document.head.appendChild(st);
 (function () {
   let t = null, was = false;
   async function tick() {
+    if (!state.me) { t = setTimeout(tick, 5000); return; }   // utloggad: fråga inte servern
     let p = null;
-    try { const r = await fetch("/api/fortnox/progress", { headers: { "X-Requested-With": "lagerapp" }, credentials: "same-origin" }); p = r.ok ? await r.json() : null; } catch (e) { p = null; }
+    try { const r = await fetch("/api/fortnox/progress", { headers: { "X-Requested-With": "lagerapp" }, credentials: "same-origin" });
+      if (r.status === 401) { sessionGone(); t = setTimeout(tick, 5000); return; }
+      p = r.ok ? await r.json() : null; } catch (e) { p = null; }
     const pill = document.getElementById("fxPill");
     const on = p && (p.running || p.starting || p.left);
     if (pill) {
@@ -2995,7 +3005,10 @@ document.head.appendChild(st);
   const H = { "X-Requested-With": "lagerapp", "Content-Type": "application/json" };
   let data = { notes: [], open: 0 }, all = false;
   async function load() {
-    try { const r = await fetch("/api/notiser" + (all ? "?status=all" : ""), { headers: H, credentials: "same-origin" }); if (!r.ok) return; data = await r.json(); } catch (e) { return; }
+    if (!state.me) return;   // utloggad: fråga inte servern
+    try { const r = await fetch("/api/notiser" + (all ? "?status=all" : ""), { headers: H, credentials: "same-origin" });
+      if (r.status === 401) { sessionGone(); return; }
+      if (!r.ok) return; data = await r.json(); } catch (e) { return; }
     const b = document.getElementById("nBadge"); if (b) { b.textContent = data.open; b.classList.toggle("hidden", !data.open); }
     if (!document.getElementById("nPanel").classList.contains("hidden")) render();
   }
@@ -3017,7 +3030,7 @@ document.head.appendChild(st);
       await fetch("/api/notiser/" + id, { method: "PUT", headers: H, credentials: "same-origin", body: JSON.stringify({ status: st.dataset.st }) }); return load(); }
     if (!e.target.closest("#nPanel")) P.classList.add("hidden");
   });
-  setTimeout(load, 2500); setInterval(load, 60000);
+  (function first() { state.me ? load() : setTimeout(first, 2500); })(); setInterval(load, 60000);
 })();
 </script>
 <script>boot();</script>

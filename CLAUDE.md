@@ -60,12 +60,17 @@ Svara användaren (Mattias, VD) på svenska, kort. Han vill fungerande, testade 
 ## Nattpass (schemalagda, beslut d-unattended = upp till 3 pass/natt, d-dev-connection = A)
 Varje pass startar i en ny molnsession utan minne. Gör så här:
 1. **Utvecklingsmappen** `C:\Petterssons-dev\lagerapp` är arbetskopian. Lista den rekursivt (device_list_dir) och hämta in alla filer (device_stage_files, högst 50 per anrop) UTOM `lager*.db*`, `backup\`, `logs\`, `kod-backup\`, `fortnox_filer\`, `__pycache__\`. Kopiera till `/home/claude/lagerapp`, `git init` och committa en baslinje.
-2. **Produktionsmappen** `C:\Users\mattias\OneDrive - Pettersons Chark i Boden AB\Skrivbordet\Lagersaldo\lagerapp` är skrivskyddad för passet. Läs bara `claude-inbox.md`, `logs\app.log` och `..\Aktuell_Ringlista.xlsx` (testfil). Skriv ALDRIG programkod dit. Enda undantaget: statusfilerna `devtools\activity.json`, `devtools\heartbeat.json`, `devtools\session.json`, `devtools\handled.json` får uppdateras (alltid med expectedMtimeMs) så att Mattias ser "Sedan sist" i Min arbetsyta.
+2. **Produktionsmappen** `C:\Users\mattias\OneDrive - Pettersons Chark i Boden AB\Skrivbordet\Lagersaldo\lagerapp`: läs `claude-inbox.md`, `logs\app.log` och `..\Aktuell_Ringlista.xlsx` (testfil). Programkod skrivs dit bara i installationssteget (punkt 7). Statusfilerna `devtools\activity.json`, `devtools\heartbeat.json`, `devtools\session.json`, `devtools\handled.json` uppdateras alltid med expectedMtimeMs så att Mattias ser "Sedan sist" i Min arbetsyta.
 3. Sätt heartbeat till working med uppgiften. Läs inkorgen: fel med hög prioritet först, sedan besluten, sedan `devtools/session.json` → next. Ta EN avgränsad uppgift per pass.
 4. Bygg, och kör sedan `RINGX=/mnt/user-data/uploads/Lagersaldo/Aktuell_Ringlista.xlsx python devtools/run_tests.py`. Allt ska vara grönt; annars rätta eller backa ändringen. Titta på skärmbilder av ändrade sidor.
-5. Uppdatera activity.json, session.json, CHANGELOG.md, handled.json, features.json (testblock), build_status, och lägg till ändrade filer i `PENDING_DEPLOY.md` (vad, varför, testat). Heartbeat → paused.
+5. Uppdatera activity.json, session.json, CHANGELOG.md, handled.json, features.json (testblock), build_status, och lägg till ändrade filer i `PENDING_DEPLOY.md` (vad, varför, testat). Installera enligt punkt 7. Heartbeat → paused.
 6. Skriv tillbaka ändrade filer till utvecklingsmappen (stage först för mtime, expectedMtimeMs vid skrivning). Uppdatera statusfilerna i produktionsmappen enligt punkt 2.
-7. Produktionen uppdateras bara när Mattias säger till i chatten. Allt i listan "aldrig utan godkännande" gäller: inga Fortnox-skrivningar, inga mejl, inga destruktiva databasändringar, ingen extern publicering, inga nya schemalagda pass.
+7. **Installera alltid (Mattias 2026-12-04: "Installera du hela tiden")** när allt är grönt:
+   a. Stage produktionens nuvarande versioner av filerna och jämför med passets baslinje. Skiljer sig en fil (någon har ändrat i produktionen) – installera inte den filen, skriv det i PENDING_DEPLOY.md och notisen.
+   b. Kopiera de gamla versionerna till `kod-backup\ÅÅÅÅ-MM-DD_HHMM\` (samma relativa sökvägar) innan något skrivs över.
+   c. Skriv de nya filerna med expectedMtimeMs. Aldrig `miljo.txt`, `lager*.db*`, `logs\`, `backup\`, `fortnox_filer\`.
+   d. Flytta posten i PENDING_DEPLOY.md till "Installerat <datum tid>", logga i activity.json och skicka notis: **"Starta om appen"** (Ctrl+C i appens fönster – kor_server.bat startar om den, eller stäng och starta igen). Python-ändringar gäller först efter omstart; sidor (static) direkt.
+   e. Databasändringar får bara vara additiva och testade med äldre databas (starttestet). Allt i listan "aldrig utan godkännande" gäller fortfarande: inga Fortnox-skrivningar, inga mejl, inga destruktiva databasändringar, ingen extern publicering, inga nya schemalagda pass.
 8. Vid användningsgräns: spara det som är klart och testat, skriv vad som återstår i session.json.
 
 ## Fortnox-ordrar (fast regel, Mattias 2026-12-04)
@@ -90,6 +95,15 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 
 ## Säljaraktivitet (Mattias 2026-12-04)
 - Synligt för säljarna. Defektering = ordrar med Korder, övrig försäljning = utan Korder (t.ex. kampanj). Order räknas till Vår referens; systemreferenser (B2B, Mattias) räknas aldrig. saljaktivitet.py, flik i ringlistan, skärmvy "activity" bara där namn är tillåtna.
+
+## Belopp: alltid utan moms och utan emballage (Mattias 2026-12-07)
+"Det ska alltid vara utan emballage och moms i hela systemet när vi räknar på något." Använd `signage.doc_values(c, docs)` för ordervärde och `kpi.lines(c)` för orderrader – aldrig `fx_orders.total` direkt (det är inkl. moms och emballage). Emballage/frakt styrs av säljreglerna (insikter: exclude_words, exclude_articles).
+
+## Kampanjer och kunduppgifter (Mattias 2026-12-07)
+- Kampanjorder = order med raden KORDER (B2B-portalens egen märkning). Utan KORDER = övrig försäljning (defektering, direktorder). Pris skrivs nedräknat på raden, ingen Fortnox-rabatt; en order per leveransdag. Vår referens = B2B när kunden lägger ordern själv, annars säljaren. Kampanjer läggs upp av säljledaren i portalen, en lista per prislista (ICA, Coop).
+- Kampanjen går att beställa från fredagen före (avgång fredag = leverans till butik måndag).
+- På kundkortet i Fortnox (Anteckningar) står rader som `DELIVERY_DAYS=Mån, Tis, Ons, Tor, Fre` (kundens leveransdagar – bara dessa ska gå att beställa till), `PERM_SCOPES=customer` (behörighet i portalen), `TERMINAL=TL`, `EMBALLAGE=600` (emballageartikel), `IFS=…`, `COOP_STORE_NR=…`. På artikeln står `CATEGORY=KORV:PARISAREKP` (produktgrupp:undergrupp).
+- Kampanjplanering (Mattias 2026-12-07): ICA, Coop och Willys planeras så lika som möjligt, för den egna produktionens skull. Willys har egna artikelnummer med 31 framför (310012 = 10012). Rabatten är normalt 3–5 %. Önskemål till beställningssteget: en inloggad säljare ska kunna ge högre rabatt, upp till 15 %, och det ska flaggas på en informationsskärm att säljaren gett större rabatt. Kampanjer ska synas i produktionsprognosen (byggt: märkning, läggs inte på behovet automatiskt).
 
 ## Artikelkortets nycklar och publik drift (Mattias 2026-12-07)
 - På artikelkortet i Fortnox står NYCKEL=värde: `CATEGORY=KORV:PARISAREKP` (produktgrupp), `VIP=true` (viktig vara att hålla koll på), `PACK_SIZE=18` (antal per back). Läs dem med `signage.product_groups` / `signage.article_flags`. En pall = 24 stora backar.

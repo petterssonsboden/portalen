@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07",
+ "updated": "2026-12-08",
  "features": [
   {
    "data": "real",
@@ -1142,6 +1142,195 @@
     "priority": "normal",
     "auto_tests": "test_restart.py 30/30 (väntande fil, notis, trasig fil stoppar omstart, Starta om nu avslutar med kod 3, efter omstart inget väntar, läge tyst/av/natt, utan kor_server.bat nekas, sidan dator+mobil, inga JS-fel), run_tests.py 24/24",
     "changed_at": "2026-12-07"
+   }
+  },
+  {
+   "id": "fortnox-certfel",
+   "name": "Fortnox: certifikatfel förklaras",
+   "category": "Plattform",
+   "url": null,
+   "description": "När datorn inte kan kontrollera Fortnox certifikat (CERTIFICATE_VERIFY_FAILED) visar Fortnox-kortet vad man gör (Edge, datum/tid, antivirus) och vilken Python/OpenSSL som körs. Appen gör ett andra försök mot certifikatlistan i paketet certifi (om det finns) eller filen i PS_CA_FILE. Certifikatkontrollen stängs aldrig av.",
+   "status": "tested",
+   "permission": "fortnox",
+   "tasks": [
+    "op-fx-cert"
+   ],
+   "data": "test",
+   "affects_production": true,
+   "published": "intern",
+   "known_issues": "Installerat 2026-12-07 13:20. Rättar inte själva orsaken på datorn – den måste åtgärdas på servern (se stegen).",
+   "ready_to_test": true,
+   "test": {
+    "changed": "Bättre felmeddelande och ett säkert andra försök när Fortnox certifikat inte kan kontrolleras.",
+    "why": "Sedan omstarten 2026-12-07 12:15 misslyckas hämtningen från Fortnox i produktionen med CERTIFICATE_VERIFY_FAILED – meddelandet sa bara 'kontrollera internetåtkomst'.",
+    "steps": [
+     "Efter installation och omstart: Fortnox → Hämta nu.",
+     "Om certifikatfelet finns kvar: läs den gula raden på Fortnox-kortet och gör steg 1–3 där.",
+     "Tryck Hämta nu igen."
+    ],
+    "expected": "Antingen hämtas data som vanligt, eller så står det tydligt vad som ska göras på datorn och vilken Python som körs.",
+    "minutes": 3,
+    "priority": "high",
+    "auto_tests": "test_fortnox_cert.py 11/11 (låtsas-HTTPS-server med eget certifikat: okänt certifikat stoppas med förklaring, fel lista stoppas, rätt lista i PS_CA_FILE lyckas, HTTP-fel och nätverksfel som förut, utveckling skriver aldrig till Fortnox), run_tests.py 28/28",
+    "changed_at": "2026-12-07"
+   }
+  },
+  {
+   "id": "fortnox-scopefail",
+   "name": "Fortnox: nekad koppling (invalid_scope) förklaras",
+   "category": "Plattform",
+   "url": "/#fortnox",
+   "description": "När Fortnox nekar en koppling för att en ikryssad behörighet inte finns på integrationen öppnas fliken Anslutning med en röd ruta: när det hände, vilka behörigheter som kryssats i sedan senaste lyckade kopplingen (märkta 'ej godkänd av Fortnox'), att nuvarande koppling fungerar som förut och två vägar vidare: lägg till behörigheten i Fortnox Developer Portal, eller knappen 'Återställ till senast godkända behörigheter'. Rutan försvinner när det är löst.",
+   "status": "tested",
+   "permission": "manage_users",
+   "tasks": [
+    "op-fx-scope"
+   ],
+   "data": "test",
+   "affects_production": true,
+   "published": "intern",
+   "known_issues": "Installerat 2026-12-08 07:30 (Mattias i chatten: \"Uppdatera\"). Appen kan inte lägga till behörigheten i Fortnox – det görs i Developer Portal.",
+   "ready_to_test": true,
+   "test": {
+    "changed": "Nekad Fortnox-koppling visas som en ruta på Anslutning i stället för ett meddelande som försvinner, med knapp för att återställa behörigheterna.",
+    "why": "Produktionens logg 2026-12-07 14:48–14:51: fem försök i rad att koppla om nekades med invalid_scope. Felet syntes bara som ett kort meddelande och sidan öppnade fliken Artiklar.",
+    "steps": [
+     "Efter installation: öppna Fortnox → Anslutning.",
+     "Står där en röd ruta 'Fortnox nekade kopplingen': läs vilken behörighet som är märkt 'ej godkänd av Fortnox'.",
+     "Antingen: lägg till den behörigheten på integrationen i Fortnox Developer Portal och tryck Koppla om. Eller: tryck 'Återställ till senast godkända behörigheter'."
+    ],
+    "expected": "Efter Koppla om (med behörigheten tillagd i Developer Portal) står det Kopplad och rutan är borta. Efter Återställ är rutan borta och kryssen är som vid senaste lyckade kopplingen.",
+    "minutes": 4,
+    "priority": "normal",
+    "auto_tests": "test_fortnox_scope.py 23/23, run_tests.py 32/32",
+    "changed_at": "2026-12-07"
+   }
+  },
+  {
+   "id": "drift-clientgone",
+   "name": "Loggen: avbrutna anslutningar ger en rad i stället för felutskrifter",
+   "category": "Plattform",
+   "url": null,
+   "description": "När webbläsaren eller en skärm stänger anslutningen innan svaret skickats (WinError 10053/ConnectionResetError/BrokenPipeError) loggas en rad med adressen. Inga tracebacks, inget falskt '500'. Riktiga fel i appen ger fortfarande traceback och 500.",
+   "status": "tested",
+   "permission": null,
+   "tasks": [
+    "op-log-gone"
+   ],
+   "data": "test",
+   "affects_production": true,
+   "published": "intern",
+   "known_issues": "Installerat 2026-12-08 07:30 (Mattias i chatten: \"Uppdatera\"). Gäller efter installation + omstart.",
+   "ready_to_test": true,
+   "test": {
+    "changed": "Avbrutna anslutningar ger en rad i logs\\app.log i stället för långa felutskrifter och '500'.",
+    "why": "Produktionens logg 2026-12-07: 15 '500' sedan 07:00, alla orsakade av att webbläsaren stängt anslutningen (t.ex. 3 st /api/display/dold kl 17:23). Bruset gör att riktiga fel är svåra att hitta.",
+    "steps": [
+     "Efter installation och omstart: öppna appen, ladda om sidan snabbt några gånger eller stäng fliken medan en sida laddas.",
+     "Öppna logs\\app.log och sök efter 'webbläsaren stängde anslutningen'."
+    ],
+    "expected": "Högst en rad per avbrutet anrop, inga 'Traceback' eller 'Exception occurred during processing' för dem, och inget '500' på de anropen.",
+    "minutes": 2,
+    "priority": "low",
+    "auto_tests": "test_clientgone.py 13/13, run_tests.py 36/36",
+    "changed_at": "2026-12-07"
+   }
+  },
+  {
+   "id": "drift-session-gone",
+   "name": "Utloggad flik: visar inloggningen och slutar fråga servern",
+   "category": "Plattform",
+   "url": null,
+   "description": "När inloggningen gått ut (efter 12 timmar) medan en flik står öppen visar appen inloggningen med texten 'Inloggningen har gått ut – logga in igen.' Fortnox-indikatorn och notiserna frågar inte servern förrän någon loggat in igen, statusraden frågar var 5:e minut (direkt när fönstret får fokus), och skärmförhandsgranskningen säger att inloggningen gått ut i stället för att tyst visa gammal data.",
+   "status": "tested",
+   "permission": null,
+   "tasks": [
+    "op-session-gone"
+   ],
+   "data": "test",
+   "affects_production": true,
+   "published": "intern",
+   "known_issues": "Installerat 2026-12-08 07:30 (Mattias i chatten: \"Uppdatera\"). Sidorna gäller direkt efter installation; svaret 401 för förhandsgranskning (display.py) efter omstart.",
+   "ready_to_test": true,
+   "test": {
+    "changed": "En flik vars inloggning gått ut visar inloggningen och slutar fråga servern i bakgrunden.",
+    "why": "Produktionens logg 2026-12-07: från 20:57 (12 timmar efter inloggningen) frågade en öppen flik på servern-PC:n ~800 gånger i timmen och fick 401/403 (Fortnox-indikatorn, notiserna, statusraden, förhandsgranskning av skärm 1 och 8). Sidan visade inte att inloggningen gått ut.",
+    "steps": [
+     "Efter installation: logga in i Portalen och öppna en skärmförhandsgranskning i en annan flik.",
+     "Klicka Logga ut i en tredje flik (det gör samma sak som när 12 timmar gått).",
+     "Vänta 20 sekunder på den första fliken.",
+     "Ladda om förhandsgranskningen."
+    ],
+    "expected": "Första fliken visar inloggningen med 'Inloggningen har gått ut – logga in igen.' Förhandsgranskningens gula etikett säger att inloggningen gått ut. Efter ny inloggning fungerar allt som vanligt. I logs\\app.log syns inga nya 401-rader var 15:e sekund.",
+    "minutes": 3,
+    "priority": "low",
+    "auto_tests": "test_sessiongone.py 17/17 (baslinjen 8/17), run_tests.py 39/39",
+    "changed_at": "2026-12-07"
+   }
+  },
+  {
+   "id": "fortnox-down-warning",
+   "name": "Varning när Fortnox inte nås (sidor och skärmar)",
+   "category": "Fortnox",
+   "url": null,
+   "description": "När Fortnox inte går att nå (internet, certifikat eller driftstörning hos Fortnox) visas en röd remsa överst på alla sidor som har statusraden och på informationsskärmarna: 'Fortnox nås inte sedan kl … – siffrorna är från … (x tim gamla)'. Statusradens lampa 1 och 2 blir röda med samma uppgifter. Varningen kommer efter två misslyckade försök i rad eller 10 minuter, och försvinner så fort Fortnox svarar igen. Inga extra anrop till Fortnox – bara det som redan hämtas registreras.",
+   "status": "tested",
+   "permission": "any",
+   "tasks": [
+    "fd-warn"
+   ],
+   "data": "test",
+   "affects_production": true,
+   "published": "intern",
+   "known_issues": "Installerat 2026-12-08 07:30 (Mattias i chatten: \"Uppdatera\"). Kräver omstart (fortnox.py, systatus.py, display.py); ps-status.js och display.html gäller direkt men visar inget förrän servern är omstartad. Sidor utan statusraden (Beställ kampanjer, följesedel, kundsidan) visar ingen remsa.",
+   "ready_to_test": true,
+   "test": {
+    "changed": "Röd varning på alla sidor och skärmar när Fortnox inte nås: sedan när och hur gamla siffrorna är.",
+    "why": "Mattias 2026-12-07: önskat i 'Arbeta vidare när Fortnox är nere'. I produktionen 2026-12-07 12:15–13:13 gick Fortnox inte att nå (certifikatfel) – statusraden visade bara gult och 'Senast hämtat' såg färskt ut fast inget hämtats.",
+    "steps": [
+     "Efter installation och omstart: dra ur nätverkskabeln på servern-PC:n (eller stäng av wifi) en stund på kvällen.",
+     "Tryck Fortnox → Hämta nu två gånger (eller vänta 10–20 minuter).",
+     "Titta på valfri sida i Portalen och på en informationsskärm.",
+     "Sätt i kabeln och tryck Hämta nu igen."
+    ],
+    "expected": "Röd remsa överst: 'Fortnox nås inte sedan kl … – siffrorna är från … (… gamla)'. Statusradens lampa 1 och 2 röda. Skärmen visar en röd remsa och 'Fortnox nås inte' nere till vänster. När Fortnox svarar igen försvinner allt inom en minut.",
+    "minutes": 10,
+    "priority": "normal",
+    "auto_tests": "test_fortnox_down.py 35/35, run_tests.py 41/41",
+    "changed_at": "2026-12-08"
+   }
+  },
+  {
+   "id": "plocklista",
+   "name": "Plocklista ur Portalens kopia + avstämning efter avbrott (fungerar när Fortnox är nere)",
+   "category": "Orderregistrering",
+   "url": "/plocklista",
+   "description": "Plocklista per avgångsdag (Fortnox leveransdag) ur Portalens egen kopia av ordrarna – inget anrop till Fortnox. Grupperad per leveranssätt (ordern, annars kundkortet). Två visningar: per order med bockrutor, och summa per artikel per leveranssätt och för hela dagen (med känd vikt). KORDER-raden plockas inte, textrader visas som meddelande, emballage märks men räknas inte i summan. Makulerade order är inte med; fakturerade märks. Order vars rader inte hämtats listas för sig. Visar alltid när kopian hämtades, och samma röda varning som statusraden när Fortnox inte nås. Utskrift A4 utan fyllda ytor, valfritt nytt papper per leveranssätt. Länk till följesedeln per order. Inga priser. Avstämning efter avbrott (fd-reconcile): när plocklistan visas medan Fortnox inte nås sparas vad den innehöll (en bild per avgångsdag och avbrott, bara dagar nära idag). När Fortnox svarar igen och ordrarna hämtats jämförs bilden med kopian och rutan 'Avstämning efter avbrott' överst på plocklistan visar nya order, ändrade rader (före → nu), makulerade och flyttade order och order vars rader saknades. 'Markera som genomgången' sparar namn och tid. Orderkön (fd-queue) finns inte, så inget 'skickat i kapp' visas.",
+   "status": "tested",
+   "permission": "calls calls_admin sale manage_stock manage_users",
+   "tasks": [
+    "fd-pick",
+    "fd-reconcile"
+   ],
+   "data": "test",
+   "affects_production": true,
+   "published": "intern",
+   "known_issues": "Installerat 2026-12-08 07:30 (Mattias i chatten: \"Uppdatera\"). Kräver omstart (server.py, plock.py, sysmap.py). Visar bara det som fanns i kopian vid senaste hämtningen. Avstämningen kräver att plocklistan faktiskt öppnats under avbrottet (då sparas bilden) och den röda Fortnox-varningen/avbrottsläget från den väntande ändringen 'Fortnox nås inte' (fortnox.py). Ny tabell fd_pick_snap (additiv).",
+   "ready_to_test": true,
+   "test": {
+    "changed": "Plocklistan: ny ruta 'Avstämning efter avbrott' överst. Plocklistor som visas medan Fortnox är nere sparas och jämförs med Fortnox när det svarar igen.",
+    "why": "Uppgift fd-reconcile i 'Arbeta vidare när Fortnox är nere' (Mattias 2026-12-07): efter ett avbrott ska det synas vad som behöver ses över för hand – nya, ändrade, makulerade och flyttade order sedan plocklistan skrevs ut.",
+    "steps": [
+     "Efter installation och omstart: inget syns förrän Fortnox varit nere – rutan visas bara när det finns en avstämning.",
+     "Nästa gång den röda Fortnox-varningen syns: öppna /plocklista för morgondagens avgång. Rutan säger 'Väntar på Fortnox'.",
+     "När Fortnox svarar och ordrarna hämtats: öppna plocklistan igen. Rutan visar Stämmer eller Skillnader (ny order, ändrad rad 3 → 6, makulerad, flyttad).",
+     "Jämför en skillnad med ordern i Fortnox och tryck Markera som genomgången."
+    ],
+    "expected": "Skillnaderna stämmer med Fortnox. Efter 'Markera som genomgången' försvinner rutan. Rutan kommer inte med på utskriften. Inga priser.",
+    "minutes": 5,
+    "priority": "normal",
+    "auto_tests": "test_plock.py 49/49 (avbrott simuleras: bild sparas, väntar, fem sorters skillnader, genomgången), run_tests.py 42/42",
+    "changed_at": "2026-12-08"
    }
   }
  ]

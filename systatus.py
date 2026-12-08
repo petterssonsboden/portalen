@@ -29,10 +29,17 @@ def lights(c, u):
     except Exception:
         conn = False
     err = gs("fx_last_error", "")
+    try:  # Fortnox nås inte (nätverk, certifikat, driftstörning) – sedan när och hur gamla siffrorna är
+        hl = fortnox.health() if conn else None
+        down = fortnox.down_text(hl)
+    except Exception:
+        hl, down = None, ""
     if not gs("fx_client_id", ""):
         out.append(("red", "Fortnox", "Inte uppsatt – klient-id saknas"))
     elif not conn:
         out.append(("red", "Fortnox", "Inte kopplad – gå till Fortnox → Anslutning och koppla"))
+    elif down:
+        out.append(("red", "Fortnox", down + (" – " + hl["kind"] if hl.get("kind") else "")))
     elif err:
         out.append(("yellow", "Fortnox", "Kopplad, men senaste anropet gav fel: " + err[:160]))
     else:
@@ -41,6 +48,10 @@ def lights(c, u):
     a = _age_h(gs("fx_last_sync", ""))
     if not conn:
         out.append(("grey", "Hämtning", "Ingen hämtning – Fortnox är inte kopplat"))
+    elif down:
+        d_at = str(hl.get("data_at") or "").replace("T", " ")[:16]
+        out.append(("red", "Hämtning", (f"Senast hämtat {d_at} ({fortnox.age_text(hl.get('data_age_min'))} sedan)" if d_at else "Inget hämtat än")
+                    + " – Fortnox nås inte, siffrorna uppdateras inte"))
     elif a is None:
         out.append(("yellow", "Hämtning", "Har inte hämtat än"))
     else:
@@ -77,10 +88,24 @@ def lights(c, u):
             for i, (col, name, txt) in enumerate(out)], admin
 
 
+def fortnox_down():
+    """Varningsremsan överst på alla sidor när Fortnox inte nås (None när allt är som vanligt). Bara läsning."""
+    try:
+        import fortnox
+        if not fortnox.connected():
+            return None
+        hl = fortnox.health()
+        txt = fortnox.down_text(hl)
+    except Exception:
+        return None
+    return {"text": txt, "kind": hl["kind"], "since": hl["since"], "data_at": hl.get("data_at") or ""} if txt else None
+
+
 def api(h, u):
     with srv.db_lock:
         alarms, L, admin = lights(srv.db(), u)
-    h.send_json({"lights": L, "alarms": alarms, "admin": admin, "link": "/?app=1#fortnox" if admin else ""})
+    fx_down = fortnox_down()
+    h.send_json({"lights": L, "alarms": alarms, "admin": admin, "link": "/?app=1#fortnox" if admin else "", "fortnox_down": fx_down})
 
 
 ROUTES = [("GET", r"/api/systemstatus", api, "any")]

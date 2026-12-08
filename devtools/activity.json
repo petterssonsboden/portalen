@@ -1,6 +1,167 @@
 {
  "entries": [
   {
+   "at": "2026-12-08T07:30",
+   "kind": "improved",
+   "module": "Drift",
+   "text": "Installerat i produktionen (du skrev 'Uppdatera'): plocklistan med avstämning efter avbrott, röd varning när Fortnox inte nås, utloggad flik som slutar fråga servern, mindre brus i loggen och förklaring när Fortnox nekar kopplingen. Gamla versioner ligger i kod-backup\\2026-12-08_0730. Starta om appen så gäller allt.",
+   "tests": "run_tests.py 42/42"
+  },
+  {
+   "at": "2026-12-08T07:05",
+   "kind": "new",
+   "module": "Orderregistrering",
+   "text": "Plocklistan har fått en ruta 'Avstämning efter avbrott'. Om plocklistan öppnas medan Fortnox är nere sparas vad den visade. När Fortnox svarar igen visar rutan vad som ändrats sedan dess: nya order, ändrade antal, makulerade och flyttade order. Tryck 'Markera som genomgången' när det är kontrollerat. Klart i utvecklingskopian – installeras när du säger till. Dessutom en ny fråga i beslutskön om etiketterna (ZT231): skrivarens IP-adress och en bild av dagens etikett behövs – jag hittar inte på vad som ska stå på den.",
+   "tests": "test_plock.py 49/49, run_tests.py 42/42"
+  },
+  {
+   "at": "2026-12-08T03:40",
+   "kind": "new",
+   "module": "Orderregistrering",
+   "text": "Ny sida Plocklista (☰ Meny → Lager → Plocklista): vad som ska plockas per avgångsdag, per leveranssätt – antingen per order med bockrutor eller som summa per artikel. Den läses ur Portalens egen kopia av ordrarna, så den fungerar även när Fortnox är nere, och den säger alltid hur gammal kopian är. KORDER och emballage plockas inte, inga priser visas, och varje order har en länk till följesedeln. Klart i utvecklingskopian – installeras när du säger till.",
+   "tests": "test_plock.py 29/29, run_tests.py 42/42"
+  },
+  {
+   "at": "2026-12-08T01:00",
+   "kind": "new",
+   "module": "Fortnox",
+   "text": "Ny varning när Fortnox inte går att nå: en röd remsa överst på alla sidor och på informationsskärmarna säger sedan när Fortnox inte nåtts och hur gamla siffrorna är ('Fortnox nås inte sedan kl 12:15 – siffrorna är från 10:38 (2 tim gamla)'). Statusradens lampa 1 och 2 blir röda. Den kommer efter två misslyckade försök eller 10 minuter och försvinner när Fortnox svarar igen. Inga extra anrop till Fortnox. Klart i utvecklingskopian – installeras när du säger till.",
+   "tests": "test_fortnox_down.py 35/35, run_tests.py 41/41"
+  },
+  {
+   "at": "2026-12-07T21:55",
+   "kind": "fixed",
+   "module": "Plattform",
+   "text": "När inloggningen gått ut (efter 12 timmar) medan en flik står öppen visar appen nu inloggningen med texten 'Inloggningen har gått ut – logga in igen.' Förut såg sidan ut som vanligt men frågade servern om och om igen – i kväll från 20:57 ungefär 800 gånger i timmen från servern-PC:n. Skärmförhandsgranskningen säger också att inloggningen gått ut. Klart i utvecklingskopian – installeras när du säger till.",
+   "tests": "test_sessiongone.py 17/17 (baslinjen 8/17), run_tests.py 39/39"
+  },
+  {
+   "at": "2026-12-07T18:50",
+   "kind": "fixed",
+   "module": "Drift",
+   "text": "Loggen fylldes av falska fel: när en webbläsare eller skärm stänger anslutningen innan svaret hunnit skickas (WinError 10053, i dag t.ex. 16:17, 16:18 och 17:23) skrev appen två-tre långa felutskrifter och '500' för samma anrop. Nu blir det en enda rad ('webbläsaren stängde anslutningen … ingen åtgärd behövs'). Riktiga fel syns precis som förut. Klart i utvecklingskopian – installeras när du säger till.",
+   "tests": "test_clientgone.py 13/13, run_tests.py 36/36"
+  },
+  {
+   "at": "2026-12-07T15:50",
+   "kind": "improved",
+   "module": "Fortnox",
+   "text": "När Fortnox nekar en koppling (felet invalid_scope – i dag 14:48–14:51 fem gånger i rad) öppnas nu fliken Anslutning med en röd ruta: vilken behörighet som inte är godkänd, att nuvarande koppling fungerar som förut, och knappen 'Återställ till senast godkända behörigheter'. Förut syntes felet bara som ett kort meddelande på fliken Artiklar. Klart i utvecklingskopian – installeras när du säger till.",
+   "tests": "test_fortnox_scope.py 23/23, run_tests.py 32/32"
+  },
+  {
+   "at": "2026-12-07T12:55",
+   "kind": "fixed",
+   "module": "Fortnox",
+   "text": "Fortnox-hämtningen har misslyckats sedan omstarten i dag kl 12:15: datorn kan inte kontrollera Fortnox certifikat (CERTIFICATE_VERIFY_FAILED). Felmeddelandet förklarar nu vad du gör (öppna api.fortnox.se i Edge på servern, kontrollera datum/tid, antivirus) och visar vilken Python som körs. Appen gör också ett säkert andra försök mot en annan certifikatlista. Kontrollen stängs aldrig av. Klart i utvecklingskopian – installeras när du säger till.",
+   "tests": "test_fortnox_cert.py 11/11, run_tests.py 28/28"
+  },
+  {
+   "at": "2026-12-07T09:55",
+   "kind": "new",
+   "module": "Drift",
+   "text": "Omstart efter installation: Utvecklingscentret → Drift visar när nya programfiler väntar och har knappen 'Starta om nu'. Appen kan också starta om sig själv på natten (00–05) efter en installation. De nya filerna provstartas först – startar de inte, fortsätter appen som förut och du får en notis. Kräver att appen körs via kor_server.bat. Klart i utvecklingskopian – installeras när du säger till.",
+   "tests": "test_restart.py 30/30, run_tests.py 24/24"
+  },
+  {
+   "at": "2026-12-07T08:20",
+   "kind": "improved",
+   "module": "Lönsamhet",
+   "text": "Lönsamhet → Översikt: ny ruta 'Varifrån kommer bruttomarginalen?'. Visar formeln, kostnaden per källa (receptkalkyl, lagerpris, Fortnox inköpspris), receptkalkylens delar och marginalen utan arbetskostnad – den är närmast jämförbar med din inventeringsmarginal. Artiklar som säljs under kalkylerad kostnad listas. Klart i utvecklingskopian – installeras när du säger till.",
+   "tests": "test_profit.py + run_tests.py 22/22"
+  },
+  {
+   "at": "2026-12-07T08:20",
+   "kind": "improved",
+   "module": "Kontrollcenter",
+   "text": "Kontrollcenter: förklaring överst om vad sidan är till för, vad varje flagga betyder och vad du gör med en flaggad order. Klart i utvecklingskopian.",
+   "tests": "test_control.py"
+  },
+  {
+   "at": "2026-12-07T08:20",
+   "kind": "new",
+   "module": "Ledning",
+   "text": "Ny sida Fakturerad försäljning (länk från Ledning): per månad antal fakturor, krediter och belopp exkl. moms, klick på en månad visar varje faktura, och steg för steg hur du stämmer av mot Fortnox. Ersätter den råa JSON-vyn. Klart i utvecklingskopian.",
+   "tests": "test_profit.py + skärmbilder dator/mobil"
+  },
+  {
+   "at": "2026-12-04T21:50",
+   "kind": "improved",
+   "module": "Ringlista",
+   "text": "Leveransformer: ny ruta 'Ändra flera samtidigt'. Alla former i en tabell med utleverans, ledtid och sista beställningstid per dag. Kryssa i flera och sätt dagar, ledtid eller en stopptid på alla på en gång, eller kopiera tiderna från en annan form. Klart i utvecklingskopian – installeras när du säger till.",
+   "tests": "run_tests.py 22/22, test_leverans_bulk 21/21 + skärmbilder"
+  },
+  {
+   "at": "2026-12-04T21:50",
+   "kind": "improved",
+   "module": "Ringlista",
+   "text": "Leveransformer: mindre att fylla i. Formkorten är hopfällda och bara Kundens sista beställningstid och intern stopptid visas direkt – plock, transportör, avgång och leverans ligger under 'Fler tider (frivilliga)'.",
+   "tests": "test_leverans_bulk: Spara stopptider behåller alla tider"
+  },
+  {
+   "at": "2026-12-04T18:55",
+   "kind": "improved",
+   "module": "Budget",
+   "text": "Budgetanalysen visar vilka kunder som hamnar under 'Okänt län', 'Övriga Sverige' och 'Övriga', med en knapp som öppnar Kunder filtrerat på just dem så att du kan kategorisera. BK/PK/LK i kundnamnet = Bodens/Piteå/Luleå kommun. Klart i utvecklingskopian – installeras när du säger till.",
+   "tests": "run_tests.py 21/21, test_budget 53/53 + skärmbilder"
+  },
+  {
+   "at": "2026-12-04T18:55",
+   "kind": "improved",
+   "module": "Budget",
+   "text": "Knappen 'Budget och prognos ↗' under Idag och Skärmar & mål, och Ledning ↔ Budget länkar till varandra. Klart i utvecklingskopian.",
+   "tests": "test_budget: knappen syns"
+  },
+  {
+   "at": "2026-12-04T18:55",
+   "kind": "new",
+   "module": "Ledning",
+   "text": "Ny fråga till dig i beslutskön: var säsongsregeln för Marinera* (bara v10–v34 mot fjolåret) ska gälla.",
+   "tests": ""
+  },
+  {
+   "at": "2026-12-04T15:55",
+   "kind": "fixed",
+   "module": "Drift",
+   "text": "Drift går att hitta: egen knapp 'Drift ↗' under Kategorier och bredvid Utvecklingscenter, och 'Hoppa till' högst upp i Utvecklingscentret. Länken till Drift hoppar nu rätt. Klart i utvecklingskopian – installeras när du säger till.",
+   "tests": "run_tests.py 20/20 + skärmbilder"
+  },
+  {
+   "at": "2026-12-04T13:05",
+   "kind": "improved",
+   "module": "Drift",
+   "text": "Installerat i produktionen: lönsamhetssignal i ringlistan och behörighetsöversikten. Starta om appen så gäller allt. Från och med nu installeras färdigtestade ändringar direkt (gamla versioner sparas i kod-backup).",
+   "tests": "run_tests.py 18/18"
+  },
+  {
+   "at": "2026-12-04T12:51",
+   "kind": "new",
+   "module": "Användare",
+   "text": "Behörighetsöversikt: alla behörigheter och grupper i en tabell där du kryssar direkt. Ringlistans administration uppdelad (kundprofiler, leveransplanering, import). Appen säger vilken behörighet som saknas. Väntar på installation.",
+   "tests": "run_tests.py 18/18"
+  },
+  {
+   "at": "2026-12-04T12:43",
+   "kind": "new",
+   "module": "Ringlista",
+   "text": "Säljarna ser en lönsamhetssignal (grön/gul/röd) på förslagen i samtalet – utan belopp. Lönsamma förslag visas först. Väntar på installation.",
+   "tests": "run_tests.py 17/17 + skärmbild"
+  },
+  {
+   "at": "2026-12-04T13:05",
+   "kind": "new",
+   "module": "Lönsamhet",
+   "text": "Toppprodukter: vilka artiklar som står för mest bruttovinst, omsättning och volym (80 %-gränsen)",
+   "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T13:05",
+   "kind": "new",
+   "module": "Lönsamhet",
+   "text": "Bokföring: 'Räknas inte' för backar/momsfri försäljning, och jämförelse mot er siffra 45,26 % vid inventeringen 2026-10-31",
+   "tests": "OK"
+  },
+  {
    "at": "2026-12-04T00:40",
    "kind": "new",
    "module": "Fortnox",
@@ -79,13 +240,6 @@
    "tests": "–"
   },
   {
-   "at": "2026-12-04T01:58",
-   "kind": "fixed",
-   "module": "Plattform",
-   "text": "Appen startade inte hos Mattias (tabell saknades) – rättat och testat mot ny och gammal databas",
-   "tests": "starttest OK"
-  },
-  {
    "at": "2026-12-04T02:05",
    "kind": "new",
    "module": "Utveckling",
@@ -112,6 +266,13 @@
    "module": "Plattform",
    "text": "Avstängd modul spärras på servern; utloggad användare når inte arbetsytan",
    "tests": "OK"
+  },
+  {
+   "at": "2026-12-04T01:58",
+   "kind": "fixed",
+   "module": "Plattform",
+   "text": "Appen startade inte hos Mattias (tabell saknades) – rättat och testat mot ny och gammal databas",
+   "tests": "starttest OK"
   },
   {
    "at": "2026-12-04T02:15",
@@ -341,45 +502,10 @@
    "tests": "OK"
   },
   {
-   "at": "2026-12-04T12:43",
-   "kind": "new",
-   "module": "Ringlista",
-   "text": "Säljarna ser en lönsamhetssignal (grön/gul/röd) på förslagen i samtalet – utan belopp. Lönsamma förslag visas först. Väntar på installation.",
-   "tests": "run_tests.py 17/17 + skärmbild"
-  },
-  {
    "at": "2026-12-04T12:45",
    "kind": "new",
    "module": "Ringlista",
    "text": "Leveransformerna hämtas från leveranssätten i Fortnox, och varje kunds form från kundkortet – inte från Excel eller ordrarna",
-   "tests": "OK"
-  },
-  {
-   "at": "2026-12-04T12:51",
-   "kind": "new",
-   "module": "Användare",
-   "text": "Behörighetsöversikt: alla behörigheter och grupper i en tabell där du kryssar direkt. Ringlistans administration uppdelad (kundprofiler, leveransplanering, import). Appen säger vilken behörighet som saknas. Väntar på installation.",
-   "tests": "run_tests.py 18/18"
-  },
-  {
-   "at": "2026-12-04T13:05",
-   "kind": "new",
-   "module": "Lönsamhet",
-   "text": "Toppprodukter: vilka artiklar som står för mest bruttovinst, omsättning och volym (80 %-gränsen)",
-   "tests": "OK"
-  },
-  {
-   "at": "2026-12-04T13:05",
-   "kind": "new",
-   "module": "Lönsamhet",
-   "text": "Bokföring: 'Räknas inte' för backar/momsfri försäljning, och jämförelse mot er siffra 45,26 % vid inventeringen 2026-10-31",
-   "tests": "OK"
-  },
-  {
-   "at": "2026-12-04T13:25",
-   "kind": "new",
-   "module": "Lager",
-   "text": "Ändringsförslag på artiklar: personalen föreslår nytt namn, art.nr, leverantör eller plats – den som administrerar lagret godkänner",
    "tests": "OK"
   }
  ]

@@ -22,7 +22,7 @@
     await loadStatus();
     const tabs = tabsFor();
     $$("#fxTabs button").forEach(b => b.classList.toggle("hidden", !tabs.includes(b.dataset.fx)));
-    if (!F.tab || !tabs.includes(F.tab)) F.tab = !F.st.connected && tabs.includes("conn") ? "conn" : tabs[0];
+    if (!F.tab || !tabs.includes(F.tab)) F.tab = (!F.st.connected || F.st.scope_fail) && tabs.includes("conn") ? "conn" : tabs[0];
     $("#fxSyncBtn").classList.toggle("hidden", !F.st.connected || !canAny("manage_users manage_stock rec_ingredients"));
     showTab(F.tab);
   };
@@ -38,9 +38,11 @@
     if (!s.connected) { bar.className = "invbar"; bar.innerHTML = `<span><b>Inte kopplad till Fortnox.</b> ${s.can_admin ? "Gå till <i>Anslutning</i> för att koppla." : "En administratör behöver koppla appen till Fortnox."}</span>`; return; }
     bar.className = s.last_error ? "invbar" : "invbar open";
     bar.innerHTML = `<span><b>Kopplad${s.company ? " till " + esc(s.company) : ""}</b> · senast hämtat ${s.last_sync ? esc(s.last_sync.slice(0, 16)) : "aldrig"} · ${s.articles} artiklar · ${s.customers} kunder · ${s.invoices} leverantörsfakturor${s.orders ? ` · ${s.orders} ordrar` : ""}${s.files ? ` · ${s.files} fakturabilder` : ""}${s.sales_on ? " · <b>försäljning dras av</b>" : ""}</span>
-      ${s.last_error ? `<span class="badline" style="flex-basis:100%">⚠ ${esc(s.last_error)}</span>` : ""}`;
+      ${s.last_error ? `<span class="badline" style="flex-basis:100%">⚠ ${esc(s.last_error)}</span>` : ""}
+      ${s.scope_fail ? `<span class="badline" style="flex-basis:100%">⚠ Fortnox nekade senaste försöket att koppla om (invalid_scope) – se rutan under <i>Anslutning</i>. Den nuvarande kopplingen fungerar som förut.</span>` : ""}`;
   }
   async function pollSync() {
+    if (!state.me) { clearInterval(F.poll); F.poll = null; return; }   // utloggad: sluta fråga servern
     try { await loadStatus(); } catch { return; }
     if (!F.st.running) { clearInterval(F.poll); F.poll = null; toast(F.st.last_error ? "Hämtningen klar, med fel – se ovan" : "Hämtningen från Fortnox är klar", !!F.st.last_error); F.arts = []; showTab(F.tab); }
   }
@@ -81,6 +83,34 @@
       box.innerHTML = `<table class="crtbl" style="margin-top:8px">${r.results.map(x => `<tr><td>${x.ok ? "✅" : "❌"} <b>${esc(x.name)}</b>${x.selected ? "" : ` <span class="muted small">(ej ikryssad här)</span>`}</td><td class="small">${esc(x.detail || (x.ok ? "OK" : ""))}</td></tr>`).join("")}</table><div class="small" style="margin-top:6px">${esc(r.advice)}</div>`; }
     catch (err) { box.innerHTML = `<div class="small" style="color:var(--out)">${esc(err.message)}</div>`; }
   });
+  // Fortnox nekade senaste kopplingen (invalid_scope): visa varför och hur man kommer vidare tills det är löst
+  const SCOPE_SV = { article: "Artikel", customer: "Kund", supplierinvoice: "Leverantörsfaktura", connectfile: "Filkoppling", archive: "Arkivplats", bookkeeping: "Bokföring",
+    order: "Order", invoice: "Faktura", price: "Pris", settings: "Inställningar", companyinformation: "Företagsinformation" };
+  function scopeWarn(s) {
+    if (!s.scope_fail) return "";
+    const nw = (s.scopes_new || []).map(k => SCOPE_SV[k] || k), ok = s.scopes_ok || [];
+    const canRestore = ok.length && ((s.scopes || []).length !== ok.length || (s.scopes || []).some(k => !ok.includes(k)));
+    return `<div class="card pad" style="margin-top:10px;border:2px solid var(--danger)">
+      <b style="color:var(--danger)">Fortnox nekade kopplingen ${esc((s.scope_fail || "").slice(0, 16).replace("T", " "))}</b> <span class="small muted">(felkod invalid_scope)</span>
+      <div class="small" style="margin-top:6px">Någon av de ikryssade behörigheterna finns inte på integrationen i Fortnox. ${nw.length ? `Sedan senaste lyckade kopplingen har du kryssat i: <b>${nw.map(esc).join(", ")}</b>.` : "Vilken det är vet appen inte (senaste lyckade kopplingen gjordes före 2026-12-04) – bocka ur den du lade till senast."}
+        ${s.connected ? "<br>Den nuvarande kopplingen fungerar som förut – hämtningen fortsätter med de behörigheter som godkändes senast." : ""}</div>
+      <div class="small" style="margin-top:6px"><b>Två sätt att komma vidare:</b><br>
+        1) Lägg till ${nw.length ? nw.map(esc).join(" och ") : "behörigheten"} på integrationen i <i>Fortnox Developer Portal</i> (Mina appar → appen → Behörigheter), spara där och tryck sedan <i>Koppla om</i> här.<br>
+        2) Eller gå tillbaka till behörigheterna som fungerade${ok.length ? ` (${ok.map(k => esc(SCOPE_SV[k] || k)).join(", ")})` : ""}.</div>
+      ${canRestore ? `<button type="button" class="btn sm" id="fxScopeRestore" style="margin-top:8px;max-width:100%;white-space:normal;text-align:left">Återställ till senast godkända behörigheter</button>` : ""}
+      <div class="small muted" style="margin-top:6px">Att trycka Koppla om igen utan att ändra något ger samma fel.</div></div>`;
+  }
+  function bindScopeWarn() {
+    const box = $("#fxScopeWarn"); if (!box) return;
+    box.innerHTML = scopeWarn(F.st);
+    $$(".fxNewScope").forEach(x => x.remove());
+    if (F.st.scope_fail) (F.st.scopes_new || []).forEach(k => { const m = $(`[data-scope="${k}"]`)?.parentNode.querySelector(".muted"); if (m) m.insertAdjacentHTML("beforeend", ` <span class="fxNewScope" style="color:var(--danger);font-weight:600;white-space:nowrap">· ej godkänd av Fortnox</span>`); });
+    const b = $("#fxScopeRestore");
+    if (b) b.onclick = async () => {
+      try { F.st = await api("/api/fortnox/settings", { method: "PUT", body: { scopes: F.st.scopes_ok } }); toast("Behörigheterna är återställda till de som Fortnox godkände senast"); renderConn(); }
+      catch (err) { toast(err.message, true); }
+    };
+  }
   function renderConn() {
     const s = F.st, auto = location.origin + "/api/fortnox/callback", manual = !!s.redirect, redirect = s.redirect || auto;
     $("#fxBody").innerHTML = `<div class="repgrid"><div class="card pad">
@@ -90,6 +120,7 @@
         <li><b>Välj vad appen ska läsa.</b> Exakt samma behörigheter måste vara ikryssade i integrationen i Fortnox utvecklarportal, annars svarar Fortnox <i>unexpected scope</i>.
           <div style="display:grid;gap:4px;margin-top:8px">${[["article", "Artikel", "artiklar och priser"], ["customer", "Kund", "kundregistret"], ["supplierinvoice", "Leverantörsfaktura", "leverantörsfakturor (kräver licensen Bokföring)"], ["connectfile", "Filkoppling", "vilka bilder som hör till leverantörsfakturorna"], ["archive", "Arkivplats", "själva fakturabilderna (behövs ihop med Filkoppling)"], ["bookkeeping", "Bokföring", "kontoplanen, så att kontonas namn visas på fakturaraderna"], ["order", "Order", "kundordrar, för att dra av försäljning från lagret (kräver licensen Order)"], ["invoice", "Faktura", "kundfakturor och kreditfakturor – fakturerad nettoförsäljning, budget och prognos"], ["price", "Pris", "kundernas prislistor, för att räkna rabatt mot kundens ordinarie pris"], ["settings", "Inställningar", "leveranssätten – ringlistans leveransformer hämtas därifrån"], ["companyinformation", "Företagsinformation", "företagsnamnet, valfritt"]]
             .map(([k, n, d]) => `<label class="chk" style="color:var(--ink)"><input type="checkbox" data-scope="${k}" ${(s.scopes || []).includes(k) ? "checked" : ""}> <b>${n}</b> <span class="muted">– ${d}</span></label>`).join("")}</div>
+          <div id="fxScopeWarn">${scopeWarn(s)}</div>
           <div class="small muted" style="margin-top:6px">I utvecklarportalen: välj också att integrationen bara får aktiveras av <i>administratör</i> (servicekonto).</div></li>
         <li><b>Returadress</b> (Redirect URI på fliken Oauth i integrationen).
           <div style="display:grid;gap:6px;margin-top:8px">
@@ -100,7 +131,7 @@
             <input type="text" id="fxRedirIn" placeholder="https://www.ditt-foretag.se/" value="${esc(s.redirect || "")}">
             <div class="small muted" style="margin-top:4px">Skriv in exakt samma adress i fältet <i>Redirect URI</i> i Fortnox. Vad som visas på sidan spelar ingen roll.</div>
           </div>
-          <div id="fxAutoBox" class="${manual ? "hidden" : ""}">${/^http:\/\/localhost[:/]/.test(location.origin + "/") ? "" : `<div class="small" style="margin:6px 0;color:var(--red)">Fortnox godtar bara http för <b>localhost</b>. Öppna appen på servern via <b>http://localhost:${location.port || 80}</b> och koppla därifrån, eller välj https-alternativet ovan.</div>`}<div class="copybox"><span style="flex:1" id="fxRedirect">${esc(auto)}</span><button type="button" class="btn sm" id="fxCopy">Kopiera</button></div></div></li>
+          <div id="fxAutoBox" class="${manual ? "hidden" : ""}">${/^http:\/\/localhost[:/]/.test(location.origin + "/") ? "" : `<div class="small" style="margin:6px 0;color:var(--danger)">Fortnox godtar bara http för <b>localhost</b>. Öppna appen på servern via <b>http://localhost:${location.port || 80}</b> och koppla därifrån, eller välj https-alternativet ovan.</div>`}<div class="copybox"><span style="flex:1" id="fxRedirect">${esc(auto)}</span><button type="button" class="btn sm" id="fxCopy">Kopiera</button></div></div></li>
         <li><b>Klistra in nycklarna</b> från integrationen:
           <label class="f" style="margin-top:8px">Client ID<input type="text" id="fxCid" value="${esc(s.client_id || "")}" autocomplete="off"></label>
           <label class="f">Client Secret<input type="password" id="fxSec" placeholder="${s.has_secret ? "•••••••• (sparad – lämna tomt för att behålla)" : ""}" autocomplete="new-password"></label>
@@ -138,9 +169,10 @@
     };
     $$("[data-scope]").forEach(c => c.onchange = async () => {
       const sc = $$("[data-scope]").filter(x => x.checked).map(x => x.dataset.scope);
-      try { F.st = await api("/api/fortnox/settings", { method: "PUT", body: { scopes: sc } }); toast("Sparat – koppla igen för att ändringen ska gälla"); }
+      try { F.st = await api("/api/fortnox/settings", { method: "PUT", body: { scopes: sc } }); toast("Sparat – koppla igen för att ändringen ska gälla"); bindScopeWarn(); }
       catch (err) { toast(err.message, true); c.checked = !c.checked; }
     });
+    bindScopeWarn();
     $("#fxConnect").onclick = async () => {
       try {
         const r = await api("/api/fortnox/connect", { method: "POST", body: { redirect_uri: auto } });
