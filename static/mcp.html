@@ -76,7 +76,9 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
   function draw() {
     const s = D.service;
     $("#body").innerHTML = `<div class="ps-card"><h2>MCP-tjänsten</h2>
-        <div class="row">${s.running ? `<span class="st g">Kör</span> <span class="muted">version ${esc(s.version)} · svarade på ${s.ms} ms</span>` : `<span class="st r">Kör inte</span> <span class="muted">Tjänsten är en egen process: <code>python mcpserver.py</code> i Portalens mapp. I produktionen startas den först när du godkänt det.</span>`}</div>
+        <div class="row">${s.running ? `<span class="st g">Kör</span> <span class="muted">version ${esc(s.version)} · svarade på ${s.ms} ms</span>` : `<span class="st r">Kör inte</span>`}<span class="ps-grow"></span>
+          ${s.running ? `<button class="ps-btn" id="svcStop">Stoppa</button>` : `<button class="ps-btn primary" id="svcStart">Starta</button>`}
+          <label class="chk" title="Startar tjänsten varje gång Portalen startar (även efter Starta om nu)"><input type="checkbox" id="svcAuto" ${D.autostart ? "checked" : ""}> Starta automatiskt när Portalen startar</label></div>
         ${copyBox(D.url, "Adress")}
         <div class="muted">Bara den här datorn (127.0.0.1) – ingen publik adress, ingen öppen port, ingen DNS. Bara läsverktyg, skrivskyddad databasanslutning, inga anrop till Fortnox, inga inställningar, nycklar eller kontaktuppgifter i svaren. Varje anrop loggas per anslutning. Högst 60 anrop per minut och anslutning.</div></div>
       <div class="ps-card" style="margin-top:14px"><h2>Ny anslutning</h2>
@@ -91,6 +93,9 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
     const t = e.target;
     if (t.matches("[data-copy]")) { try { await navigator.clipboard.writeText(t.dataset.copy); toast("Kopierat"); } catch (err) { toast("Markera och kopiera texten själv", true); } return; }
     if (t.id === "tokDone") { NEW = null; draw(); return; }
+    if (t.id === "svcStart" || t.id === "svcStop") { t.disabled = true; t.textContent = t.id === "svcStart" ? "Startar …" : "Stoppar …";
+      try { await api("POST", "/api/mcp/tjanst", { action: t.id === "svcStart" ? "start" : "stop" }); toast(t.id === "svcStart" ? "MCP-tjänsten är startad" : "MCP-tjänsten är stoppad"); } catch (err) { toast(err.message, true); }
+      await load(); return; }
     if (t.id === "nAdd") { try { NEW = await api("POST", "/api/mcp", { name: $("#nName").value.trim(), provider: $("#nProv").value }); await load(); toast("Anslutningen är skapad"); } catch (err) { toast(err.message, true); } return; }
     const box = t.closest(".cn"); if (!box || !t.dataset.act) return;
     const id = +box.dataset.id, c = D.connections.find(x => x.id === id);
@@ -105,6 +110,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
     } catch (err) { toast(err.message, true); }
   });
   document.addEventListener("change", async e => {
+    if (e.target.id === "svcAuto") { try { await api("POST", "/api/mcp/tjanst", { autostart: e.target.checked }); toast(e.target.checked ? "Tjänsten startas automatiskt med Portalen" : "Tjänsten startas inte automatiskt"); } catch (err) { toast(err.message, true); } return; }
     const t = e.target, box = t.closest(".cn"); if (!box || !(t.dataset.area || t.dataset.tool)) return;
     const id = +box.dataset.id, areas = [...box.querySelectorAll("[data-area]:checked")].map(x => x.dataset.area), tools = [...box.querySelectorAll("[data-tool]:checked")].map(x => x.dataset.tool);
     if (t.dataset.area && t.checked) D.tools.filter(x => x.area === t.dataset.area).forEach(x => tools.includes(x.name) || tools.push(x.name));   // nytt område: dess verktyg kryssas i

@@ -83,6 +83,8 @@ MODULES = {
 }
 # Bakgrundsjobb: "fil:funktion" -> (namn, vad, när, läser, ändrar, externt, kan stoppas, inställning med senaste körning)
 JOBS = {
+    "mcp:_autostart": ("Start av MCP-tjänsten", "Startar Portalens MCP-tjänst (mcpserver.py, bara 127.0.0.1, bara läsning) när Portalen startar, om det är påslaget",
+                       "En gång vid varje start, bara om mcp_autostart = 1", "Inget", "Startar en egen process", "Inget", "Ja – stäng av Starta automatiskt eller tryck Stoppa", ""),
     "fortnox:_scheduler": ("Schemalagd Fortnox-hämtning", "Hämtar allt från Fortnox en gång per dygn och fortsätter hämta order och fakturor som inte hunnits med",
                            "Varje dygn efter inställd timme, kontroll varje minut", "Fortnox (läsning)", "Portalens kopia av artiklar, kunder, order, fakturor, prislistor", "Fortnox – bara läsning",
                            "Ja – stängs med appen, eller genom att koppla från Fortnox", "fx_last_sync"),

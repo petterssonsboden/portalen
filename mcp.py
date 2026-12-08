@@ -5,11 +5,20 @@ Här i Portalen administreras anslutningarna: en per AI-tjänst (ChatGPT, Grok, 
 verktyg och kunskapsområden, egen logg och egen avstängning. Nyckeln visas EN gång när den skapas och sparas bara som
 hash (sha256). Skrivbehörighet finns inte – det finns inga skrivande verktyg.
 
-Inställningar: mcp_port (standard 8765). Tjänsten binder alltid 127.0.0.1 – adressen går inte att ändra härifrån.
+Inställningar: mcp_port (standard 8765), mcp_autostart (1 = starta tjänsten när Portalen startar; standard av).
+Tjänsten binder alltid 127.0.0.1 – adressen går inte att ändra härifrån.
+
+Start och stopp från Portalen (Mattias 2026-12-08): knapparna Starta/Stoppa på sidan MCP-anslutningar startar `mcpserver.py`
+som en egen, fristående process (samma Python som Portalen, fast kommando – inget från användaren skickas med). Processen
+lever vidare om Portalen startas om; Stoppa avslutar den process som svarar som Portalens MCP-tjänst på porten.
 """
 import hashlib
 import json
+import os
 import secrets
+import subprocess
+import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -46,6 +55,75 @@ def init(server_module, c):
     srv = server_module
     c.executescript(SCHEMA)
     c.commit()
+    try:
+        auto = c.execute("SELECT value FROM settings WHERE key='mcp_autostart'").fetchone()
+    except Exception:
+        auto = None
+    if auto and auto[0] == "1" and not os.environ.get("PS_NO_MCP_AUTOSTART"):
+        threading.Thread(target=_autostart, daemon=True).start()
+
+
+def _autostart():
+    """Startar MCP-tjänsten några sekunder efter att Portalen startat, om inställningen mcp_autostart är på och den inte redan kör."""
+    time.sleep(4)
+    try:
+        if not service_status()["running"]:
+            start_service()
+    except Exception:
+        pass
+
+
+_proc = {"p": None}
+
+
+def start_service():
+    """Startar mcpserver.py som fristående process. Fast kommando; porten är ett validerat heltal."""
+    if service_status()["running"]:
+        return {"already": True}
+    script = os.path.join(srv.BASE, "mcpserver.py")
+    if not os.path.isfile(script):
+        raise srv.ApiError(500, "mcpserver.py saknas i Portalens mapp")
+    logdir = os.path.join(srv.BASE, "logs")
+    out = open(os.path.join(logdir, "mcp.log"), "ab") if os.path.isdir(logdir) else subprocess.DEVNULL
+    env = {**os.environ, "LAGER_DB": srv.DB_PATH}
+    kw = {"cwd": srv.BASE, "stdin": subprocess.DEVNULL, "stdout": out, "stderr": subprocess.STDOUT, "env": env, "close_fds": True}
+    if os.name == "nt":
+        kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+    else:
+        kw["start_new_session"] = True
+    _proc["p"] = subprocess.Popen([sys.executable, script, "--port", str(port())], **kw)
+    if out is not subprocess.DEVNULL:
+        out.close()
+    for _ in range(40):
+        time.sleep(0.25)
+        if service_status()["running"]:
+            return {"started": True}
+        if _proc["p"].poll() is not None:
+            raise srv.ApiError(500, "MCP-tjänsten startade inte (se logs/mcp.log)" + (" – porten kan vara upptagen" if _proc["p"].returncode else ""))
+    raise srv.ApiError(500, "MCP-tjänsten svarade inte efter start (se logs/mcp.log)")
+
+
+def stop_service():
+    st = service_status()
+    if not st["running"]:
+        return {"already": True}
+    pid = st.get("pid")
+    if not pid:
+        raise srv.ApiError(400, "Tjänsten startades på ett äldre sätt – stoppa den i fönstret där den körs")
+    p = _proc.get("p")
+    try:
+        if p is not None and p.pid == pid and p.poll() is None:
+            p.terminate()
+        else:
+            import signal
+            os.kill(int(pid), signal.SIGTERM)
+    except (OSError, ValueError) as e:
+        raise srv.ApiError(500, f"Kunde inte stoppa MCP-tjänsten: {e.__class__.__name__}")
+    for _ in range(40):
+        time.sleep(0.25)
+        if not service_status()["running"]:
+            return {"stopped": True}
+    raise srv.ApiError(500, "MCP-tjänsten stoppades inte")
 
 
 def token_hash(tok):
@@ -82,7 +160,8 @@ def service_status():
     t0 = time.time()
     try:
         st, d = _local("/health", timeout=1.5)
-        return {"running": st == 200 and bool((d or {}).get("ok")), "version": (d or {}).get("version", ""), "ms": int((time.time() - t0) * 1000)}
+        return {"running": st == 200 and bool((d or {}).get("ok")) and (d or {}).get("name") == "Portalen MCP", "version": (d or {}).get("version", ""),
+                "pid": (d or {}).get("pid"), "ms": int((time.time() - t0) * 1000)}
     except Exception as e:
         return {"running": False, "error": e.__class__.__name__}
 
@@ -125,7 +204,7 @@ def overview(h, u):
     with srv.db_lock:
         c = srv.db()
         rows = [_row(r) for r in c.execute("SELECT * FROM mcp_connections ORDER BY revoked_at IS NOT NULL, id")]
-    h.send_json({"connections": rows, "url": url(), "port": port(), "service": service_status(), "providers": PROVIDERS, "areas": AREAS,
+    h.send_json({"connections": rows, "url": url(), "port": port(), "service": service_status(), "autostart": srv.get_setting("mcp_autostart", "0") == "1", "providers": PROVIDERS, "areas": AREAS,
                  "tools": [{"name": t, "area": a} for t, a in TOOL_AREAS.items()], "write_tools": [], "default_areas": DEFAULT_AREAS})
 
 
@@ -226,6 +305,24 @@ def test(h, u, cid):
     h.send_json(out)
 
 
+def service(h, u):
+    """POST /api/mcp/tjanst {action: start|stop, autostart?: bool} – starta eller stoppa MCP-tjänsten från Portalen."""
+    d = h.body()
+    if "autostart" in d:
+        with srv.db_lock:
+            srv.db().execute("INSERT INTO settings(key,value) VALUES('mcp_autostart',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", ("1" if d.get("autostart") else "0",))
+            srv.db().commit()
+    act = d.get("action")
+    res = {}
+    if act == "start":
+        res = start_service()
+    elif act == "stop":
+        res = stop_service()
+    elif act not in (None, ""):
+        raise srv.ApiError(400, "Okänd åtgärd")
+    h.send_json({**res, "service": service_status(), "autostart": srv.get_setting("mcp_autostart", "0") == "1"})
+
+
 def log(h, u):
     """GET /api/mcp/logg?id=<anslutning> – senaste anropen (aldrig frågor, svar eller nycklar)."""
     cid = h.query.get("id")
@@ -242,6 +339,7 @@ def log(h, u):
 ROUTES = [("GET", r"/api/mcp", overview, ADMIN),
           ("POST", r"/api/mcp", create, ADMIN),
           ("GET", r"/api/mcp/logg", log, ADMIN),
+          ("POST", r"/api/mcp/tjanst", service, ADMIN),
           ("PUT", r"/api/mcp/(\d+)", update, ADMIN),
           ("DELETE", r"/api/mcp/(\d+)", revoke, ADMIN),
           ("POST", r"/api/mcp/(\d+)/nyckel", rotate, ADMIN),

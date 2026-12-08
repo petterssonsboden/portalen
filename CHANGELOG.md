@@ -1,5 +1,13 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 82: starta och stoppa MCP-tjänsten från Portalen
+
+- Sidan MCP-anslutningar har knapparna **Starta** och **Stoppa** och valet **Starta automatiskt när Portalen startar** (inställningen
+  `mcp_autostart`, av som standard). Tjänsten startas som en fristående process med samma Python som Portalen och ett fast kommando;
+  den lever vidare när Portalen startas om. Utskrifter hamnar i `logs/mcp.log`. Fortfarande bara 127.0.0.1 och bara läsning.
+- `mcpserver.py` visar sitt process-id på /health så att Stoppa avslutar rätt process. Nytt bakgrundsjobb i systemkartan: `mcp:_autostart`.
+- POST `/api/mcp/tjanst` (admin). Test: test_mcp.py utökad. run_tests.py 45/45.
+
 ## 2026-12-08 – del 81: MCP-tjänst och MCP-anslutningar, steg 1 (installerad 14:05 efter Mattias godkännande)
 
 - **Portalens MCP-tjänst** (`mcpserver.py`, egen process): leverantörsoberoende, MCP över HTTP (JSON-RPC: initialize, ping, tools/list,

@@ -147,10 +147,27 @@ try:
         b.close()
     proc.terminate(); proc.wait(5)
     with sync_playwright() as p:
-        b = p.chromium.launch(); pg = b.new_context().new_page(); pg.goto(B + "/?app=1")
+        b = p.chromium.launch(); pg = b.new_context(viewport={"width": 1300, "height": 950}).new_page(); pg.goto(B + "/?app=1")
         A = lambda m, u, body=None: pg.evaluate(P, [m, u, body]); A("POST", "/api/login", {"username": "admin", "password": "Admin12345"})
         st, ov = A("GET", "/api/mcp"); st2, me = A("GET", "/api/me")
         chk["tjänsten stoppad: Portalen fungerar som vanligt och visar Kör inte"] = st == 200 and ov["service"]["running"] is False and st2 == 200
+        st, s1 = A("POST", "/api/mcp/tjanst", {"action": "start"})
+        chk["Starta från Portalen: tjänsten startas som egen process och svarar"] = st == 200 and s1["service"]["running"] is True and s1["service"]["pid"]
+        tokS = A("POST", "/api/mcp", {"name": "Start-test", "provider": "other"})[1]["token"]
+        chk["…och tar emot MCP-anrop"] = rpc(tokS, "tools/list")[0] == 200
+        st, s2 = A("POST", "/api/mcp/tjanst", {"action": "start"})
+        chk["Starta när den redan kör: ingen andra process"] = st == 200 and s2.get("already") is True
+        st, s3 = A("POST", "/api/mcp/tjanst", {"action": "stop"})
+        chk["Stoppa från Portalen: tjänsten stannar, Portalen kör vidare"] = st == 200 and s3["service"]["running"] is False and A("GET", "/api/me")[0] == 200
+        st, s4 = A("POST", "/api/mcp/tjanst", {"autostart": True})
+        chk["Starta automatiskt: inställningen sparas (av som standard)"] = ov.get("autostart") is False and st == 200 and s4["autostart"] is True and A("POST", "/api/mcp/tjanst", {"autostart": False})[1]["autostart"] is False
+        chk["okänd åtgärd avvisas"] = A("POST", "/api/mcp/tjanst", {"action": "rm -rf"})[0] == 400
+        pg.goto(B + "/admin/mcp"); pg.wait_for_timeout(1500)
+        chk["sidan: knappen Starta och valet Starta automatiskt finns"] = pg.is_visible("#svcStart") and pg.is_visible("#svcAuto")
+        pg.click("#svcStart"); pg.wait_for_timeout(3500)
+        chk["sidan: Starta startar tjänsten och visar Kör och Stoppa"] = pg.is_visible("#svcStop") and "Kör" in pg.inner_text(".ps-card")
+        pg.click("#svcStop"); pg.wait_for_timeout(3500)
+        chk["sidan: Stoppa stoppar tjänsten"] = pg.is_visible("#svcStart")
         b.close()
 finally:
     if proc.poll() is None:

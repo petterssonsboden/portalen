@@ -385,7 +385,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            return self._send(200, {"ok": True, "name": "Portalen MCP", "version": VERSION})
+            return self._send(200, {"ok": True, "name": "Portalen MCP", "version": VERSION, "pid": os.getpid()})
         self._send(405, {"error": "Använd POST /mcp"}, {"Allow": "POST"})
 
     def do_DELETE(self):
@@ -447,7 +447,12 @@ def main():
         rw().executescript(mcp.SCHEMA)
         rw().commit()
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"Portalens MCP-tjänst lyssnar på http://127.0.0.1:{port}/mcp (bara den här datorn). Stoppa med Ctrl+C.", flush=True)
+    import signal
+    try:
+        signal.signal(signal.SIGTERM, lambda *a: (_ for _ in ()).throw(KeyboardInterrupt()))
+    except (ValueError, OSError):
+        pass
+    print(f"{now()} Portalens MCP-tjänst lyssnar på http://127.0.0.1:{port}/mcp (bara den här datorn). Stoppa med Ctrl+C.", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
