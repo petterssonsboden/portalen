@@ -150,7 +150,7 @@ try:
             prm = json.loads(r.read())
         with urllib.request.urlopen(U + "/.well-known/oauth-authorization-server", timeout=3) as r:
             asm = json.loads(r.read())
-        chk["OAuth-upptäckt: resursens metadata pekar mot er Entra-katalog med scope mcp.read"] = prm["authorization_servers"] == [f"https://login.microsoftonline.com/{TEN}/v2.0"] and f"api://{APP}/mcp.read" in prm["scopes_supported"] and prm["resource"].endswith("/mcp")
+        chk["OAuth-upptäckt: resursens metadata pekar mot er Entra-katalog med scope mcp.read"] = prm["authorization_servers"] == [f"https://login.microsoftonline.com/{TEN}/v2.0"] and f"api://{APP}/mcp.read" in prm["scopes_supported"] and prm["resource"] == f"api://{APP}"
         chk["OAuth-upptäckt: Entras inloggnings- och tokenadress med PKCE S256"] = asm["authorization_endpoint"] == f"https://login.microsoftonline.com/{TEN}/oauth2/v2.0/authorize" and asm["token_endpoint"].endswith("/oauth2/v2.0/token") and asm["code_challenge_methods_supported"] == ["S256"]
         try:
             rq = urllib.request.Request(U + "/mcp", data=b"{}", method="POST", headers={"Content-Type": "application/json"}); urllib.request.urlopen(rq, timeout=3); wa = ""

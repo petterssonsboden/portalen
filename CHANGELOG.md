@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 87: OAuth-resursen = api://<app-id> (Entra AADSTS9010010)
+
+- Inloggningen från ChatGPT stoppades av Microsoft med *AADSTS9010010: The resource parameter provided in the request doesn't match
+  with the requested scopes*. ChatGPT skickar resursen ur MCP-tjänstens metadata (RFC 8707), och Entra kräver att den är samma som
+  scopets resurs. `/.well-known/oauth-protected-resource` anger nu `api://<app-id>` som resurs (tokenens mottagare var redan godkänd).
+- Ingen ändring i Entra eller ChatGPT behövs. MCP-tjänsten måste startas om (Starta om på sidan MCP-anslutningar). run_tests.py 48/48.
+
 ## 2026-12-08 – del 86: tunneln blir redo (OAuth-upptäckt via Microsoft), MCP-tjänsten tål samtidiga anrop, nycklarnas utgångsdatum
 
 - **Fel som stoppade ChatGPT ("Det gick inte att hitta OAuth-inställningarna")**, hittat i logs/tunnel.log och logs/mcp.log:

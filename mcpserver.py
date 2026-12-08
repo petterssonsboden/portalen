@@ -463,7 +463,9 @@ class Handler(BaseHTTPRequestHandler):
             import entra
             ep = entra.endpoints(es["tenant"])
             if path in ("/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"):
-                return self._send(200, {"resource": self._resource(), "authorization_servers": [ep["issuer"]], "bearer_methods_supported": ["header"],
+                # Resursen anges som appens id-URI (api://<app-id>): Entra kräver att resource-parametern som ChatGPT skickar
+                # (RFC 8707) stämmer med scopet api://<app-id>/mcp.read – annars AADSTS9010010 (Mattias 2026-12-08 17:08).
+                return self._send(200, {"resource": f"api://{es['app_id']}", "authorization_servers": [ep["issuer"]], "bearer_methods_supported": ["header"],
                                         "scopes_supported": es["client_scope"].split(), "resource_name": "Portalen – Petterssons Charkuteri (läsbehörighet)"})
             if path.startswith("/.well-known/oauth-authorization-server") or path.startswith("/.well-known/openid-configuration"):
                 return self._send(200, {**ep, "response_types_supported": ["code"], "grant_types_supported": ["authorization_code", "refresh_token"],
