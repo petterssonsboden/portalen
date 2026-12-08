@@ -52,8 +52,8 @@ with sync_playwright() as p:
     p3.goto(B + "/?app=1"); p3.evaluate(P, ["POST", "/api/login", {"username": "admin", "password": "Admin12345"}])
     bg = lambda: p3.evaluate("getComputedStyle(document.body).backgroundColor")
     p3.goto(B + "/admin/development#drift"); p3.wait_for_timeout(1800)
-    vis = p3.locator("#psTop").count() == 1 and p3.locator("#psTop").is_visible() and p3.evaluate("window.pageYOffset") > 500   # #drift ligger långt ned på sidan
-    hid = True
+    p3.evaluate("window.scrollTo(0, 0)"); p3.wait_for_timeout(300); hid = p3.locator("#psTop").count() == 1 and not p3.locator("#psTop").is_visible()
+    p3.evaluate("document.body.style.minHeight='4000px'; window.scrollTo(0, 2500)"); p3.wait_for_timeout(400); vis = p3.locator("#psTop").is_visible()
     p3.locator("#psTop").click(); p3.wait_for_timeout(1200)
     chk["Till toppen: knappen syns först när man rullat ned (t.ex. Drift och omstart) och tar en till toppen"] = hid and vis and p3.evaluate("window.pageYOffset") < 5 and not p3.locator("#psTop").is_visible()
     p3.goto(B + "/admin/prognos"); p3.wait_for_timeout(1200)
