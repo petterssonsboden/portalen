@@ -1,5 +1,27 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 83: inloggning via Microsoft Entra ID (OAuth) till MCP-tjänsten (installerad 15:20 efter Mattias godkännande)
+
+- **Entra ID är inloggningsservern** (Mattias godkände upplägget 2026-12-08 14:33). Användaren loggar in med sitt Microsoft-konto;
+  MCP-tjänsten kontrollerar bara Microsofts signerade åtkomsttoken (`entra.py`, ny): RS256-signatur mot Microsofts publika nycklar,
+  er katalog (utfärdare + tid), mottagare = Portalens MCP-app, giltighetstid, behörigheten `mcp.read`. alg none/HS256, utgångna,
+  förfalskade och främmande tokens nekas. Signaturkontrollen är skriven med standardbiblioteket; inget signeras och inga lösenord hanteras.
+- **Tillåtna konton** sätts i Portalen (från start: inga). Klient-id:t i token avgör vilken anslutning – och därmed vilka verktyg – anropet får.
+- **OAuth-upptäckt** i MCP-tjänsten: `/.well-known/oauth-protected-resource` och `/.well-known/oauth-authorization-server` pekar mot Entra;
+  401-svaret anger `resource_metadata`.
+- **Sidan MCP-anslutningar:** rutan *Inloggning via Microsoft Entra ID* (katalog-id, app-id, tillåtna konton, guide för appregistreringen),
+  val av inloggningssätt per anslutning (nyckel eller Entra + klient-id), och en ChatGPT-guide med de uppgifter som ska kopieras.
+  Klienthemligheten skrivs bara in i ChatGPT – aldrig i Portalen.
+- Loggen visar vilket konto som anropade (aldrig token). Nekade inloggningar loggas med orsak.
+- Ny extern adress: `login.microsoftonline.com` (Microsofts publika nycklar; ingen data skickas). Godkänd för utvecklingsmiljön 2026-12-08.
+- Databas: additiva kolumner `mcp_connections.auth_mode`, `mcp_connections.oauth_client_id`, `mcp_log.subject`.
+- Test: `test_entra.py` (ny, 19 kontroller med egen RSA-nyckel), `test_mcp.py` utökad med Entra mot en lokal låtsas-nyckelserver. run_tests.py 46/46.
+- **Säkerhetsgranskning (Fable, 2026-12-08 15:05)** före installation – sju åtgärder: anspråken måste ha rätt typ (listor, NaN m.m. nekas
+  utan krasch); kontot läses bara ur preferred_username/upn (aldrig email/unique_name); kontot låses vid sitt oföränderliga id (oid) vid
+  första inloggningen (tabellen `mcp_entra_subjects`, additiv – glöms när kontot tas bort ur listan); ett klient-id får bara finnas på en
+  anslutning; testernas nyckeladress godtas bara lokalt; nekade försök loggas högst 60 gånger per minut; oväntat fel i en token = nekad.
+- Installerad 2026-12-08 15:20 (Mattias: "jag godkänner installationen"), inklusive den nya externa adressen login.microsoftonline.com.
+
 ## 2026-12-08 – del 82: starta och stoppa MCP-tjänsten från Portalen
 
 - Sidan MCP-anslutningar har knapparna **Starta** och **Stoppa** och valet **Starta automatiskt när Portalen startar** (inställningen

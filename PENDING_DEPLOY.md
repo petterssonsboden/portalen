@@ -8,11 +8,26 @@ Python-ändringar gäller efter omstart av appen; sidor direkt.
 
 ## Väntar på installation
 
+## Installerat 2026-12-08 15:20 (Mattias i chatten: "jag godkänner installationen") – starta om appen
+
+Gamla versioner i `kod-backup\2026-12-08_1520\`. Säkerhetsgranskad (Fable) före installation; hela testsviten 46/46 grön. Inloggningen gör ingenting förrän Entra-uppgifterna fylls i.
+
+### Inloggning via Microsoft Entra ID (OAuth) till MCP-tjänsten (chatten 2026-12-08 14:55) – GODKÄND 15:16, säkerhetsgranskad
+- **Vad:** Nytt `entra.py` (kontroll av Entra-tokens), inloggningssättet Entra per MCP-anslutning, tillåtna konton, OAuth-upptäckt i MCP-tjänsten, Entra-ruta och ChatGPT-guide på sidan MCP-anslutningar.
+- **Varför:** ChatGPT kräver OAuth. Mattias godkände Entra ID och den nya externa adressen för utveckling 2026-12-08 14:33.
+- **Filer:** `entra.py` (ny), `mcp.py`, `mcpserver.py`, `static/mcp.html`, `sysmap.py`, `devtools/tests/test_entra.py` (ny), `devtools/tests/test_mcp.py`, `devtools/tests/test_sysmap.py`, `devtools/run_tests.py`.
+- **Påverkar:** bara MCP-modulen. Nyckelinloggningen (Claude Code) fungerar som förut. Inga andra moduler, inga Fortnox-anrop.
+- **Databas:** additiva kolumner (`auth_mode`, `oauth_client_id`, `subject`).
+- **Extern adress:** `login.microsoftonline.com` – bara hämtning av Microsofts publika nycklar, och bara när någon försöker logga in via Entra. Kräver Mattias godkännande för produktionen.
+- **Risk:** egenskriven signaturkontroll – därför oberoende granskning (Fable) innan ChatGPT ansluts. Ingen exponering: tjänsten är fortfarande bara 127.0.0.1.
+- **Återställning:** återställ filerna från kod-backup; kolumnerna kan ligga kvar.
+- **Test:** `test_entra.py` 19/19, `test_mcp.py` med Entra-scenarier, `run_tests.py` 46/46.
+
 ## Installerat 2026-12-08 14:05 (Mattias i chatten: "Installera i produktionen") – starta om appen
 
 Gamla versioner i `kod-backup\2026-12-08_1405\`. Produktionens filer jämförda med utgångsläget före ändringen; hela testsviten 45/45 grön. MCP-tjänsten (`python mcpserver.py`) startas inte automatiskt.
 
-### MCP-tjänst och MCP-anslutningar – steg 1, bara läsning (chatten 2026-12-08 14:15) – GODKÄND 14:02
+### MCP-tjänst och MCP-anslutningar – steg 1, bara läsning (chatten 2026-12-08 13:55) – GODKÄND 14:02
 - **Vad:** Ny egen process `mcpserver.py` (Portalens MCP-tjänst) som bara lyssnar på 127.0.0.1:8765, bara har läsverktyg (status, dokumentation, försäljning per period/kedja, toppartiklar, kampanjvecka) och läser databasen skrivskyddat. Ny sida Systemadministration → AI → **MCP-anslutningar** (`/admin/mcp`, `mcp.py`): en anslutning per AI-tjänst med egen nyckel (visas en gång, sparas som sha256), egna kunskapsområden och verktyg, logg, antal anrop, senaste fel, Testa anslutning, stäng av, ny nyckel, återkalla, installationsguide per AI-tjänst.
 - **Varför:** Mattias godkände steg 1 (ChatGPT, leverantörsoberoende MCP-server, läsbehörighet) 2026-12-08 13:03.
 - **Filer:** `mcp.py` (ny), `mcpserver.py` (ny), `static/mcp.html` (ny), `server.py` (import/init/rutter/sidadress), `devcenter.py`, `sysmap.py`, `static/ps-nav.js`, `static/systemadmin.html`, `devtools/tests/test_mcp.py` (ny), `devtools/run_tests.py`.
