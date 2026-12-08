@@ -152,7 +152,7 @@ try:
         chk["historik: filtret Kampanjorder visar bara kampanjordrarna"] = st == 200 and [o["doc"] for o in hc["orders"]] == ["KOH1"] and hc["total"] == 1
         Q = lambda q: K("GET", "/api/kampanjorder/historik?" + q)[1]
         q1, q2, q3, q4, q5, q6 = Q("q=korv"), Q("q=TESTSKINKA"), Q("q=250%20koa1"), Q("q=korder"), Q("q=finnsinte"), Q("kampanj=1&q=skinka")
-        chk["historik: sök på produkt hittar bara egna order med varan (namn eller artikelnummer, flera ord, oavsett versaler) och märker raden"] = [o["doc"] for o in q1["orders"]] == ["KOH1"] and q1["total"] == 1 and [r["hit"] for r in q1["orders"][0]["rows"]] == [True, False] and [o["doc"] for o in q2["orders"]] == ["KOH2"] and [o["doc"] for o in q3["orders"]] == ["KOH1"]
+        chk["historik: sök på produkt hittar bara egna order med varan (namn eller artikelnummer, flera ord, oavsett versaler) och märker raden"] = [o["doc"] for o in q1["orders"]] == ["KOH1"] and q1["total"] == 1 and [r["hit"] for r in q1["orders"][0]["rows"]] == [True, False] and [(x["article"], x["orders"], x["qty"], x["last_price"]) for x in q1["products"]] == [("KOA1", 1, 10, 96.0)] and [o["doc"] for o in q2["orders"]] == ["KOH2"] and [o["doc"] for o in q3["orders"]] == ["KOH1"]
         chk["historik: sök ger tomt när inget matchar, kampanjmärkningen går inte att söka på, och sök + kampanjfilter gäller samtidigt"] = q4["orders"] == [] and q5["total"] == 0 and q6["orders"] == [] and [o["doc"] for o in Q("kampanj=1&q=korv")["orders"]] == ["KOH1"]
         db.execute("CREATE TABLE IF NOT EXISTS fx_wayofdelivery (code TEXT PRIMARY KEY, description TEXT NOT NULL DEFAULT '', fetched_at TEXT)")
         db.execute("INSERT OR REPLACE INTO fx_wayofdelivery(code, description) VALUES('EU','EGEN UTKÖRNING')"); db.execute("UPDATE fx_articles SET raw=? WHERE article_number='KOA1'", (json.dumps({"Weight": 250}),))
@@ -199,9 +199,18 @@ try:
         chk["historik: sidan visar vår referens, etiketten Kampanj, filterknappen och länken Följesedel"] = "Felicia Nilsson" in ht and "Kampanj" in ht and "Kampanjorder (1)" in ht and kp.locator('a[data-slip][href="/foljesedel?order=KOH1"]').inner_text() == "Följesedel" and kp.locator('a[data-slip][href="/foljesedel?order=KOH2"]').inner_text() == "Orderbekräftelse"
         kp.screenshot(path="/tmp/kund_historik.png", full_page=True)
         kp.locator("#hq").fill("skinka"); kp.wait_for_timeout(1500); hq = kp.inner_text("#body")
-        chk["historik: sökfältet filtrerar listan medan man skriver och visar den träffade raden direkt"] = "KOH2" in hq and "KOH1" not in hq and "Testskinka 500g" in hq and kp.locator("tr[data-hit]").count() == 1 and kp.evaluate("document.activeElement.id") == "hq"
+        chk["historik: sökfältet filtrerar listan medan man skriver och visar den träffade raden direkt"] = "KOH2" in hq and "KOH1" not in hq and "Testskinka 500g" in hq and kp.locator(".prod").count() == 1 and "köpt" in kp.inner_text(".prod").lower() and "5 st" in kp.inner_text(".prod") and "76,00" in hq and kp.evaluate("document.activeElement.id") == "hq"
         kp.locator("#hq").fill(""); kp.wait_for_timeout(1500)
         chk["historik: tomt sökfält visar alla order igen"] = "KOH1" in kp.inner_text("#body") and "KOH2" in kp.inner_text("#body")
+        # flera följesedlar/orderbekräftelser på en gång (Mattias 2026-12-08)
+        kp.locator('[data-sel="KOH1"]').check(); kp.locator('[data-sel="KOH2"]').check(); kp.wait_for_timeout(200)
+        sb = kp.inner_text("#selbar"); nob = kp.locator('[data-sel]').count()
+        with kp.context.expect_page() as np_: kp.locator("#selprint").click()
+        mp = np_.value; mp.wait_for_timeout(2500); mt = mp.inner_text("#pages").lower()
+        chk["historik: order bockas för och skrivs ut tillsammans – följesedel och orderbekräftelse i samma utskrift, varje order på eget ark med egen sidnumrering"] = "2 markerade" in sb and nob == 3 and "order=KOH1,KOH2" in mp.url and mp.locator(".sheet").count() == 2 and "följesedel" in mt and "orderbekräftelse" in mt and mt.count("sida 1 av 1") == 2 and "2 order" in mp.inner_text("#info")
+        mp.goto(f"{B}/foljesedel?order=KOH1,KOH3"); mp.wait_for_timeout(2000)
+        chk["flera följesedlar: en annan kunds order i listan visas inte – bara felrad för den"] = mp.locator(".sheet").count() == 1 and mp.locator('.err[data-doc="KOH3"]').count() == 1 and "99" not in mp.inner_text(".err")
+        mp.close(); kp.locator("#selclear").click(); kp.wait_for_timeout(300)
         db.execute("DELETE FROM fx_order_rows WHERE doc IN ('KOH1','KOH2','KOH3','KOH4')"); db.execute("DELETE FROM fx_orders WHERE doc IN ('KOH1','KOH2','KOH3','KOH4')"); db.commit()
         kp.goto(B + "/?app=1"); kp.wait_for_timeout(1500); u1 = kp.url; kp.goto(B + "/kampanj"); kp.wait_for_timeout(1200); u2 = kp.url; kp.goto(B + "/ledning"); kp.wait_for_timeout(1200); u3 = kp.url
         chk["kund: Portalens sidor skickar kunden till beställningssidan"] = all(u.split("?")[0].endswith("/bestallning") for u in (u1, u2, u3))

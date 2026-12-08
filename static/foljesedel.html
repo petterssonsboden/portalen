@@ -62,7 +62,11 @@ td.a{color:var(--mut);white-space:nowrap}td.q{font-weight:700}
   const p2 = v => v == null || v === "" ? "" : f2.format(v), qn = v => v == null ? "" : fq.format(v);
   const WD = ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"];
   const day = s => { const d = new Date(s + "T12:00:00"); return isNaN(d) ? "" : WD[d.getDay()]; };
-  const doc = new URLSearchParams(location.search).get("order") || "";
+  // Flera order på en gång: /foljesedel?order=15558,15482 – varje order börjar på nytt ark och har egen sidnumrering (Mattias 2026-12-08)
+  const docs = [...new Set((new URLSearchParams(location.search).get("order") || "").split(",").map(x => x.trim()).filter(Boolean))].slice(0, 40);
+  let ALL = "", SIDOR = 0; const KINDS = new Set();
+  if (!docs.length) { $("#pages").innerHTML = `<div class="err">Ingen order vald.</div>`; return; }
+  for (const doc of docs) {
   try {
     const r = await fetch("/api/kampanjorder/foljesedel/" + encodeURIComponent(doc), { credentials: "same-origin" });
     const d = await r.json().catch(() => ({}));
@@ -103,12 +107,15 @@ td.a{color:var(--mut);white-space:nowrap}td.q{font-weight:700}
     const n = pagesRows.length + (tailOwn ? 1 : 0);
     const foot = i => `<div class="foot"><div><b>${esc(s.name)}</b> · Org.nr ${esc(s.org)} · ${esc(s.cert)}<br>Tel ${esc(s.phone)} · ${esc(s.order_email)}</div><div class="pg"><b>Sida ${i} av ${n}</b></div></div>`;
     M.innerHTML = "";
-    $("#pages").innerHTML = pagesRows.map((rows, i) => `<div class="sheet">${i ? mini : head}<table>${thead}<tbody>${rows.map(row).join("")}</tbody></table>${i === pagesRows.length - 1 && !tailOwn ? tail : ""}${foot(i + 1)}</div>`).join("")
+    ALL += pagesRows.map((rows, i) => `<div class="sheet">${i ? mini : head}<table>${thead}<tbody>${rows.map(row).join("")}</tbody></table>${i === pagesRows.length - 1 && !tailOwn ? tail : ""}${foot(i + 1)}</div>`).join("")
       + (tailOwn ? `<div class="sheet">${mini}${tail}${foot(n)}</div>` : "");
-    document.title = kind + " " + d.doc;   // en order under arbete är en orderbekräftelse, inte en följesedel (Mattias 2026-12-07)
-    $("#info").textContent = n > 1 ? `${n} sidor` : "1 sida";
-    $("#print").onclick = () => window.print();
-  } catch (e) { $("#pages").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    SIDOR += n; KINDS.add(kind);   // en order under arbete är en orderbekräftelse, inte en följesedel (Mattias 2026-12-07)
+  } catch (e) { ALL += `<div class="err" data-doc="${esc(doc)}">Order ${esc(doc)}: ${esc(e.message)}</div>`; }
+  }
+  $("#pages").innerHTML = ALL;
+  document.title = docs.length === 1 ? [...KINDS][0] + " " + docs[0] : `${[...KINDS].join(" och ") || "Följesedel"} – ${docs.length} order`;
+  $("#info").textContent = (docs.length > 1 ? `${docs.length} order · ` : "") + (SIDOR === 1 ? "1 sida" : `${SIDOR} sidor`);
+  $("#print").onclick = () => window.print();
 })();
 </script>
 </body>

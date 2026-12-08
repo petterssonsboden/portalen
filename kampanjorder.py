@@ -413,16 +413,25 @@ def history(h, u):
         # Sök på produkt (Mattias 2026-12-08): alla ord ska finnas i samma orderrad (artikelnummer eller benämning), eller i ordernumret
         words = [w for w in str(h.query.get("q") or "")[:60].casefold().split() if w][:6]
         allowed = set(camp_docs) if only_camp else None
-        hit_rows = set()
+        hit_rows, prod = set(), {}
         if words:
             qdocs = set()
-            for r in c.execute("SELECT r.id, r.doc, r.article_number a, r.description t FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc WHERE o.customer_number=?", (nr,)):
+            dq = "COALESCE(r.delivered,0)" if "delivered" in rcols else "0"
+            pr = "r.price" if "price" in rcols else "NULL"
+            for r in c.execute("SELECT r.id, r.doc, r.article_number a, r.description t, r.unit u, COALESCE(r.ordered,0) q, %s dq, %s price, o.cancelled x, "
+                               "COALESCE(NULLIF(o.delivery_date,''), o.order_date) d FROM fx_order_rows r JOIN fx_orders o ON o.doc=r.doc WHERE o.customer_number=? ORDER BY d, r.id" % (dq, pr), (nr,)):
                 if r["a"] in marks:
                     continue
                 txt = f"{r['a'] or ''} {r['t'] or ''}".casefold()
                 if all(w in txt for w in words):
                     qdocs.add(r["doc"])
                     hit_rows.add(r["id"])
+                    if not r["x"] and (not only_camp or r["doc"] in camp_docs):   # sammanställning per vara: makulerade order räknas inte
+                        x = prod.setdefault(r["a"] or r["t"], {"article": r["a"] or "", "name": r["t"] or "", "unit": r["u"] or "", "docs": set(), "qty": 0.0, "last": "", "last_price": None, "first": r["d"] or ""})
+                        x["docs"].add(r["doc"])
+                        x["qty"] += r["dq"] or r["q"] or 0
+                        if (r["d"] or "") >= x["last"]:
+                            x["last"], x["last_price"], x["name"] = r["d"] or "", r["price"], r["t"] or x["name"]
             if len(words) == 1:
                 qdocs |= {r[0] for r in c.execute("SELECT doc FROM fx_orders WHERE customer_number=? AND doc=?", (nr, words[0]))}
             allowed = qdocs if allowed is None else allowed & qdocs
@@ -469,7 +478,9 @@ def history(h, u):
                     "our_ref": r["oref"] or "", "campaign": r["doc"] in camp_docs,
                     "value": None if r["cancelled"] else round(vals.get(r["doc"]) or 0, 2), "rows": lines.get(r["doc"], [])})
     h.send_json({"customer": {"customer_number": cust["customer_number"], "name": cust["name"]}, "orders": out, "page": page, "pages": max(1, -(-total // per)), "total": total,
-                 "all": n_all, "campaign_orders": len(camp_docs), "only_campaign": only_camp, "q": " ".join(words)})
+                 "all": n_all, "campaign_orders": len(camp_docs), "only_campaign": only_camp, "q": " ".join(words),
+                 "products": [{"article": x["article"], "name": x["name"], "unit": x["unit"], "orders": len(x["docs"]), "qty": round(x["qty"], 2), "first": x["first"], "last": x["last"], "last_price": x["last_price"]}
+                              for x in sorted(prod.values(), key=lambda x: (-len(x["docs"]), x["name"]))[:6]], "products_more": max(0, len(prod) - 6)})
 
 
 def _f(v):

@@ -1,5 +1,21 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 65: skärm "Säljarna – kampanjorder", tydligare produktsök i orderhistoriken, flera följesedlar på en gång
+
+- **Ny skärmvy "Säljarna – kampanjorder (med namn)"** och skärmmallen *Säljkontoret – kampanjorder per säljare* (Skärmar → koppla en skärm
+  till mallen). Räknar bara order med raden KORDER där säljaren är Vår referens, på orderdatum, exkl. moms och utan emballage/frakt.
+  Överst laget: i dag, veckan, mot förra veckan vid samma tid, mot bästa veckan av de åtta senaste. Per säljare: aktivitet i dag
+  (öppnade kunder, kontakter), kampanjorder i dag och i veckan, prickar mån–fre, **eget tempo** (veckan mot säljarens eget snitt så här
+  långt in i veckan), "bästa dag" och "n dagar i rad". Nederst upp till tre uppmuntrande rader som räknas fram ur siffrorna, och
+  kundernas egna B2B-order för sig. Inga påhittade mål, inga kundnamn. Visas bara på skärmprofiler där namn är tillåtna.
+  Ny funktion GET /api/saljaktivitet/kampanj (samma behörighet som säljaraktiviteten). Tabellen krymper så att alla säljare får plats.
+- **Orderhistorik – sök på produkt** visas nu som en produktvy: en ruta per vara (köpt n gånger, totalt antal, senast, senaste pris)
+  och en rad per träffad orderrad med leveransdag, order, antal, pris, summa och läge.
+- **Flera följesedlar/orderbekräftelser på en gång:** bocka för order i orderhistoriken (eller alla på sidan) och tryck
+  "Skriv ut markerade". /foljesedel?order=A,B,C – varje order börjar på nytt ark med egen sidnumrering; order kunden inte får se
+  ger bara en felrad. Högst 40 åt gången.
+- Test: 42/42 grupper godkända (test_saljaktivitet.py och test_kampanjorder.py utökade).
+
 ## 2026-12-08 – del 64: sök på produkt i orderhistoriken
 
 - Orderhistoriken (Beställ kampanjer → Orderhistorik, både för personal och inloggad kund) har ett sökfält. Skriv produktnamn eller

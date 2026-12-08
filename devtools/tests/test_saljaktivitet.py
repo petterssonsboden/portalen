@@ -15,7 +15,7 @@ c.execute("INSERT INTO crm_sellers(name, user_id, refs, active, created_at) VALU
 c.execute("INSERT INTO crm_sellers(name, user_id, refs, active, created_at) VALUES('Bo Blyg', NULL, 'Bo', 1, ?)", (t,))
 ORD = [("SA1", t, "Anna A", 1000, True), ("SA2", t, "AA", 2000, True), ("SA3", t, "Anna Aktiv", 5000, False), ("SA4", t, "Bo", 700, False),
        ("SA5", t, "B2B", 9000, False), ("SA6", t, "Mattias Vestberg", 8000, True), ("SA7", t, "Okänd Olle", 300, False), ("SA8", y, "Anna A", 400, True),
-       ("SA9", t, "Anna A", 99999, True)]
+       ("SA9", t, "Anna A", 99999, True), ("SA10", (date.today() - timedelta(days=14)).isoformat(), "Anna A", 600, True), ("SA11", t, "B2B", 500, True)]
 for doc, d, ref, tot, kor in ORD:
     c.execute("INSERT OR REPLACE INTO fx_orders(doc, customer_number, customer_name, order_date, delivery_date, cancelled, total, our_ref, rows_fetched) VALUES(?,?,?,?,?,?,?,?,1)",
               (doc, "SAK1", "Aktivitetskund AB", d, d, 1 if doc == "SA9" else 0, tot, ref))
@@ -53,6 +53,22 @@ with sync_playwright() as p:
     chk["eget snitt samma veckodag finns"] = (S["Anna Aktiv"]["avg_weekday"] or {}).get("korder_n") == 1
     chk["okänd referens visas och flaggas"] = S.get("Okänd Olle", {}).get("known") is False and any(r["ref"] == "Okänd Olle" for r in d["unknown_refs"])
     chk["teamet summerar säljarna"] = d["team"]["today"]["orders_n"] == sum(s["today"]["orders_n"] for s in d["sellers"])
+    # skärmen Säljarna – kampanjorder (Mattias 2026-12-08): var och en mot sitt eget snitt, inga kundnamn
+    st, k = A("GET", "/api/saljaktivitet/kampanj"); KS = {s["seller"]: s for s in (k or {}).get("sellers", [])}; ka = KS.get("Anna Aktiv", {})
+    chk["kampanjskärm: säljarens kampanjorder idag och i veckan (2 st, 3 000 kr, 1 kund) – övriga order räknas inte"] = st == 200 and ka.get("today") == {"n": 2, "value": 3000, "customers": 1} and ka["week"]["n"] == 2 and ka["week"]["value"] == 3000
+    chk["kampanjskärm: eget tempo = veckan mot eget snitt så här långt in i veckan (snitt 500 → 600 %), bästa dag märks"] = ka.get("pace_avg") == 500 and ka.get("pace_pct") == 600 and ka.get("record_day") is True and ka.get("streak") == 1
+    chk["kampanjskärm: dagens aktivitet och dag-för-dag följer med"] = ka.get("opened") == 2 and ka.get("contacts") == 3 and ka["days"][date.today().weekday()] == 2 if date.today().weekday() < 5 else True
+    chk["kampanjskärm: B2B (kunden själv) visas för sig, Mattias och B2B är inga säljare, säljare utan kampanjorder står inte med"] = k["self"] == {"n": 1, "value": 500} and not any("B2B" in x or "Mattias" in x for x in KS) and "Bo Blyg" not in KS
+    chk["kampanjskärm: laget mot förra veckan vid samma tid (3 000 mot 400 = +650 %) och uppmuntrande rader"] = k["team"]["week"]["value"] == 3000 and k["team"]["last_same"]["value"] == 400 and k["team"]["vs_last_pct"] == 650 and any("Anna" in h for h in k["highlights"]) and any("Laget" in h for h in k["highlights"])
+    chk["kampanjskärm: inga kundnamn eller kundnummer i datat"] = "Aktivitetskund" not in str(k) and "SAK1" not in str(k)
+    st, adm_ = A("GET", "/api/display/admin"); kp_ = [x for x in adm_["profiles"] if "kampanjorder per säljare" in x["name"]]
+    chk["kampanjskärm: skärmmallen Säljkontoret – kampanjorder per säljare finns"] = len(kp_) == 1
+    if kp_:
+        sp = b.new_context(viewport={"width": 1920, "height": 1080}).new_page(); sp.on("pageerror", lambda e: errs.append(str(e)))
+        sp.goto(B + "/?app=1"); sp.evaluate(P, ["POST", "/api/login", {"username": "admin", "password": "Admin12345"}])
+        sp.goto(f"{B}/display?preview={kp_[0]['id']}"); sp.wait_for_timeout(3500); stx = sp.inner_text("body")
+        chk["kampanjskärm: skärmen visar säljaren, veckan, eget tempo och B2B-raden utan att något hamnar utanför"] = "Anna Aktiv" in stx and "600 %" in stx and "bästa dag" in stx and "Kunderna själva via B2B" in stx and sp.evaluate("document.documentElement.scrollHeight <= innerHeight + 2 && document.documentElement.scrollWidth <= innerWidth + 2")
+        sp.screenshot(path="/tmp/skarm_korder.png")
     pg.goto(B + "/ringlista#aktivitet"); pg.wait_for_timeout(2500)
     if not pg.locator("#v-aktivitet table").count():
         pg.click("#tabs [data-tab=aktivitet]"); pg.wait_for_timeout(2000)

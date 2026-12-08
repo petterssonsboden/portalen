@@ -63,8 +63,9 @@ VIEWS = {
     "orderdepth": "Orderdjup – kommande ordrar",
     "sellers": "Säljare försäljning (med namn)",
     "vip": "Veckans viktiga varor",
+    "korder": "Säljarna – kampanjorder (med namn)",
 }
-PUBLIC_VIEWS = {"sales", "team", "growth", "records", "products", "defekt", "activity", "week", "orderdepth", "sellers", "vip"}
+PUBLIC_VIEWS = {"sales", "team", "growth", "records", "products", "defekt", "activity", "week", "orderdepth", "sellers", "vip", "korder"}
 TEMPLATES = [
     ("Säljkontoret", [("sales", 30), ("team", 25), ("growth", 25), ("records", 20), ("products", 20)], {"names": False}, 0),
     ("VD-kontoret", [("sales", 25), ("management", 35), ("growth", 25), ("records", 20)], {"names": True}, 1),
@@ -72,6 +73,7 @@ TEMPLATES = [
     ("Produktionen – veckans försäljning och orderdjup", [("week", 40), ("orderdepth", 40)], {"names": False}, 0),
     ("Säljkontoret – säljare försäljning", [("sellers", 600)], {"names": True, "rotate": False}, 0),
     ("Produktionen – veckans viktiga varor", [("vip", 600)], {"names": False, "rotate": False}, 0),
+    ("Säljkontoret – kampanjorder per säljare", [("korder", 600)], {"names": True, "rotate": False}, 0),
 ]
 COOKIE = "lagerapp_display"
 
@@ -103,6 +105,12 @@ def init(server_module, conn):
             conn.execute("INSERT INTO disp_profiles(name,views,settings,private,updated_at) VALUES(?,?,?,?,?)",
                          (name, json.dumps([{"type": t, "seconds": s} for t, s in views]), json.dumps({"animations": True, "refresh": 60, **st}), priv, srv.now()))
         conn.execute("INSERT INTO settings(key, value) VALUES('disp_tpl_vip_v1', '1')")
+    if not conn.execute("SELECT 1 FROM settings WHERE key='disp_tpl_korder_v1'").fetchone():  # säljarna – kampanjorder (en gång)
+        name, views, st, priv = TEMPLATES[6]
+        if not conn.execute("SELECT 1 FROM disp_profiles WHERE name=?", (name,)).fetchone():
+            conn.execute("INSERT INTO disp_profiles(name,views,settings,private,updated_at) VALUES(?,?,?,?,?)",
+                         (name, json.dumps([{"type": t, "seconds": s} for t, s in views]), json.dumps({"animations": True, "refresh": 60, **st}), priv, srv.now()))
+        conn.execute("INSERT INTO settings(key, value) VALUES('disp_tpl_korder_v1', '1')")
     conn.commit()
 
 
@@ -193,6 +201,9 @@ def build(c, p):
     if "activity" in types and (st.get("names") or p["private"]):  # individuella resultat bara där namn är tillåtna (säljkontoret)
         import saljaktivitet
         out["activity"] = saljaktivitet.screen(c)
+    if "korder" in types and (st.get("names") or p["private"]):  # namn per person bara där namn är tillåtna
+        import saljaktivitet
+        out["korder"] = saljaktivitet.korder(c)
     if types & {"week", "orderdepth", "sellers", "vip"}:
         import signage
         if "vip" in types:

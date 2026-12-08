@@ -114,7 +114,7 @@ body.preview.fxdown .app{top:calc(34px + var(--u)*2.4)}
   const mkr = v => (v >= 1e6 ? nf1.format(v / 1e6) + " Mkr" : kr(v));
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const $ = s => document.querySelector(s);
-  const NAMES = { sales: "Försäljning live", team: "Säljteamet", growth: "Tillväxt", records: "Rekord & milstolpar", products: "Produkter", management: "Ledning", defekt: "Defektering & orderstopp", activity: "Säljaraktivitet", week: "Veckans försäljning", orderdepth: "Orderdjup", sellers: "Säljare försäljning", vip: "Veckans viktiga varor" };
+  const NAMES = { sales: "Försäljning live", team: "Säljteamet", growth: "Tillväxt", records: "Rekord & milstolpar", products: "Produkter", management: "Ledning", defekt: "Defektering & orderstopp", activity: "Säljaraktivitet", korder: "Säljarna – kampanjorder", week: "Veckans försäljning", orderdepth: "Orderdjup", sellers: "Säljare försäljning", vip: "Veckans viktiga varor" };
   const S = { d: null, ok: null, fail: 0, idx: 0, views: [], timer: null, seen: new Set(), shown: {} };
   try { JSON.parse(localStorage.getItem("disp_seen") || "[]").forEach(k => S.seen.add(k)); } catch (e) {}
   if (PREVIEW) { document.body.classList.add("preview"); const p = document.createElement("div"); p.className = "prev"; p.textContent = "FÖRHANDSGRANSKNING"; document.body.appendChild(p); }
@@ -301,6 +301,34 @@ body.preview.fxdown .app{top:calc(34px + var(--u)*2.4)}
         <tr><td class="sub">Säljare</td>${h3}${h3}${h3}</tr>
         ${d.rows.map(r => `<tr${r.system ? ` style="opacity:.6"` : ""}><td style="white-space:nowrap"><b>${esc(r.seller)}</b>${r.system ? ` <span class="sub">ej säljare</span>` : ""}</td>${c3(r.today)}${c3(r.week)}${c3(r.month)}</tr>`).join("") || `<tr><td colspan="10" class="sub">Inga ordrar den här månaden än.</td></tr>`}
         <tr><td><b>Totalt</b></td>${c3(d.total.today)}${c3(d.total.week)}${c3(d.total.month)}</tr></table></div>`;
+    },
+    korder(el, d) {
+      // Säljarna – kampanjorder (order med raden KORDER). Varje säljare jämförs med sitt eget snitt, inte med ett påhittat mål.
+      el.className += " g4"; el.style.gridTemplateRows = "auto minmax(0,1fr) auto";
+      const T = d.team, U = "calc(var(--u)*", ku = n => `${n} ${n === 1 ? "kund" : "kunder"}`;
+      const dot = n => n == null ? `<i style="display:inline-block;vertical-align:middle;box-sizing:border-box;width:1.25em;height:1.25em;border-radius:50%;border:1px dashed var(--line);margin-right:${U}.4)"></i>`
+        : `<i style="display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;width:1.736em;height:1.736em;border-radius:50%;margin-right:${U}.4);font-style:normal;font-size:.72em;line-height:1;font-weight:700;${n ? "background:var(--pos);color:#0E1622" : "background:#2B3A4F;color:var(--sec)"}">${n || ""}</i>`;
+      const pace = s => s.pace_pct == null || !s.week.n ? `<span class="sub" style="margin:0;font-size:.84em">${s.week.value ? "för få veckor för eget snitt" : "–"}</span>`
+        : `<div style="display:flex;align-items:center;gap:${U}1);min-width:${U}15)"><div class="bar thin${s.pace_pct >= 100 ? "" : " blue"}" style="flex:1"><i style="width:0" data-w="${Math.min(100, Math.round(s.pace_pct / 1.5))}"></i></div><b class="${s.pace_pct >= 100 ? "pos" : ""}" style="min-width:${U}5.5);text-align:right">${s.pace_pct} %</b></div>`;
+      const fs = 1.5, td = `padding:.26em ${U}.9)`;
+      const card = (l, v, s, x = "") => `<div class="card" style="padding-top:${U}.9);padding-bottom:${U}.9)"><div class="lbl">${l}</div><div class="big" style="font-size:${U}2.4);margin-top:${U}.2)">${v}</div>${x}<div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s}</div></div>`;
+      el.innerHTML = card("Kampanjorder idag", `${N(T.today.n, "st")}`, `${kr(T.today.value)} · ${ku(T.today.customers)}`)
+        + card(`Vecka ${d.week_nr} hittills`, kr(T.week.value), `${N(T.week.n, "st")} kampanjorder · ${ku(T.week.customers)}`)
+        + card("Mot förra veckan", T.vs_last_pct == null ? "–" : `<span class="${T.vs_last_pct >= 0 ? "pos" : "warn"}">${T.vs_last_pct >= 0 ? "+" : ""}${T.vs_last_pct} %</span>`, T.vs_last_pct == null ? "ingen kampanjorder förra veckan vid samma tid" : `samma tid förra v: ${kr(T.last_same.value)}`)
+        + (T.best_week ? card("Mot bästa veckan", `${T.best_pct} %`, `bästa av åtta: v ${T.best_week.nr} · ${kr(T.best_week.value)}`, `<div class="bar thin" style="margin-top:${U}.5)"><i style="width:0" data-w="${T.best_pct}"></i></div>`) : card("Mot bästa veckan", "–", "ingen tidigare kampanjvecka att jämföra med"))
+        + `<div class="card span4" style="min-height:0;overflow:hidden;padding-top:${U}1)"><div class="row"><div class="lbl" style="flex-shrink:0;overflow:visible">Kampanjorder per säljare</div><div class="sub" style="margin:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">eget tempo = veckan mot ditt eget snitt så här långt in i veckan · kr exkl. moms, utan emballage och frakt</div></div>
+          ${d.sellers.length ? `<table class="tbl" data-fit style="font-size:${U}${fs});margin-top:${U}.3);width:100%"><tr><td class="sub">Säljare</td><td class="sub" style="${td}">Aktivitet i dag</td><td class="n sub" style="${td}">I dag</td><td class="n sub" style="${td}">Veckan</td><td class="sub" style="${td}">Mån–fre</td><td class="sub" style="${td}">Eget tempo</td><td class="sub" style="${td}"></td></tr>
+          ${d.sellers.map(s => `<tr><td style="white-space:nowrap;padding:.26em 0"><b>${esc(s.seller)}</b></td>
+            <td class="sub" style="${td};margin:0;white-space:nowrap;font-size:.84em">${s.opened || s.contacts ? `${s.opened} öppnade · ${s.contacts} kontakter` : "–"}</td>
+            <td class="n" style="${td};white-space:nowrap">${s.today.n ? `<b>${s.today.n} st</b> · ${kr(s.today.value)}` : `<span class="sub" style="margin:0">–</span>`}</td>
+            <td class="n" style="${td};white-space:nowrap">${s.week.n ? `<b>${kr(s.week.value)}</b> <span class="sub" style="margin:0;font-size:.84em">· ${s.week.n} st</span>` : `<span class="sub" style="margin:0">–</span>`}</td>
+            <td style="${td};white-space:nowrap">${s.days.map(dot).join("")}</td><td style="${td}">${pace(s)}</td>
+            <td style="padding:0;white-space:nowrap;text-align:right">${s.record_day ? `<span class="chip">★ bästa dag</span> ` : ""}${s.streak >= 2 ? `<span class="chip">${s.streak} dagar i rad</span>` : ""}</td></tr>`).join("")}</table>`
+          : `<div class="empty" style="margin-top:${U}2)">${d.has_marks ? "Inga kampanjorder från säljarna de senaste veckorna." : "Artikeln KORDER finns inte i artikelregistret – kampanjorder kan inte kännas igen."}</div>`}</div>`
+        + `<div class="card span4" style="flex-direction:row;align-items:center;gap:${U}.3) ${U}2.2);flex-wrap:wrap;padding-top:${U}.8);padding-bottom:${U}.8)">${d.highlights.slice(0, 3).map(h => `<span style="font-size:${U}1.35);white-space:nowrap">${/^Ingen/.test(h) ? "" : `<span class="pos">●</span> `}${esc(h)}</span>`).join("") || `<span class="sub" style="margin:0">Veckan har precis börjat.</span>`}
+            <span style="flex:1"></span><span class="sub" style="margin:0;white-space:nowrap">Kunderna själva via B2B i veckan: ${d.self.n} kampanjorder · ${kr(d.self.value)}</span></div>`;
+      const tb = el.querySelector("table[data-fit]"), cd = tb && tb.closest(".card");   // krymp texten tills alla säljare får plats
+      for (let f = fs; tb && cd.scrollHeight > cd.clientHeight + 1 && f > .95; f -= .05) tb.style.fontSize = `calc(var(--u)*${f.toFixed(2)})`;
     },
     activity(el, d) {
       // Säljkontorets skärm: dagens och veckans aktivitet per säljare. Kampanj = ordrar med raden KORDER, övrigt = utan (defektering m.m.).
