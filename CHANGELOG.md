@@ -1,6 +1,6 @@
 # CHANGELOG – Petterssons 4.0
 
-## 2026-12-08 – del 79: Systemadministration – samlad ingång, Fortnox/Användare/Skärmar ur flikraden
+## 2026-12-08 – del 80: Systemadministration – samlad ingång, Fortnox/Användare/Skärmar ur flikraden
 
 - **Ny sida Systemadministration** (`/admin/system`, bara administratörer): alla inställningssidor som finns, grupperade och sökbara –
   användare, behörigheter, kundinloggningar, Fortnox, e-post, AI, regler, testläge, kampanjer, prislistor, skärmar, drift.
