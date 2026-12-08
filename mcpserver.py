@@ -410,12 +410,11 @@ def _sp_day(v):
         raise ValueError("Ange datum som ÅÅÅÅ-MM-DD, idag eller i morgon")
 
 
-def t_salesplan(a):
-    """Säljplan för ett ringdatum. Kräver en person (Entra-inloggning): säljaren ser sina kunder, med ringlisteadministration eller
-    administratörsbehörighet syns hela säljteamet. Bara läsning."""
+def _person(what):
+    """(Portal-användare, full behörighet, egen säljare) för den inloggade personen. Verktyg med kunder per säljare kräver en person."""
     email = getattr(_who, "user", "") or ""
     if not email:
-        raise ValueError("Säljplanen visar kunder per säljare och kräver inloggning med Microsoft-konto (anslutning med Entra ID).")
+        raise ValueError(f"{what} visar kunder per säljare och kräver inloggning med Microsoft-konto (anslutning med Entra ID).")
     u = _portal_user(email)
     if not u:
         raise ValueError(f"Kontot {email} är inte kopplat till en användare i Portalen. En administratör kopplar det på sidan "
@@ -427,6 +426,76 @@ def t_salesplan(a):
     me = {"id": r[0], "name": r[1]} if r else None
     if not full and "sale" not in perms and "calls_view" not in perms and not me:
         raise ValueError("Användaren saknar behörighet till sälj i Portalen.")
+    return u, full, me
+
+
+_CONTACT_RE = re.compile(r"(?:\+?\d[\d\s-]{6,}\d)|(?:[\w.+-]+@[\w-]+\.[\w.]+)")
+
+
+def t_followups(a):
+    """Säljuppföljning: kontakter där kunden tackade nej eller sköt upp, orsak, vad som erbjöds, nästa steg, nästa kontakt och ansvarig,
+    och om kunden beställde efteråt. Säljaren ser sina kunder; med ringlisteadministration hela teamet. Bara läsning."""
+    u, full, me = _person("Säljuppföljningen")
+    try:
+        days = max(1, min(365, int(a.get("dagar") or 90)))
+    except (TypeError, ValueError):
+        days = 90
+    seller = str(a.get("saljare") or "").strip().lower()
+    if seller and not full and not (me and seller in me["name"].lower()):
+        raise ValueError("Du kan bara se dina egna kunder. Hela säljteamets lista kräver behörigheten Ringlista: administratör.")
+    only_no = a.get("bara_nej", True) is not False
+    reason_f = str(a.get("orsak") or "").strip().lower()
+    import worklist, insikter, crm
+    _modules()
+    worklist.srv = _Srv
+    today = date.today()
+    with _Srv.db_lock:
+        c = ro()
+        sysr = crm.system_refs()
+        own = {cn: s for cn, s in insikter._owners(c, today).items() if not crm.is_system_ref(s, sysr)}
+        cols = {r[1] for r in c.execute("PRAGMA table_info(crm_activity)")}
+        rows = [worklist._act_row(r, worklist._followup_days(), today) for r in c.execute(
+            "SELECT * FROM crm_activity WHERE at>=? ORDER BY at DESC, id DESC", ((today - timedelta(days=days - 1)).isoformat(),))]
+        rows = worklist._results(c, rows, worklist._followup_days(), today)
+    out, by_reason, by_outcome = [], defaultdict(int), defaultdict(int)
+    for x in rows:
+        cn = x["customer_number"]
+        resp = own.get(cn) or ""
+        if not full and not (me and (resp == me["name"] or x.get("owner") == me["name"])):
+            continue
+        if seller and seller not in resp.lower() and seller not in (x.get("owner") or "").lower():
+            continue
+        if only_no and x["outcome"] not in worklist.NEGATIVE:
+            continue
+        if reason_f and reason_f not in (x.get("reason") or "") and reason_f not in (x.get("reason_sv") or "").lower():
+            continue
+        by_reason[x.get("reason_sv") or "(ingen orsak angiven)"] += 1
+        by_outcome[x["outcome_sv"]] += 1
+        fu = x.get("follow_up")
+        out.append({"butik": x["customer"], "kundnummer": cn, "datum": x["at"][:16], "typ": x["kind_sv"], "utfall": x["outcome_sv"],
+                    "orsak": x.get("reason_sv") or None, "erbjudet": x.get("offered") or None,
+                    "anteckning": _CONTACT_RE.sub("(kontaktuppgift borttagen)", x.get("note") or "") or None,
+                    "nasta_steg": x.get("next_step") or None, "nasta_kontakt": fu, "nasta_kontakt_passerad": bool(fu and fu < today.isoformat()),
+                    "ansvarig": x.get("owner") or resp or None, "ansvarig_saljare": resp or None, "registrerad_av": x["user_name"] or None,
+                    "efterat": x["result"]["text"], "bestallde_efterat": x["result"]["state"] == "order"})
+    try:
+        limit = max(1, min(200, int(a.get("max_rader") or 50)))
+    except (TypeError, ValueError):
+        limit = 50
+    return {"period": {"fran": (today - timedelta(days=days - 1)).isoformat(), "till": today.isoformat()},
+            "omfattning": "hela säljteamet" if full else f"kunder för {me['name'] if me else u.get('display_name') or u.get('username')}",
+            "bara_nej_eller_uppskjutet": only_no, "antal": len(out), "per_orsak": dict(by_reason), "per_utfall": dict(by_outcome),
+            "kontakter": out[:limit], "fler": max(0, len(out) - limit),
+            "definition": "Säljkontakter registrerade i Portalen (Registrera säljkontakt). 'Efteråt' räknas ur ordrarna: första order inom uppföljningstiden. "
+                          "Orsak, erbjudet, nästa steg och ansvarig finns bara på kontakter registrerade efter 2026-12-08.",
+            "kalla": "Portalens säljkontakter (crm_activity) och kopian av Fortnox-ordrarna", "berakning_gjord": now(),
+            "saknas": None if rows else "Inga säljkontakter är registrerade under perioden"}
+
+
+def t_salesplan(a):
+    """Säljplan för ett ringdatum. Kräver en person (Entra-inloggning): säljaren ser sina kunder, med ringlisteadministration eller
+    administratörsbehörighet syns hela säljteamet. Bara läsning."""
+    u, full, me = _person("Säljplanen")
     day = _sp_day(a.get("datum"))
     if not date.today() - timedelta(days=1) <= day <= date.today() + timedelta(days=14):
         raise ValueError("Säljplanen gäller från i går till två veckor framåt")
@@ -514,6 +583,14 @@ TOOLS = {
                             "endast_tappade": {"type": "boolean", "description": "Med uppdelning=kund: bara kunder som köpte i jämförelseperioden men inte i perioden"},
                             "radstart": {"type": "integer", "description": "Första raden att visa (för att hämta fler rader; summan ändras inte)"},
                             "antal_rader": {"type": "integer", "description": "Antal rader (1–200, standard 50)"}}, t_sales_analysis),
+    "saljuppfoljning": ("forsaljning", "Säljuppföljning: vilka butiker som tackat nej eller skjutit upp, varför (pris, platsbrist, central listning, leveransvillkor, "
+                        "fel tidpunkt m.m.), vad som erbjöds, nästa steg, nästa kontaktdatum, ansvarig och om kunden beställde efteråt. Säljaren ser sina "
+                        "kunder; med ringlisteadministration hela teamet. Använd för 'Vilka butiker tackade nej och vad behöver ändras inför nästa kontakt?'.",
+                        {"dagar": {"type": "integer", "description": "Hur långt bakåt (1–365 dagar, standard 90)"},
+                         "saljare": {"type": "string", "description": "Valfritt: säljarens namn (bara med behörighet till hela teamet, eller ditt eget)"},
+                         "orsak": {"type": "string", "description": "Valfritt: pris, platsbrist, central_listning, leveransvillkor, fel_tidpunkt, annat"},
+                         "bara_nej": {"type": "boolean", "description": "Bara kontakter där kunden tackade nej eller sköt upp (standard true)"},
+                         "max_rader": {"type": "integer", "description": "Antal kontakter (1–200, standard 50)"}}, t_followups),
     "kampanjvecka": ("kampanjer", "Kampanjförsäljning för en kampanjvecka: ordrar, belopp, per kedja och per artikel (ordrar med raden KORDER).",
                      {"vecka": {"type": "string", "description": "Ett datum i veckan ÅÅÅÅ-MM-DD (standard: pågående kampanjvecka)"}}, t_campaign_week),
 }

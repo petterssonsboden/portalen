@@ -33,7 +33,7 @@ AREAS = {"system": "Systemstatus och moduler", "dokumentation": "Systemdokumenta
 # Verktygen finns i mcpserver.TOOLS; här står bara namn → område, så att Portalen kan visa och spara behörigheter utan att läsa in tjänsten.
 TOOL_AREAS = {"portalen_status": "system", "driftstatus": "system", "utvecklingsuppgifter": "system", "dokument_lista": "dokumentation", "dokument_las": "dokumentation",
               "forsaljning_per_period": "forsaljning", "forsaljning_per_kedja": "forsaljning", "toppartiklar": "forsaljning",
-              "kampanjvecka": "kampanjer", "saljplan_for_datum": "forsaljning", "forsaljningsanalys": "forsaljning"}
+              "kampanjvecka": "kampanjer", "saljplan_for_datum": "forsaljning", "forsaljningsanalys": "forsaljning", "saljuppfoljning": "forsaljning"}
 DEFAULT_AREAS = ["system", "dokumentation"]   # affärsdata måste kryssas i aktivt per anslutning
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS mcp_connections (

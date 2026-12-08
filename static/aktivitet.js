@@ -34,7 +34,8 @@ dialog.pa::backdrop{background:rgba(0,0,0,.45)}
     const l = (d.activities || []).slice(0, max || 999);
     if (!l.length) return `<div class="pa-hist"><div class="pa-mu" style="padding:6px 0">Inga säljkontakter registrerade än.</div></div>`;
     return `<div class="pa-hist">${l.map(a => `<div class="pa-it"><div><b>${E(a.outcome_sv)}</b> <span class="pa-mu">· ${E(a.kind_sv)} · ${E(a.at.slice(0, 16))} · ${E(a.user_name || "–")}</span>
-        ${a.note ? `<div>${E(a.note)}</div>` : ""}${a.signals.length ? `<div class="pa-mu">Varning då: ${a.signals.map(s => (ICON[s.kind] || "") + " " + E(s.label)).join(", ")}</div>` : ""}${a.follow_up ? `<div class="pa-mu">Hör av dig igen ${E(a.follow_up)}</div>` : ""}</div>
+        ${a.offered || a.reason_sv ? `<div>${a.offered ? `Erbjudet: ${E(a.offered)}` : ""}${a.offered && a.reason_sv ? " · " : ""}${a.reason_sv ? `Orsak: <b>${E(a.reason_sv)}</b>` : ""}</div>` : ""}
+        ${a.note ? `<div>${E(a.note)}</div>` : ""}${a.next_step || a.owner ? `<div class="pa-mu">${a.next_step ? `Nästa steg: ${E(a.next_step)}` : ""}${a.next_step && a.owner ? " · " : ""}${a.owner ? `Ansvarig: ${E(a.owner)}` : ""}</div>` : ""}${a.signals.length ? `<div class="pa-mu">Varning då: ${a.signals.map(s => (ICON[s.kind] || "") + " " + E(s.label)).join(", ")}</div>` : ""}${a.follow_up ? `<div class="pa-mu">Hör av dig igen ${E(a.follow_up)}</div>` : ""}</div>
         <span class="pa-r ${a.result.state === "order" ? "ok" : a.result.state === "none" ? "no" : "wait"}" title="Räknas ur ordrarna: första order inom ${d.followup_days} dagar efter kontakten">${a.result.state === "order" ? "✓ " : a.result.state === "none" ? "✗ " : "… "}${E(a.result.text)}</span>
         ${(d.admin || (a.user_id === d.me && a.at.slice(0, 10) === new Date().toLocaleDateString("sv-SE"))) ? `<button type="button" class="pa-del" data-padel="${a.id}" title="Ta bort felregistrering">✕</button>` : ""}</div>`).join("")}${(d.activities || []).length > l.length ? `<div class="pa-mu" style="padding-top:6px">+${d.activities.length - l.length} äldre</div>` : ""}</div>`;
   }
@@ -52,14 +53,18 @@ dialog.pa::backdrop{background:rgba(0,0,0,.45)}
       let d;
       try { d = await call("GET", "/api/aktiviteter/kund/" + encodeURIComponent(o.customer_number)); }
       catch (e) { dlg.querySelector(".pa-b").innerHTML = `<div class="pa-err">${E(e.message)}</div>`; dlg.querySelector("[data-pax]").onclick = () => { dlg.close(); resolve(null); }; return; }
-      const st = { kind: "samtal", outcome: "" };
+      const st = { kind: "samtal", outcome: "", reason: "" };
       const sigs = d.signals || [];
       dlg.innerHTML = `<div class="pa-h"><h3>Säljkontakt – ${E(d.customer)}</h3><button type="button" class="pa-x" data-pax aria-label="Stäng">×</button></div>
         <div class="pa-b">
           ${sigs.length ? `<div class="pa-l">Varningar just nu</div>${sigs.map(s => `<div class="pa-sig">${ICON[s.kind] || ""} <b>${E(s.label)}:</b> ${E(s.why)}</div>`).join("")}` : `<div class="pa-mu">Inga varningar för kunden just nu.</div>`}
           <div class="pa-l">Kontakt</div><div class="pa-chips" data-g="kind">${Object.entries(d.kinds).map(([k, n]) => `<button type="button" data-v="${k}" class="${k === st.kind ? "on" : ""}">${E(n)}</button>`).join("")}</div>
           <div class="pa-l">Vad ledde det till? *</div><div class="pa-chips" data-g="outcome">${Object.entries(d.outcomes).map(([k, n]) => `<button type="button" data-v="${k}">${E(n)}</button>`).join("")}</div>
-          <div class="pa-l">Anteckning</div><textarea rows="3" maxlength="1000" data-note placeholder="T.ex. vad kunden sa, vem du pratade med, vad du erbjöd"></textarea>
+          <div class="pa-l">Erbjöd du något? (artikel eller kampanj)</div><input type="text" maxlength="200" data-offered placeholder="T.ex. 1007 Prinskorv, kampanj v.50" style="width:100%;box-sizing:border-box;background:var(--pa-in);color:var(--pa-tx);border:1px solid var(--pa-li);border-radius:8px;padding:8px 10px;font:inherit">
+          <div data-reasonbox style="display:none"><div class="pa-l">Orsak till nej eller uppskjutet</div><div class="pa-chips" data-g="reason">${Object.entries(d.reasons || {}).map(([k, n]) => `<button type="button" data-v="${k}">${E(n)}</button>`).join("")}</div></div>
+          <div class="pa-l">Anteckning</div><textarea rows="3" maxlength="1000" data-note placeholder="Kort, det som hjälper nästa säljare – inga telefonnummer eller e-postadresser"></textarea>
+          <div class="pa-l">Nästa steg (valfritt)</div><input type="text" maxlength="300" data-next placeholder="T.ex. ring inköparen efter centrala listningen v.3" style="width:100%;box-sizing:border-box;background:var(--pa-in);color:var(--pa-tx);border:1px solid var(--pa-li);border-radius:8px;padding:8px 10px;font:inherit">
+          <div class="pa-l">Ansvarig för uppföljningen</div><select data-owner style="width:100%;box-sizing:border-box;background:var(--pa-in);color:var(--pa-tx);border:1px solid var(--pa-li);border-radius:8px;padding:8px 10px;font:inherit"><option value="">–</option>${(d.sellers || []).map(n => `<option ${n === d.my_seller ? "selected" : ""}>${E(n)}</option>`).join("")}</select>
           <div class="pa-l">Hör av dig igen (valfritt)</div><input type="date" data-fu min="${new Date().toLocaleDateString("sv-SE")}">
           <div class="pa-mu" style="margin-top:4px">Kunden visas igen i arbetslistan den dagen (annars om 7 dagar, efter Inget svar imorgon). Om kunden beställer efteråt syns det automatiskt.</div>
           <div class="pa-err" data-err></div>
@@ -69,7 +74,10 @@ dialog.pa::backdrop{background:rgba(0,0,0,.45)}
       dlg.onclick = async e => {
         if (e.target.closest("[data-pax]")) { dlg.close(); resolve(null); return; }
         const ch = e.target.closest(".pa-chips button");
-        if (ch) { const g = ch.parentElement.dataset.g; st[g] = ch.dataset.v; ch.parentElement.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === ch)); return; }
+        if (ch) { const g = ch.parentElement.dataset.g; st[g] = ch.dataset.v; ch.parentElement.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === ch));
+          if (g === "outcome") { const neg = (d.negative || []).includes(st.outcome); dlg.querySelector("[data-reasonbox]").style.display = neg ? "" : "none";
+            if (!neg) { st.reason = ""; dlg.querySelectorAll('[data-g="reason"] button').forEach(b => b.classList.remove("on")); } }
+          return; }
         const dl = e.target.closest("[data-padel]");
         if (dl) { try { if (await del(dl.dataset.padel)) { d = await call("GET", "/api/aktiviteter/kund/" + encodeURIComponent(o.customer_number)); dlg.querySelector("[data-hist]").innerHTML = histHtml(d, 8); } } catch (err) { dlg.querySelector("[data-err]").textContent = err.message; } return; }
         if (e.target.closest("[data-save]")) {
@@ -77,7 +85,8 @@ dialog.pa::backdrop{background:rgba(0,0,0,.45)}
           const btn = e.target.closest("[data-save]"); btn.disabled = true;
           try {
             const r = await call("POST", "/api/aktiviteter", { customer_number: o.customer_number, customer: d.customer, kind: st.kind, outcome: st.outcome,
-              note: dlg.querySelector("[data-note]").value, follow_up: dlg.querySelector("[data-fu]").value, signals: sigs.map(s => s.kind), source: o.source || "kund" });
+              note: dlg.querySelector("[data-note]").value, follow_up: dlg.querySelector("[data-fu]").value, signals: sigs.map(s => s.kind), source: o.source || "kund",
+              offered: dlg.querySelector("[data-offered]").value, reason: st.reason, next_step: dlg.querySelector("[data-next]").value, owner: dlg.querySelector("[data-owner]").value });
             dlg.close(); resolve({ ...r, outcome: st.outcome, outcome_sv: d.outcomes[st.outcome] });
           } catch (err) { dlg.querySelector("[data-err]").textContent = err.message; btn.disabled = false; }
         }

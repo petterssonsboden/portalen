@@ -348,7 +348,9 @@ def build(c, day, now=None, scope=None, seller=None, limit=15):
     # 2) uppföljningar som förfaller ringdagen (eller har förfallit senaste veckan utan ny kontakt)
     last_act = {}
     try:
-        for r in c.execute("SELECT customer_number, kind, outcome, note, follow_up, seller, user_name, at FROM crm_activity ORDER BY at"):
+        cols = {x[1] for x in c.execute("PRAGMA table_info(crm_activity)")}
+        extra = ", ".join(x for x in ("reason", "offered", "next_step", "owner") if x in cols)
+        for r in c.execute("SELECT customer_number, kind, outcome, note, follow_up, seller, user_name, at%s FROM crm_activity ORDER BY at" % (", " + extra if extra else "")):
             last_act[r["customer_number"]] = dict(r)
     except Exception:
         pass
@@ -478,7 +480,14 @@ def build(c, day, now=None, scope=None, seller=None, limit=15):
             rc = dict(r) if r else None
         except Exception:
             pass
-        lc = max([v for v in (la and {"datum": la["at"][:16], "utfall": la.get("outcome") or "", "typ": la.get("kind") or "", "kalla": "säljkontakter"},
+        try:
+            import worklist
+            osv, rsv = worklist.OUTCOMES, worklist.REASONS
+        except Exception:
+            osv, rsv = {}, {}
+        lc = max([v for v in (la and {"datum": la["at"][:16], "utfall": osv.get(la.get("outcome"), la.get("outcome") or ""), "typ": la.get("kind") or "",
+                                      "orsak": rsv.get(la.get("reason") or "") or None, "erbjudet": la.get("offered") or None,
+                                      "nasta_steg": la.get("next_step") or None, "ansvarig": la.get("owner") or None, "kalla": "säljkontakter"},
                                       rc and {"datum": rc["at"][:16], "utfall": rc.get("outcome") or "", "typ": "ringlista", "kalla": "ringlistan"}) if v],
                  key=lambda v: v["datum"], default=None)
         ring = x["ring"] or {}

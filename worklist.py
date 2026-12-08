@@ -49,6 +49,11 @@ KINDS = {"samtal": "Samtal", "besok": "Besök", "mejl": "Mejl/sms", "annat": "An
 OUTCOMES = {"bestaller": "Beställer igen", "order": "Lade order direkt", "uppehall": "Tillfälligt uppehåll", "behov": "Inget behov just nu",
             "bytt": "Bytt leverantör", "pris": "Priset", "kvalitet": "Kvalitet/sortiment", "ej_svar": "Inget svar", "annat": "Annat"}
 ACT_PERMS = ("calls", "calls_admin", "sale")
+# Etapp 1 (Mattias 2026-12-08): vad som erbjöds, varför kunden tackade nej eller sköt upp, nästa steg och vem som äger uppföljningen.
+REASONS = {"pris": "Pris", "platsbrist": "Platsbrist", "central_listning": "Central listning", "leveransvillkor": "Leveransvillkor",
+           "fel_tidpunkt": "Fel tidpunkt", "annat": "Annat"}
+NEGATIVE = ("uppehall", "behov", "bytt", "pris", "kvalitet", "annat")   # utfall där en orsak är relevant
+NEW_COLS = (("offered", "TEXT"), ("reason", "TEXT"), ("next_step", "TEXT"), ("owner", "TEXT"))
 URGENCY = {"lost": 1.0, "due": .85, "declining": .7, "stopped": .6, "seasonal": .55, "cross": .3}
 LABEL = {"lost": "Har slutat beställa", "due": "Borde ha beställt", "declining": "Köper mindre", "stopped": "Slutat köpa artiklar",
          "seasonal": "Köpte förra året vid den här tiden", "cross": "Merförsäljning"}
@@ -59,7 +64,21 @@ def init(server_module, conn):
     global srv
     srv = server_module
     conn.executescript(SCHEMA)
+    have = {r[1] for r in conn.execute("PRAGMA table_info(crm_activity)")}
+    for col, typ in NEW_COLS:   # bara tillägg – befintliga kontakter behåller allt
+        if col not in have:
+            conn.execute(f"ALTER TABLE crm_activity ADD COLUMN {col} {typ}")
     conn.commit()
+
+
+def sellers(c):
+    """Aktiva säljare som kan äga en uppföljning – aldrig B2B eller Mattias (crm.system_refs)."""
+    try:
+        import crm
+        sysr = crm.system_refs()
+        return [r[0] for r in c.execute("SELECT name FROM crm_sellers WHERE active=1 ORDER BY name COLLATE NOCASE") if not crm.is_system_ref(r[0], sysr)]
+    except Exception:
+        return []
 
 
 def _weights():
@@ -203,7 +222,10 @@ def _act_row(r, days, today):
     return {"id": r["id"], "customer_number": r["customer_number"], "customer": r["customer_name"] or r["customer_number"],
             "kind": r["kind"], "kind_sv": KINDS.get(r["kind"], r["kind"]), "outcome": r["outcome"], "outcome_sv": OUTCOMES.get(r["outcome"], r["outcome"]),
             "note": r["note"] or "", "signals": [{"kind": k, "label": LABEL[k]} for k in (r["signals"] or "").split(",") if k in LABEL],
-            "follow_up": r["follow_up"], "seller": r["seller"] or "", "user_name": r["user_name"] or "", "user_id": r["user_id"], "at": r["at"]}
+            "follow_up": r["follow_up"], "seller": r["seller"] or "", "user_name": r["user_name"] or "", "user_id": r["user_id"], "at": r["at"],
+            "offered": (r["offered"] if "offered" in r.keys() else "") or "", "reason": (r["reason"] if "reason" in r.keys() else "") or "",
+            "reason_sv": REASONS.get((r["reason"] if "reason" in r.keys() else "") or "", ""),
+            "next_step": (r["next_step"] if "next_step" in r.keys() else "") or "", "owner": (r["owner"] if "owner" in r.keys() else "") or ""}
 
 
 def _results(c, acts, days, today):
@@ -257,9 +279,11 @@ def act_customer(h, u, cn):
         days = _followup_days()
         acts = _results(c, [_act_row(r, days, today) for r in c.execute("SELECT * FROM crm_activity WHERE customer_number=? ORDER BY at DESC, id DESC LIMIT 100", (cn,))], days, today)
         hid = c.execute("SELECT MAX(until) FROM wl_done WHERE customer_number=? AND until>=?", (cn, today.isoformat())).fetchone()[0]
+        sel, mine = sellers(c), my_seller(c, u)
     h.send_json({"customer_number": cn, "customer": (item or {}).get("customer") or (nm[0] if nm else cn),
                  "signals": (item or {}).get("signals", []), "offer": (item or {}).get("offer", []), "seller": (item or {}).get("seller", ""),
                  "activities": acts, "hidden_until": hid, "followup_days": days, "kinds": KINDS, "outcomes": OUTCOMES, "me": u["id"],
+                 "reasons": REASONS, "negative": list(NEGATIVE), "sellers": sel, "my_seller": mine or "",
                  "admin": srv.can(u, "manage_users")})
 
 
@@ -285,14 +309,22 @@ def act_add(h, u):
             raise srv.ApiError(400, "Uppföljningen ska vara inom ett år från idag")
         fu = fd.isoformat()
     sig = ",".join(k for k in (d.get("signals") or []) if isinstance(k, str) and k in LABEL)
+    reason = str(d.get("reason") or "").strip()
+    if reason and reason not in REASONS:
+        raise srv.ApiError(400, "Okänd orsak")
+    owner = srv.txt(d, "owner", 80)
     src = d.get("source") if d.get("source") in ("arbetslista", "ringlista", "kund") else "kund"
     with srv.db_lock:
         c = srv.db()
         nm = c.execute("SELECT name FROM fx_customers WHERE customer_number=?", (cn,)).fetchone()
         name = (nm[0] if nm else None) or srv.txt(d, "customer", 120) or cn
         un = c.execute("SELECT COALESCE(NULLIF(display_name,''), username) FROM users WHERE id=?", (u["id"],)).fetchone()
-        cur = c.execute("INSERT INTO crm_activity(customer_number,customer_name,kind,outcome,note,signals,follow_up,seller,source,user_id,user_name,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                        (cn, name, kind, outcome, srv.txt(d, "note", 1000), sig, fu or None, my_seller(c, u) or "", src, u["id"], un[0] if un else "", srv.now()))
+        if owner and owner not in sellers(c):
+            raise srv.ApiError(400, "Ansvarig ska vara en av säljarna")
+        cur = c.execute("INSERT INTO crm_activity(customer_number,customer_name,kind,outcome,note,signals,follow_up,seller,source,user_id,user_name,at,offered,reason,next_step,owner) "
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (cn, name, kind, outcome, srv.txt(d, "note", 1000), sig, fu or None, my_seller(c, u) or "", src, u["id"], un[0] if un else "", srv.now(),
+                         srv.txt(d, "offered", 200) or None, reason or None, srv.txt(d, "next_step", 300) or None, owner or None))
         # arbetslistan: kunden visas igen på uppföljningsdagen (annars om 7 dagar, inget svar = imorgon)
         until = fu or (today + timedelta(days=1 if outcome == "ej_svar" else 7)).isoformat()
         c.execute("INSERT INTO wl_done(customer_number,seller,action,until,note,user_id,at) VALUES(?,?,?,?,?,?,?)",

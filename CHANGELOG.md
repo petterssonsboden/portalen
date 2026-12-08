@@ -1,5 +1,17 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 92: etapp 1 – nej-orsak och nästa kontakt (säljkontakter + MCP-verktyget saljuppfoljning)
+
+- **Registrera säljkontakt** har fått fälten *Erbjöd du något?* (artikel eller kampanj), *Orsak till nej eller uppskjutet* (pris, platsbrist,
+  central listning, leveransvillkor, fel tidpunkt, annat – visas bara när utfallet är nej eller uppskjutet), *Nästa steg* och *Ansvarig för
+  uppföljningen* (aktiva säljare; Mattias och B2B kan inte väljas). Dagens utfall och datum för nästa kontakt finns kvar. Historiken visar fälten.
+- Databasen: fyra nya kolumner i crm_activity (offered, reason, next_step, owner) – bara tillägg, befintliga kontakter oförändrade.
+- **saljuppfoljning** (MCP, bara läsning): vilka butiker som tackat nej eller skjutit upp, orsak, vad som erbjöds, nästa steg, nästa kontakt,
+  ansvarig och om kunden beställde efteråt; sammanställning per orsak. Telefonnummer och e-post tas bort ur anteckningen. Säljaren ser sina
+  kunder, Ringlista: administratör hela teamet.
+- **saljplan_for_datum** visar senaste kontaktens orsak, erbjudet, nästa steg och ansvarig.
+- Nytt test test_saljuppfoljning.py (20 kontroller). test_aktivitet.py oförändrat godkänt.
+
 ## 2026-12-08 – del 91: MCP-verktygen saljplan_for_datum och forsaljningsanalys (bara läsning)
 
 - **saljplan_for_datum** (saljplan.py): "Vilka kunder ska jag ringa i morgon och vad ska jag sälja till dem?". Utgår från ringlistan
