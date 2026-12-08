@@ -1,5 +1,18 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 81: MCP-tjänst och MCP-anslutningar, steg 1 (installerad 14:05 efter Mattias godkännande)
+
+- **Portalens MCP-tjänst** (`mcpserver.py`, egen process): leverantörsoberoende, MCP över HTTP (JSON-RPC: initialize, ping, tools/list,
+  tools/call). Lyssnar bara på 127.0.0.1. Bara läsverktyg: `portalen_status`, `dokument_lista`, `dokument_las` (sökvägar, adresser,
+  testlösenord och nycklar bortplockade), `forsaljning_per_period`, `forsaljning_per_kedja`, `toppartiklar`, `kampanjvecka`. Siffror
+  räknas med `kpi.lines` (exkl. moms, utan emballage). Affärsdata läses skrivskyddat (SQLite mode=ro); bara loggen skrivs. Skydd mot
+  DNS-rebinding (Host/Origin), högst 60 anrop per minut och anslutning, inga kundnamn eller kontaktuppgifter i svaren.
+- **MCP-anslutningar** (`mcp.py`, `/admin/mcp`, Systemadministration → AI): en anslutning per AI-tjänst (ChatGPT, Grok, Claude, Claude Code)
+  med egen nyckel (visas en gång, sparas som sha256), egna kunskapsområden och verktyg (affärsdata kryssas i aktivt), logg, antal anrop,
+  senaste fel, Testa anslutning (riktigt anrop med 60 sekunders testnyckel), stäng av, ny nyckel, återkalla, installationsguide.
+- Installerad 2026-12-08 14:05 (Mattias: "Installera i produktionen"). Tjänsten startas inte automatiskt. Inte gjort: OAuth (krävs för ChatGPT), tunnel-client. Ingen publik exponering.
+- Test: `test_mcp.py` (ny). run_tests.py 45/45.
+
 ## 2026-12-08 – del 80: Systemadministration – samlad ingång, Fortnox/Användare/Skärmar ur flikraden
 
 - **Ny sida Systemadministration** (`/admin/system`, bara administratörer): alla inställningssidor som finns, grupperade och sökbara –

@@ -8,6 +8,20 @@ Python-ändringar gäller efter omstart av appen; sidor direkt.
 
 ## Väntar på installation
 
+## Installerat 2026-12-08 14:05 (Mattias i chatten: "Installera i produktionen") – starta om appen
+
+Gamla versioner i `kod-backup\2026-12-08_1405\`. Produktionens filer jämförda med utgångsläget före ändringen; hela testsviten 45/45 grön. MCP-tjänsten (`python mcpserver.py`) startas inte automatiskt.
+
+### MCP-tjänst och MCP-anslutningar – steg 1, bara läsning (chatten 2026-12-08 14:15) – GODKÄND 14:02
+- **Vad:** Ny egen process `mcpserver.py` (Portalens MCP-tjänst) som bara lyssnar på 127.0.0.1:8765, bara har läsverktyg (status, dokumentation, försäljning per period/kedja, toppartiklar, kampanjvecka) och läser databasen skrivskyddat. Ny sida Systemadministration → AI → **MCP-anslutningar** (`/admin/mcp`, `mcp.py`): en anslutning per AI-tjänst med egen nyckel (visas en gång, sparas som sha256), egna kunskapsområden och verktyg, logg, antal anrop, senaste fel, Testa anslutning, stäng av, ny nyckel, återkalla, installationsguide per AI-tjänst.
+- **Varför:** Mattias godkände steg 1 (ChatGPT, leverantörsoberoende MCP-server, läsbehörighet) 2026-12-08 13:03.
+- **Filer:** `mcp.py` (ny), `mcpserver.py` (ny), `static/mcp.html` (ny), `server.py` (import/init/rutter/sidadress), `devcenter.py`, `sysmap.py`, `static/ps-nav.js`, `static/systemadmin.html`, `devtools/tests/test_mcp.py` (ny), `devtools/run_tests.py`.
+- **Databas:** nya tabeller `mcp_connections` och `mcp_log` (additiva). Inga Fortnox-anrop. Inga externa adresser.
+- **Risk:** ny inkommande tjänst (lokal). Startas inte automatiskt – `python mcpserver.py` måste köras för hand eller läggas in i driften efter godkännande. Ingen publik exponering, ingen port öppnas, ingen DNS ändras.
+- **Kvar före ChatGPT:** OAuth (ChatGPT använder OAuth; tjänsten har nu nyckel i header), OpenAI:s tunnel-client på servern (kräver godkännande), kontroll av arbetsytans plan.
+- **Återställning:** ta bort de nya filerna och återställ de ändrade från `kod-backup`; tabellerna kan ligga kvar.
+- **Test:** `test_mcp.py` 40 kontroller (behörighet per anslutning, nyckel, avstängning, återkallelse, DNS-rebinding, skrivskydd, inga kontaktuppgifter eller nycklar i svar, logg, Portalen opåverkad när tjänsten stoppas). `run_tests.py` 45/45 grönt.
+
 Inget just nu.
 
 ## Installerat 2026-12-08 13:25 (Mattias i chatten: "Nu när vi inte skriver i Fortnox så kan vi driftsätta direkt") – starta om appen
