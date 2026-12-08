@@ -1,6 +1,6 @@
 # CHANGELOG – Petterssons 4.0
 
-## 2026-12-08 – del 61: sök på produkt i orderhistoriken
+## 2026-12-08 – del 64: sök på produkt i orderhistoriken
 
 - Orderhistoriken (Beställ kampanjer → Orderhistorik, både för personal och inloggad kund) har ett sökfält. Skriv produktnamn eller
   artikelnummer – listan visar bara order som innehåller varan, och den träffade raden visas direkt under ordern (fet när ordern öppnas).
