@@ -78,7 +78,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
       ${c.revoked ? "" : `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Installationsguide för ${esc(c.provider_name)}</summary>${guide(c.provider)}</details>`}
     </div>`;
   }
-  let DISC = null;
+  let DISC = null, REJ = null;
   function tunnelHtml() {
     const T = D.tunnel || {}, st = !T.installed ? `<span class="st r">Programmet saknas</span>` : T.ready ? `<span class="st g">Ansluten till OpenAI</span>` : T.running ? `<span class="st y">Kör – inte redo</span>` : `<span class="st r">Kör inte</span>`;
     const det = T.details ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Tunnelprogrammets egen status</summary><pre style="white-space:pre-wrap;font-size:12px;max-height:260px;overflow:auto">${esc(typeof T.details === "string" ? T.details : JSON.stringify(T.details, null, 2))}</pre></details>` : "";
@@ -127,6 +127,8 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
           ${s.running ? `<button class="ps-btn ${s.outdated ? "primary" : ""}" id="svcRestart">Starta om</button><button class="ps-btn" id="svcStop">Stoppa</button>` : `<button class="ps-btn primary" id="svcStart">Starta</button>`}
           <label class="chk" title="Startar tjänsten varje gång Portalen startar (även efter Starta om nu)"><input type="checkbox" id="svcAuto" ${D.autostart ? "checked" : ""}> Starta automatiskt när Portalen startar</label></div>
         ${copyBox(D.url, "Adress")}
+        <div class="row" style="margin:6px 0"><button class="ps-btn sm" id="rejLog">${REJ ? "Dölj nekade försök" : "Visa nekade försök"}</button><span class="muted">anrop som inte godtogs: fel nyckel eller token, konto som inte är tillåtet, okänt klient-id, fel adress</span></div>
+        ${REJ ? (REJ.length ? `<table class="t"><thead><tr><th>Tid</th><th>Orsak</th><th>Konto</th></tr></thead><tbody>${REJ.map(r => `<tr><td>${esc(r.ts)}</td><td>${esc(r.error)}</td><td>${esc(r.subject || "")}</td></tr>`).join("")}</tbody></table>` : `<div class="muted">Inga nekade försök.</div>`) : ""}
         <div class="muted">Bara den här datorn (127.0.0.1) – ingen publik adress, ingen öppen port, ingen DNS. Bara läsverktyg, skrivskyddad databasanslutning, inga anrop till Fortnox, inga inställningar, nycklar eller kontaktuppgifter i svaren. Varje anrop loggas per anslutning. Högst 60 anrop per minut och anslutning.</div></div>
       ${tunnelHtml()}
       ${entraHtml()}
@@ -142,6 +144,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
     const t = e.target;
     if (t.matches("[data-copy]")) { try { await navigator.clipboard.writeText(t.dataset.copy); toast("Kopierat"); } catch (err) { toast("Markera och kopiera texten själv", true); } return; }
     if (t.id === "tokDone") { NEW = null; draw(); return; }
+    if (t.id === "rejLog") { try { REJ = REJ ? null : (await api("GET", "/api/mcp/logg?nekade=1")).rows; draw(); } catch (err) { toast(err.message, true); } return; }
     if (t.id === "tSave" || t.id === "tClear") { try { const b = t.id === "tClear" ? { clear_key: true } : { tunnel_id: $("#tId").value.trim(), key_expires: $("#tExp").value, ...($("#tKey").value.trim() ? { api_key: $("#tKey").value.trim() } : {}) }; if (t.id === "tClear" && !confirm("Ta bort tunnelns API-nyckel?")) return; await api("PUT", "/api/mcp/tunnel", b); toast("Sparat"); await load(); } catch (err) { toast(err.message, true); } return; }
     if (t.id === "tStart" || t.id === "tStop") { t.disabled = true; t.textContent = t.id === "tStart" ? "Startar …" : "Stoppar …"; try { await api("POST", "/api/mcp/tunnel", { action: t.id === "tStart" ? "start" : "stop" }); toast(t.id === "tStart" ? "Tunneln är startad" : "Tunneln är stoppad"); } catch (err) { toast(err.message, true); } await load(); return; }
     if (t.id === "tDisc") { try { DISC = await api("GET", "/api/mcp/upptackt"); draw(); toast(DISC.ok ? "OAuth-upptäckten fungerar lokalt" : "OAuth-upptäckten har fel – se rutan", !DISC.ok); } catch (err) { toast(err.message, true); } return; }

@@ -66,7 +66,7 @@ try:
     chk["tjänsten startar som egen process och svarar på /health"] = st == 200 and hl["ok"] is True
     src = open(os.path.join(SRC, "mcpserver.py"), encoding="utf-8").read()
     chk["tjänsten binder bara 127.0.0.1 och läser affärsdata skrivskyddat (mode=ro)"] = 'ThreadingHTTPServer(("127.0.0.1", port)' in src and "mode=ro" in src and "0.0.0.0" not in src
-    chk["tjänsten har inga Fortnox-anrop och inga externa adresser"] = not re.search(r"import fortnox|fortnox\.|urlopen|https://", src)
+    chk["tjänsten har inga Fortnox-anrop och inga externa adresser"] = not re.search(r"import fortnox|fortnox\.|https://", src) and all(h.startswith(("127.0.0.1", "localhost", "{")) for h in re.findall(r'http://([^"\']*)', src))
     with sync_playwright() as p:
         b = p.chromium.launch(); errs = []
         pg = b.new_context(viewport={"width": 1300, "height": 950}).new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -78,7 +78,7 @@ try:
         chk["Portalen: namn och känd AI-tjänst krävs"] = A("POST", "/api/mcp", {"name": "", "provider": "chatgpt"})[0] == 400 and A("POST", "/api/mcp", {"name": "X", "provider": "okänd"})[0] == 400
         st, n1 = A("POST", "/api/mcp", {"name": "ChatGPT test", "provider": "chatgpt"})
         tok1 = n1["token"]; c1 = n1["connection"]
-        chk["ny anslutning: nyckel visas en gång, bara system och dokumentation från start, skriv låst"] = st == 201 and tok1.startswith("psmcp_") and c1["areas"] == ["system", "dokumentation"] and set(c1["tools"]) == {"portalen_status", "dokument_lista", "dokument_las"} and c1["write"] is False
+        chk["ny anslutning: nyckel visas en gång, bara system och dokumentation från start, skriv låst"] = st == 201 and tok1.startswith("psmcp_") and c1["areas"] == ["system", "dokumentation"] and set(c1["tools"]) == {"portalen_status", "driftstatus", "utvecklingsuppgifter", "dokument_lista", "dokument_las"} and c1["write"] is False
         st, ov = A("GET", "/api/mcp")
         chk["nyckeln sparas bara som kontrollsumma och visas aldrig igen"] = tok1 not in json.dumps(ov) and "token_hash" not in json.dumps(ov)
         cdb = sqlite3.connect(DB); hs = cdb.execute("SELECT token_hash FROM mcp_connections WHERE id=?", (c1["id"],)).fetchone()[0]; cdb.close()
@@ -91,9 +91,15 @@ try:
         chk["MCP: notis får 202 utan svar"] = st == 202 and nt is None
         st, tl = rpc(tok1, "tools/list")
         names = [t["name"] for t in tl["result"]["tools"]]
-        chk["MCP: tools/list visar bara anslutningens verktyg, alla märkta som läsande"] = sorted(names) == ["dokument_las", "dokument_lista", "portalen_status"] and all(t["annotations"]["readOnlyHint"] for t in tl["result"]["tools"])
+        chk["MCP: tools/list visar bara anslutningens verktyg, alla märkta som läsande"] = sorted(names) == ["dokument_las", "dokument_lista", "driftstatus", "portalen_status", "utvecklingsuppgifter"] and all(t["annotations"]["readOnlyHint"] for t in tl["result"]["tools"])
         st, r = rpc(tok1, "tools/call", {"name": "portalen_status", "arguments": {}})
         chk["MCP: portalen_status ger modulerna med källa och tid"] = st == 200 and r["result"]["isError"] is False and any(m["modul"] == "mcpserver" for m in r["result"]["structuredContent"]["moduler"]) and r["result"]["structuredContent"]["hamtad"]
+        st, r = rpc(tok1, "tools/call", {"name": "driftstatus", "arguments": {}}); dr = r["result"]["structuredContent"]
+        chk["MCP: driftstatus ger säkerhetskopia, Fortnox, bakgrundsjobb, notiser, MCP och tunnel – utan nycklar"] = st == 200 and r["result"]["isError"] is False and {"sakerhetskopia", "fortnox", "bakgrundsjobb", "oppna_notiser", "mcp_tjanst", "openai_tunnel"} <= set(dr) and any(j["jobb"] == "backup:_loop" for j in dr["bakgrundsjobb"]) and "HEMLIG" not in json.dumps(r)
+        st, r = rpc(tok1, "tools/call", {"name": "utvecklingsuppgifter", "arguments": {}}); du = r["result"]["structuredContent"]
+        chk["MCP: utvecklingsuppgifter ger projektstatus per modul, nästa steg, väntande installationer och beslut"] = st == 200 and r["result"]["isError"] is False and len(du["moduler"]) > 5 and all(k in du for k in ("nasta", "hinder", "vantar_pa_installation", "beslut_som_vantar")) and "Admin12345" not in json.dumps(r, ensure_ascii=False)
+        st, r = rpc(tok1, "tools/call", {"name": "utvecklingsuppgifter", "arguments": {"status": "not_started"}})
+        chk["MCP: utvecklingsuppgifter kan filtreras på status"] = all(t["status"] == "not_started" for m in r["result"]["structuredContent"]["moduler"] for t in m["uppgifter"]) and any(m["uppgifter"] for m in r["result"]["structuredContent"]["moduler"])
         st, r = rpc(tok1, "tools/call", {"name": "dokument_las", "arguments": {"namn": "CLAUDE.md"}})
         txt = json.dumps(r, ensure_ascii=False)
         chk["MCP: dokument läses utan sökvägar, adresser, testlösenord och nycklar"] = st == 200 and r["result"]["isError"] is False and "Admin12345" not in txt and "C:\\\\Users" not in txt and "Petterssons-dev" not in txt and "Kontrollerad driftsättning" in txt
@@ -160,7 +166,7 @@ try:
         chk["Entra: giltig token men kontot finns inte bland tillåtna – nekas"] = rpc(etok(), "tools/list")[0] == 401
         A("PUT", "/api/mcp/entra", {"tenant": TEN, "app_id": APP, "users": "Mattias@Exempel.se"})
         st, tl = rpc(etok(), "tools/list")
-        chk["Entra: tillåtet konto med giltig token når anslutningens verktyg"] = st == 200 and sorted(t["name"] for t in tl["result"]["tools"]) == ["dokument_las", "dokument_lista", "portalen_status"]
+        chk["Entra: tillåtet konto med giltig token når anslutningens verktyg"] = st == 200 and sorted(t["name"] for t in tl["result"]["tools"]) == ["dokument_las", "dokument_lista", "driftstatus", "portalen_status", "utvecklingsuppgifter"]
         chk["Entra: annat konto nekas"] = rpc(etok(preferred_username="annan@exempel.se"), "tools/list")[0] == 401
         chk["Entra: annat klient-id (annan app) nekas"] = rpc(etok(azp="dddddddd-0000-0000-0000-000000000009"), "tools/list")[0] == 401
         chk["Entra: utgången token, fel katalog och fel mottagare nekas"] = rpc(etok(exp=time.time() - 999), "tools/list")[0] == 401 and rpc(etok(tid="99999999-2222-3333-4444-555555555555"), "tools/list")[0] == 401 and rpc(etok(aud="00000003-0000-0000-c000-000000000000"), "tools/list")[0] == 401
@@ -182,6 +188,8 @@ try:
         st, lg = A("GET", f"/api/mcp/logg?id={ce['id']}")
         chk["Entra: loggen visar vilket konto som anropade – aldrig token"] = any(x.get("subject") == "mattias@exempel.se" and x["ok"] == 1 for x in lg["rows"]) and "eyJ" not in json.dumps(lg)
         st, lg = A("GET", "/api/mcp/logg")
+        st, rj = A("GET", "/api/mcp/logg?nekade=1")
+        chk["nekade försök går att se samlat (utan anslutning), med orsak och konto"] = st == 200 and rj["rows"] and all(x["conn_id"] is None for x in rj["rows"]) and any("får inte ansluta" in x["error"] and x["subject"] for x in rj["rows"])
         chk["Entra: nekade inloggningar loggas med orsak"] = any("får inte ansluta" in (x.get("error") or "") for x in lg["rows"]) and any("Signaturen" in (x.get("error") or "") for x in lg["rows"])
         A("DELETE", f"/api/mcp/{ce['id']}")
         chk["Entra: återkallad anslutning nekas"] = rpc(etok(), "tools/list")[0] == 401

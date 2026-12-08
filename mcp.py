@@ -31,7 +31,7 @@ PROVIDERS = {"chatgpt": "ChatGPT (OpenAI)", "grok": "Grok (xAI)", "claude": "Cla
 AREAS = {"system": "Systemstatus och moduler", "dokumentation": "Systemdokumentation (utan hemligheter)",
          "forsaljning": "Försäljning – sammanställd, utan kontaktuppgifter", "kampanjer": "Kampanjer – sammanställd"}
 # Verktygen finns i mcpserver.TOOLS; här står bara namn → område, så att Portalen kan visa och spara behörigheter utan att läsa in tjänsten.
-TOOL_AREAS = {"portalen_status": "system", "dokument_lista": "dokumentation", "dokument_las": "dokumentation",
+TOOL_AREAS = {"portalen_status": "system", "driftstatus": "system", "utvecklingsuppgifter": "system", "dokument_lista": "dokumentation", "dokument_las": "dokumentation",
               "forsaljning_per_period": "forsaljning", "forsaljning_per_kedja": "forsaljning", "toppartiklar": "forsaljning",
               "kampanjvecka": "kampanjer"}
 DEFAULT_AREAS = ["system", "dokumentation"]   # affärsdata måste kryssas i aktivt per anslutning
@@ -641,6 +641,8 @@ def log(h, u):
         if cid:
             q += " WHERE l.conn_id=?"
             a.append(int(cid))
+        elif h.query.get("nekade"):   # anrop som inte kunde knytas till en anslutning: fel nyckel/token, fel konto, fel klient-id, fel adress
+            q += " WHERE l.conn_id IS NULL"
         rows = [dict(r) for r in c.execute(q + " ORDER BY l.id DESC LIMIT 300", a)]
     h.send_json({"rows": rows})
 

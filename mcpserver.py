@@ -51,7 +51,7 @@ PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_BODY = 256 * 1024
 RATE_PER_MIN = 60
 DOCS = {"README.md": "Systemdokumentation", "ARCHITECTURE.md": "Arkitektur och tekniska beslut", "PROJECT_PLAN.md": "Projektplan, mål, affärsregler och ägardirektiv",
-        "VISION.md": "Långsiktig vision och moduler", "CHANGELOG.md": "Genomförda ändringar (senaste först)", "CLAUDE.md": "Permanenta utvecklingsinstruktioner och fasta affärsregler"}
+        "VISION.md": "Långsiktig vision och moduler", "PROGRESS.md": "Status per modul och uppgift (genereras)", "PENDING_DEPLOY.md": "Driftsättningskön: väntande och genomförda installationer", "CHANGELOG.md": "Genomförda ändringar (senaste först)", "CLAUDE.md": "Permanenta utvecklingsinstruktioner och fasta affärsregler"}
 INSTRUCTIONS = ("Portalen är Petterssons Charkuteris interna verksamhetssystem. Verktygen läser sammanställd information; inga verktyg kan ändra något. "
                 "Belopp är exkl. moms och utan emballage och frakt. Ange alltid källa och datum när du återger siffror. Hitta inte på siffror som inte finns i svaren.")
 
@@ -268,10 +268,86 @@ def t_campaign_week(a):
             "kalla": "Kampanjuppföljningen i Portalen (ordrar med raden KORDER)", "hamtad": now()}
 
 
+def _json(name):
+    try:
+        return json.load(open(os.path.join(BASE, name), encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def _probe(url):
+    """Lokal statuskontroll (bara 127.0.0.1). Returnerar True/False/None."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url, timeout=1.5) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def t_ops(a):
+    """Driftstatus: säkerhetskopior, Fortnox-hämtning, omstart, bakgrundsjobb, notiser, MCP och tunnel. Inga nycklar eller personuppgifter."""
+    import sysmap
+    g = _Srv.get_setting
+    jobs = [{"jobb": k, "namn": v[0], "nar": v[2], "senast": g(v[7], "") if len(v) > 7 and v[7] else ""} for k, v in sysmap.JOBS.items()]
+    with _Srv.db_lock:
+        c = ro()
+        try:
+            notes = [dict(r) for r in c.execute("SELECT module modul, priority prioritet, COUNT(*) antal FROM notifications WHERE status!='done' GROUP BY module, priority ORDER BY module, priority")]
+        except sqlite3.Error:
+            notes = []
+        try:
+            keyexp = [{"nyckel": r[0].replace("_expires", ""), "gar_ut": r[1]} for r in c.execute("SELECT key, value FROM settings WHERE key LIKE '%\\_expires' ESCAPE '\\' AND value<>''")]
+        except sqlite3.Error:
+            keyexp = []
+    fx_err = (g("fx_last_error", "") or "").strip()
+    return {"hamtad": now(), "kalla": "Portalens inställningar, notiscentret och tjänsternas egna statusadresser",
+            "sakerhetskopia": {"automatisk": g("bk_auto", "") != "0", "senast_lyckad": g("bk_last_ok", ""), "tid": g("bk_time", "")},
+            "fortnox": {"senaste_hamtning": g("fx_last_sync", ""), "senaste_orderhamtning": g("fx_ord_last_sync", ""), "fel": scrub(fx_err)[:300] if fx_err else ""},
+            "omstart": {"lage": g("rs_mode", ""), "senast": g("rs_last", "")},
+            "bakgrundsjobb": jobs, "oppna_notiser": notes, "nycklars_utgangsdatum": keyexp,
+            "mcp_tjanst": {"kor": True, "version": VERSION},
+            "openai_tunnel": {"kor": _probe("http://127.0.0.1:8769/healthz"), "redo": _probe("http://127.0.0.1:8769/readyz"), "automatisk_start": g("mcp_tunnel_autostart", "0") == "1"}}
+
+
+def t_dev(a):
+    """Utvecklingsuppgifter: projektstatus per modul och uppgift, pågående, nästa, hinder, väntande installationer och beslut."""
+    ps = _json("project-status.json") or {}
+    status = a.get("status")
+    mods = []
+    for m in ps.get("modules", []):
+        tasks = [{"id": t.get("id"), "uppgift": t.get("title"), "status": t.get("status"), "version": t.get("version")} for t in m.get("tasks", [])
+                 if not status or t.get("status") == status]
+        if tasks or not status:
+            mods.append({"modul": m.get("name"), "genomfort_pct": m.get("implemented_pct"), "testat_pct": m.get("tested_pct"), "uppgifter": tasks})
+    pend = []
+    try:
+        txt = open(os.path.join(BASE, "PENDING_DEPLOY.md"), encoding="utf-8").read()
+        sec = txt.split("## Väntar på installation", 1)[1].split("\n## ", 1)[0] if "## Väntar på installation" in txt else ""
+        pend = [scrub(x.strip()[4:]) for x in sec.splitlines() if x.startswith("### ")]
+    except OSError:
+        pass
+    dec = (_json("devtools/decisions.json") or {}).get("decisions", [])
+    with _Srv.db_lock:
+        try:
+            ans = {r[0]: r[1] for r in ro().execute("SELECT decision_id, status FROM dev_decision_answers")}
+        except sqlite3.Error:
+            ans = {}
+    waiting = [{"id": d.get("id"), "fraga": scrub(str(d.get("question") or "")), "prioritet": d.get("priority"), "modul": d.get("module"), "rekommendation": scrub(str(d.get("recommended") or ""))}
+               for d in dec if d.get("id") not in ans]
+    return {"hamtad": now(), "kalla": "project-status.json, PENDING_DEPLOY.md och beslutskön i Min arbetsyta", "uppdaterad": ps.get("updated"),
+            "genomfort_pct": ps.get("implemented_pct"), "testat_pct": ps.get("tested_pct"), "antal_per_status": ps.get("counts"), "statusnamn": ps.get("status_names"),
+            "pagaende": scrub(str(ps.get("current") or "")), "nasta": [scrub(str(x)) for x in ps.get("next") or []], "hinder": [scrub(str(x)) for x in ps.get("issues") or []],
+            "kraver_godkannande": [scrub(str(x)) for x in ps.get("approvals") or []], "vantar_pa_installation": pend, "beslut_som_vantar": waiting, "moduler": mods}
+
+
 _PERIOD = {"fran": {"type": "string", "description": "Från och med datum ÅÅÅÅ-MM-DD (standard: 90 dagar före till)"},
            "till": {"type": "string", "description": "Till och med datum ÅÅÅÅ-MM-DD (standard: idag)"}}
 TOOLS = {
     "portalen_status": ("system", "Systemets moduler med status, senaste testkörning och senaste hämtning från Fortnox.", {}, t_status),
+    "driftstatus": ("system", "Driftstatus: säkerhetskopior, Fortnox-hämtning, omstart, bakgrundsjobb, öppna notiser, nycklarnas utgångsdatum, MCP-tjänsten och OpenAI-tunneln.", {}, t_ops),
+    "utvecklingsuppgifter": ("system", "Utvecklingsläget: projektstatus per modul och uppgift, pågående arbete, nästa steg, hinder, väntande installationer och beslut som väntar på Mattias.",
+                             {"status": {"type": "string", "description": "Visa bara uppgifter med denna status, t.ex. not_started, in_progress, testing, tested, needs_approval"}}, t_dev),
     "dokument_lista": ("dokumentation", "Lista över systemdokumentationen (arkitektur, projektplan, ägardirektiv, ändringslogg, regler).", {}, t_doc_list),
     "dokument_las": ("dokumentation", "Läser ett dokument ur dokument_lista, 20 000 tecken åt gången. Sökvägar, adresser och nycklar är bortplockade.",
                      {"namn": {"type": "string", "description": "Dokumentets namn, t.ex. PROJECT_PLAN.md"}, "fran_tecken": {"type": "integer", "description": "Läs från detta tecken (för långa dokument)"}}, t_doc_read),

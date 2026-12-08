@@ -1,5 +1,14 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 88: MCP-verktyg för driftstatus och utvecklingsuppgifter, nekade försök syns på MCP-sidan
+
+- Två nya skrivskyddade MCP-verktyg (område System): `driftstatus` (backup, Fortnox-synk, omstart, schemalagda jobb, öppna aviseringar,
+  nycklarnas utgångsdatum, tunnelns status) och `utvecklingsuppgifter` (moduler, uppgifter, nästa steg, kända problem, väntande
+  godkännanden och driftsättningar, obesvarade beslut). PROGRESS.md och PENDING_DEPLOY.md går att läsa via dokumentverktygen.
+- MCP-sidan: knappen "Visa nekade försök" visar anrop som inte godtogs (fel token, konto som inte är tillåtet, okänt klient-id, fel adress)
+  med orsak och konto. Befintliga verktyg och funktioner är oförändrade.
+- Bocka i de nya verktygen på anslutningen och tryck Starta om på MCP-tjänsten. run_tests.py 48/48.
+
 ## 2026-12-08 – del 87: OAuth-resursen = api://<app-id> (Entra AADSTS9010010)
 
 - Inloggningen från ChatGPT stoppades av Microsoft med *AADSTS9010010: The resource parameter provided in the request doesn't match
