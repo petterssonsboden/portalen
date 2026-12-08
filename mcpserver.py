@@ -101,6 +101,10 @@ class _Srv:
         return now()
 
     @staticmethod
+    def txt(d, key, maxlen=300):
+        return str(d.get(key) or "").strip()[:maxlen]
+
+    @staticmethod
     def get_setting(key, default=""):
         with _Srv.db_lock:   # en anslutning delas av alla trådar – samtidiga anrop (tunneln) får inte krocka
             r = ro().execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
@@ -112,6 +116,15 @@ def _modules():
     for m in (insikter, kpi, kampanj, crm, signage):
         m.srv = _Srv
     return insikter, kpi, kampanj
+
+
+def _sales_modules():
+    """Modulerna som säljplanen läser med – alla får den skrivskyddade servern."""
+    import saljplan, ringlista, delivery, worklist, profit, kampanjorder, direktorder
+    _modules()
+    for m in (saljplan, ringlista, delivery, worklist, profit, kampanjorder, direktorder):
+        m.srv = _Srv
+    return saljplan
 
 
 # ---------------------------------------------------------------------------- hemligheter tvättas bort ur dokument
@@ -343,6 +356,120 @@ def t_dev(a):
 
 _PERIOD = {"fran": {"type": "string", "description": "Från och med datum ÅÅÅÅ-MM-DD (standard: 90 dagar före till)"},
            "till": {"type": "string", "description": "Till och med datum ÅÅÅÅ-MM-DD (standard: idag)"}}
+_who = threading.local()   # vem som anropar (Entra-konto) – sätts per anrop i handle_rpc
+_sp_cache = {}
+SP_CACHE_S = 300
+FULL_PERMS = {"calls_admin", "manage_users"}
+
+
+def _portal_user(email):
+    """Portal-användaren för ett Microsoft-konto: kopplingen på sidan MCP-anslutningar, annars användarens e-post i Portalen."""
+    email = (email or "").strip().lower()
+    if not email:
+        return None
+    try:
+        m = json.loads(_Srv.get_setting("mcp_entra_user_map", "") or "{}")
+    except ValueError:
+        m = {}
+    with _Srv.db_lock:
+        c = ro()
+        uid = m.get(email)
+        r = c.execute("SELECT * FROM users WHERE id=? AND active=1 AND COALESCE(deleted,0)=0", (int(uid),)).fetchone() if str(uid or "").isdigit() else None
+        if not r:
+            r = c.execute("SELECT * FROM users WHERE lower(email)=? AND active=1 AND COALESCE(deleted,0)=0 AND COALESCE(customer_number,'')=''", (email,)).fetchone()
+        return dict(r) if r else None
+
+
+def _perms_of(u):
+    """Samma regel som Portalen: grupperna användaren tillhör; Admin-gruppen eller admin utan grupp får allt."""
+    with _Srv.db_lock:
+        c = ro()
+        gids = list(dict.fromkeys(([u["group_id"]] if u.get("group_id") else []) + [r[0] for r in c.execute("SELECT group_id FROM user_groups WHERE user_id=?", (u["id"],))]))
+        if 1 in gids or (not gids and u.get("role") == "admin"):
+            return {"*"}
+        out = set()
+        for g in gids:
+            r = c.execute("SELECT perms FROM perm_groups WHERE id=?", (g,)).fetchone()
+            try:
+                out |= set(json.loads(r[0] or "[]")) if r else set()
+            except ValueError:
+                pass
+    return out
+
+
+def _sp_day(v):
+    v = str(v or "").strip().lower()
+    today = date.today()
+    if v in ("", "imorgon", "i morgon", "morgon", "tomorrow"):
+        return today + timedelta(days=1)
+    if v in ("idag", "i dag", "today"):
+        return today
+    try:
+        return date.fromisoformat(v[:10])
+    except ValueError:
+        raise ValueError("Ange datum som ÅÅÅÅ-MM-DD, idag eller i morgon")
+
+
+def t_salesplan(a):
+    """Säljplan för ett ringdatum. Kräver en person (Entra-inloggning): säljaren ser sina kunder, med ringlisteadministration eller
+    administratörsbehörighet syns hela säljteamet. Bara läsning."""
+    email = getattr(_who, "user", "") or ""
+    if not email:
+        raise ValueError("Säljplanen visar kunder per säljare och kräver inloggning med Microsoft-konto (anslutning med Entra ID).")
+    u = _portal_user(email)
+    if not u:
+        raise ValueError(f"Kontot {email} är inte kopplat till en användare i Portalen. En administratör kopplar det på sidan "
+                         "MCP-anslutningar under Inloggning via Microsoft.")
+    perms = _perms_of(u)
+    full = "*" in perms or bool(FULL_PERMS & perms)
+    with _Srv.db_lock:
+        r = ro().execute("SELECT id, name FROM crm_sellers WHERE user_id=? AND active=1", (u["id"],)).fetchone()
+    me = {"id": r[0], "name": r[1]} if r else None
+    if not full and "sale" not in perms and "calls_view" not in perms and not me:
+        raise ValueError("Användaren saknar behörighet till sälj i Portalen.")
+    day = _sp_day(a.get("datum"))
+    if not date.today() - timedelta(days=1) <= day <= date.today() + timedelta(days=14):
+        raise ValueError("Säljplanen gäller från i går till två veckor framåt")
+    seller = str(a.get("saljare") or "").strip()[:80] or None
+    if seller and not full and not (me and seller.lower() in me["name"].lower()):
+        raise ValueError("Du kan bara se dina egna kunder. Hela säljteamets lista kräver behörigheten Ringlista: administratör.")
+    try:
+        limit = max(1, min(50, int(a.get("max_kunder") or 10)))
+    except (TypeError, ValueError):
+        limit = 10
+    scope = {"all": full, "user_id": u["id"], "seller": me["name"] if me else None, "seller_id": me["id"] if me else None,
+             "name": u.get("display_name") or u.get("username")}
+    key = (day.isoformat(), full, u["id"], seller, limit)
+    hit = _sp_cache.get(key)
+    if hit and time.time() - hit[0] < SP_CACHE_S:
+        return hit[1]
+    sp = _sales_modules()
+    with _Srv.db_lock:
+        res = sp.build(ro(), day, scope=scope, seller=seller, limit=limit)
+    res["anvandare"] = scope["name"]
+    for k in [k for k, v in _sp_cache.items() if time.time() - v[0] >= SP_CACHE_S]:
+        del _sp_cache[k]
+    _sp_cache[key] = (time.time(), res)
+    return res
+
+
+def t_sales_analysis(a):
+    """Fri försäljningsanalys. Butiksnamn bara för personer med behörighet till kunder; nyckelanslutningar ser kundnummer och kedjor."""
+    email = getattr(_who, "user", "") or ""
+    u = _portal_user(email) if email else None
+    perms = _perms_of(u) if u else set()
+    names_ok = "*" in perms or bool({"sale", "fx_customers", "calls_view", "calls_admin", "mgmt_view", "manage_users"} & perms)
+    import salesq
+    _modules()
+    import sales
+    for m in (salesq, sales):
+        m.srv = _Srv
+    with _Srv.db_lock:
+        res = salesq.analyse(ro(), dict(a), names_ok=names_ok)
+    res["kundnamn_visas"] = names_ok
+    return res
+
+
 TOOLS = {
     "portalen_status": ("system", "Systemets moduler med status, senaste testkörning och senaste hämtning från Fortnox.", {}, t_status),
     "driftstatus": ("system", "Driftstatus: säkerhetskopior, Fortnox-hämtning, omstart, bakgrundsjobb, öppna notiser, nycklarnas utgångsdatum, MCP-tjänsten och OpenAI-tunneln.", {}, t_ops),
@@ -355,6 +482,38 @@ TOOLS = {
                                {**_PERIOD, "per": {"type": "string", "enum": ["dag", "vecka", "manad"]}, "kedja": {"type": "string", "description": "Prislista, t.ex. ICA"}}, t_sales_period),
     "forsaljning_per_kedja": ("forsaljning", "Försäljning per kedja (kundens prislista) för en period, exkl. moms och emballage.", dict(_PERIOD), t_sales_chain),
     "toppartiklar": ("forsaljning", "De artiklar som sålt mest i kronor under en period.", {**_PERIOD, "antal": {"type": "integer", "description": "Hur många (1–100, standard 20)"}}, t_top_articles),
+    "saljplan_for_datum": ("forsaljning", "Ringlista med säljförslag för ett ringdatum: vilka butiker säljaren ska ringa (orderstopp på ringdagen först, "
+                           "sedan bokade uppföljningar, påfyllnader och kampanjer), nästa leverans och orderstopp enligt kundkortet, öppna ordrar och "
+                           "upp till tre artikelförslag per butik med antal, pris, senaste köp, motivering och en öppningsreplik. Lagersaldot används "
+                           "inte – varje förslag ska kontrolleras mot tillgången före orderbekräftelse. Visar den inloggade säljarens kunder; med "
+                           "ringlisteadministration hela säljteamet. Använd för frågor som 'Vilka kunder ska jag ringa i morgon och vad ska jag sälja?'.",
+                           {"datum": {"type": "string", "description": "Ringdatum ÅÅÅÅ-MM-DD, eller 'idag'/'i morgon' (standard: i morgon). Svensk tid."},
+                            "saljare": {"type": "string", "description": "Valfritt: säljarens namn (bara med behörighet till hela teamet, eller ditt eget)"},
+                            "max_kunder": {"type": "integer", "description": "Hur många butiker (1–50, standard 10)"}}, t_salesplan),
+    "forsaljningsanalys": ("forsaljning", "Fri försäljningsanalys med filter och jämförelse: hela bolaget, artikel (nummer eller namn), produktgrupp (CATEGORY i Fortnox, t.ex. KORV, "
+                           "PRINSKORVKP eller JUL för julartiklarna), kund, kedja (prislista), säljare eller kampanj. Uppdelning total/artikel/kund/kedja/säljare/vecka/månad/dag/produktgrupp. "
+                           "Jämför standard mot samma datum i fjol (eller hela veckor mot samma veckonummer). Fakturerat (med krediteringar) eller ordervärde; kr, antal, kg, kr/kg och "
+                           "förändring i kr, kg och procent. Öppna ordrar redovisas separat. Visar vilka artiklar som ingår, källa och uppdateringstid. Sidindelning med radstart.",
+                           {"fran": {"type": "string", "description": "Från datum ÅÅÅÅ-MM-DD (standard: första dagen i till-månaden)"},
+                            "till": {"type": "string", "description": "Till datum ÅÅÅÅ-MM-DD (standard: idag)"},
+                            "vecka_fran": {"type": "string", "description": "Hela veckor i stället för datum: ÅÅÅÅ-VV, t.ex. 2026-50"},
+                            "vecka_till": {"type": "string", "description": "Sista vecka ÅÅÅÅ-VV (standard: samma som vecka_fran)"},
+                            "jamfor": {"type": "string", "description": "fjol (standard), ingen eller period"},
+                            "jamfor_fran": {"type": "string", "description": "Jämförelseperiodens start när jamfor=period"},
+                            "jamfor_till": {"type": "string", "description": "Jämförelseperiodens slut när jamfor=period"},
+                            "grund": {"type": "string", "description": "fakturerat (standard, med krediteringar) eller order (ordervärde per leveransdag)"},
+                            "artikel": {"type": "string", "description": "Artikelnummer, flera med komma"},
+                            "artikelnamn": {"type": "string", "description": "Sökord i artikelnamnet, t.ex. prinskorv – svaret visar vilka varianter som ingår"},
+                            "produktgrupp": {"type": "string", "description": "Grupp eller undergrupp ur CATEGORY, t.ex. KORV, PRINSKORVKP, JUL"},
+                            "kund": {"type": "string", "description": "Kundnummer eller del av butiksnamnet"},
+                            "kedja": {"type": "string", "description": "Kundens prislista, t.ex. ICA, COOP"},
+                            "saljare": {"type": "string", "description": "Ansvarig säljare (del av namnet)"},
+                            "kampanj": {"type": "string", "description": "Kampanjens id i Portalens kampanjregister"},
+                            "uppdelning": {"type": "string", "description": "total, artikel, kund, kedja, saljare, vecka, manad, dag eller produktgrupp"},
+                            "sortering": {"type": "string", "description": "belopp (standard), okning, minskning, okning_kg, minskning_kg"},
+                            "endast_tappade": {"type": "boolean", "description": "Med uppdelning=kund: bara kunder som köpte i jämförelseperioden men inte i perioden"},
+                            "radstart": {"type": "integer", "description": "Första raden att visa (för att hämta fler rader; summan ändras inte)"},
+                            "antal_rader": {"type": "integer", "description": "Antal rader (1–200, standard 50)"}}, t_sales_analysis),
     "kampanjvecka": ("kampanjer", "Kampanjförsäljning för en kampanjvecka: ordrar, belopp, per kedja och per artikel (ordrar med raden KORDER).",
                      {"vecka": {"type": "string", "description": "Ett datum i veckan ÅÅÅÅ-MM-DD (standard: pågående kampanjvecka)"}}, t_campaign_week),
 }
@@ -458,8 +617,9 @@ def _allowed(conn):
     return [n for n, (area, *_r) in TOOLS.items() if n in tools and area in areas]
 
 
-def handle_rpc(msg, conn):
-    """Ett JSON-RPC-meddelande. Returnerar svaret (dict) eller None för notiser."""
+def handle_rpc(msg, conn, user=""):
+    """Ett JSON-RPC-meddelande. Returnerar svaret (dict) eller None för notiser. user = Entra-kontot (tomt vid nyckel)."""
+    _who.user = user or ""
     mid, method, params = msg.get("id"), msg.get("method"), msg.get("params") or {}
     if "id" not in msg:   # notis (t.ex. notifications/initialized) – inget svar
         return None
@@ -587,7 +747,7 @@ class Handler(BaseHTTPRequestHandler):
         method = str(msg.get("method") or "")
         tool = str((msg.get("params") or {}).get("name") or "") if method == "tools/call" else ""
         try:
-            res = handle_rpc(msg, conn)
+            res = handle_rpc(msg, conn, user)
         except Exception as e:
             res = {"jsonrpc": "2.0", "id": msg.get("id"), "error": {"code": -32603, "message": "Internt fel i Portalens MCP-tjänst"}}
             _log(conn["id"], method, tool, False, e.__class__.__name__, (time.time() - t0) * 1000, user)

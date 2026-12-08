@@ -33,7 +33,7 @@ AREAS = {"system": "Systemstatus och moduler", "dokumentation": "Systemdokumenta
 # Verktygen finns i mcpserver.TOOLS; här står bara namn → område, så att Portalen kan visa och spara behörigheter utan att läsa in tjänsten.
 TOOL_AREAS = {"portalen_status": "system", "driftstatus": "system", "utvecklingsuppgifter": "system", "dokument_lista": "dokumentation", "dokument_las": "dokumentation",
               "forsaljning_per_period": "forsaljning", "forsaljning_per_kedja": "forsaljning", "toppartiklar": "forsaljning",
-              "kampanjvecka": "kampanjer"}
+              "kampanjvecka": "kampanjer", "saljplan_for_datum": "forsaljning", "forsaljningsanalys": "forsaljning"}
 DEFAULT_AREAS = ["system", "dokumentation"]   # affärsdata måste kryssas i aktivt per anslutning
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS mcp_connections (
@@ -460,7 +460,10 @@ def overview(h, u):
         rows = [_row(r) for r in c.execute("SELECT * FROM mcp_connections ORDER BY revoked_at IS NOT NULL, id")]
     import entra
     es = entra_settings(srv.get_setting)
-    ent = {**es, **(entra.endpoints(es["tenant"]) if es["tenant"] else {})}
+    ent = {**es, **(entra.endpoints(es["tenant"]) if es["tenant"] else {}), "user_map": user_map(srv.get_setting)}
+    with srv.db_lock:   # personalkonton (inte kundinloggningar) som ett Microsoft-konto kan kopplas till – styr vad säljplanen visar
+        ent["portal_users"] = [{"id": r[0], "name": r[1] or r[2]} for r in srv.db().execute(
+            "SELECT id, display_name, username FROM users WHERE active=1 AND COALESCE(deleted,0)=0 AND COALESCE(customer_number,'')='' ORDER BY COALESCE(display_name, username) COLLATE NOCASE")]
     h.send_json({"tunnel": tunnel_status(), "entra": ent, "connections": rows, "url": url(), "port": port(), "service": service_status(), "autostart": srv.get_setting("mcp_autostart", "0") == "1", "providers": PROVIDERS, "areas": AREAS,
                  "tools": [{"name": t, "area": a} for t, a in TOOL_AREAS.items()], "write_tools": [], "default_areas": DEFAULT_AREAS})
 
@@ -583,6 +586,15 @@ def test(h, u, cid):
     h.send_json(out)
 
 
+def user_map(get):
+    """{Microsoft-konto: Portal-användarens id} – vem säljplanen och andra personliga verktyg ska gälla för."""
+    try:
+        m = json.loads(get("mcp_entra_user_map", "") or "{}")
+        return {str(k).lower(): int(v) for k, v in m.items() if str(v).isdigit()}
+    except (ValueError, AttributeError):
+        return {}
+
+
 def entra_put(h, u):
     """PUT /api/mcp/entra {tenant, app_id, users} – Entra-katalog, Portalens MCP-app och vilka konton som får ansluta.
     Inga hemligheter sparas här: klienthemligheten skrivs bara in i AI-tjänsten (t.ex. ChatGPT)."""
@@ -599,7 +611,16 @@ def entra_put(h, u):
     with srv.db_lock:
         c = srv.db()
         old = entra_settings(srv.get_setting)
-        for k, v in (("mcp_entra_tenant", t), ("mcp_entra_app_id", a), ("mcp_entra_users", ", ".join(users))):
+        um = user_map(srv.get_setting)
+        if isinstance(d.get("user_map"), dict):
+            ok_ids = {r[0] for r in c.execute("SELECT id FROM users WHERE active=1 AND COALESCE(deleted,0)=0 AND COALESCE(customer_number,'')=''")}
+            um = {}
+            for k, v in d["user_map"].items():
+                k = str(k).strip().lower()
+                if k in users and str(v).isdigit() and int(v) in ok_ids:
+                    um[k] = int(v)
+        um = {k: v for k, v in um.items() if k in users}   # kopplingen följer de tillåtna kontona
+        for k, v in (("mcp_entra_tenant", t), ("mcp_entra_app_id", a), ("mcp_entra_users", ", ".join(users)), ("mcp_entra_user_map", json.dumps(um))):
             c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, v))
         # kontots låsta identitet (oid) glöms när kontot tas bort ur listan eller katalogen byts – läggs det till igen låses det på nytt
         if old["tenant"] != t:

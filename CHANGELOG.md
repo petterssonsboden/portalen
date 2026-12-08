@@ -1,5 +1,24 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 91: MCP-verktygen saljplan_for_datum och forsaljningsanalys (bara läsning)
+
+- **saljplan_for_datum** (saljplan.py): "Vilka kunder ska jag ringa i morgon och vad ska jag sälja till dem?". Utgår från ringlistan
+  (ringlista.build_day), bokade uppföljningar (säljkontakter) och aktiva kunder vars orderstopp infaller på ringdagen. Leveransdagar och
+  leveransform från kundkortet; orderstopp: kundens regel → leveransformens → standard kl. 11.00 kalenderdagen före leverans, källan anges,
+  standardstopp på helg/röd dag flaggas, passerat stopp → nästa leverans där ordern hinner in, saknade leveransdagar → "Leveransdag saknas på
+  kundkortet". Per butik: säljare/ersättare, skäl, öppna ordrar (Fortnox, direktorder, kampanjorder), kampanj för leveransen enligt
+  kampanjreglerna (bara kundens prislista), huvudartikel + upp till två merförsäljningar med antal (kartonger där antal per kartong finns),
+  pris från prislistan eller kampanjen, senaste köp, köpintervall, motivering och öppningsreplik. **Lagersaldot används inte** – varje förslag
+  märks "Kontrollera tillgång före orderbekräftelse". Behörighet: Microsoft-kontot kopplas till en Portal-användare (ny väljare på sidan
+  MCP-anslutningar); säljare ser sina kunder, Ringlista: administratör ser hela teamet; nyckelanslutningar nekas. Mattias/B2B är aldrig säljare.
+- **forsaljningsanalys** (salesq.py): fria försäljningsfrågor – period, jämförelse mot samma datum i fjol (eller hela veckor mot samma
+  veckonummer), fakturerat (med krediteringar) eller ordervärde, filter på artikel, artikelnamn (visar varianterna), produktgrupp (CATEGORY,
+  t.ex. JUL), kund, kedja, säljare, kampanj; uppdelning per artikel/kund/kedja/säljare/vecka/månad/dag/produktgrupp; kr, antal, kg, kr/kg och
+  förändring; köpt i fjol men inte i år; öppna ordrar separat; sidindelning; saknat underlag skiljs från noll. Butiksnamn bara med behörighet.
+  Avstämt: artikel 1007 1/11–7/12 = 126 174 kr (fjol 140 395 kr), samma som Portalens försäljningsvy.
+- Båda i området Försäljning. De syns i ChatGPT först när området och verktygen bockas i på anslutningen. Nya tester test_saljplan.py och
+  test_forsaljningsanalys.py. Inget skrivs till Fortnox; inga ordrar, samtal eller ändringar.
+
 ## 2026-12-08 – del 90: spärr mot skrivning till Fortnox i produktion
 
 - Mattias 2026-12-08 19:28: "Knappen för att skriva till fortnox ska inte användas i produktion förrän vi är i drift".

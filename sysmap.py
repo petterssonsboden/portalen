@@ -45,6 +45,8 @@ MODULES = {
     "entra": ("Säljinsikter och AI", "Kontroll av inloggningstokens från Microsoft Entra ID (OAuth) för MCP-tjänsten: signatur, katalog, mottagare, giltighetstid", "Under testning"),
     "mcpserver": ("Säljinsikter och AI", "Portalens MCP-tjänst: egen process, bara 127.0.0.1, bara läsverktyg, skrivskyddad databasanslutning", "Under testning"),
     "aigw": ("Säljinsikter och AI", "AI-gateway: alla utgående AI-anrop (Anthropic, xAI, OpenAI), logg per anrop, avstängning och dygnsgräns", "Under testning"),
+    "saljplan": ("Säljinsikter och AI", "Säljplan för ett ringdatum (MCP-verktyget saljplan_for_datum): ringlista, orderstopp, leverans enligt kundkortet, kampanj, köphistorik och öppna ordrar – bara läsning, lagersaldot används inte", "Under testning"),
+    "salesq": ("Säljinsikter och AI", "Försäljningsanalys (MCP-verktyget forsaljningsanalys): filter, uppdelning och jämförelse mot fjolåret, fakturerat eller ordervärde – bara läsning", "Under testning"),
     "insikter": ("Säljinsikter och AI", "Köpmönster per kund, förslag, AI-analys, regler för emballage och Korder", "Driftsatt"),
     "sales": ("Säljanalys", "Försäljningsstatistik", "Driftsatt"),
     "kpi": ("Säljanalys", "Gemensamma nyckeltal (orderrader, vikter)", "Driftsatt"),
