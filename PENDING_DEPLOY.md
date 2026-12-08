@@ -10,6 +10,18 @@ Python-ändringar gäller efter omstart av appen; sidor direkt.
 
 Inget just nu.
 
+## Installerat 2026-12-08 13:25 (Mattias i chatten: "Nu när vi inte skriver i Fortnox så kan vi driftsätta direkt") – starta om appen
+
+Gamla versioner i `kod-backup\2026-12-08_1325\`. Avstämt mot produktionen (utvecklingskopian = produktionen + ändringen), hela testsviten 44/44 grön.
+
+### Säljaraktiviteten framhäver kampanjordrar (chatten 2026-12-08 11:10)
+- **Vad:** Fliken Säljaraktivitet i ringlistan och skärmvyn Säljaraktivitet lyfter fram kampanjordrarna (raden KORDER): grönt kort först, kampanjkolumn direkt efter säljaren, säljarna i ordning efter veckans kampanjordrar, andel av ordervärdet.
+- **Varför:** Mattias i chatten: "Säljaktiviteten ska framhäva kampanjordrar".
+- **Filer:** `saljaktivitet.py`, `static/ringlista.html`, `static/display.html`, `devtools/tests/test_saljaktivitet.py` (+ status: `features.json`, `CHANGELOG.md`, `devtools/activity.json`, `devtools/session.json`, `project-status.json`, `PROGRESS.md`).
+- **Databas:** ingen ändring. Inga Fortnox-anrop.
+- **Efter installation:** sidorna gäller direkt; `saljaktivitet.py` (ordningen och andelen) efter "Starta om nu".
+- **Test:** `run_tests.py` 44/44 grönt med Aktuell_Ringlista.xlsx. Skärmbilder kontrollerade (fliken och skärmen 1920×1080, inget utanför).
+
 ## Installerat 2026-12-08 07:30 (Mattias i chatten: "Uppdatera") – starta om appen
 
 Gamla versioner i `kod-backup\2026-12-08_0730\`. Produktionens filer jämfördes först med utvecklingskopian – inga ändringar gjorda direkt i produktionen hittades. Hela testsviten 42/42 grön före installation.
