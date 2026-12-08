@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 66: produktgrupper – tom CATEGORY= gav påhittade grupper på skärmen
+
+- Skärmen "Veckans försäljning" visade grupperna "\\NPACK_SIZE=\\NVIP=TRUE" och "\\NVIP=TRUE": artiklar där raden CATEGORY= står tom
+  fick nästa rad i anteckningen som gruppnamn. `signage.product_groups` läser nu anteckningen rad för rad (samma läsning som VIP och
+  PACK_SIZE) och tar bara värdet på CATEGORY-raden. Tom CATEGORY = Okategoriserad. Gäller också prognosen, som använder samma grupper.
+- Test: test_signage.py utökad. 42/42 godkända.
+
 ## 2026-12-08 – del 65: skärm "Säljarna – kampanjorder", tydligare produktsök i orderhistoriken, flera följesedlar på en gång
 
 - **Ny skärmvy "Säljarna – kampanjorder (med namn)"** och skärmmallen *Säljkontoret – kampanjorder per säljare* (Skärmar → koppla en skärm

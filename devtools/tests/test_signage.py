@@ -29,9 +29,11 @@ chk["månad: hela kalendermånaden på leveransdag, även kommande leveranser"] 
 g = sqlite3.connect(":memory:"); g.execute("CREATE TABLE fx_articles(article_number TEXT, raw TEXT, detail TEXT, active INTEGER DEFAULT 1)")
 g.executemany("INSERT INTO fx_articles(article_number, raw, detail) VALUES(?,?,?)", [
     ("F1", '{"ArticleNumber":"F1","Description":"KORV"}', '{"Note":"CATEGORY=KORV:PARISAREKP"}'), ("P1", '{}', '{"Note":"Pall 40\\ncategory = korv:PRINS; EAN ok"}'),
-    ("S1", '{"StockPlace":"CATEGORY=SÄSONG"}', None), ("X9", '{}', '{"Note":"CATEGORY=FÄRDIGMAT:SOPPA","Manufacturer":"x"}'), ("Z1", '{}', '{"Note":"ingen kategori"}'), ("Z2", 'trasig json', None)])
+    ("S1", '{"StockPlace":"CATEGORY=SÄSONG"}', None), ("X9", '{}', '{"Note":"CATEGORY=FÄRDIGMAT:SOPPA","Manufacturer":"x"}'), ("Z1", '{}', '{"Note":"ingen kategori"}'), ("Z2", 'trasig json', None),
+    ("T1", '{}', '{"Note":"CATEGORY=\\nPACK_SIZE=18\\nVIKT=true"}'), ("T2", '{}', '{"Note":"CATEGORY=\\nVIKT=true"}'), ("T3", '{}', '{"Note":"VIKT=true\\nCATEGORY=CHARK\\nPACK_SIZE=6"}')])
 pg, fld = signage.product_groups(g)
-chk["produktgrupp: CATEGORY=KORV:PARISAREKP ger gruppen KORV (skiftläge och mellanslag spelar ingen roll)"] = pg == {"F1": "KORV", "P1": "KORV", "S1": "SÄSONG", "X9": "FÄRDIGMAT"} and "4 av 6" in fld
+chk["produktgrupp: CATEGORY=KORV:PARISAREKP ger gruppen KORV (skiftläge och mellanslag spelar ingen roll)"] = pg == {"F1": "KORV", "P1": "KORV", "S1": "SÄSONG", "X9": "FÄRDIGMAT", "T3": "CHARK"} and "5 av 9" in fld
+chk["produktgrupp: tom CATEGORY= ger ingen grupp – nästa rad (PACK_SIZE, VIP) blir aldrig ett gruppnamn"] = "T1" not in pg and "T2" not in pg and not any("VIKT" in v or "PACK" in v or "\\" in v for v in pg.values())
 w2 = signage.week(g, T)
 chk["vecka: grupperas enligt CATEGORY, artiklar utan hamnar under OKATEGORISERAD"] = w2["groups"] == [{"name": "KORV", "value": 1500}, {"name": "FÄRDIGMAT", "value": 250}] and "CATEGORY" in w2["group_field"]
 chk["vecka: skärmen ser hur många artikelkort som är hämtade"] = w2["group_status"] == {"articles": 6, "fetched": 4}

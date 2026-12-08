@@ -31,7 +31,9 @@ def product_groups(c):
     import json
     import re
     global CAT_RE
-    CAT_RE = CAT_RE or re.compile(r"CATEGORY\s*=\s*([^:;,\s\"]+)(?::([^;,\s\"]+))?", re.I)
+    # Anteckningen har en nyckel per rad (CATEGORY=…, PACK_SIZE=…, VIP=…). Värdet läses bara på samma rad: en tom CATEGORY= får inte
+    # sluka nästa rad (2026-12-08: skärmen visade grupperna "\NPACK_SIZE=\NVIP=TRUE" och "\NVIP=TRUE").
+    CAT_RE = CAT_RE or re.compile(r"CATEGORY[ \t]*=[ \t]*([^:;,\s\"\\=]+)(?::([^;,\s\"\\]+))?", re.I)
     out, total, fetched = {}, 0, 0
     try:
         has_detail = "detail" in {r[1] for r in c.execute("PRAGMA table_info(fx_articles)")}
@@ -42,7 +44,7 @@ def product_groups(c):
         total += 1
         fetched += 1 if det else 0
         for src in (det, raw):
-            m = CAT_RE.search(src) if src else None
+            m = CAT_RE.search(note_text(src)) if src else None
             if m:
                 out[nr] = m.group(1).strip().upper()
                 break
