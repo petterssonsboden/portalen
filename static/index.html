@@ -1298,6 +1298,9 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
       <div class="permsec"><h4>Claude (Anthropic)</h4></div>
       <label class="f">OpenAI API-nyckel <span class="small muted" id="isHasO"></span><input type="password" name="openai_key" autocomplete="off" placeholder="sk-… (tomt = behåll)"></label>
       <label class="f">OpenAI-modell<input type="text" name="openai_model" placeholder="modellnamnet från platform.openai.com"></label>
+      <div class="small muted" style="margin-bottom:4px">Nycklarnas utgångsdatum – Portalen varnar 14 dagar innan:</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px"><label class="f" style="flex:1;min-width:140px">Anthropic går ut<input type="date" name="ai_key_expires"></label><label class="f" style="flex:1;min-width:140px">xAI går ut<input type="date" name="ai_xkey_expires"></label><label class="f" style="flex:1;min-width:140px">OpenAI går ut<input type="date" name="ai_okey_expires"></label></div>
+      <div class="small" id="isExpWarn" style="margin-bottom:10px"></div>
       <div class="small muted" style="margin-bottom:10px">Nyckeln skapas på platform.openai.com (API, inte ChatGPT-abonnemanget) och sparas bara på servern. När OpenAI är vald skickas underlaget (kundnamn, produkter, belopp) till OpenAI. <button type="button" class="linkbtn" id="isClearO">Ta bort OpenAI-nyckeln</button></div>
       <label class="f">Högst antal AI-anrop per dygn<input type="text" name="ai_daily_max_calls" inputmode="numeric" placeholder="500 (0 = ingen gräns)"></label>
       <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="ai_enabled" style="width:auto"> AI-funktionerna är påslagna</label>

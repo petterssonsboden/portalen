@@ -142,6 +142,32 @@ chk["bokat: order klar för fakturering (hänglåset borta) räknas inte, Ej kla
 prognos.done_rule = lambda: "faktura"
 chk["bokat: med regeln fakturerad räknas allt som inte är fakturerat"] = prognos.build(c2, today=TODAY, offset=1)["rows"][0]["booked"] == 70
 prognos.done_rule = lambda: "klar"
+# backtest (te-backtest): prognosen räknas om för hela veckor bakåt och jämförs med utfallet
+c3 = sqlite3.connect(":memory:"); c3.row_factory = sqlite3.Row
+c3.executescript("""CREATE TABLE fx_articles(article_number TEXT, description TEXT, unit TEXT);
+CREATE TABLE fx_orders(doc TEXT, order_date TEXT, delivery_date TEXT, cancelled INTEGER DEFAULT 0);
+CREATE TABLE fx_order_rows(doc TEXT, article_number TEXT, ordered REAL);""")
+c3.executemany("INSERT INTO fx_articles VALUES(?,?,?)", [("A", "Falukorv", "st"), ("B", "Prinskorv", "kg")])
+def order3(d, rows, cancelled=0):
+    n[0] += 1; doc = f"B{n[0]}"
+    c3.execute("INSERT INTO fx_orders VALUES(?,?,?,?)", (doc, d.isoformat(), d.isoformat(), cancelled))
+    c3.executemany("INSERT INTO fx_order_rows VALUES(?,?,?)", [(doc, a, q) for a, q in rows])
+for k in range(1, 15):
+    w = mon - timedelta(weeks=k)
+    order3(w, [("A", 150 if k == 1 else 100), ("KORDER", 1)])          # måndagar 100, toppen 150 i senaste veckan
+    if k != 3: order3(w + timedelta(days=1), [("B", 10)])                # tisdagar 10, uteblev en vecka
+order3(mon - timedelta(weeks=2), [("A", 999)], cancelled=1)
+bt = prognos.backtest(c3, weeks=4, today=TODAY)
+BT = {r["article"]: r for r in bt["rows"]}
+chk["backtest: fyra hela veckor bakåt, äldst först"] = [w["from"] for w in bt["weeks"]] == ["2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"]
+chk["backtest: jämn artikel – prognos 400 mot utfall 450, avvikelse 11 %, för lågt"] = BT["A"]["forecast"] == 400 and BT["A"]["actual"] == 450 and BT["A"]["dev"] == 0.111 and BT["A"]["bias"] == -0.111
+chk["backtest: makulerad order och Korder räknas inte"] = "KORDER" not in BT and BT["A"]["actual"] == 450
+chk["backtest: utebliven vecka – avvikelse 33 % mot 67 % för förra veckan rakt av, bättre 1 gång"] = BT["B"]["dev"] == 0.333 and BT["B"]["naive_dev"] == 0.667 and BT["B"]["better"] == 1 and BT["B"]["weeks"] == 3
+wl = bt["weeks"][-1]
+chk["backtest: veckosiffror per artikel (A 50/150 = 33 % och B 0 % → median 17 %; förra veckan rakt av 33 % och 100 % → 67 %; A lika, B bättre → bättre i 100 % av de som skilde sig)"] = wl["articles"] == 2 and wl["median_dev"] == 0.167 and wl["naive_median_dev"] == 0.667 and wl["better_pct"] == 100 and bt["weeks"][1]["better_pct"] is None
+chk["backtest: sammanfattning (median 22 %, 1 för högt, 1 för lågt)"] = bt["summary"]["median_dev"] == 0.222 and bt["summary"]["over"] == 1 and bt["summary"]["under"] == 1 and bt["summary"]["better_pct"] == 100
+chk["backtest: antal veckor begränsas (minst 2)"] = prognos.backtest(c3, weeks=1, today=TODAY)["n_weeks"] == 2 and len(prognos.backtest(c3, weeks=99, today=TODAY)["weeks"]) == 26
+chk["backtest: tom databas ger tomt svar, inget fel"] = prognos.backtest(c2, weeks=3, today=date(2020, 1, 8))["summary"]["median_dev"] is None
 chk["ingen AI, inget Fortnox-anrop, inga skrivningar"] = not any(x in src for x in ("_ai_call", "fortnox._http", "fortnox.api", "urlopen", "INSERT", "UPDATE", "DELETE"))
 
 try:
@@ -167,12 +193,19 @@ try:
         chk["sidan visar artikeln med 60 på tisdagen"] = "Prognoskorv 300g" in txt and "60" in txt
         pg.click("[data-w='0']"); pg.wait_for_timeout(1200)
         chk["byte av vecka fungerar"] = "Vecka" in pg.inner_text("#sub")
+        pg.click("[data-v='traff']"); pg.wait_for_timeout(2500)
+        tt = pg.inner_text("#body")
+        chk["Träffsäkerhet: vyn visar nyckeltal, veckor och artikeln"] = "avvikelse per artikel" in tt.lower() and "Prognoskorv 300g" in tt and "Så räknas träffsäkerheten" in tt
+        pg.click("[data-bts='dev']"); pg.click("[data-btw='4']"); pg.wait_for_timeout(2000)
+        chk["Träffsäkerhet: byte av antal veckor och sortering fungerar"] = pg.locator("[data-btw='4'].on").count() == 1 and pg.locator("[data-bts='dev'].on").count() == 1
+        pg.screenshot(path="/tmp/prognos_traff.png", full_page=True)
+        pg.click("[data-v='artiklar']"); pg.wait_for_timeout(500)
         pg.screenshot(path="/tmp/prognos.png", full_page=True)
         g = pg.evaluate(P, ["POST", "/api/permgroups", {"name": "Produktion (prognostest)", "perms": ["stock_view", "forecast"]}])[1]["id"]
         pg.evaluate(P, ["POST", "/api/users", {"username": "prodtest", "display_name": "Pelle Produktion", "password": "Prod12345", "group_ids": [g]}])
         p2 = b.new_context().new_page(); p2.goto(B + "/?app=1")
         p2.evaluate(P, ["POST", "/api/login", {"username": "prodtest", "password": "Prod12345"}]); p2.evaluate(P, ["POST", "/api/me/password", {"old": "Prod12345", "new": "Prod123456"}])
-        chk["behörigheten Prognos räcker – och ger inte Lönsamhet"] = p2.evaluate(P, ["GET", "/api/prognos", None])[0] == 200 and p2.evaluate(P, ["GET", "/api/lonsamhet", None])[0] == 403
+        chk["behörigheten Prognos räcker – och ger inte Lönsamhet"] = p2.evaluate(P, ["GET", "/api/prognos", None])[0] == 200 and p2.evaluate(P, ["GET", "/api/prognos/backtest?veckor=4", None])[0] == 200 and p2.evaluate(P, ["GET", "/api/prognos/backtest?veckor=x", None])[0] == 400 and p2.evaluate(P, ["GET", "/api/lonsamhet", None])[0] == 403
         chk["sidan: inga JS-fel"] = not errs
         if errs: print("JS-fel:", errs[:3])
         b.close()

@@ -112,7 +112,66 @@ def _check_workspace(c):
             resolve(key, c=c)
 
 
-CHECKS = [_check_fortnox, _check_budget, _check_workspace]
+# Nycklar med utgångsdatum (Mattias 2026-12-08: "Portalen får varna"). Datumet skrivs in där nyckeln läggs in; själva nyckeln
+# läses aldrig här – bara om den finns. Varning 14 dagar före, hög prioritet sista 3 dagarna, kritisk när den har gått ut.
+KEY_EXPIRY = [("mcp_tunnel_key", "OpenAI-tunnelns API-nyckel", "/admin/mcp", "ChatGPT når inte Portalen när den har gått ut."),
+              ("ai_key", "Anthropic API-nyckeln (Claude)", "/?app=1&open=ai#insights", "AI-funktionerna slutar svara när den har gått ut."),
+              ("ai_xkey", "xAI-nyckeln (Grok)", "/?app=1&open=ai#insights", "Grok slutar svara när den har gått ut."),
+              ("ai_okey", "OpenAI API-nyckeln", "/?app=1&open=ai#insights", "OpenAI slutar svara när den har gått ut.")]
+WARN_DAYS = 14
+
+
+def key_expiry(get=None, today=None):
+    """[{key, name, expires, days_left, level}] för nycklar som finns och har ett utgångsdatum. level: ok | soon | urgent | expired."""
+    import datetime
+    get = get or srv.get_setting
+    today = today or datetime.date.today()
+    out = []
+    for k, name, link, why in KEY_EXPIRY:
+        exp = (get(k + "_expires", "") or "").strip()
+        if not exp or not get(k, ""):
+            continue
+        try:
+            d = datetime.date.fromisoformat(exp)
+        except ValueError:
+            continue
+        left = (d - today).days
+        out.append({"key": k, "name": name, "expires": exp, "days_left": left, "link": link, "why": why,
+                    "level": "expired" if left < 0 else "urgent" if left <= 3 else "soon" if left <= WARN_DAYS else "ok"})
+    return out
+
+
+def _check_key_expiry(c):
+    seen = set()
+    for x in key_expiry():
+        dk = "keyexp:" + x["key"]
+        if x["level"] == "ok":
+            continue
+        seen.add(dk)
+        title = f"{x['name']} har gått ut" if x["level"] == "expired" else f"{x['name']} går ut om {x['days_left']} dag{'' if x['days_left'] == 1 else 'ar'}" if x["days_left"] else f"{x['name']} går ut i dag"
+        notify("system", title, f"Utgångsdatum {x['expires']}. {x['why']}", {"expired": "critical", "urgent": "high"}.get(x["level"], "normal"), "manage_users",
+               link=x["link"], due=x["expires"], action="Skapa en ny nyckel hos leverantören, lägg in den i Portalen och ange det nya utgångsdatumet.", dedup_key=dk, c=c)
+    for r in c.execute("SELECT DISTINCT dedup_key FROM notifications WHERE dedup_key LIKE 'keyexp:%' AND status!='done'").fetchall():
+        if r[0] not in seen:
+            resolve(r[0], "nyckeln är förnyad eller borttagen", c=c)
+
+
+def set_expiry(c, key, value):
+    """Sparar utgångsdatum (ÅÅÅÅ-MM-DD eller tomt) för en nyckel i KEY_EXPIRY."""
+    import datetime
+    if key not in {k for k, *_ in KEY_EXPIRY}:
+        raise srv.ApiError(400, "Okänd nyckel")
+    v = str(value or "").strip()[:10]
+    if v:
+        try:
+            datetime.date.fromisoformat(v)
+        except ValueError:
+            raise srv.ApiError(400, "Utgångsdatum ska skrivas ÅÅÅÅ-MM-DD")
+    c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key + "_expires", v))
+    _last_check[0] = 0.0   # nästa visning av notiserna kör kontrollen direkt
+
+
+CHECKS = [_check_fortnox, _check_budget, _check_workspace, _check_key_expiry]
 
 
 def run_checks(force=False):

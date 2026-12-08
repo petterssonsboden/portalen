@@ -196,11 +196,16 @@ def _load(c):
     return rows, names
 
 
-def analyse(c, today=None):
-    rows, anames = _load(c)
-    key = (len(rows), max((r[2] for r in rows), default=None), sum(r[5] for r in rows), today, int(time.time() // 120))
-    if _cache["key"] == key:
-        return _cache["data"]
+def analyse(c, today=None, _rows=None):
+    """_rows = (rader, artikelnamn) används av backtest: analysen görs då på just de raderna och sparas inte i cachen."""
+    if _rows is None:
+        rows, anames = _load(c)
+        key = (len(rows), max((r[2] for r in rows), default=None), sum(r[5] for r in rows), today, int(time.time() // 120))
+        if _cache["key"] == key:
+            return _cache["data"]
+    else:
+        rows, anames = _rows[0], dict(_rows[1])
+        key = None
     today = today or date.today()
     rules = get_rules()
     known = set(anames) | {r[3] for r in rows}
@@ -395,8 +400,126 @@ def analyse(c, today=None):
             "ca": ca, "cust_name": cust_name, "cust_val": cust_val, "cust_int": cust_int, "cust_last": cust_last, "anames": anames,
             "stats": {"rows": len(rows), "customers": len(cust_dates), "articles": len(buyers),
                       "from": first.isoformat() if first else None, "today": today.isoformat()}}
-    _cache.update(key=key, data=data)
+    if key is not None:
+        _cache.update(key=key, data=data)
     return data
+
+
+# ---------------------------------------------------------------------------- träffsäkerhet (te-backtest del 2)
+def backtest(c, points=4, step=30, horizon=90, today=None):
+    """Backtest (te-backtest del 2): hur ofta har Säljinsikternas flaggor stämt i efterhand?
+    För varje mätdag T (senast 'horizon' dagar sedan, sedan var 'step':e dag bakåt) körs samma analys som i dag men bara på
+    orderrader med leveransdag t.o.m. T. Sedan jämförs flaggorna med vad kunderna faktiskt gjorde de följande 'horizon' dagarna:
+    - Slutat köpa (kund + produkt): stämde = kunden köpte inte produkten igen inom perioden.
+    - Har slutat beställa (kund): stämde = ingen order alls inom perioden.
+    - Minskar (kund): stämde = försäljningen under perioden låg kvar under 70 % av jämförelseperioden (samma gräns som flaggan).
+    Jämförelsegrupp = de som inte flaggades men liknar de flaggade (se notes) – visar om flaggan säger mer än slumpen.
+    Bara läsning: ändrar ingenting, ingen AI, inget Fortnox-anrop."""
+    today = today or date.today()
+    points = max(1, min(12, int(points or 4)))
+    rows, anames = _load(c)
+    rules = get_rules()
+    fam = family_fn(rules, set(anames) | {r[3] for r in rows})
+    first = min((r[2] for r in rows), default=None)
+    fam_dates = defaultdict(list)    # (kund, produktfamilj) -> köpdatum
+    cust_rows = defaultdict(list)    # kund -> (datum, värde)
+    for cn, _n, dt, art, _q, v in rows:
+        fam_dates[(cn, fam(art))].append(dt)
+        cust_rows[cn].append((dt, v))
+    KINDS = ("stopped", "lost", "declining")
+    tot = {k: {"flagged": 0, "right": 0, "base_n": 0, "base_right": 0} for k in KINDS}
+    out_points, latest = [], None
+    cuts = [today - timedelta(days=horizon + k * step) for k in range(points)]
+    for T in sorted(cuts):
+        if not first or (T - first).days < 180:   # för kort historik före mätdagen – analysen säger då inget
+            continue
+        end = T + timedelta(days=horizon)
+        a = analyse(c, today=T, _rows=([r for r in rows if r[2] <= T], anames))
+
+        def next_buy(key):
+            later = [d for d in fam_dates.get(key, ()) if T < d <= end]
+            return min(later) if later else None
+
+        def sales(cn, lo, hi):
+            return sum(v for d, v in cust_rows.get(cn, ()) if lo < d <= hi)
+
+        pt = {"date": T.isoformat(), "to": end.isoformat()}
+        lst = {}
+        # slutat köpa
+        flagged = {(s["customer_number"], fam(s["article"])) for s in a["stopped"]}
+        res = []
+        for s in a["stopped"]:
+            nb = next_buy((s["customer_number"], fam(s["article"])))
+            res.append({"customer_number": s["customer_number"], "customer": s["customer"], "name": s["name"], "article": s["article"],
+                        "value_month": s["value_month"], "right": nb is None, "next": nb.isoformat() if nb else None})
+        base = []
+        for (cn, f), x in a["ca"].items():   # jämförelse: regelbundna köp (minst 3 gånger, senast inom 120 dagar) hos kunder som handlat senaste 45 dagarna
+            if (cn, f) in flagged or len(x["dates"]) < 3 or not x["last"] or (T - x["last"]).days > 120 or (T - a["cust_last"][cn]).days >= 45:
+                continue
+            base.append(next_buy((cn, f)) is None)
+        pt["stopped"] = _bt_count(res, base); lst["stopped"] = res
+        # har slutat beställa
+        lost_set = {l["customer_number"] for l in a["lost"]}
+        res = [{"customer_number": l["customer_number"], "customer": l["customer"], "year_value": l["year_value"],
+                "right": not any(T < d <= end for d, _v in cust_rows[l["customer_number"]]),
+                "next": min((d for d, _v in cust_rows[l["customer_number"]] if T < d <= end), default=None)} for l in a["lost"]]
+        for r in res:
+            r["next"] = r["next"].isoformat() if r["next"] else None
+        base = []
+        for cn, last in a["cust_last"].items():   # jämförelse: kunder med minst 3 orderdagar och order senaste 90 dagarna
+            if cn in lost_set or (T - last).days > 90 or len({d for d, _v in cust_rows[cn] if d <= T}) < 3:
+                continue
+            base.append(not any(T < d <= end for d, _v in cust_rows[cn]))
+        pt["lost"] = _bt_count(res, base); lst["lost"] = res
+        # minskar
+        dec_set = {x["customer_number"] for x in a["declining"]}
+        res = []
+        for x in a["declining"]:
+            nxt = sales(x["customer_number"], T, end)
+            res.append({"customer_number": x["customer_number"], "customer": x["customer"], "prev": x["prev"], "recent": x["recent"],
+                        "after": round(nxt), "right": nxt < x["prev"] * 0.7})
+        base = []
+        for cn, v in a["cust_val"].items():       # jämförelse: kunder med samma lägsta nivå (2 000 kr) som inte flaggades
+            if cn in dec_set or cn in lost_set or v["prev"] < 2000:
+                continue
+            base.append(sales(cn, T, end) < v["prev"] * 0.7)
+        pt["declining"] = _bt_count(res, base); lst["declining"] = res
+        for k in KINDS:
+            for f in ("flagged", "right", "base_n", "base_right"):
+                tot[k][f] += pt[k][f]
+        out_points.append(pt)
+        latest = (T, end, lst)
+    summary = {k: {**v, "pct": round(100 * v["right"] / v["flagged"]) if v["flagged"] else None,
+                   "base_pct": round(100 * v["base_right"] / v["base_n"]) if v["base_n"] else None} for k, v in tot.items()}
+    lat = None
+    if latest:
+        T, end, lst = latest
+        key = {"stopped": lambda r: -r["value_month"], "lost": lambda r: -r["year_value"], "declining": lambda r: -r["prev"]}
+        lat = {"date": T.isoformat(), "to": end.isoformat(), **{k: sorted(lst[k], key=key[k])[:30] for k in KINDS}}
+    return {"horizon": horizon, "step": step, "points": out_points, "summary": summary, "latest": lat,
+            "history_from": first.isoformat() if first else None,
+            "notes": [f"Mätdagar: {points} st, var {step}:e dag bakåt från {horizon} dagar sedan. Varje mätdag körs Säljinsikterna som de hade sett ut den dagen – samma regler som i dag, bara ordrar med leveransdag fram till mätdagen.",
+                      f"Sedan jämförs flaggorna med vad kunderna faktiskt gjorde de följande {horizon} dagarna (ordrarna som de ser ut i Portalen i dag).",
+                      "Slutat köpa stämde = kunden köpte inte produkten igen under perioden. Jämförelse = andra produkter som köpts minst 3 gånger, senast inom 120 dagar före mätdagen, hos kunder som fortfarande handlade (order inom 45 dagar).",
+                      "Har slutat beställa stämde = ingen order alls under perioden. Jämförelse = andra kunder med minst 3 orderdagar och en order de senaste 90 dagarna.",
+                      "Minskar stämde = försäljningen under perioden låg kvar under 70 % av jämförelseperioden (samma gräns som flaggan). Jämförelse = andra kunder som sålt för minst 2 000 kr under jämförelseperioden.",
+                      "Är andelen som stämde klart högre bland de flaggade än i jämförelsegruppen säger flaggan något. Är den ungefär lika säger den inte mer än slumpen.",
+                      "Mätdagar med mindre än 180 dagars orderhistorik före räknas inte. Säsongsvaror och dolda kunder/artiklar hanteras som i Säljinsikterna."]}
+
+
+def _bt_count(res, base):
+    return {"flagged": len(res), "right": sum(1 for r in res if r["right"]), "base_n": len(base), "base_right": sum(1 for b in base if b)}
+
+
+def api_backtest(h, u):
+    """Säljinsikternas träffsäkerhet: hur ofta 'Slutat köpa', 'Har slutat beställa' och 'Minskar' har stämt i efterhand (bara läsning)."""
+    try:
+        points = int(h.query.get("matdagar") or 4)
+    except (TypeError, ValueError):
+        return h.send_json({"error": "Ogiltigt antal mätdagar"}, 400)
+    with srv.db_lock:
+        out = backtest(srv.db(), points=points)
+    h.send_json(out)
 
 
 def _customer_detail(c, cn, a=None):
@@ -857,6 +980,7 @@ def overview(h, u):
                  "settings": {"history_from": srv.get_setting("fx_ord_history_from", ""), "has_ai_key": has_key(), "provider": provider(), "has_claude_key": bool(_get("key")), "has_xai_key": bool(_get("xkey")),
                               "xai_model": _get("xmodel"), "ai_name": {"xai": "Grok", "openai": "OpenAI"}.get(provider(), "Claude"),
                               "has_openai_key": bool(_get("okey")), "openai_model": _get("omodel"), "ai_usage": _ai_usage(),
+                              "key_expires": {k: srv.get_setting(k + "_expires", "") for k in ("ai_key", "ai_xkey", "ai_okey")}, "key_expiry": _key_expiry(),
                               "model": _get("model") or "claude-sonnet-5-5", "rules": get_rules(), "hidden_customers": hid}, "comp": comp})
 
 
@@ -866,6 +990,14 @@ def _ai_usage():
         return aigw.usage_today()
     except Exception:
         return None
+
+
+def _key_expiry():
+    try:
+        import notify
+        return [x for x in notify.key_expiry() if x["key"].startswith("ai_")]
+    except Exception:
+        return []
 
 
 def ai_log(h, u):
@@ -968,6 +1100,12 @@ def settings_put(h, u):
         _set(okey="")
     if "openai_model" in d:
         _set(omodel=str(d.get("openai_model") or "").strip()[:60])
+    for k in ("ai_key", "ai_xkey", "ai_okey"):
+        if k + "_expires" in d:
+            import notify
+            with srv.db_lock:
+                notify.set_expiry(srv.db(), k, d.get(k + "_expires"))
+                srv.db().commit()
     if "ai_enabled" in d:
         _set(enabled="1" if d.get("ai_enabled") else "0")
     if "ai_daily_max_calls" in d:
@@ -1156,4 +1294,5 @@ ROUTES = [
     ("GET", r"/api/insikter/saljartrend", seller_trends, "sale"),
     ("POST", r"/api/insikter/ai", ai, "sale"),
     ("GET", r"/api/insikter/saljaranalys", seller_analysis, "sale"),
+    ("GET", r"/api/insikter/traffsakerhet", api_backtest, "sale"),
 ]

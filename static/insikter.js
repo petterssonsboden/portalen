@@ -76,10 +76,44 @@
       ${card("⚠ Har slutat beställa", "Kunder som brukade beställa regelbundet men inte gjort det på länge.",
         d.lost.slice(0, 12).map(s => `<tr><td>${cl(s.customer_number, s.customer)}<span class="sub">brukade var ${s.interval}:e dag</span></td>
           <td class="small">senast ${esc(s.last)}<span class="sub">${s.days} dagar sedan</span></td><td class="num small">${kr(s.year_value)} senaste året</td></tr>`), "Inga.")}
-    </div>`;
+    </div>
+    <div class="incard" id="inBt" style="margin-top:14px"><h3>🎯 Stämmer flaggorna?</h3>
+      <div class="lead">Analysen körs som den hade sett ut för några månader sedan och jämförs med vad kunderna sedan faktiskt gjorde. Tar en stund – räknas bara när du trycker.</div>
+      <button type="button" class="btn sm" data-bt>Visa träffsäkerhet</button></div>`;
   };
+  // Träffsäkerhet (te-backtest del 2): hur ofta Slutat köpa / Har slutat beställa / Minskar har stämt i efterhand
+  const BTN = { stopped: ["🔻 Slutat köpa", "köpte inte produkten igen"], lost: ["⚠ Har slutat beställa", "beställde inget alls"], declining: ["📉 Minskar", "låg kvar under 70 %"] };
+  async function loadBt() {
+    const B = $("#inBt"); if (!B) return;
+    B.querySelector("[data-bt]")?.setAttribute("disabled", "");
+    B.insertAdjacentHTML("beforeend", `<div class="small muted" data-btwait>Räknar…</div>`);
+    let r; try { r = await api("/api/insikter/traffsakerhet"); } catch (e) { B.querySelector("[data-btwait]").textContent = e.message; B.querySelector("[data-bt]")?.removeAttribute("disabled"); return; }
+    const pc = v => v == null ? "–" : v + " %";
+    const head = `<h3>🎯 Stämmer flaggorna?</h3><div class="lead">Säljinsikterna körda som de hade sett ut på mätdagen, jämförda med vad kunderna gjorde de följande ${r.horizon} dagarna.</div>`;
+    if (!r.points.length) { B.innerHTML = head + `<div class="small muted">För kort orderhistorik: det behövs minst 180 dagar före den första mätdagen (${r.horizon} dagar sedan)${r.history_from ? " – historiken börjar " + esc(r.history_from) : ""}. Hämta äldre ordrar under Inställningar.</div>`; return; }
+    const S = r.summary, L = r.latest;
+    // bara fakta: hur många gånger vanligare det som flaggan förutsåg var bland de flaggade än i jämförelsegruppen
+    const verdict = k => { const s = S[k]; if (s.pct == null || s.base_pct == null || s.flagged < 5) return `<span class="muted">för få flaggade för att säga något</span>`;
+      if (!s.base_right) return s.right ? `stämde ${s.right} gånger, aldrig i jämförelsen` : `stämde aldrig`;
+      const x = (s.right / s.flagged) / (s.base_right / s.base_n); return `<b>${x >= 10 ? Math.round(x) : x.toFixed(1).replace(".", ",")} gånger</b> så ofta som i jämförelsen`; };
+    const wrap = t => `<div style="overflow-x:auto">${t}</div>`;
+    const row = k => `<tr><td><b>${BTN[k][0]}</b><span class="sub">stämde = ${BTN[k][1]}</span></td><td class="num">${S[k].flagged}</td><td class="num">${S[k].right}</td>
+      <td class="num"><b>${pc(S[k].pct)}</b></td><td class="num">${pc(S[k].base_pct)}<span class="sub">${S[k].base_n} st</span></td><td class="small">${verdict(k)}</td></tr>`;
+    const ex = (k, cols) => { const l = (L && L[k]) || []; return `<details style="margin-top:6px"><summary class="small">${BTN[k][0]} – ${l.length} flaggade ${L ? esc(L.date) : ""} (${l.filter(x => x.right).length} stämde)</summary>
+      ${l.length ? `<div style="overflow-x:auto"><table>${l.map(x => `<tr><td>${cl(x.customer_number, x.customer)}${cols(x)}<td class="small nowrap">${x.right ? `<span style="color:var(--ok,#2f9e5b)">✓ stämde</span>` : `<span style="color:var(--out)">✗ stämde inte</span>`}</td></tr>`).join("")}</table></div>` : `<div class="small muted">Inga.</div>`}</details>`; };
+    B.innerHTML = head + wrap(`<table><tr class="small muted"><td>Flagga</td><td class="num">Flaggade</td><td class="num">Stämde</td><td class="num">Andel</td><td class="num">Jämförelse</td><td>Stämde bland flaggade</td></tr>${["stopped", "lost", "declining"].map(row).join("")}</table>`) + `
+      <div class="small muted" style="margin:6px 0 10px">Jämförelse = andelen bland liknande kunder/produkter som <i>inte</i> flaggades. Ju större skillnad, desto mer säger flaggan. Summerat över ${r.points.length} mätdag${r.points.length > 1 ? "ar" : ""}.</div>
+      ${wrap(`<table><tr class="small muted"><td>Mätdag</td>${["stopped", "lost", "declining"].map(k => `<td class="num">${BTN[k][0]}</td>`).join("")}</tr>
+      ${r.points.map(p => `<tr><td class="nowrap">${esc(p.date)}<span class="sub">utfall t.o.m. ${esc(p.to)}</span></td>${["stopped", "lost", "declining"].map(k => `<td class="num">${p[k].right}/${p[k].flagged}<span class="sub">${p[k].flagged ? Math.round(100 * p[k].right / p[k].flagged) + " %" : "–"}</span></td>`).join("")}</tr>`).join("")}</table>`)}
+      <div style="margin-top:10px" class="small"><b>Senaste mätdagen i detalj</b></div>
+      ${ex("stopped", x => `<span class="sub">${esc(x.name)} · ~${kr(x.value_month)}/mån</span></td><td class="small">${x.next ? "köpte igen " + esc(x.next) : "köpte inte igen"}</td>`)}
+      ${ex("lost", x => `<span class="sub">${kr(x.year_value)} året före</span></td><td class="small">${x.next ? "beställde igen " + esc(x.next) : "ingen order"}</td>`)}
+      ${ex("declining", x => `<span class="sub">${kr(x.prev)} → ${kr(x.recent)}</span></td><td class="small">sedan ${kr(x.after)}</td>`)}
+      <details style="margin-top:8px"><summary class="small">Så räknas träffsäkerheten</summary><ul class="small">${r.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul></details>`;
+  }
   $("#inBody").addEventListener("click", e => {
     if (e.target.closest("[data-comp]")) { openComp(); return; }
+    if (e.target.closest("[data-bt]")) { loadBt(); return; }
     const t = e.target.closest("[data-trend]"); if (t) { I.trend = t.dataset.trend; I.renderTrend(); return; }
     const b = e.target.closest("[data-cu]"); if (b) openCust(b.dataset.cu);
   });
@@ -386,6 +420,8 @@
     f.history_from.value = s.history_from || (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 2); return d.toISOString().slice(0, 10); })();
     f.ai_key.value = ""; f.model.value = s.model || ""; $("#isHas").textContent = (s.has_claude_key != null ? s.has_claude_key : s.has_ai_key) ? "(sparad)" : "";
     f.provider.value = s.provider || "anthropic"; f.xai_key.value = ""; f.xai_model.value = s.xai_model || ""; $("#isHasX").textContent = s.has_xai_key ? "(sparad)" : "";
+    const ke = s.key_expires || {}; ["ai_key", "ai_xkey", "ai_okey"].forEach(k => { if (f[k + "_expires"]) f[k + "_expires"].value = ke[k] || ""; });
+    $("#isExpWarn").innerHTML = (s.key_expiry || []).filter(x => x.level !== "ok").map(x => `<div style="color:${x.level === "soon" ? "#8a6a00" : "#b03030"}"><b>${x.level === "expired" ? x.name + " har gått ut" : x.name + " går ut om " + x.days_left + " dagar"}</b> (${x.expires})</div>`).join("");
     f.openai_key.value = ""; f.openai_model.value = s.openai_model || ""; $("#isHasO").textContent = s.has_openai_key ? "(sparad)" : "";
     const us = s.ai_usage || {}; f.ai_enabled.checked = us.enabled !== false; f.ai_daily_max_calls.value = us.limit != null ? us.limit : "";
     $("#isUsage").textContent = s.ai_usage ? `AI-anrop idag: ${us.calls}${us.limit ? " av högst " + us.limit : ""}${us.failed ? ` (${us.failed} misslyckade)` : ""} · tokens in ${us.in_tokens}, ut ${us.out_tokens}. Varje anrop loggas med leverantör, modell, funktion och svarstid – aldrig frågan eller svaret.` : "";
@@ -434,6 +470,7 @@
     body.provider = f.provider.value; body.xai_model = f.xai_model.value.trim();
     if (f.xai_key.value.trim()) body.xai_key = f.xai_key.value.trim();
     body.openai_model = f.openai_model.value.trim(); if (f.openai_key.value.trim()) body.openai_key = f.openai_key.value.trim();
+    ["ai_key", "ai_xkey", "ai_okey"].forEach(k => { if (f[k + "_expires"]) body[k + "_expires"] = f[k + "_expires"].value; });
     body.ai_enabled = f.ai_enabled.checked; body.ai_daily_max_calls = f.ai_daily_max_calls.value.trim();
     try { await api("/api/insikter/settings", { method: "PUT", body }); $("#dlgInSet").close(); toast("Sparat"); window.openInsights(); }
     catch (err) { $("#isErr").textContent = err.message; }

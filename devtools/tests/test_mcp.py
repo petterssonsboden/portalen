@@ -225,6 +225,12 @@ try:
         chk["Starta från Portalen: tjänsten startas som egen process och svarar"] = st == 200 and s1["service"]["running"] is True and s1["service"]["pid"]
         tokS = A("POST", "/api/mcp", {"name": "Start-test", "provider": "other"})[1]["token"]
         chk["…och tar emot MCP-anrop"] = rpc(tokS, "tools/list")[0] == 200
+        chk["version: nystartad tjänst kör den installerade versionen"] = s1["service"]["outdated"] is False
+        pmcp = os.path.join(DST, "mcpserver.py"); orig = open(pmcp, encoding="utf-8").read(); open(pmcp, "w", encoding="utf-8").write(orig + "\n# ny version\n")
+        chk["version: efter en installation visas att tjänsten kör en äldre version"] = A("GET", "/api/mcp")[1]["service"]["outdated"] is True
+        st, sr = A("POST", "/api/mcp/tjanst", {"action": "restart"})
+        chk["version: Starta om ger den nya versionen"] = st == 200 and sr["service"]["running"] is True and sr["service"]["outdated"] is False
+        open(pmcp, "w", encoding="utf-8").write(orig); A("POST", "/api/mcp/tjanst", {"action": "restart"})
         st, s2 = A("POST", "/api/mcp/tjanst", {"action": "start"})
         chk["Starta när den redan kör: ingen andra process"] = st == 200 and s2.get("already") is True
         st, s3 = A("POST", "/api/mcp/tjanst", {"action": "stop"})
@@ -251,9 +257,11 @@ HTTPServer((h, int(p)), H).serve_forever()
         TKEY = "sk-proj-" + "T" * 40
         st, tv = A("PUT", "/api/mcp/tunnel", {"tunnel_id": "tunnel_6b1819f00d888191923ebfda93ddac34", "api_key": TKEY})
         chk["tunnel: id och nyckel sparas; nyckeln visas aldrig"] = st == 200 and tv["tunnel"]["has_key"] is True and tv["tunnel"]["tunnel_id"] == "tunnel_6b1819f00d888191923ebfda93ddac34" and "TTTT" not in json.dumps(A("GET", "/api/mcp")[1])
+        A("PUT", "/api/mcp/entra", {"tenant": TEN, "app_id": APP, "users": "mattias@exempel.se"})
         st, tr = A("POST", "/api/mcp/tunnel", {"action": "start"}); time.sleep(0.5)
         ar = json.load(open(os.path.join(DST, "tools", "args.json")))
         chk["tunnel: startas med run, nyckeln som miljövariabel (aldrig på kommandoraden), lokal MCP-adress och egen statusport"] = st == 200 and ar["argv"][0] == "run" and not any("sk-" in x for x in ar["argv"]) and ar["has_key"] and ar["tid"] == "tunnel_6b1819f00d888191923ebfda93ddac34" and ar["mcp"] == f"http://127.0.0.1:{PORT}/mcp" and ar["health"] == "127.0.0.1:8769"
+        chk["tunnel: får skicka OAuth-upptäckten lokalt över http och hämta Microsofts metadata när Entra är inställt"] = "--harpoon.allow-plaintext-http" in ar["argv"] and any(x.startswith("--mcp.oauth-trusted-origin=https://login.microsoftonline.com") for x in ar["argv"])
         chk["tunnel: MCP-tjänsten startas först om den inte kör"] = A("GET", "/api/mcp")[1]["service"]["running"] is True
         st, tv = A("GET", "/api/mcp"); T = tv["tunnel"]
         chk["tunnel: verklig status ur programmets egna statusadresser – kör och redo"] = T["running"] is True and T["ready"] is True and T["details"]["tunnel_id"] == "tunnel_6b1819f00d888191923ebfda93ddac34"
@@ -262,6 +270,25 @@ HTTPServer((h, int(p)), H).serve_forever()
         st, dc = A("GET", "/api/mcp/upptackt")
         chk["OAuth-upptäckt: kontrollen visar metadata och 401 med resource_metadata"] = st == 200 and dc["ok"] is True and dc["protected_resource"]["data"]["authorization_servers"][0].startswith("https://login.microsoftonline.com/")
         chk["MCP-tjänsten godtar ChatGPT:s Origin men inte andras"] = rpc("psmcp_x", "tools/list", headers={"Origin": "https://chatgpt.com"})[0] == 401 and rpc("psmcp_x", "tools/list", headers={"Origin": "https://evil.example"})[0] == 403
+        import datetime as _dt
+        soon = (_dt.date.today() + _dt.timedelta(days=5)).isoformat()
+        chk["utgångsdatum: felaktigt datum avvisas"] = A("PUT", "/api/mcp/tunnel", {"key_expires": "snart"})[0] == 400
+        st, tv = A("PUT", "/api/mcp/tunnel", {"key_expires": soon})
+        chk["utgångsdatum: sparas och tunnelrutan varnar när det är under 14 dagar kvar"] = st == 200 and tv["tunnel"]["key_expires"] == soon and tv["tunnel"]["key_expiry"]["level"] == "soon" and tv["tunnel"]["key_expiry"]["days_left"] == 5
+        st, nl = A("GET", "/api/notiser")
+        cdb = sqlite3.connect(DB); cdb.row_factory = sqlite3.Row
+        import importlib
+        nrow = cdb.execute("SELECT title, priority, status FROM notifications WHERE dedup_key='keyexp:mcp_tunnel_key' AND status!='done'").fetchone()
+        chk["utgångsdatum: notis i notiscentret – 'går ut om 5 dagar'"] = nrow is not None and "går ut om 5 dagar" in nrow["title"] and nrow["priority"] == "normal"
+        A("PUT", "/api/mcp/tunnel", {"key_expires": (_dt.date.today() - _dt.timedelta(days=1)).isoformat()}); A("GET", "/api/notiser")
+        nrow = cdb.execute("SELECT title, priority FROM notifications WHERE dedup_key='keyexp:mcp_tunnel_key' AND status!='done'").fetchone()
+        chk["utgångsdatum: utgången nyckel blir kritisk notis"] = nrow is not None and "har gått ut" in nrow["title"] and nrow["priority"] == "critical"
+        A("PUT", "/api/mcp/tunnel", {"key_expires": (_dt.date.today() + _dt.timedelta(days=90)).isoformat()}); A("GET", "/api/notiser")
+        chk["utgångsdatum: ny nyckel med nytt datum stänger notisen"] = cdb.execute("SELECT COUNT(*) FROM notifications WHERE dedup_key='keyexp:mcp_tunnel_key' AND status!='done'").fetchone()[0] == 0
+        st, ins = A("PUT", "/api/insikter/settings", {"ai_key_expires": (_dt.date.today() + _dt.timedelta(days=2)).isoformat()})
+        chk["utgångsdatum: Anthropic-nyckelns datum sparas och varnar i AI-inställningarna (2 dagar kvar = hög)"] = st == 200 and ins["settings"]["key_expires"]["ai_key"] and [(x["key"], x["level"]) for x in ins["settings"]["key_expiry"]] == [("ai_key", "urgent")] and "HEMLIG" not in json.dumps(ins)
+        A("PUT", "/api/insikter/settings", {"ai_key_expires": ""})
+        cdb.close()
         st, tr = A("POST", "/api/mcp/tunnel", {"action": "stop"})
         chk["tunnel: Stoppa stoppar programmet"] = st == 200 and tr["tunnel"]["running"] is False
         st, ta = A("PUT", "/api/mcp/tunnel", {"autostart": True})

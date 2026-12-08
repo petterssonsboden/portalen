@@ -33,6 +33,20 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 DB_PATH = os.environ.get("LAGER_DB", os.path.join(BASE, "lager.db"))
 VERSION = "1.0 (2026-12-08)"
+
+
+def code_hash():
+    """Kontrollsumma över tjänstens programfiler – Portalen jämför den med de installerade filerna och varnar om tjänsten kör en äldre version."""
+    h = hashlib.sha256()
+    for f in ("mcpserver.py", "entra.py", "mcp.py"):
+        try:
+            h.update(open(os.path.join(BASE, f), "rb").read())
+        except OSError:
+            pass
+    return h.hexdigest()[:16]
+
+
+CODE = code_hash()
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_BODY = 256 * 1024
 RATE_PER_MIN = 60
@@ -88,7 +102,8 @@ class _Srv:
 
     @staticmethod
     def get_setting(key, default=""):
-        r = ro().execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        with _Srv.db_lock:   # en anslutning delas av alla trådar – samtidiga anrop (tunneln) får inte krocka
+            r = ro().execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
         return r[0] if r else default
 
 
@@ -437,7 +452,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            return self._send(200, {"ok": True, "name": "Portalen MCP", "version": VERSION, "pid": os.getpid()})
+            return self._send(200, {"ok": True, "name": "Portalen MCP", "version": VERSION, "pid": os.getpid(), "code": CODE})
         path = self.path.split("?")[0]
         if path.startswith("/.well-known/"):
             if not self._local_only():
@@ -462,7 +477,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         t0 = time.time()
-        if self.path.split("?")[0] != "/mcp":
+        if self.path.split("?")[0] not in ("/mcp", "/"):   # tunnelns inloggningskontroll anropar roten
             return self._send(404, {"error": "Finns inte"})
         if not self._local_only():
             return self._send(403, {"error": "Endast lokala anrop"})

@@ -87,10 +87,12 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
       <div class="row">${st}${T.running ? `<span class="muted">status på 127.0.0.1:${T.health_port}</span>` : ""}<span class="ps-grow"></span>
         ${T.running ? `<button class="ps-btn" id="tStop">Stoppa tunneln</button>` : `<button class="ps-btn primary" id="tStart" ${T.installed && T.tunnel_id && T.has_key ? "" : "disabled"}>Starta tunneln</button>`}
         <label class="chk"><input type="checkbox" id="tAuto" ${T.autostart ? "checked" : ""}> Starta automatiskt när Portalen startar</label></div>
+      ${T.key_expiry && T.key_expiry.level !== "ok" ? `<div style="margin-top:8px;padding:9px 12px;border-radius:10px;background:${T.key_expiry.level === "soon" ? "rgba(217,164,0,.15)" : "rgba(220,70,70,.15)"}"><b>${T.key_expiry.level === "expired" ? "Tunnelns API-nyckel har gått ut" : `Tunnelns API-nyckel går ut om ${T.key_expiry.days_left} dagar`}</b> (${esc(T.key_expiry.expires)}). Skapa en ny nyckel hos OpenAI och lägg in den här.</div>` : T.has_key && !T.key_expires ? `<div class="muted" style="margin-top:6px">Ange nyckelns utgångsdatum så varnar Portalen 14 dagar innan.</div>` : ""}
       <div class="muted" style="margin-top:6px">Programmet kopplar upp sig <b>utåt</b> mot OpenAI och skickar vidare anrop till MCP-tjänsten på den här datorn. Ingen inkommande port öppnas och ingen DNS ändras.</div>
       <div class="row" style="margin-top:10px;align-items:flex-end">
         <label class="muted" style="display:flex;flex-direction:column;gap:3px">Tunnel-id<input class="ps-in" id="tId" value="${esc(T.tunnel_id || "")}" placeholder="tunnel_…" style="min-width:340px"></label>
         <label class="muted" style="display:flex;flex-direction:column;gap:3px">Tunnelns API-nyckel ${T.has_key ? "(sparad)" : ""}<input class="ps-in" id="tKey" type="password" autocomplete="new-password" placeholder="${T.has_key ? "tomt = behåll" : "sk-…"}" style="min-width:300px"></label>
+        <label class="muted" style="display:flex;flex-direction:column;gap:3px">Nyckeln går ut<input class="ps-in" id="tExp" type="date" value="${esc(T.key_expires || "")}"></label>
         <button class="ps-btn" id="tSave">Spara</button>${T.has_key ? `<button class="ps-btn sm" id="tClear">Ta bort nyckeln</button>` : ""}
         <button class="ps-btn sm" id="tDisc">Kontrollera OAuth-upptäckt</button></div>${dl}${det}
       <details style="margin-top:10px" ${T.installed && T.has_key ? "" : "open"}><summary class="muted" style="cursor:pointer">Guide: hämta programmet och skapa nyckeln</summary><div class="guide"><ol>
@@ -121,8 +123,8 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
   function draw() {
     const s = D.service;
     $("#body").innerHTML = `<div class="ps-card"><h2>MCP-tjänsten</h2>
-        <div class="row">${s.running ? `<span class="st g">Kör</span> <span class="muted">version ${esc(s.version)} · svarade på ${s.ms} ms</span>` : `<span class="st r">Kör inte</span>`}<span class="ps-grow"></span>
-          ${s.running ? `<button class="ps-btn" id="svcStop">Stoppa</button>` : `<button class="ps-btn primary" id="svcStart">Starta</button>`}
+        <div class="row">${s.running ? (s.outdated ? `<span class="st y">Kör en äldre version</span> <span class="muted">en nyare version är installerad – tryck Starta om</span>` : `<span class="st g">Kör</span> <span class="muted">version ${esc(s.version)} · svarade på ${s.ms} ms</span>`) : `<span class="st r">Kör inte</span>`}<span class="ps-grow"></span>
+          ${s.running ? `<button class="ps-btn ${s.outdated ? "primary" : ""}" id="svcRestart">Starta om</button><button class="ps-btn" id="svcStop">Stoppa</button>` : `<button class="ps-btn primary" id="svcStart">Starta</button>`}
           <label class="chk" title="Startar tjänsten varje gång Portalen startar (även efter Starta om nu)"><input type="checkbox" id="svcAuto" ${D.autostart ? "checked" : ""}> Starta automatiskt när Portalen startar</label></div>
         ${copyBox(D.url, "Adress")}
         <div class="muted">Bara den här datorn (127.0.0.1) – ingen publik adress, ingen öppen port, ingen DNS. Bara läsverktyg, skrivskyddad databasanslutning, inga anrop till Fortnox, inga inställningar, nycklar eller kontaktuppgifter i svaren. Varje anrop loggas per anslutning. Högst 60 anrop per minut och anslutning.</div></div>
@@ -140,12 +142,12 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
     const t = e.target;
     if (t.matches("[data-copy]")) { try { await navigator.clipboard.writeText(t.dataset.copy); toast("Kopierat"); } catch (err) { toast("Markera och kopiera texten själv", true); } return; }
     if (t.id === "tokDone") { NEW = null; draw(); return; }
-    if (t.id === "tSave" || t.id === "tClear") { try { const b = t.id === "tClear" ? { clear_key: true } : { tunnel_id: $("#tId").value.trim(), ...($("#tKey").value.trim() ? { api_key: $("#tKey").value.trim() } : {}) }; if (t.id === "tClear" && !confirm("Ta bort tunnelns API-nyckel?")) return; await api("PUT", "/api/mcp/tunnel", b); toast("Sparat"); await load(); } catch (err) { toast(err.message, true); } return; }
+    if (t.id === "tSave" || t.id === "tClear") { try { const b = t.id === "tClear" ? { clear_key: true } : { tunnel_id: $("#tId").value.trim(), key_expires: $("#tExp").value, ...($("#tKey").value.trim() ? { api_key: $("#tKey").value.trim() } : {}) }; if (t.id === "tClear" && !confirm("Ta bort tunnelns API-nyckel?")) return; await api("PUT", "/api/mcp/tunnel", b); toast("Sparat"); await load(); } catch (err) { toast(err.message, true); } return; }
     if (t.id === "tStart" || t.id === "tStop") { t.disabled = true; t.textContent = t.id === "tStart" ? "Startar …" : "Stoppar …"; try { await api("POST", "/api/mcp/tunnel", { action: t.id === "tStart" ? "start" : "stop" }); toast(t.id === "tStart" ? "Tunneln är startad" : "Tunneln är stoppad"); } catch (err) { toast(err.message, true); } await load(); return; }
     if (t.id === "tDisc") { try { DISC = await api("GET", "/api/mcp/upptackt"); draw(); toast(DISC.ok ? "OAuth-upptäckten fungerar lokalt" : "OAuth-upptäckten har fel – se rutan", !DISC.ok); } catch (err) { toast(err.message, true); } return; }
     if (t.id === "eSave") { try { await api("PUT", "/api/mcp/entra", { tenant: $("#eTenant").value.trim(), app_id: $("#eApp").value.trim(), users: $("#eUsers").value }); toast("Entra-inställningarna är sparade"); await load(); } catch (err) { toast(err.message, true); } return; }
-    if (t.id === "svcStart" || t.id === "svcStop") { t.disabled = true; t.textContent = t.id === "svcStart" ? "Startar …" : "Stoppar …";
-      try { await api("POST", "/api/mcp/tjanst", { action: t.id === "svcStart" ? "start" : "stop" }); toast(t.id === "svcStart" ? "MCP-tjänsten är startad" : "MCP-tjänsten är stoppad"); } catch (err) { toast(err.message, true); }
+    if (t.id === "svcStart" || t.id === "svcStop" || t.id === "svcRestart") { const a = { svcStart: "start", svcStop: "stop", svcRestart: "restart" }[t.id]; t.disabled = true; t.textContent = { start: "Startar …", stop: "Stoppar …", restart: "Startar om …" }[a];
+      try { await api("POST", "/api/mcp/tjanst", { action: a }); toast({ start: "MCP-tjänsten är startad", stop: "MCP-tjänsten är stoppad", restart: "MCP-tjänsten (och tunneln) är omstartade" }[a]); } catch (err) { toast(err.message, true); }
       await load(); return; }
     if (t.id === "nAdd") { try { NEW = await api("POST", "/api/mcp", { name: $("#nName").value.trim(), provider: $("#nProv").value }); await load(); toast("Anslutningen är skapad"); } catch (err) { toast(err.message, true); } return; }
     const box = t.closest(".cn"); if (!box || !t.dataset.act) return;

@@ -58,26 +58,57 @@ td.bk b{color:var(--ps-pos)}tr.low td:first-child{border-left:3px solid var(--ps
       ${R.no_kg.length ? `<div class="ps-card" style="margin-top:12px"><b>Vikt saknas (${R.no_kg.length})</b><div class="muted" style="margin:4px 0">Artiklarna är kopplade till ett recept men saknar vikt per styck – skriv in vikten på kopplingen i receptet.</div>${R.no_kg.map(a => `${esc(a.name)} (${esc(a.article)}) – ${f(a.need)} ${esc(a.unit)} · ${esc(a.recipe)}`).join("<br>")}</div>` : ""}
       ${R.no_link.length ? `<details class="ps-card" style="margin-top:12px"><summary style="cursor:pointer"><b>Utan receptkoppling (${R.no_link.length} artiklar)</b> <span class="muted">– räknas inte i satser</span></summary><div class="muted" style="margin-top:6px">${R.no_link.map(a => `${esc(a.name)} (${esc(a.article)}) – ${f(a.need)} ${esc(a.unit)}`).join("<br>")}</div></details>` : ""}`;
   }
+  // Träffsäkerhet (te-backtest): prognosen räknad i efterhand för hela veckor bakåt mot det som levererades
+  let BT = null, BTW = 8, BTS = "actual", BTL = false;
+  const pct = v => v == null ? "–" : Math.round(v * 100) + " %";
+  async function loadBt() {
+    BTL = true; render();
+    try { BT = await api("/api/prognos/backtest?veckor=" + BTW); } catch (e) { BT = { error: e.login ? "Logga in igen." : e.message }; }
+    BTL = false; render();
+  }
+  function traffHtml() {
+    if (!BT || BTL) { if (!BT && !BTL) setTimeout(loadBt, 0); return `<div class="ps-card">Räknar om prognosen för ${BTW} veckor bakåt…</div>`; }
+    if (BT.error) return `<div class="ps-err">${esc(BT.error)}</div>`;
+    const S = BT.summary, q = Q.toLowerCase();
+    const sorts = { actual: (a, b) => b.weeks - a.weeks || b.actual - a.actual, dev: (a, b) => (b.dev ?? -1) - (a.dev ?? -1), over: (a, b) => (b.bias ?? -9) - (a.bias ?? -9), under: (a, b) => (a.bias ?? 9) - (b.bias ?? 9) };
+    const rows = BT.rows.filter(r => !q || (r.name + " " + r.article).toLowerCase().includes(q)).slice().sort(sorts[BTS]);
+    const pill = (dev, nd) => dev == null ? `<span class="muted">såldes inte</span>` : `<b>${pct(dev)}</b>` + (nd != null ? ` <span class="ps-pill ${dev < nd ? "green" : dev > nd ? "red" : "grey"}" title="Förra veckan rakt av hade gett ${pct(nd)}">${dev < nd ? "bättre" : dev > nd ? "sämre" : "lika"}</span>` : "");
+    const bias = b => b == null ? "–" : b === 0 ? "rätt" : `<span title="Prognosen jämfört med utfallet">${b > 0 ? "+" : "−"}${Math.round(Math.abs(b) * 100)} % ${b > 0 ? "för högt" : "för lågt"}</span>`;
+    return `<div class="fl noprint" style="margin-bottom:10px"><span class="muted">Veckor bakåt:</span><div class="ps-chips">${[4, 8, 13, 26].map(n => `<button type="button" class="ps-chip ${BTW === n ? "on" : ""}" data-btw="${n}">${n}</button>`).join("")}</div>
+        <span class="muted">Sortera:</span><div class="ps-chips">${[["actual", "Mest sålda"], ["dev", "Störst avvikelse"], ["over", "Mest för högt"], ["under", "Mest för lågt"]].map(([k, n]) => `<button type="button" class="ps-chip ${BTS === k ? "on" : ""}" data-bts="${k}">${n}</button>`).join("")}</div></div>
+      <div class="ps-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:12px">
+        <div class="ps-card"><div class="ps-lbl">Avvikelse per artikel (median)</div><div class="ps-big">${pct(S.median_dev)}</div><div class="muted">förra veckan rakt av: ${pct(S.naive_median_dev)}</div></div>
+        <div class="ps-card"><div class="ps-lbl">Prognosen närmare än förra veckan</div><div class="ps-big">${S.better_pct == null ? "–" : S.better_pct + " %"}</div><div class="muted">av artikelveckorna där de skilde sig</div></div>
+        <div class="ps-card"><div class="ps-lbl">Artiklar</div><div class="ps-big">${S.articles}</div><div class="muted">${S.over} för högt · ${S.under} för lågt</div></div></div>
+      ${BT.weeks.length ? `<div class="ps-card wrap" style="margin-bottom:12px"><table class="t"><thead><tr><th>Vecka</th><th class="n">Artiklar</th><th class="n">Avvikelse (median)</th><th class="n">Förra veckan rakt av</th><th class="n" title="Andel av artiklarna där prognosen och förra veckan rakt av skilde sig">Prognosen bättre</th></tr></thead><tbody>
+        ${BT.weeks.map(w => `<tr><td style="white-space:nowrap"><b>v${w.week}</b> <span class="muted">${+w.from.slice(8)}/${+w.from.slice(5, 7)}–${+w.to.slice(8)}/${+w.to.slice(5, 7)}</span></td><td class="n">${w.articles}</td><td class="n">${pct(w.median_dev)}</td><td class="n">${pct(w.naive_median_dev)}</td><td class="n">${w.better_pct == null ? "–" : w.better_pct + " %"}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${rows.length ? `<div class="ps-card wrap"><table class="t"><thead><tr><th>Artikel</th><th class="n">Prognos</th><th class="n">Utfall</th><th class="n">Avvikelse</th><th>Riktning</th><th class="n">Sålda veckor</th></tr></thead><tbody>
+        ${rows.map(r => `<tr><td><b>${esc(r.name)}</b> <span class="muted">${esc(r.article)}${r.unit ? " · " + esc(r.unit) : ""}</span></td><td class="n">${f(r.forecast)}</td><td class="n">${f(r.actual)}</td><td class="n">${pill(r.dev, r.naive_dev)}</td><td>${bias(r.bias)}</td><td class="n">${r.weeks} av ${BT.n_weeks}</td></tr>`).join("")}</tbody></table></div>`
+        : `<div class="ps-card">Det finns inga ordrar att jämföra med för de senaste ${BT.n_weeks} veckorna.</div>`}
+      <div class="ps-card" style="margin-top:12px"><b>Så räknas träffsäkerheten</b><div class="muted" style="margin-top:6px;line-height:1.6">${BT.notes.map(esc).join("<br>")}</div></div>`;
+  }
   function render() {
     if (V === null) V = D.recipes && D.recipes.recipes.length ? "satser" : "artiklar";
     const nd = D.show_weekend ? 7 : 5, q = Q.toLowerCase(), rows = D.rows.filter(r => (!VIP || r.vip) && (!q || (r.name + " " + r.article).toLowerCase().includes(q)));
     const WN = ["Denna vecka", "Nästa vecka", "Om 2 veckor", "Om 3 veckor", "Om 4 veckor"];
     $("#body").innerHTML = `<div class="fl noprint" style="margin-bottom:10px"><div class="ps-chips">${WN.map((n, i) => `<button type="button" class="ps-chip ${W === i ? "on" : ""}" data-w="${i}">${n}</button>`).join("")}</div>
-        <div class="ps-chips"><button type="button" class="ps-chip ${V === "satser" ? "on" : ""}" data-v="satser">Satser per recept</button><button type="button" class="ps-chip ${V === "artiklar" ? "on" : ""}" data-v="artiklar">Antal per artikel</button></div>
+        <div class="ps-chips"><button type="button" class="ps-chip ${V === "satser" ? "on" : ""}" data-v="satser">Satser per recept</button><button type="button" class="ps-chip ${V === "artiklar" ? "on" : ""}" data-v="artiklar">Antal per artikel</button><button type="button" class="ps-chip ${V === "traff" ? "on" : ""}" data-v="traff" title="Hur väl prognosen hade träffat de senaste hela veckorna">Träffsäkerhet</button></div>
         <button type="button" class="ps-chip ${VIP ? "on" : ""}" id="vipOnly" title="Visa bara artiklar med VIP=true på artikelkortet i Fortnox">Bara viktiga varor</button>
         <input class="ps-in" id="q" placeholder="Sök artikel eller recept…" value="${esc(Q)}" style="min-width:200px"><span class="muted">${rows.length} artiklar${D.last_order ? " · senaste order i Portalen " + esc(D.last_order) : ""}</span></div>
-      ${V === "satser" && D.recipes ? recHtml() : D.rows.length ? `<div class="ps-card wrap"><table class="t"><thead><tr><th>Artikel</th>${D.days.slice(0, nd).map(d => `<th class="n">${d.wd} ${d.date.slice(8)}/${d.date.slice(5, 7)}</th>`).join("")}<th class="n">Veckan</th><th class="n">Redan bokat</th><th class="n">Säsong</th><th>Säkerhet</th></tr></thead><tbody>
+      ${V === "traff" ? traffHtml() : V === "satser" && D.recipes ? recHtml() : D.rows.length ? `<div class="ps-card wrap"><table class="t"><thead><tr><th>Artikel</th>${D.days.slice(0, nd).map(d => `<th class="n">${d.wd} ${d.date.slice(8)}/${d.date.slice(5, 7)}</th>`).join("")}<th class="n">Veckan</th><th class="n">Redan bokat</th><th class="n">Säsong</th><th>Säkerhet</th></tr></thead><tbody>
         ${rows.map(r => `<tr class="${r.confidence === "låg" ? "low" : ""}"><td><b>${esc(r.name)}</b> <span class="muted">${esc(r.article)}${r.unit ? " · " + esc(r.unit) : ""}</span>${vip(r)}${camp(r.campaign, r.unit)}</td>
           ${r.days.slice(0, nd).map(x => `<td class="n d ${x.booked >= x.forecast && x.booked ? "bk" : ""}" title="Bas ${f(x.base)} · prognos ${f(x.forecast)} · bokat ${f(x.booked)} · såld ${x.weeks} av 8 veckor"><b>${f(x.need)}</b>${x.booked ? `<small>${f(x.booked)} bokat</small>` : ""}</td>`).join("")}
           <td class="n"><b>${f(r.need)}</b>${crates(r, r.need)}</td><td class="n">${f(r.booked)}</td>
           <td class="n" title="${esc(r.season_why)}">${r.season !== 1 ? "× " + String(r.season).replace(".", ",") : "–"}</td>
           <td><span class="ps-pill ${r.confidence === "hög" ? "green" : r.confidence === "medel" ? "yellow" : "red"}">${r.confidence}</span> <span class="muted">${r.new ? "bara bokat, ingen historik" : r.weeks_active + " av 8 v"}</span></td></tr>`).join("") || `<tr><td colspan="${nd + 5}" class="muted">Ingen artikel matchar sökningen.</td></tr>`}</tbody></table></div>`
       : `<div class="ps-card">Det finns inga ordrar att räkna på för de senaste 8 veckorna. Kontrollera att ordrar hämtas från Fortnox (Fortnox → Anslutning → Hämta nu).</div>`}
-      ${(D.campaign_only || []).length ? `<div class="ps-card" style="margin-top:12px"><b>På kampanj den här veckan men utan prognos (${D.campaign_only.length})</b><div class="muted" style="margin:4px 0">Artiklarna ligger på en aktiv kampanj men har varken sålts samma veckodagar de senaste åtta veckorna eller ligger på order än. Räkna med dem på mötet.</div>${D.campaign_only.map(a => `${esc(a.name)} <span class="muted">${esc(a.article)}</span>${camp(a, a.unit)}`).join("<br>")}</div>` : ""}
-      <div class="ps-card" style="margin-top:12px"><b>Så räknas prognosen</b><div class="muted" style="margin-top:6px;line-height:1.6">${D.notes.map(esc).join("<br>")}<br>
+      ${V !== "traff" && (D.campaign_only || []).length ? `<div class="ps-card" style="margin-top:12px"><b>På kampanj den här veckan men utan prognos (${D.campaign_only.length})</b><div class="muted" style="margin:4px 0">Artiklarna ligger på en aktiv kampanj men har varken sålts samma veckodagar de senaste åtta veckorna eller ligger på order än. Räkna med dem på mötet.</div>${D.campaign_only.map(a => `${esc(a.name)} <span class="muted">${esc(a.article)}</span>${camp(a, a.unit)}`).join("<br>")}</div>` : ""}
+      <div class="ps-card" style="margin-top:12px${V === "traff" ? ";display:none" : ""}"><b>Så räknas prognosen</b><div class="muted" style="margin-top:6px;line-height:1.6">${D.notes.map(esc).join("<br>")}<br>
         Grön siffra = redan bokat i order är minst lika mycket som prognosen. Gul kant = artikeln såldes färre än 3 av de 8 senaste veckorna, så prognosen är osäker. Håll muspekaren över en siffra för att se bas, prognos och bokat.</div></div>`;
     document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { W = +b.dataset.w; load(); });
     document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { V = b.dataset.v; render(); });
+    document.querySelectorAll("[data-btw]").forEach(b => b.onclick = () => { BTW = +b.dataset.btw; BT = null; loadBt(); });
+    document.querySelectorAll("[data-bts]").forEach(b => b.onclick = () => { BTS = b.dataset.bts; render(); });
     document.querySelectorAll("[data-rec]").forEach(r => r.onclick = () => { OPEN = OPEN === +r.dataset.rec ? null : +r.dataset.rec; render(); });
     const vb = $("#vipOnly"); if (vb) vb.onclick = () => { VIP = !VIP; render(); };
     const qi = $("#q"); if (qi) qi.oninput = () => { Q = qi.value; const p = qi.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p, p); };

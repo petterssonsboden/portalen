@@ -90,12 +90,15 @@ def init(server_module, c):
 
 
 def _autostart():
-    """Startar MCP-tjänsten några sekunder efter att Portalen startat, om inställningen mcp_autostart är på och den inte redan kör.
+    """Startar MCP-tjänsten (eller startar om den om den kör en äldre version) några sekunder efter att Portalen startat, om inställningen mcp_autostart är på och den inte redan kör.
     Är även OpenAI-tunneln inställd på automatisk start startas den efteråt."""
     time.sleep(4)
     try:
-        if not service_status()["running"]:
+        st = service_status()
+        if not st["running"]:
             start_service()
+        elif st.get("outdated"):
+            restart_service()   # efter en installation: tjänsten (och tunneln) får den nya koden
     except Exception:
         pass
     try:
@@ -111,6 +114,14 @@ def _autostart():
 # ingen DNS) och skickar vidare anrop till MCP-tjänsten på 127.0.0.1. Nyckeln (CONTROL_PLANE_API_KEY, begränsad: Tunnels Read +
 # Use) skrivs in i Portalen och visas aldrig igen; den skickas till programmet som miljövariabel, aldrig på kommandoraden.
 TUNNEL_HEALTH_PORT = 8769   # tunnelprogrammets statusport (standard 8080 krockar med Portalen)
+
+
+def _expiry():
+    try:
+        import notify
+        return notify.key_expiry()
+    except Exception:
+        return []
 
 
 def tunnel_exe():
@@ -129,7 +140,8 @@ def _tget(path, timeout=1.5):
 def tunnel_status():
     """Tunnelprogrammets verkliga status ur dess egna statusadresser (/healthz, /readyz, /health?details=true)."""
     out = {"installed": os.path.isfile(tunnel_exe()), "tunnel_id": srv.get_setting("mcp_tunnel_id", ""), "has_key": bool(srv.get_setting("mcp_tunnel_key", "")),
-           "autostart": srv.get_setting("mcp_tunnel_autostart", "0") == "1", "running": False, "ready": False, "health_port": TUNNEL_HEALTH_PORT}
+           "autostart": srv.get_setting("mcp_tunnel_autostart", "0") == "1", "key_expires": srv.get_setting("mcp_tunnel_key_expires", ""),
+           "key_expiry": next((x for x in _expiry() if x["key"] == "mcp_tunnel_key"), None), "running": False, "ready": False, "health_port": TUNNEL_HEALTH_PORT}
     try:
         st, _ = _tget("/healthz")
         out["running"] = st == 200
@@ -188,7 +200,12 @@ def tunnel_start():
         kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000
     else:
         kw["start_new_session"] = True
-    p = subprocess.Popen([exe, "run", "--log.level=info", "--log.format=struct-text"], **kw)
+    # Tunnelprogrammet måste få hämta inloggningsserverns metadata från Microsoft (Entra) och skicka OAuth-upptäckten vidare till
+    # MCP-tjänsten på 127.0.0.1 över vanlig http (lokalt, samma dator). Utan de två flaggorna blir tunneln aldrig redo (logg 2026-12-08).
+    args = [exe, "run", "--log.level=info", "--log.format=struct-text", "--harpoon.allow-plaintext-http"]
+    if entra_settings(srv.get_setting)["configured"]:
+        args.append("--mcp.oauth-trusted-origin=https:" + "//login.microsoftonline.com")
+    p = subprocess.Popen(args, **kw)
     _tproc["p"] = p
     if out is not subprocess.DEVNULL:
         out.close()
@@ -244,6 +261,9 @@ def tunnel_api(h, u):
                 c.execute("INSERT INTO settings(key,value) VALUES('mcp_tunnel_key',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k,))
             if d.get("clear_key"):
                 c.execute("INSERT INTO settings(key,value) VALUES('mcp_tunnel_key','') ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+            if "key_expires" in d:
+                import notify
+                notify.set_expiry(c, "mcp_tunnel_key", d.get("key_expires"))
             if "autostart" in d:
                 c.execute("INSERT INTO settings(key,value) VALUES('mcp_tunnel_autostart',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", ("1" if d.get("autostart") else "0",))
                 if d.get("autostart"):   # tunneln kräver att även MCP-tjänsten startar automatiskt
@@ -314,6 +334,18 @@ def start_service():
     raise srv.ApiError(500, "MCP-tjänsten svarade inte efter start (se logs/mcp.log)")
 
 
+def restart_service():
+    """Stoppar och startar MCP-tjänsten (t.ex. efter en installation). Kör tunneln startas även den om, så att den läser om metadatan."""
+    tun = tunnel_status()["running"]
+    if tun:
+        tunnel_stop()
+    stop_service()
+    res = start_service()
+    if tun:
+        tunnel_start()
+    return {**res, "restarted": True}
+
+
 def stop_service():
     st = service_status()
     if not st["running"]:
@@ -371,8 +403,19 @@ def service_status():
     t0 = time.time()
     try:
         st, d = _local("/health", timeout=1.5)
-        return {"running": st == 200 and bool((d or {}).get("ok")) and (d or {}).get("name") == "Portalen MCP", "version": (d or {}).get("version", ""),
-                "pid": (d or {}).get("pid"), "ms": int((time.time() - t0) * 1000)}
+        out = {"running": st == 200 and bool((d or {}).get("ok")) and (d or {}).get("name") == "Portalen MCP", "version": (d or {}).get("version", ""),
+               "pid": (d or {}).get("pid"), "ms": int((time.time() - t0) * 1000)}
+        # Kör tjänsten en äldre version än de installerade filerna? (den startas inte om med Portalen)
+        try:
+            h = hashlib.sha256()
+            for f in ("mcpserver.py", "entra.py", "mcp.py"):
+                p = os.path.join(srv.BASE, f)
+                if os.path.isfile(p):
+                    h.update(open(p, "rb").read())
+            out["outdated"] = out["running"] and (d or {}).get("code") != h.hexdigest()[:16]
+        except Exception:
+            out["outdated"] = False
+        return out
     except Exception as e:
         return {"running": False, "error": e.__class__.__name__}
 
@@ -582,6 +625,8 @@ def service(h, u):
         res = start_service()
     elif act == "stop":
         res = stop_service()
+    elif act == "restart":
+        res = restart_service()
     elif act not in (None, ""):
         raise srv.ApiError(400, "Okänd åtgärd")
     h.send_json({**res, "service": service_status(), "autostart": srv.get_setting("mcp_autostart", "0") == "1"})

@@ -1,5 +1,42 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 86: tunneln blir redo (OAuth-upptäckt via Microsoft), MCP-tjänsten tål samtidiga anrop, nycklarnas utgångsdatum
+
+- **Fel som stoppade ChatGPT ("Det gick inte att hitta OAuth-inställningarna")**, hittat i logs/tunnel.log och logs/mcp.log:
+  1. MCP-tjänsten kraschade när tunneln gjorde flera anrop samtidigt (en delad databasanslutning utan lås; Python 3.15 är strängare).
+     Inställningsläsningen sker nu under lås.
+  2. Tunnelprogrammet fick inte hämta inloggningsserverns metadata från Microsoft och inte skicka OAuth-upptäckten till 127.0.0.1 över
+     http. Portalen startar nu tunneln med `--harpoon.allow-plaintext-http` (bara den lokala MCP-tjänsten) och, när Entra är inställt,
+     `--mcp.oauth-trusted-origin=https://login.microsoftonline.com`.
+  3. Tunnelns inloggningskontroll anropar roten (`/`) – den behandlas nu som MCP-adressen.
+- **MCP-tjänsten startas inte om med Portalen.** Sidan visar nu *Kör en äldre version* när de installerade filerna är nyare än den
+  version som kör, med knappen **Starta om** (startar även om tunneln). Vid Portalens start görs det automatiskt om automatisk start är på.
+- **Nycklarnas utgångsdatum** (Mattias: "Portalen får varna"): datum för tunnelns API-nyckel (rutan OpenAI-tunnel) och för Anthropic-,
+  xAI- och OpenAI-nycklarna (AI-inställningarna). Notis i notiscentret 14 dagar före (hög de sista 3 dagarna, kritisk när den gått ut),
+  varning i rutorna, och notisen stängs när ett nytt datum anges. Själva nycklarna läses aldrig av kontrollen.
+- Sammanslaget med nattpassets del 85 i `insikter.py`/`insikter.js`. run_tests.py 48/48.
+
+## 2026-12-08 – del 85 (nattpass 15:37): träffsäkerhet för Säljinsikternas flaggor (te-backtest del 2)
+
+- **Säljinsikter → kortet "🎯 Stämmer flaggorna?"** (knappen *Visa träffsäkerhet*, räknas bara när man trycker): Säljinsikterna körs
+  som de hade sett ut på fyra mätdagar (90, 120, 150 och 180 dagar sedan – samma regler som i dag, bara ordrar med leveransdag fram
+  till mätdagen) och jämförs med vad kunderna gjorde de följande 90 dagarna:
+  - *Slutat köpa* stämde = kunden köpte inte produkten igen. Jämförelse = andra regelbundna köp hos kunder som fortfarande handlade.
+  - *Har slutat beställa* stämde = ingen order alls. Jämförelse = andra aktiva kunder (minst 3 orderdagar, order senaste 90 dagarna).
+  - *Minskar* stämde = försäljningen låg kvar under 70 % av jämförelseperioden (flaggans egen gräns). Jämförelse = andra kunder med minst 2 000 kr.
+  Visar flaggade, stämde, andel, andel i jämförelsegruppen och hur många gånger så ofta flaggan stämde jämfört med jämförelsen
+  (inga påhittade bedömningsgränser), per mätdag, och senaste mätdagens flaggade kunder med utfall. Mätdagar med under 180 dagars historik räknas inte.
+- `insikter.backtest`, ny rutt `GET /api/insikter/traffsakerhet?matdagar=N` (behörighet `sale`, 1–12 mätdagar, felaktigt värde → 400).
+  `insikter.analyse` har fått en intern parameter `_rows` (analys på givna rader, utan cache); standardanropet är oförändrat.
+- **Beroendeanalys:** `insikter.analyse` används av crm, worklist, display, mgmt och budget – deras anrop är oförändrade (ingen ny
+  parameter skickas, cachen används som förut; testat i test_crm_kpi, test_signage m.fl.). Ändrade filer: `insikter.py`, `static/insikter.js`.
+  Ingen gemensam komponent (server.py, inloggning, Fortnox-kopian, kpi/signage, ps-ui/ps-nav, sysmap) ändrad. Ingen databasändring,
+  inga Fortnox-anrop, ingen AI, inga skrivningar.
+- Test: `test_insikter_backtest.py` (ny: räknad exempeldata med kända utfall, jämförelsegrupper, mätdagar, kort historik, tom databas,
+  cachen orörd, bara läsning, behörighet 401/400, kortet i Säljinsikter). run_tests.py 48/48 grönt. Skärmbilder dator + mobil kontrollerade.
+- Gjort av Opus (schemalagt nattpass), enligt modellordningen.
+- Installerad 2026-12-08 16:40 (Mattias i chatten: "Installera alla tre") tillsammans med del 79 (prognosens träffsäkerhet) och modultestet test_crm_kpi. Backup `kod-backup\2026-12-08_1640\`.
+
 ## 2026-12-08 – del 84: OpenAI-tunneln (Secure MCP Tunnel) styrs från Portalen
 
 - Mattias godkände installation och konfiguration av OpenAI:s tunnelprogram 2026-12-08 15:55 (inga inkommande portar, ingen DNS).
@@ -72,6 +109,19 @@
   Systemadministrationen öppnar rutan (`?open=epost`, `?open=ai`).
 - Beroendeanalys: `server.py` (en sidadress), `devcenter.py` (sidregistret), `static/index.html` (flikraden, sidhuvudet, djuplänkar),
   `static/ps-nav.js` (menyn). Inga rutter, behörigheter eller databastabeller ändrade.
+
+## 2026-12-08 – del 79 (nattpass 12:47): träffsäkerhet för produktionsprognosen (te-backtest)
+
+- **Produktionsprognos → Träffsäkerhet:** prognosen räknas om i efterhand för de senaste 4/8/13/26 hela veckorna, så som den hade
+  sett ut veckan före (samma regler som "Nästa vecka", bara historik före den veckan), och jämförs med det som levererades
+  (ordrar som inte är makulerade, leveransdag, Korder räknas inte). Per artikel: prognos, utfall, avvikelse (summan av dagliga
+  skillnader / utfallet), för högt/för lågt, och om prognosen träffade bättre än att ta samma dag senaste hela veckan rakt av.
+  Per vecka: median­avvikelse och andel artiklar där prognosen var bättre. Enheter blandas aldrig – allt räknas per artikel.
+  `prognos.backtest`, ny rutt `GET /api/prognos/backtest?veckor=N` (samma behörigheter som prognosen, 2–26 veckor, felaktigt värde → 400).
+- Bara prognosdelen jämförs: det som var bokat när prognosen gjordes går inte att återskapa. Ordrarna räknas som de ser ut i dag.
+- **Beroendeanalys:** påverkar bara modulen Produktionsplanering (`prognos.py`, `static/prognos.html`). Ingen databasändring, inga Fortnox-anrop, ingen AI, inga skrivningar.
+- **Beslutskön:** ny fråga `d-rk-weights` – signaler och vikter för riskvärdet 0–100 (rk-score byggs efter svaret).
+- Test: `test_prognos.py` +10 kontroller (räknad exempeldata, makulerat/Korder, gränser för antal veckor, tom databas, vyn, sortering, behörighet, ogiltigt värde). run_tests.py 45/45 grönt.
 
 ## 2026-12-08 – del 78: AI-gateway med OpenAI, logg, avstängning och dygnsgräns
 
@@ -193,6 +243,16 @@
 - Alla sidor med menyn har fått en knapp "↑ Till toppen" nere till höger. Den syns när man har rullat ned en bit (t.ex. på
   Drift och omstart) och tar en till sidans topp. Syns inte i utskrifter, och inte på skärmvyer eller kundens sidor.
 - Fil: `static/ps-nav.js`. Test: test_nav.py utökad; 43 grupper (42 godkända i helkörningen, den 43:e var testets egen förväntan – rättad och godkänd).
+
+## 2026-12-08 – del 68: modultest för kundfördelning och nyckeltal (te-modules, nattpass)
+
+- Nytt test `devtools/tests/test_crm_kpi.py`, inlagt i `run_tests.py` (körs även med `--snabb`). Egen tillfällig databas, påhittade data,
+  inga Fortnox-anrop. Kontrollerar affärsreglerna i CLAUDE.md: BK/PK/LK = kommun (inte LKAB), manuell klassificering vinner per fält,
+  B2B/Mattias är systemreferenser (B2B-order → kundens ansvariga säljare, utan ansvarig = okänd), förslag på ansvarig säljare = flest korder
+  (senaste året 3×) annars flest ordrar, och vilka rader `kpi.lines` räknar (inte 0 kr, emballage 600–610 och ordet emballage, frakt T,
+  Korder-raden, kundersättningsordrar, makulerade, dolda kunder; levererat före beställt; vikt gram → kg).
+- Ingen programkod i appen ändrad. Påverkar inga moduler. Uppgift te-modules → tested.
+- Test: test_crm_kpi.py 26/26, run_tests.py 43/43.
 
 ## 2026-12-08 – del 67: prislista (PDF, Excel, mejl), skärmarna fyller hela skärmen, säljarskärmen mot eget 8-veckorssnitt
 

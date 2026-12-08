@@ -270,10 +270,98 @@ def _batches(c, rows, before=None, remain=None):
     return {"recipes": out, "has_stock": stock is not None, "remaining_only": remain is not None, "no_link": no_link, "no_kg": no_kg, "linked_articles": sum(len(x["articles"]) for x in out)}
 
 
+def backtest(c, weeks=8, today=None):
+    """Backtest (te-backtest): hur väl hade prognosen träffat de senaste hela veckorna?
+    För varje vecka V räknas prognosen om som den hade sett ut veckan före (samma regler som build, offset 1, bara historik före V-1)
+    och jämförs med det som faktiskt levererades i V (ordrar som inte är makulerade, leveransdag). Jämförelse: "förra veckan rakt av"
+    = samma veckodag i den senaste hela veckan som var känd när prognosen gjordes (V-2).
+    Avvikelse per artikel = summan av |prognos − utfall| per dag / summan av utfall (WAPE). Enheter blandas aldrig: allt räknas per artikel.
+    Bara prognosdelen jämförs – "bokat" kan inte återskapas i efterhand. Ändrar ingenting och skickar ingenting."""
+    today = today or date.today()
+    weeks = max(2, min(26, int(weeks or 8)))
+    this_mon = _monday(today)
+    try:
+        import insikter
+        skip = set(insikter._mark_articles(c, "korder", "korder"))
+    except Exception:
+        skip = set()
+    arts = {r["article_number"]: (r["description"], r["unit"] or "") for r in c.execute("SELECT article_number, description, unit FROM fx_articles")}
+
+    def actual(lo):
+        out = defaultdict(lambda: [0.0] * 7)
+        for d, a, q in _lines(c, lo, lo + timedelta(days=6), skip):
+            out[a][d.weekday()] += q
+        return out
+
+    acc = defaultdict(lambda: {"f": 0.0, "a": 0.0, "err": 0.0, "nerr": 0.0, "weeks": 0, "better": 0, "worse": 0})
+    out_weeks = []
+    for k in range(weeks, 0, -1):
+        wk = this_mon - timedelta(weeks=k)
+        fc = {r["article"]: [d["forecast"] for d in r["days"]] for r in build(c, today=wk - timedelta(days=7), offset=1, _inner=True)["rows"]}
+        act, naive = actual(wk), actual(wk - timedelta(weeks=2))
+        wapes, nwapes, better, worse, n = [], [], 0, 0, 0
+        for a in set(fc) | set(act):
+            f, x, nv = fc.get(a, [0.0] * 7), act.get(a, [0.0] * 7), naive.get(a, [0.0] * 7)
+            err = sum(abs(f[i] - x[i]) for i in range(7))
+            nerr = sum(abs(nv[i] - x[i]) for i in range(7))
+            s = acc[a]
+            s["f"] += sum(f); s["a"] += sum(x); s["err"] += err; s["nerr"] += nerr
+            if sum(x) > 0:
+                s["weeks"] += 1
+                n += 1
+                wapes.append(err / sum(x)); nwapes.append(nerr / sum(x))
+                if err < nerr:
+                    better += 1; s["better"] += 1
+                elif err > nerr:
+                    worse += 1; s["worse"] += 1
+        iy, iw, _ = wk.isocalendar()
+        out_weeks.append({"week": iw, "year": iy, "from": wk.isoformat(), "to": (wk + timedelta(days=6)).isoformat(), "articles": n,
+                          "median_dev": round(statistics.median(wapes), 3) if wapes else None,
+                          "naive_median_dev": round(statistics.median(nwapes), 3) if nwapes else None,
+                          "better_pct": round(100 * better / (better + worse)) if better + worse else None})
+    rows = []
+    for a, s in acc.items():
+        if not s["a"] and not s["f"]:
+            continue
+        name, unit = arts.get(a, (a, ""))
+        rows.append({"article": a, "name": name, "unit": unit, "forecast": round(s["f"], 1), "actual": round(s["a"], 1),
+                     "dev": round(s["err"] / s["a"], 3) if s["a"] else None,
+                     "naive_dev": round(s["nerr"] / s["a"], 3) if s["a"] else None,
+                     "bias": round((s["f"] - s["a"]) / s["a"], 3) if s["a"] else None,
+                     "weeks": s["weeks"], "better": s["better"], "worse": s["worse"]})
+    rows.sort(key=lambda r: (r["actual"] == 0, -r["weeks"], r["name"]))
+    sold = [r for r in rows if r["actual"]]
+    tot_better = sum(r["better"] for r in sold); tot_cmp = sum(r["better"] + r["worse"] for r in sold)
+    return {"weeks": out_weeks, "rows": rows, "n_weeks": weeks,
+            "summary": {"articles": len(sold),
+                        "median_dev": round(statistics.median([r["dev"] for r in sold]), 3) if sold else None,
+                        "naive_median_dev": round(statistics.median([r["naive_dev"] for r in sold]), 3) if sold else None,
+                        "better_pct": round(100 * tot_better / tot_cmp) if tot_cmp else None,
+                        "over": sum(1 for r in sold if r["bias"] > 0), "under": sum(1 for r in sold if r["bias"] < 0)},
+            "notes": [f"Varje vecka räknas prognosen om så som den hade sett ut veckan före (Nästa vecka), med samma regler som i dag och bara ordrar med leveransdag före den veckan.",
+                      "Utfall = det som levererades enligt ordrarna i Portalen (inte makulerade, leveransdag). Ordrarna räknas som de ser ut i dag – ändringar i efterhand syns inte.",
+                      "Avvikelse = summan av skillnaden prognos − utfall per dag (utan tecken) delat med veckans utfall, per artikel. 0 % = exakt rätt varje dag.",
+                      "Jämförelse = att i stället ha tagit samma dag i senaste hela veckan rakt av. Bättre = prognosen hamnade närmare utfallet än jämförelsen.",
+                      "Bara prognosdelen jämförs. Det som var bokat i order när prognosen gjordes går inte att återskapa i efterhand.",
+                      "Kampanjer, nya kunder och helgdagar läggs inte på prognosen automatiskt – stora avvikelser de veckorna är väntade."]}
+
+
 def api(h, u):
     with srv.db_lock:
         out = build(srv.db(), offset=h.query.get("vecka") or 1)
     h.send_json(out)
 
 
-ROUTES = [("GET", r"/api/prognos", api, PERMS)]
+def api_backtest(h, u):
+    """Prognosens träffsäkerhet: prognosen räknas om för de senaste hela veckorna och jämförs med det som faktiskt levererades (bara läsning)."""
+    try:
+        weeks = int(h.query.get("veckor") or 8)
+    except (TypeError, ValueError):
+        return h.send_json({"error": "Ogiltigt antal veckor"}, 400)
+    with srv.db_lock:
+        out = backtest(srv.db(), weeks=weeks)
+    h.send_json(out)
+
+
+ROUTES = [("GET", r"/api/prognos", api, PERMS),
+          ("GET", r"/api/prognos/backtest", api_backtest, PERMS)]
