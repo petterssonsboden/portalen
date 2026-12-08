@@ -15,7 +15,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 
 srv = None
-SPLITS = ("total", "artikel", "kund", "kedja", "saljare", "vecka", "manad", "dag", "produktgrupp")
+SPLITS = ("total", "artikel", "kund", "kedja", "saljare", "vecka", "manad", "dag", "produktgrupp", "region")
 CAT_RE = re.compile(r"CATEGORY[ \t]*=[ \t]*([^:;,\s\"\\=]+)(?::([^;,\s\"\\]+))?", re.I)
 
 
@@ -61,7 +61,10 @@ def periods(a, today):
     if f > t:
         raise ValueError("Från-datum ligger efter till-datum")
     j = str(a.get("jamfor") or "fjol").lower()
-    if j in ("ingen", "nej", "none"):
+    if j == "budget":   # budgeten jämförs separat; ingen fjolårsperiod
+        cf = ct = None
+        how = "budget"
+    elif j in ("ingen", "nej", "none"):
         cf = ct = None
         how = "ingen jämförelse"
     elif j == "period":
@@ -126,7 +129,16 @@ def analyse(c, a, names_ok=True, today=None):
     import kpi
     w = kpi._weights(c)
     cats = categories(c)
-    cust = {r[0]: {"name": r[1] or "", "chain": (r[2] or "").strip() or "(utan prislista)"} for r in c.execute("SELECT customer_number, name, price_list FROM fx_customers")}
+    cust = {r[0]: {"name": r[1] or "", "chain": (r[2] or "").strip() or "(utan prislista)", "zip": r[3] or r[4] or ""}
+            for r in c.execute("SELECT customer_number, name, price_list, delivery_zip, zip FROM fx_customers")}
+    region = {}
+    import crm as _crm
+    try:
+        manual = {r[0]: r[1] for r in c.execute("SELECT customer_number, county FROM crm_class WHERE COALESCE(county,'')<>''")}
+    except Exception:
+        manual = {}
+    for cn_, x_ in cust.items():   # län: manuellt satt i kundregistret, annars ungefärligt ur postnumret
+        region[cn_] = manual.get(cn_) or _crm.county_from_zip(x_["zip"]) or "(okänt län)"
     import insikter, crm
     sysr = crm.system_refs()   # B2B och Mattias räknas aldrig som säljare
     own = {cn: s for cn, s in insikter._owners(c, today).items() if not crm.is_system_ref(s, sysr)}
@@ -188,6 +200,8 @@ def analyse(c, a, names_ok=True, today=None):
             return cust.get(cn, {}).get("chain", "(okänd kund)")
         if split == "saljare":
             return own.get(cn) or "(saknar säljare)"
+        if split == "region":
+            return region.get(cn, "(okänd kund)")
         if split == "produktgrupp":
             m, s = cats.get(art, ("(utan produktgrupp)", ""))
             return f"{m}:{s}" if s else m
@@ -200,6 +214,8 @@ def analyse(c, a, names_ok=True, today=None):
         return dd.strftime("%m-%d")
 
     agg = defaultdict(lambda: [[0.0, 0.0, 0.0, 0.0, set()], [0.0, 0.0, 0.0, 0.0, set()]])   # kr, antal, kg, kr med kg, kunder
+    explain = bool(a.get("forklaring")) and cf is not None
+    ex = {k: defaultdict(lambda: [0.0, 0.0]) for k in ("kund", "kedja", "artikel")} if explain else None
     matched = set()
     F, T = f.isoformat(), t.isoformat()
     CF, CT = (cf.isoformat(), ct.isoformat()) if cf else (None, None)
@@ -215,6 +231,10 @@ def analyse(c, a, names_ok=True, today=None):
         if sel_arts is not None and art not in sel_arts:
             continue
         matched.add(art)
+        if explain:
+            ex["kund"][cn][k] += v
+            ex["kedja"][cust.get(cn, {}).get("chain", "(okänd kund)")][k] += v
+            ex["artikel"][art][k] += v
         x = agg[key_of(d, cn, art)][k]
         x[0] += v
         x[1] += qn
@@ -267,6 +287,42 @@ def analyse(c, a, names_ok=True, today=None):
     tot = [[sum(v[i][j] for v in agg.values()) for j in range(4)] + [set().union(*[v[i][4] for v in agg.values()]) if agg else set()] for i in (0, 1)]
     total = fmt("total", tot[0], tot[1])
     total.pop("nyckel", None)
+    # vad förklarar förändringen: de som bidrog mest upp och ner, med andel av den totala förändringen
+    forkl = None
+    if explain:
+        diff = total.get("forandring_kr") or 0
+        forkl = {"total_forandring_kr": diff, "forklaring": "De kunder, kedjor och artiklar som ändrats mest i kronor mellan perioderna. Andel = del av den totala förändringen."}
+        for dim, d_ in ex.items():
+            lst = [(k, v[0] - v[1], v[0], v[1]) for k, v in d_.items()]
+            def row(k, ch, cur_, prev_):
+                r = {"nyckel": k, "forandring_kr": round(ch), "kr": round(cur_), "jmf_kr": round(prev_), "andel_av_forandringen_pct": round(ch / diff * 100, 1) if diff else None}
+                if dim == "artikel":
+                    r["benamning"] = arts.get(k, {}).get("name", "")
+                if dim == "kund":
+                    if names_ok:
+                        r["butik"] = cust.get(k, {}).get("name", "")
+                    else:
+                        r.pop("nyckel")
+                        r["kund"] = "(dold – kräver behörighet)"
+                return r
+            forkl[dim] = {"okade_mest": [row(*x) for x in sorted(lst, key=lambda x: -x[1])[:5] if x[1] > 0],
+                          "minskade_mest": [row(*x) for x in sorted(lst, key=lambda x: x[1])[:5] if x[1] < 0]}
+    # budget: bara den aktiva (beslutade) budgeten, för hela bolaget eller per säljare
+    bud = None
+    if str(a.get("jamfor") or "").lower() == "budget":
+        import kpi as _kb
+        scope = "company"
+        if seller:
+            scope = next((f"seller:{s}" for s in set(own.values()) if seller in s.lower()), "company")
+        b = _kb.budget(c, "sales", f, t, scope)
+        if b is None:
+            bud = {"status": "saknas", "text": "Det finns ingen aktiverad budget för perioden – jämförelsen kan inte göras. En budgetversion måste godkännas och aktiveras i Portalen."}
+        elif sel_arts is not None or chain or kund or (seller and scope == "company"):
+            bud = {"status": "ej_jamforbar", "text": "Budgeten finns bara för hela bolaget och per säljare – den går inte att jämföra med ett urval av artiklar, kedjor eller kunder.", "budget_kr": round(b), "budget_for": scope}
+        else:
+            bud = {"status": "ok", "budget_for": scope, "budget_kr": round(b), "utfall_kr": total["kr"], "avvikelse_kr": round(total["kr"] - b),
+                   "avvikelse_pct": round((total["kr"] - b) / b * 100, 1) if b else None,
+                   "text": "Aktiv budget, månadsbelopp fördelade på arbetsdagar. Budgeten avser fakturerad försäljning." if basis == "fakturerat" else "Aktiv budget jämförd med ordervärde – budgeten avser fakturerad försäljning, tolka med försiktighet."}
     start = max(0, int(a.get("radstart") or 0))
     n = max(1, min(200, int(a.get("antal_rader") or 50)))
     # öppna ordrar (inte fakturerade) med leveransdag i perioden – separat, aldrig i summan ovan
@@ -296,10 +352,98 @@ def analyse(c, a, names_ok=True, today=None):
                                                 "forklaring": "All försäljning i samma period och kund-/kedje-/säljarurval, utan artikelfilter – hålls isär från artikelurvalet."}
                                                if sel_arts is not None else None),
             "rader": rows[start:start + n], "rader_totalt": len(rows), "radstart": start, "nasta_radstart": start + n if start + n < len(rows) else None,
-            "oppna_ordrar": open_v, "saknat_underlag": missing or None,
+            "oppna_ordrar": open_v, "saknat_underlag": missing or None, "budget": bud, "vad_forklarar_forandringen": forkl,
             "kg_saknas_for_kr": round(no_kg) if no_kg else 0,
             "definition": "Exkl. moms och utan emballage, frakt, kundersättningar och korder-raden. Krediteringar ingår med minus i fakturerat. "
                           "Kg = antal × artikelns vikt i Fortnox (kg-artiklar direkt); belopp utan känd vikt ingår i kr men inte i kg och kr/kg. "
                           "Kedja = kundens prislista. Säljare = ansvarig säljare enligt kundfördelningen. Lagersaldot används inte.",
             "noteringar": notes or None, "kalla": "Portalens kopia av Fortnox", "senast_hamtat_fran_fortnox": sync or None,
             "underlag_fran_till": {"fran": cov[0], "till": cov[1]}, "berakning_gjord": datetime.now().strftime("%Y-%m-%d %H:%M")}
+
+
+# ------------------------------------------------------------------ kampanjutfall (etapp 2)
+def campaign_outcome(c, camp_id, names_ok=True, today=None, weeks_ref=4, weeks_after=4):
+    """Utfall för en kampanj i kampanjregistret: villkor, deltagande butiker, volym och pris per artikel, rabatt, kundersättningar,
+    jämförelse med referensperioden före kampanjen och återköp efteråt. Vår försäljning till butiken (ordervärde per leveransdag) –
+    butikens försäljning till konsument finns inte i Portalen. Bara läsning."""
+    import kampanj, kpi, insikter
+    today = today or date.today()
+    r = c.execute("SELECT * FROM camp WHERE id=?", (int(camp_id),)).fetchone()
+    if not r:
+        raise ValueError("Kampanjen finns inte – ange id ur kampanjregistret")
+    d = kampanj._camp_dict(c, r, True)
+    mon = date.fromisoformat(r["date_from"]) - timedelta(days=date.fromisoformat(r["date_from"]).weekday())
+    w_from, w_to = mon - timedelta(days=3), mon + timedelta(days=4)   # kampanjreglerna: fredagen före till fredagen i veckan
+    ref_from, ref_to = w_from - timedelta(weeks=weeks_ref), w_from - timedelta(days=1)
+    aft_from, aft_to = w_to + timedelta(days=1), w_to + timedelta(weeks=weeks_after)
+    pl = r["price_list"]
+    custs = {x[0]: x[1] for x in c.execute("SELECT customer_number, name FROM fx_customers WHERE price_list=?", (pl,))}
+    arts = {x["article"]: x for x in d["rows"]}
+    w = kpi._weights(c)
+    korder = insikter._mark_articles(c, "korder", "korder")
+    kdocs = set()
+    if korder:
+        kdocs = {x[0] for x in c.execute("SELECT DISTINCT doc FROM fx_order_rows WHERE article_number IN (%s)" % ",".join("?" * len(korder)), tuple(korder))}
+    per = {a: {"camp": [0.0, 0.0, set()], "ref": [0.0, 0.0, set()], "after_cust": set()} for a in arts}
+    stores, kstores = set(), set()
+    for od, dd, doc, cn, art, q, v, kg in kpi.lines(c):
+        if str(cn) not in custs or art not in arts or not dd:
+            continue
+        dd = dd[:10]
+        if w_from.isoformat() <= dd <= w_to.isoformat():
+            x = per[art]["camp"]
+            stores.add(str(cn))
+            if doc in kdocs:
+                kstores.add(str(cn))
+        elif ref_from.isoformat() <= dd <= ref_to.isoformat():
+            x = per[art]["ref"]
+        elif aft_from.isoformat() <= dd <= aft_to.isoformat():
+            per[art]["after_cust"].add(str(cn))
+            continue
+        else:
+            continue
+        x[0] += v
+        x[1] += q
+        x[2].add(str(cn))
+    rows, tot = [], {"kr": 0.0, "rabatt_kr": 0.0}
+    for a, x in arts.items():
+        cp, rf = per[a]["camp"], per[a]["ref"]
+        ref_week = rf[1] / weeks_ref if weeks_ref else 0
+        disc = (x["price"] - x["net"]) * cp[1] if x.get("price") is not None and x.get("net") is not None else None
+        tot["kr"] += cp[0]
+        tot["rabatt_kr"] += disc or 0
+        real = (x["price"] - cp[0] / cp[1]) * cp[1] if cp[1] and x.get("price") is not None else None   # vad som faktiskt gavs i rabatt enligt orderpriserna
+        tot["rabatt_faktisk"] = tot.get("rabatt_faktisk", 0.0) + (real or 0)
+        buyers = cp[2]
+        rebuy = per[a]["after_cust"] & buyers
+        kgpu = w.get(a)
+        rows.append({"artikel": a, "benamning": x["name"], "enhet": x["unit"], "ordinarie_pris": x["price"], "rabatt_pct": x["discount_pct"], "kampanjpris": x["net"],
+                     "minimiantal": x["min_order"], "rek_utpris": x["rec_price"],
+                     "kampanj_kr": round(cp[0]), "kampanj_antal": round(cp[1], 1), "kampanj_kg": round(cp[1] * kgpu, 1) if kgpu else None,
+                     "snittpris_kampanj": round(cp[0] / cp[1], 2) if cp[1] else None, "butiker": len(buyers),
+                     "referens_antal_per_vecka": round(ref_week, 1), "referens_kr_per_vecka": round(rf[0] / weeks_ref) if weeks_ref else None,
+                     "lyft_antal": round(cp[1] - ref_week, 1), "lyft_pct": round((cp[1] - ref_week) / ref_week * 100, 1) if ref_week else None,
+                     "rabatt_kr_enligt_villkor": round(disc) if disc is not None else None,
+                     "rabatt_kr_enligt_orderpriser": round(real) if real is not None else None,
+                     "aterkop": ({"butiker_som_kopte_igen": len(rebuy), "av_kampanjkopare": len(buyers),
+                                  "andel_pct": round(len(rebuy) / len(buyers) * 100, 1) if buyers else None}
+                                 if today > aft_to else {"status": f"Återköpet kan bedömas efter {aft_to.isoformat()}"})})
+    comp = [x for x in insikter.comp_data(c) if x["customer_number"] in custs and w_from.isoformat() <= x["date"] <= w_to.isoformat()
+            and any(i["article"] in arts for i in x["items"])]
+    st = sorted(stores)
+    return {"kampanj": {"id": r["id"], "namn": r["name"], "prislista": pl, "status": d["status_sv"], "vecka": d["week"], "datum": f"{r['date_from']}–{r['date_to']}"},
+            "kampanjfonster_leveransdag": {"fran": w_from.isoformat(), "till": w_to.isoformat(), "regel": "Fredagen före kampanjveckan till och med fredagen i veckan (Portalens kampanjregler)"},
+            "referensperiod": {"fran": ref_from.isoformat(), "till": ref_to.isoformat(), "beskrivning": f"{weeks_ref} veckor före kampanjfönstret, samma artiklar och prislista, snitt per vecka"},
+            "aterkopsperiod": {"fran": aft_from.isoformat(), "till": aft_to.isoformat()},
+            "villkor_och_utfall": rows,
+            "deltagande_butiker": {"antal": len(st), "av_butiker_pa_prislistan": len(custs), "med_kampanjorder_korder": len(kstores),
+                                   "butiker": ([{"kundnummer": cn, "butik": custs.get(cn, "")} for cn in st][:100] if names_ok else "(dolda – kräver behörighet)")},
+            "status": "pågår – siffrorna är preliminära" if today <= w_to else "avslutad",
+            "totalt": {"kampanj_kr": round(tot["kr"]), "rabatt_kr_enligt_villkor": round(tot["rabatt_kr"]), "rabatt_kr_enligt_orderpriser": round(tot.get("rabatt_faktisk", 0)),
+                       "forklaring": "Enligt villkor = (ordinarie − kampanjpris) × antal. Enligt orderpriser = (ordinarie − snittpris på ordrarna) × antal; skiljer de sig har kampanjpriset inte lagts på alla ordrar."},
+            "kundersattningar": {"antal": len(comp), "varde_kr_uppskattat": round(sum(x["value"] for x in comp)),
+                                 "forklaring": "Ordrar med artikeln Kundersättning under kampanjfönstret hos butiker på prislistan som innehöll kampanjartiklar. Värdet uppskattas med senast betalda pris."},
+            "saknas": ["Butikens försäljning till konsument finns inte i Portalen – siffrorna är vår försäljning till butiken.",
+                       "Direkta kampanjkostnader (demo, material, annonser) är inte registrerade."],
+            "definition": "Ordervärde per leveransdag, exkl. moms och utan emballage, frakt, kundersättningar och korder-raden. Lagersaldot används inte.",
+            "kalla": "Portalens kampanjregister och kopia av Fortnox-ordrarna", "berakning_gjord": datetime.now().strftime("%Y-%m-%d %H:%M")}

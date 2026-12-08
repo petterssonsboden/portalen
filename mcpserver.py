@@ -539,6 +539,31 @@ def t_sales_analysis(a):
     return res
 
 
+def t_campaign_outcome(a):
+    """Kampanjutfall. Butiksnamn bara för personer med behörighet till kunder."""
+    email = getattr(_who, "user", "") or ""
+    u = _portal_user(email) if email else None
+    perms = _perms_of(u) if u else set()
+    names_ok = "*" in perms or bool({"sale", "fx_customers", "calls_view", "calls_admin", "mgmt_view", "manage_users"} & perms)
+    import salesq
+    _modules()
+    salesq.srv = _Srv
+    try:
+        cid = int(a.get("kampanj"))
+    except (TypeError, ValueError):
+        raise ValueError("Ange kampanjens id (kampanjer listas med parametern lista=true)")
+    with _Srv.db_lock:
+        return salesq.campaign_outcome(ro(), cid, names_ok=names_ok, weeks_ref=max(1, min(12, int(a.get("referensveckor") or 4))),
+                                       weeks_after=max(1, min(12, int(a.get("aterkopsveckor") or 4))))
+
+
+def t_campaign_list(a):
+    with _Srv.db_lock:
+        rows = [dict(r) for r in ro().execute("SELECT c.id, c.name, c.price_list, c.date_from, c.date_to, c.status, (SELECT COUNT(*) FROM camp_rows r WHERE r.camp_id=c.id) artiklar "
+                                              "FROM camp c ORDER BY c.date_from DESC LIMIT 60")]
+    return {"kampanjer": rows, "kalla": "Portalens kampanjregister", "hamtad": now()}
+
+
 TOOLS = {
     "portalen_status": ("system", "Systemets moduler med status, senaste testkörning och senaste hämtning från Fortnox.", {}, t_status),
     "driftstatus": ("system", "Driftstatus: säkerhetskopior, Fortnox-hämtning, omstart, bakgrundsjobb, öppna notiser, nycklarnas utgångsdatum, MCP-tjänsten och OpenAI-tunneln.", {}, t_ops),
@@ -567,7 +592,7 @@ TOOLS = {
                             "till": {"type": "string", "description": "Till datum ÅÅÅÅ-MM-DD (standard: idag)"},
                             "vecka_fran": {"type": "string", "description": "Hela veckor i stället för datum: ÅÅÅÅ-VV, t.ex. 2026-50"},
                             "vecka_till": {"type": "string", "description": "Sista vecka ÅÅÅÅ-VV (standard: samma som vecka_fran)"},
-                            "jamfor": {"type": "string", "description": "fjol (standard), ingen eller period"},
+                            "jamfor": {"type": "string", "description": "fjol (standard), budget (aktiv budget), ingen eller period"},
                             "jamfor_fran": {"type": "string", "description": "Jämförelseperiodens start när jamfor=period"},
                             "jamfor_till": {"type": "string", "description": "Jämförelseperiodens slut när jamfor=period"},
                             "grund": {"type": "string", "description": "fakturerat (standard, med krediteringar) eller order (ordervärde per leveransdag)"},
@@ -578,7 +603,8 @@ TOOLS = {
                             "kedja": {"type": "string", "description": "Kundens prislista, t.ex. ICA, COOP"},
                             "saljare": {"type": "string", "description": "Ansvarig säljare (del av namnet)"},
                             "kampanj": {"type": "string", "description": "Kampanjens id i Portalens kampanjregister"},
-                            "uppdelning": {"type": "string", "description": "total, artikel, kund, kedja, saljare, vecka, manad, dag eller produktgrupp"},
+                            "uppdelning": {"type": "string", "description": "total, artikel, kund, kedja, saljare, region (län), vecka, manad, dag eller produktgrupp"},
+                            "forklaring": {"type": "boolean", "description": "Visa vilka kunder, kedjor och artiklar som förklarar förändringen mot jämförelseperioden"},
                             "sortering": {"type": "string", "description": "belopp (standard), okning, minskning, okning_kg, minskning_kg"},
                             "endast_tappade": {"type": "boolean", "description": "Med uppdelning=kund: bara kunder som köpte i jämförelseperioden men inte i perioden"},
                             "radstart": {"type": "integer", "description": "Första raden att visa (för att hämta fler rader; summan ändras inte)"},
@@ -591,6 +617,13 @@ TOOLS = {
                          "orsak": {"type": "string", "description": "Valfritt: pris, platsbrist, central_listning, leveransvillkor, fel_tidpunkt, annat"},
                          "bara_nej": {"type": "boolean", "description": "Bara kontakter där kunden tackade nej eller sköt upp (standard true)"},
                          "max_rader": {"type": "integer", "description": "Antal kontakter (1–200, standard 50)"}}, t_followups),
+    "kampanjutfall": ("kampanjer", "Utfall för en kampanj i kampanjregistret: villkor (rabatt, kampanjpris, minimiantal, rek. utpris), deltagande butiker, volym, "
+                      "kr och snittpris per artikel, uppskattad rabatt, kundersättningar, lyft mot referensperioden före kampanjen och återköp efteråt. "
+                      "Vår försäljning till butiken – inte butikens försäljning till konsument.",
+                      {"kampanj": {"type": "integer", "description": "Kampanjens id (från kampanjlista)"},
+                       "referensveckor": {"type": "integer", "description": "Veckor före kampanjen att jämföra med (1–12, standard 4)"},
+                       "aterkopsveckor": {"type": "integer", "description": "Veckor efter kampanjen för återköp (1–12, standard 4)"}}, t_campaign_outcome),
+    "kampanjlista": ("kampanjer", "Kampanjerna i Portalens kampanjregister: id, namn, prislista, datum, status och antal artiklar.", {}, t_campaign_list),
     "kampanjvecka": ("kampanjer", "Kampanjförsäljning för en kampanjvecka: ordrar, belopp, per kedja och per artikel (ordrar med raden KORDER).",
                      {"vecka": {"type": "string", "description": "Ett datum i veckan ÅÅÅÅ-MM-DD (standard: pågående kampanjvecka)"}}, t_campaign_week),
 }

@@ -215,6 +215,7 @@ def t_live(tmp):
         t_suite("Säljplan för ringdatum (test_saljplan.py)", "test_saljplan.py")
         t_suite("Försäljningsanalys (test_forsaljningsanalys.py)", "test_forsaljningsanalys.py")
         t_suite("Säljuppföljning: nej-orsak och nästa kontakt (test_saljuppfoljning.py)", "test_saljuppfoljning.py")
+        t_suite("Kampanjutfall, budget, region och förklaring (test_kampanjutfall.py)", "test_kampanjutfall.py")
         t_suite("El- och fraktleverantörer (test_costsup.py)", "test_costsup.py")
         t_suite("Produktionsprognos (test_prognos.py)", "test_prognos.py")
         t_suite("Säljinsikter – träffsäkerhet (test_insikter_backtest.py)", "test_insikter_backtest.py")

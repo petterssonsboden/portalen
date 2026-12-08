@@ -1,5 +1,18 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 93: etapp 2 – försäljningsanalys mot budget, per län, vad som förklarar förändringen, kampanjutfall
+
+- **forsaljningsanalys**: ny uppdelning *region* (län – manuellt satt i kundregistret, annars ur postnumret), `jamfor=budget` (bara den aktiva
+  budgeten; saknas den sägs det, och budgeten jämförs inte med urval den inte gäller för), `forklaring=true` (de kunder, kedjor och artiklar som
+  ökat och minskat mest, med andel av den totala förändringen).
+- **kampanjutfall** (nytt, bara läsning): villkor, deltagande butiker (och hur många med KORDER), volym, kr, kg och snittpris per artikel, rabatt
+  enligt villkor och enligt faktiska orderpriser, kundersättningar, lyft mot referensperioden före kampanjen och återköp efteråt. Kampanjfönster
+  enligt kampanjreglerna. Pågående kampanj märks preliminär. Konsumentförsäljning och direkta kampanjkostnader anges som saknade.
+- **kampanjlista** (nytt): kampanjerna i registret med id.
+- Exempel på riktiga uppgifter: ICA vecka 50, Falukorv 18 % 450 g: 96 st hos 10 butiker mot 126 st/vecka i referensperioden – ordrarna har
+  ordinarie pris, kampanjpriset är inte lagt på dem än.
+- Nytt test test_kampanjutfall.py.
+
 ## 2026-12-08 – del 92: etapp 1 – nej-orsak och nästa kontakt (säljkontakter + MCP-verktyget saljuppfoljning)
 
 - **Registrera säljkontakt** har fått fälten *Erbjöd du något?* (artikel eller kampanj), *Orsak till nej eller uppskjutet* (pris, platsbrist,
