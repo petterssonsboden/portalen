@@ -110,9 +110,20 @@
     if (head) head.insertBefore(btn, head.firstChild); else { btn.classList.add("fix"); document.body.appendChild(btn); }
     document.body.appendChild(ov);
   }
+  // "Till toppen" på alla sidor med menyn (Mattias 2026-12-08: slippa rulla upp på långa sidor som Drift och omstart)
+  function topBtn() {
+    if (document.getElementById("psTop")) return;
+    const t = document.createElement("button"); t.id = "psTop"; t.type = "button"; t.textContent = "↑ Till toppen"; t.title = "Till toppen av sidan";
+    t.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:900;display:none;font:600 14px/1 inherit;padding:11px 15px;border-radius:999px;border:1px solid rgba(0,0,0,.18);background:#1d1d1b;color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.28)";
+    t.onclick = () => { try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); } };
+    document.body.appendChild(t);
+    const upd = () => { t.style.display = (window.pageYOffset || document.documentElement.scrollTop || 0) > 500 ? "block" : "none"; };
+    window.addEventListener("scroll", upd, { passive: true }); upd();
+    const st = document.createElement("style"); st.textContent = "@media print{#psTop{display:none!important}}"; document.head.appendChild(st);
+  }
   async function init() {
     try { const r = await fetch("/api/me", { headers: { "X-Requested-With": "lagerapp" }, credentials: "same-origin" }); if (r.ok) { const d = await r.json(); perms = d.perms || (d.user && d.user.perms) || []; } } catch (e) {}
     if (perms) place(); else setTimeout(init, 4000);   // inte inloggad än – försök igen
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { topBtn(); init(); }); else { topBtn(); init(); }
 })();

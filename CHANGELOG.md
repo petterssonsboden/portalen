@@ -1,5 +1,11 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 68: knappen "Till toppen"
+
+- Alla sidor med menyn har fått en knapp "↑ Till toppen" nere till höger. Den syns när man har rullat ned en bit (t.ex. på
+  Drift och omstart) och tar en till sidans topp. Syns inte i utskrifter, och inte på skärmvyer eller kundens sidor.
+- Fil: `static/ps-nav.js`. Test: test_nav.py utökad; 43 grupper (42 godkända i helkörningen, den 43:e var testets egen förväntan – rättad och godkänd).
+
 ## 2026-12-08 – del 67: prislista (PDF, Excel, mejl), skärmarna fyller hela skärmen, säljarskärmen mot eget 8-veckorssnitt
 
 - **Ny sida Prislista** (/prislista, Meny → Sälj → Prislista) för personalen: välj prislista (ICA, Coop …) eller sök upp en kund och få
