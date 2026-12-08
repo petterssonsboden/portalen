@@ -26,7 +26,29 @@ CREATE TABLE IF NOT EXISTS wl_done (
   at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_wl_done_c ON wl_done(customer_number);
+CREATE TABLE IF NOT EXISTS crm_activity (
+  id INTEGER PRIMARY KEY,
+  customer_number TEXT NOT NULL,
+  customer_name TEXT,
+  kind TEXT NOT NULL,              -- samtal / besok / mejl / annat
+  outcome TEXT NOT NULL,           -- se OUTCOMES
+  note TEXT,
+  signals TEXT,                    -- varningarna som fanns när kontakten registrerades (kommaseparerade, se LABEL)
+  follow_up TEXT,                  -- "hör av dig igen" (datum) – kunden döljs i arbetslistan till dess
+  seller TEXT,                     -- säljarnamnet kopplat till användaren (crm_sellers), annars tomt
+  source TEXT,                     -- arbetslista / ringlista / kund
+  user_id INTEGER,
+  user_name TEXT,
+  at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_crm_activity_c ON crm_activity(customer_number, at);
 """
+# Säljkontakter (crm-activities, Mattias 2026-12-08): säljaren registrerar kontakten med en fast lista över utfall + anteckning.
+# Om kunden sedan beställde räknas fram ur ordrarna (ingen behöver fylla i det). Alla med sälj-/ringbehörighet ser alla kontakter.
+KINDS = {"samtal": "Samtal", "besok": "Besök", "mejl": "Mejl/sms", "annat": "Annat"}
+OUTCOMES = {"bestaller": "Beställer igen", "order": "Lade order direkt", "uppehall": "Tillfälligt uppehåll", "behov": "Inget behov just nu",
+            "bytt": "Bytt leverantör", "pris": "Priset", "kvalitet": "Kvalitet/sortiment", "ej_svar": "Inget svar", "annat": "Annat"}
+ACT_PERMS = ("calls", "calls_admin", "sale")
 URGENCY = {"lost": 1.0, "due": .85, "declining": .7, "stopped": .6, "seasonal": .55, "cross": .3}
 LABEL = {"lost": "Har slutat beställa", "due": "Borde ha beställt", "declining": "Köper mindre", "stopped": "Slutat köpa artiklar",
          "seasonal": "Köpte förra året vid den här tiden", "cross": "Merförsäljning"}
@@ -50,7 +72,7 @@ def _weights():
     return DEFAULT_W
 
 
-def build(c, seller=None, today=None):
+def build(c, seller=None, today=None, keep_hidden=False):
     import insikter
     a = insikter.analyse(c)
     today = today or date.fromisoformat(a["stats"]["today"])
@@ -69,7 +91,7 @@ def build(c, seller=None, today=None):
     cust = defaultdict(lambda: {"signals": [], "offer": [], "value": 0.0, "certainty": 0.0})
 
     def add(cn, kind, value, why, offer=None, certainty=.5):
-        if not cn_ok(cn) or cn in hidden:
+        if not cn_ok(cn) or (cn in hidden and not keep_hidden):
             return
         x = cust[cn]
         x["signals"].append({"kind": kind, "label": LABEL[kind], "why": why, "value": round(value)})
@@ -128,6 +150,9 @@ def build(c, seller=None, today=None):
                     "last": a["cust_last"][cn].isoformat() if cn in a["cust_last"] else None,
                     "follow_up": (today + timedelta(days=7 if main["kind"] in ("lost", "declining") else 14)).isoformat()})
     out.sort(key=lambda x: -x["score"])
+    last = _last_acts(c, [x["customer_number"] for x in out])
+    for x in out:
+        x["last_act"] = last.get(x["customer_number"])
     return {"items": out, "weights": w, "hidden": len(hidden), "today": today.isoformat(),
             "sellers": sorted({v for v in own.values() if v})}
 
@@ -165,7 +190,166 @@ def mark(h, u):
     h.send_json({"ok": True})
 
 
+# ---------------------------------------------------------------------------- säljkontakter (crm-activities)
+def _followup_days():
+    try:
+        return max(1, min(60, int(srv.get_setting("act_followup_days", "14") or 14)))
+    except (TypeError, ValueError):
+        return 14
+
+
+def _act_row(r, days, today):
+    """En kontakt + vad som hände sedan: första ordern (inte makulerad) från kontaktdagen och 'days' dagar framåt."""
+    return {"id": r["id"], "customer_number": r["customer_number"], "customer": r["customer_name"] or r["customer_number"],
+            "kind": r["kind"], "kind_sv": KINDS.get(r["kind"], r["kind"]), "outcome": r["outcome"], "outcome_sv": OUTCOMES.get(r["outcome"], r["outcome"]),
+            "note": r["note"] or "", "signals": [{"kind": k, "label": LABEL[k]} for k in (r["signals"] or "").split(",") if k in LABEL],
+            "follow_up": r["follow_up"], "seller": r["seller"] or "", "user_name": r["user_name"] or "", "user_id": r["user_id"], "at": r["at"]}
+
+
+def _results(c, acts, days, today):
+    """Fyller i 'result' på varje kontakt: beställde kunden inom 'days' dagar efter kontakten? Räknas på registreringsdagen."""
+    cns = sorted({a["customer_number"] for a in acts})
+    orders = defaultdict(list)
+    for i in range(0, len(cns), 500):
+        part = cns[i:i + 500]
+        for r in c.execute(f"SELECT customer_number, doc, order_date FROM fx_orders WHERE cancelled=0 AND customer_number IN ({','.join('?' * len(part))}) ORDER BY order_date", part):
+            if r["order_date"]:
+                orders[r["customer_number"]].append((r["order_date"][:10], r["doc"]))
+    for a in acts:
+        d0 = date.fromisoformat(a["at"][:10])
+        end = d0 + timedelta(days=days)
+        hit = next(((d, doc) for d, doc in orders.get(a["customer_number"], ()) if d0.isoformat() <= d <= end.isoformat()), None)
+        if hit:
+            a["result"] = {"state": "order", "date": hit[0], "doc": hit[1], "text": f"Beställde {hit[0]}"}
+        elif today > end:
+            a["result"] = {"state": "none", "text": f"Ingen order inom {days} dagar"}
+        else:
+            a["result"] = {"state": "pending", "text": f"Följs upp till {end.isoformat()}"}
+    return acts
+
+
+def _last_acts(c, cns):
+    if not cns:
+        return {}
+    out = {}
+    try:
+        for i in range(0, len(cns), 500):
+            part = cns[i:i + 500]
+            for r in c.execute(f"SELECT customer_number, kind, outcome, user_name, at FROM crm_activity WHERE id IN "
+                               f"(SELECT MAX(id) FROM crm_activity WHERE customer_number IN ({','.join('?' * len(part))}) GROUP BY customer_number)", part):
+                out[r["customer_number"]] = {"at": r["at"], "kind_sv": KINDS.get(r["kind"], r["kind"]), "outcome_sv": OUTCOMES.get(r["outcome"], r["outcome"]), "user_name": r["user_name"] or ""}
+    except Exception:
+        pass
+    return out
+
+
+def act_customer(h, u, cn):
+    """Säljkontakter för en kund: varningarna just nu (samma som arbetslistan) och alla registrerade kontakter med vad som hände sedan."""
+    cn = str(cn)[:40]
+    with srv.db_lock:
+        c = srv.db()
+        today = date.today()
+        try:
+            item = next((x for x in build(c, keep_hidden=True)["items"] if x["customer_number"] == cn), None)
+        except Exception:
+            item = None
+        nm = c.execute("SELECT name FROM fx_customers WHERE customer_number=?", (cn,)).fetchone()
+        days = _followup_days()
+        acts = _results(c, [_act_row(r, days, today) for r in c.execute("SELECT * FROM crm_activity WHERE customer_number=? ORDER BY at DESC, id DESC LIMIT 100", (cn,))], days, today)
+        hid = c.execute("SELECT MAX(until) FROM wl_done WHERE customer_number=? AND until>=?", (cn, today.isoformat())).fetchone()[0]
+    h.send_json({"customer_number": cn, "customer": (item or {}).get("customer") or (nm[0] if nm else cn),
+                 "signals": (item or {}).get("signals", []), "offer": (item or {}).get("offer", []), "seller": (item or {}).get("seller", ""),
+                 "activities": acts, "hidden_until": hid, "followup_days": days, "kinds": KINDS, "outcomes": OUTCOMES, "me": u["id"],
+                 "admin": srv.can(u, "manage_users")})
+
+
+def act_add(h, u):
+    """Registrera en säljkontakt (samtal, besök, mejl) med utfall och anteckning. Kunden döljs i arbetslistan till uppföljningsdagen."""
+    d = h.body()
+    cn = str(d.get("customer_number") or "").strip()[:40]
+    kind, outcome = d.get("kind"), d.get("outcome")
+    if not cn:
+        raise srv.ApiError(400, "Kund saknas")
+    if kind not in KINDS:
+        raise srv.ApiError(400, "Välj typ av kontakt")
+    if outcome not in OUTCOMES:
+        raise srv.ApiError(400, "Välj vad kontakten ledde till")
+    today = date.today()
+    fu = str(d.get("follow_up") or "").strip()
+    if fu:
+        try:
+            fd = date.fromisoformat(fu)
+        except ValueError:
+            raise srv.ApiError(400, "Ogiltigt datum för uppföljning")
+        if not today <= fd <= today + timedelta(days=366):
+            raise srv.ApiError(400, "Uppföljningen ska vara inom ett år från idag")
+        fu = fd.isoformat()
+    sig = ",".join(k for k in (d.get("signals") or []) if isinstance(k, str) and k in LABEL)
+    src = d.get("source") if d.get("source") in ("arbetslista", "ringlista", "kund") else "kund"
+    with srv.db_lock:
+        c = srv.db()
+        nm = c.execute("SELECT name FROM fx_customers WHERE customer_number=?", (cn,)).fetchone()
+        name = (nm[0] if nm else None) or srv.txt(d, "customer", 120) or cn
+        un = c.execute("SELECT COALESCE(NULLIF(display_name,''), username) FROM users WHERE id=?", (u["id"],)).fetchone()
+        cur = c.execute("INSERT INTO crm_activity(customer_number,customer_name,kind,outcome,note,signals,follow_up,seller,source,user_id,user_name,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (cn, name, kind, outcome, srv.txt(d, "note", 1000), sig, fu or None, my_seller(c, u) or "", src, u["id"], un[0] if un else "", srv.now()))
+        # arbetslistan: kunden visas igen på uppföljningsdagen (annars om 7 dagar, inget svar = imorgon)
+        until = fu or (today + timedelta(days=1 if outcome == "ej_svar" else 7)).isoformat()
+        c.execute("INSERT INTO wl_done(customer_number,seller,action,until,note,user_id,at) VALUES(?,?,?,?,?,?,?)",
+                  (cn, my_seller(c, u) or "", "done", until, "Säljkontakt: " + OUTCOMES[outcome], u["id"], srv.now()))
+        c.commit()
+    h.send_json({"ok": True, "id": cur.lastrowid, "hidden_until": until})
+
+
+def act_delete(h, u, aid):
+    """Ta bort en felregistrerad säljkontakt: egen kontakt samma dag, eller administratör."""
+    with srv.db_lock:
+        c = srv.db()
+        r = c.execute("SELECT user_id, at FROM crm_activity WHERE id=?", (int(aid),)).fetchone()
+        if not r:
+            raise srv.ApiError(404, "Kontakten finns inte")
+        if not srv.can(u, "manage_users") and not (r["user_id"] == u["id"] and (r["at"] or "")[:10] == date.today().isoformat()):
+            raise srv.ApiError(403, "Du kan bara ta bort dina egna kontakter samma dag")
+        c.execute("DELETE FROM crm_activity WHERE id=?", (int(aid),))
+        c.commit()
+    h.send_json({"ok": True})
+
+
+def act_list(h, u):
+    """Översikt över säljkontakterna de senaste N dagarna: per säljare antal, utfall och hur ofta kunden beställde efteråt."""
+    qs = getattr(h, "query", {}) or {}
+    try:
+        n = max(1, min(365, int(qs.get("dagar") or 30)))
+    except (TypeError, ValueError):
+        raise srv.ApiError(400, "Ogiltigt antal dagar")
+    who = (qs.get("vem") or "").strip()
+    today = date.today()
+    with srv.db_lock:
+        c = srv.db()
+        days = _followup_days()
+        rows = [_act_row(r, days, today) for r in c.execute("SELECT * FROM crm_activity WHERE at >= ? ORDER BY at DESC, id DESC", ((today - timedelta(days=n - 1)).isoformat(),))]
+        acts = _results(c, rows, days, today)
+    people = defaultdict(lambda: {"count": 0, "ordered": 0, "decided": 0, "by_outcome": defaultdict(int)})
+    for a in acts:
+        p = people[a["user_name"] or "–"]
+        p["count"] += 1
+        p["by_outcome"][a["outcome"]] += 1
+        if a["result"]["state"] != "pending":
+            p["decided"] += 1
+            p["ordered"] += a["result"]["state"] == "order"
+    summary = sorted(({"user_name": k, "count": v["count"], "ordered": v["ordered"], "decided": v["decided"],
+                       "ordered_pct": round(100 * v["ordered"] / v["decided"]) if v["decided"] else None,
+                       "by_outcome": dict(v["by_outcome"])} for k, v in people.items()), key=lambda x: -x["count"])
+    lst = [a for a in acts if not who or a["user_name"] == who]
+    h.send_json({"days": n, "followup_days": days, "summary": summary, "activities": lst[:300], "total": len(lst), "outcomes": OUTCOMES, "kinds": KINDS,
+                 "me": u["id"], "admin": srv.can(u, "manage_users")})
+
+
 ROUTES = [
     ("GET", r"/api/arbetslista", get, "sale"),
     ("POST", r"/api/arbetslista/markera", mark, "sale"),
+    ("GET", r"/api/aktiviteter", act_list, ACT_PERMS),
+    ("POST", r"/api/aktiviteter", act_add, ACT_PERMS),
+    ("GET", r"/api/aktiviteter/kund/([^/]+)", act_customer, ACT_PERMS),
+    ("DELETE", r"/api/aktiviteter/(\d+)", act_delete, ACT_PERMS),
 ]
