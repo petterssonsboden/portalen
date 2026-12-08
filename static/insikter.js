@@ -132,6 +132,7 @@
       <div class="kv" style="max-width:520px"><span>Senaste 12 månaderna</span><span class="num"><b>${kr(c.year_value)}</b></span>
         <span>Senaste 90 dagarna</span><span class="num">${kr(c.recent)}${chg != null ? ` <span style="color:${chg < 0 ? "var(--out)" : "var(--ok,#2f9e5b)"}">(${chg > 0 ? "+" : ""}${chg} %)</span>` : ""}</span>
         <span>Senaste order</span><span class="num">${esc(c.last || "–")}${c.interval ? ` · brukar var ${c.interval}:e dag` : ""}</span></div>
+      <div class="incard" style="margin:10px 0"><h3>📞 Säljkontakter</h3><div id="cuAct"></div></div>
       <div class="small muted" style="margin-top:10px">Försäljning per månad, 24 månader</div>
       <div class="bars">${c.months.map((m, i) => `<i class="${i < 12 ? "ly" : ""}" style="height:${m.v / max * 100}%" title="${esc(m.m)}: ${kr(m.v)}"></i>`).join("")}</div>
       <div class="small muted" style="display:flex;justify-content:space-between"><span>${esc(c.months[0].m)}</span><span>${esc(c.months[c.months.length - 1].m)}</span></div>
@@ -148,6 +149,7 @@
       </div>
       <div class="incard" style="margin-top:14px"><h3>Köper</h3><table><tr><td class="small muted">Produkt</td><td class="small muted num">Gånger</td><td class="small muted num">Antal</td><td class="small muted num">Värde</td><td class="small muted">Senast</td></tr>
         ${c.items.map(i => `<tr><td><b>${esc(i.name)}</b><span class="sub">${esc(i.article)}${i.season ? ` · 📅 säsong ${esc(i.season)}` : ""}</span></td><td class="num">${i.times}</td><td class="num">${nq.format(i.qty)}</td><td class="num">${kr(i.value)}</td><td class="small">${esc(i.last)}<span class="sub">${i.days} dagar sedan</span></td>${adm ? `<td class="num"><button type="button" class="btn sm" data-hide="article" data-id="${esc(i.family || i.article)}" data-name="${esc(i.name)}" title="Dölj artikeln i insikterna för alla kunder">🚫</button></td>` : ""}</tr>`).join("")}</table></div>`;
+    if (window.psAct) window.psAct.box($("#cuAct"), { customer_number: c.customer_number, customer: c.customer, source: "kund" });
     $("#cuAi").onclick = async () => {
       const b = $("#cuAi"), box = $("#cuAiBox"); b.disabled = true; b.textContent = "AI analyserar…"; box.classList.remove("hidden"); box.innerHTML = "<i>Analyserar kundens köp…</i>";
       try { const r = await api("/api/insikter/ai", { method: "POST", body: { customer_number: c.customer_number } }); box.innerHTML = md(r.text) + `<div class="small muted" style="margin-top:8px">AI-förslag (${esc(r.model)}) – kontrollera innan du använder dem.</div>`; }

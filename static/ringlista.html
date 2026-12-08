@@ -163,6 +163,7 @@ function panel(x) {
       <div class="k">Instruktioner (från ringlistan)</div><div class="box" style="white-space:pre-wrap">${esc(x.instructions || "–")}</div>
       ${(x.review || []).length ? `<div class="k">Att kontrollera</div>${x.review.map(r => `<div class="ps-sub">• ${esc(r)}</div>`).join("")}` : ""}
     </div><div>
+      ${x.customer_number && !x.internal ? `<div class="k">Säljvarningar och säljkontakter</div><div class="box" id="actBox"></div>` : ""}
       <div class="k">Order i Fortnox för leveransen</div><div class="box ${o.status === "ordered" ? "good" : o.status === "uncertain" || o.status === "registered" ? "warn" : ""}"><b>${esc(o.status_sv || "–")}</b>
         ${(o.for_delivery || []).map(r => `<div>Order ${esc(r.doc)} · ${esc(r.order_date)} · lev ${esc(r.delivery_date)} · ${kr(r.total)}${r.our_ref ? ` · reg. av ${esc(r.our_ref)}` : ""}${r.korder ? " · <b>Korder</b>" : ""}</div>`).join("")}
         ${(o.uncertain || []).map(r => `<div class="ps-warn">Order ${esc(r.doc)} ${esc(r.order_date)} saknar leveransdatum – kontrollera</div>`).join("")}
@@ -173,6 +174,7 @@ function panel(x) {
       <div class="k">Förslag i samtalet (max 3)</div>${((x.offers || {}).offer || []).map(f => `<div class="box"><b>${esc(f.type)} ${esc(f.name)}</b> <span class="ps-sub">(${esc(f.article)})</span>${f.sig ? ` <span class="ps-pill ${f.sig === "green" ? "green" : f.sig === "yellow" ? "yellow" : "red"}" title="Lönsamhetssignal – beräknad ur senaste 12 månaderna, utan belopp">${esc(f.sig_sv)}</span>` : ""}<div class="ps-sub" style="font-size:12px">Underlag: ${esc(f.arg)}</div></div>`).join("") || `<div class="ps-sub">Inga förslag just nu.</div>`}
       ${((x.offers || {}).signals || []).length ? `<div class="ps-sub" style="font-size:12px;margin-top:4px">${x.offers.signals.map(esc).join("<br>")}</div>` : ""}
     </div></div>`;
+  if (window.psAct && $("#actBox")) window.psAct.box($("#actBox"), { customer_number: x.customer_number, customer: x.customer, source: "ringlista", btnClass: "ps-btn sm", max: 3 });
   $("#hand").onchange = async e => { const v = e.target.value; if (v === "") return; await api(`/api/ringlista/${x.id}/reservera`, { method: "POST", body: { action: "assign", dkey: x.dkey, to_user: +v || null } }); toast("Överlämnad"); loadDay(true); };
   if (!x.claimed_by) api(`/api/ringlista/${x.id}/reservera`, { method: "POST", body: { action: "claim", dkey: x.dkey } }).then(() => { x.claimed_by = D.me; }).catch(e => toast(e.message));
   else api(`/api/ringlista/${x.id}/reservera`, { method: "POST", body: { action: "open", dkey: x.dkey } }).catch(() => {});  // räknas som öppnad kund i säljaraktiviteten
@@ -628,6 +630,7 @@ api("/api/me").then(m => { ME = m; if (LOCK[T]) lockView(T); }).catch(() => {});
 show((location.hash || "#idag").slice(1) in { idag: 1, vecka: 1, kunder: 1, leverans: 1, kalender: 1, import: 1, uppfoljning: 1, forslag: 1, statistik: 1 } ? location.hash.slice(1) || "idag" : "idag");
 })();
 </script>
+<script src="/aktivitet.js"></script>
 <script src="/ps-status.js"></script>
 <script src="/ps-nav.js"></script>
 </body>
