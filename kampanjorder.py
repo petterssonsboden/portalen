@@ -255,6 +255,40 @@ def _flags(c):
         return {}
 
 
+def margin(rec_incl, net, vat_pct):
+    """Butikens marginal i procent (Mattias 2026-12-08): rek. utpris är INKL. moms, så det räknas om till exkl. moms med artikelns
+    momssats och jämförs med kampanjpriset exkl. moms. 99 kr inkl. 12 % moms och inköp 33,73 -> (88,39 − 33,73) / 88,39 = 61,8 %.
+    Utan känd momssats eller utpris räknas ingen marginal (None) – momsen gissas aldrig."""
+    if not rec_incl or net is None or vat_pct is None or rec_incl <= 0:
+        return None
+    ex = rec_incl / (1 + vat_pct / 100.0)
+    return round((ex - net) / ex * 100, 1)
+
+
+def vat_map(c):
+    """Artikel -> momssats i procent. Tas ur Fortnox: artikelkortets fält VAT om det finns, annars momsen på artikelns senaste kundfakturarad."""
+    import json
+    out = {}
+    try:
+        for a, v in c.execute("SELECT r.article_number, r.vat FROM fx_cinvoice_rows r JOIN fx_cinvoices i ON i.doc=r.doc "
+                              "WHERE r.vat IS NOT NULL AND r.article_number<>'' AND i.cancelled=0 ORDER BY i.invoice_date, r.id"):
+            if 0 <= v <= 30:
+                out[a] = float(v)
+    except Exception:
+        pass
+    try:
+        for a, det in c.execute("SELECT article_number, detail FROM fx_articles WHERE detail LIKE '%\"VAT\"%'"):
+            try:
+                v = json.loads(det).get("VAT")
+                if v not in (None, ""):
+                    out[a] = float(str(v).replace(",", "."))
+            except (ValueError, TypeError, AttributeError):
+                pass
+    except Exception:
+        pass
+    return out
+
+
 def _rows(c, cust, monday, flags=None):
     """Kampanjraderna för kundens prislista den veckan (bara publicerad kampanj), med pris räknat på servern."""
     r = kampanj._week_camp(c, cust["price_list"], monday) if cust["price_list"] else None
@@ -263,13 +297,17 @@ def _rows(c, cust, monday, flags=None):
     d = kampanj._camp_dict(c, r, True)
     if flags is None:
         flags = _flags(c)
+    if "\0vat" not in flags:   # momssatser hämtas en gång per fråga
+        flags["\0vat"] = vat_map(c)
+    vat = flags["\0vat"]
     out = []
     for x in d["rows"]:
         if not x["active"] or x["net"] is None:
             continue
         f = flags.get(x["article"]) or {}
         out.append({"article": x["article"], "name": x["name"], "unit": x["unit"], "price": x["price"], "discount_pct": x["discount_pct"], "net": x["net"],
-                    "rec_price": x["rec_price"], "min_order": x["min_order"], "pack": f.get("pack") or x["per_back"], "vip": bool(f.get("vip")), "message": x["message"]})
+                    "rec_price": x["rec_price"], "min_order": x["min_order"], "pack": f.get("pack") or x["per_back"], "vip": bool(f.get("vip")), "message": x["message"],
+                    "vat": vat.get(x["article"]), "margin_pct": margin(x["rec_price"], x["net"], vat.get(x["article"]))})
     return r["id"], out
 
 
@@ -293,22 +331,41 @@ UPCOMING_WEEKS = 9  # innevarande kampanjvecka och åtta framåt – samma grän
 
 
 def weeks(c, cust, today, flags=None, also=None):
-    """Alla kommande kampanjveckor för kundens prislista, var och en med komplett beställningsunderlag, så att hela beställningen
-    kan fyllas i på en gång (Mattias 2026-12-07). Bara publicerade kampanjer. `also` är en uttryckligen vald vecka som alltid tas med."""
+    """Hela beställningsunderlaget, en tabell per KALENDERVECKA (mån–sön) så att alla kundens leveransdagar står med – även fredagen
+    (Mattias 2026-12-08: "det ska inkludera leveransdag fredag om man har det"). Priset följer ändå kampanjveckan: varje leveransdag
+    hör till en kampanj (fredag–torsdag, kampanj.camp_week), så fredagens kolumn har nästa kampanjs varor och priser. Varje dag bär
+    sin kampanjnyckel (camp), och kampanjernas rader ligger i camps. Bara publicerade kampanjer; dagar utan kampanj visas inte.
+    `also` är en uttryckligen vald kampanjvecka (måndag) vars kalendervecka alltid tas med, så att personalen kan se lagda ordrar."""
     flags = _flags(c) if flags is None else flags
-    first, nr, out = kampanj.camp_week(today + timedelta(days=1)), cust["customer_number"], []
+    nr, out, cache = cust["customer_number"], [], {}
+    key = lambda m: "%d-%02d" % m.isocalendar()[:2]
+
+    def camp(m):
+        if m not in cache:
+            camp_id, rows = _rows(c, cust, m, flags)
+            cache[m] = {"camp_id": camp_id, "week": m.isocalendar()[1], "monday": m.isoformat(), "rows": rows, "suggestions": suggestions(c, nr, rows, today) if rows else []}
+        return cache[m]
+    first = (today + timedelta(days=1)) - timedelta(days=(today + timedelta(days=1)).weekday())
     mons = [first + timedelta(weeks=i) for i in range(UPCOMING_WEEKS)]
     if also and also not in mons:
         mons.append(also)
     for mon in sorted(mons):
-        camp_id, rows = _rows(c, cust, mon, flags)
-        if not rows and mon != also:
+        days, camps = [], {}
+        for i in range(7):
+            d = mon + timedelta(days=i)
+            if d <= today or d.weekday() not in cust["delivery_days"]:
+                continue
+            cm = kampanj.camp_week(d)
+            if camp(cm)["rows"]:
+                camps[key(cm)] = camp(cm)
+                days.append({"date": d.isoformat(), "wd": WD[d.weekday()], "camp": key(cm), "camp_week": cm.isocalendar()[1]})
+        orders = [_order_dict(c, o) for o in c.execute("SELECT * FROM camp_orders WHERE customer_number=? AND delivery_date>=? AND delivery_date<=? ORDER BY delivery_date, id",
+                                                       (nr, mon.isoformat(), (mon + timedelta(days=6)).isoformat()))]
+        if not days and not (orders and mon >= first) and mon != also:
             continue
         y, w, _ = mon.isocalendar()
-        orders = [_order_dict(c, o) for o in c.execute("SELECT * FROM camp_orders WHERE customer_number=? AND week_monday=? ORDER BY delivery_date, id", (nr, mon.isoformat()))]
-        out.append({"key": "%d-%02d" % (y, w), "week": w, "year": y, "monday": mon.isoformat(), "from": (mon - timedelta(days=3)).isoformat(), "to": (mon + timedelta(days=3)).isoformat(),
-                    "camp_id": camp_id, "rows": rows, "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in window(mon, cust["delivery_days"], today)],
-                    "orders": orders, "suggestions": suggestions(c, nr, rows, today)})
+        out.append({"key": "%d-%02d" % (y, w), "week": w, "year": y, "monday": mon.isoformat(), "from": mon.isoformat(), "to": (mon + timedelta(days=6)).isoformat(),
+                    "days": days, "camps": camps, "orders": orders})
     return out
 
 
@@ -336,8 +393,10 @@ def basis(h, u):
         explicit = bool((h.query.get("vecka") or "").strip())
         wks = weeks(c, cust, today, flags, mon if explicit else None)
         if not rows and wks and not explicit:  # ingen vecka vald och ingen kampanj just nu: närmaste vecka som har en
-            mon = date.fromisoformat(wks[0]["monday"])
-            camp_id, rows = _rows(c, cust, mon, flags)
+            firsts = [cm for w in wks for cm in w["camps"].values()]
+            if firsts:
+                mon = date.fromisoformat(min(cm["monday"] for cm in firsts))
+                camp_id, rows = _rows(c, cust, mon, flags)
         days = window(mon, cust["delivery_days"], today)
         sugg = suggestions(c, nr, rows, today)
         orders = [_order_dict(c, o) for o in c.execute("SELECT * FROM camp_orders WHERE customer_number=? AND week_monday=? ORDER BY delivery_date, id", (nr, mon.isoformat()))]

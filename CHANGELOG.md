@@ -1,5 +1,18 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 70: Beställ kampanjer – fredagen med, tydliga rutor, antal i back, butikens marginal, lagda order under veckan
+
+- **Fredagen är med:** tabellerna är nu per kalendervecka (mån–sön) med alla kundens leveransdagar. Priset följer fortfarande
+  kampanjveckan (fredag–torsdag): fredagens kolumn är märkt med sin kampanjvecka, har den kampanjens varor, och avvikande pris står
+  under rutan. Vara som inte är med på fredagens kampanj går inte att fylla i. Sändningen delas per kampanj som förut.
+- **Antalsrutorna syns:** vit ruta med ram och "0" som platshållare i det gula fältet.
+- **Antal i back** har en egen kolumn med tydlig siffra.
+- **Butikens marginal** (kunden ser "Er marginal"): rek. utpris är inkl. moms och räknas om till exkl. moms med artikelns momssats,
+  sedan jämförs det med kampanjpriset. Momssatsen tas ur Fortnox (artikelkortets VAT, annars artikelns senaste kundfakturarad) –
+  finns ingen momssats visas ingen marginal, den gissas aldrig. Exempel: 99 kr inkl. 12 % moms mot 33,73 = 61,8 %.
+- **Lagda kampanjorder** visas under veckan som i orderhistorikens sök: en orderrad och varorna i en markerad ruta (antal, à-pris, summa).
+- Filer: `kampanjorder.py` (weeks per kalendervecka, margin, vat_map), `static/kampanjorder.html`, test_kampanjorder.py.
+
 ## 2026-12-08 – del 69: knappen "Till toppen"
 
 - Alla sidor med menyn har fått en knapp "↑ Till toppen" nere till höger. Den syns när man har rullat ned en bit (t.ex. på

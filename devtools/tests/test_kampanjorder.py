@@ -83,7 +83,15 @@ try:
         # sidan
         pg.goto(f"{B}/bestallning?kund=KO1&vecka={wk}"); pg.wait_for_timeout(2500)
         txt = pg.inner_text("body")
-        chk["sidan: kund, kampanjpris, leveransdagar och redan lagda ordrar visas"] = "Testbutiken Kvantum" in txt and "96,00" in txt and "Testkorv 250g" in txt and "Redan lagt" in txt and pg.locator("input.q").count() == 4
+        chk["sidan: kund, kampanjpris, leveransdagar och lagda order visas – ordern med sina rader under veckan, som träffarna i orderhistoriken"] = "Testbutiken Kvantum" in txt and "96,00" in txt and "Testkorv 250g" in txt and "Lagda kampanjorder" in txt and pg.locator("input.q").count() == 4 and pg.locator("tr[data-po]").count() >= 1 and pg.locator("tr.hitrow .hits > div").count() >= 1
+        # butikens marginal: rek. utpris inkl. moms räknas om med artikelns moms ur Fortnox (Mattias: 99 kr inkl. moms, inköp 33,73)
+        chk["marginal: 99 kr inkl. 12 % moms mot 33,73 ger 61,8 %; 6 % moms ger 63,9 %; utan känd moms eller utpris ingen marginal"] = ko.margin(99, 33.73, 12) == 61.8 and ko.margin(99, 33.73, 6) == 63.9 and ko.margin(99, 33.73, None) is None and ko.margin(None, 33.73, 12) is None
+        chk["marginal: saknas momssats i Fortnox visas ingen marginal (gissas inte)"] = R["KOA1"]["vat"] is None and R["KOA1"]["margin_pct"] is None
+        db.execute("INSERT OR REPLACE INTO fx_cinvoices(doc, customer_number, invoice_date, cancelled) VALUES('KOF1','KO1','2026-11-01',0)"); db.execute("DELETE FROM fx_cinvoice_rows WHERE doc='KOF1'")
+        db.execute("INSERT INTO fx_cinvoice_rows(doc, article_number, description, qty, price, vat) VALUES('KOF1','KOA1','Testkorv 250g',1,100,12)"); db.commit()
+        rv = {r["article"]: r for r in A("GET", f"/api/kampanjorder/underlag?kund=KO1&vecka={wk}")[1]["rows"]}
+        chk["marginal: momsen tas från artikelns senaste kundfaktura och marginalen räknas på kampanjpriset; sidan har kolumnerna Antal i back och Butikens marginal"] = rv["KOA1"]["vat"] == 12 and rv["KOA1"]["margin_pct"] == ko.margin(39.9, 96.0, 12) and rv["KOA2"]["margin_pct"] is None and "antal i back" in txt.lower() and "butikens marginal" in txt.lower() and pg.locator(".pack").first.inner_text() == "18"
+        db.execute("DELETE FROM fx_cinvoice_rows WHERE doc='KOF1'"); db.execute("DELETE FROM fx_cinvoices WHERE doc='KOF1'"); db.commit()
         i = pg.locator(f'input.q[data-d="{days[0]}"][data-a="KOA2"]'); i.fill("12"); pg.wait_for_timeout(300)
         chk["sidan: summan räknas när antal fylls i och knappen blir aktiv"] = "912,00" in pg.inner_text("#sumtxt") and pg.locator("#send").is_enabled()
         pg.locator("#send").click(); pg.wait_for_timeout(600)
@@ -244,7 +252,7 @@ try:
         body = pg.inner_text("body"); st, bd = A("GET", f"/api/kampanjorder/underlag?kund=KO1&vecka={wk}")
         chk["sidan heter Beställ kampanjer och inloggningarna ligger inte längre här (bara en länk för den som får)"] = "Beställ kampanjer" in body and "Kundens inloggningar" not in body and pg.locator("#anew").count() == 0 and pg.locator("#acclink").count() == 1 and "accounts" not in bd and bd["can_accounts"] is True and "Kommande kampanjer" not in body
         upw = [w for w in bd["weeks"] if w["key"] == wk]
-        chk["alla kampanjveckor: veckan finns med varor, kampanjpris, leveransdagar och lagda ordrar"] = len(upw) == 1 and {r["article"] for r in upw[0]["rows"]} == {"KOA1", "KOA2"} and all(r["net"] > 0 for r in upw[0]["rows"]) and len(upw[0]["days"]) == 2 and len(upw[0]["orders"]) >= 1
+        chk["alla kampanjveckor: veckan finns med varor, kampanjpris, leveransdagar och lagda ordrar"] = len(upw) == 1 and {r["article"] for r in upw[0]["camps"][wk]["rows"]} == {"KOA1", "KOA2"} and all(r["net"] > 0 for r in upw[0]["camps"][wk]["rows"]) and [d["camp"] for d in upw[0]["days"]] == [wk, wk] and len(upw[0]["orders"]) >= 1
         st, b0 = A("GET", "/api/kampanjorder/underlag?kund=KO1")
         chk["alla kampanjveckor: utan vald vecka öppnas närmaste vecka som har en kampanj"] = st == 200 and (bool(b0["rows"]) or not b0["weeks"])
         # två kampanjveckor: båda fylls i på samma sida och skickas på en gång (Mattias 2026-12-07)
@@ -263,6 +271,25 @@ try:
         chk["alla kampanjveckor på en sida: två veckor visas med var sin tabell, summan räknas över båda (5×76 + 3×72 = 596,00)"] = secs == 2 and nq == 6 and "596,00" in st_txt and "2 order" in st_txt
         chk["alla kampanjveckor: ett tryck lägger en order per vecka/leveransdag med rätt veckopris"] = sorted((r[0], r[1], r[2]) for r in new) == sorted([(mon.isoformat(), days[1], 380.0), (mon2.isoformat(), d2, 216.0)])
         if len(new) != 2: print("nya ordrar:", [tuple(r) for r in new], st_txt, pg.inner_text("#toast"))
+        # fredagen ska med (Mattias 2026-12-08): tabellen är per kalendervecka, fredagens leverans hör till nästa kampanj och får dess varor och pris
+        db.execute("DELETE FROM fx_customers WHERE customer_number='KO3'")
+        db.execute("INSERT INTO fx_customers(customer_number,name,city,active,raw,price_list,detail) VALUES('KO3','Fredagsbutiken','Testköping',1,'{}','KOTEST',?)", (json.dumps({"Comments": "DELIVERY_DAYS=Tor, Fre"}),)); db.commit()
+        st, f3 = A("GET", "/api/kampanjorder/underlag?kund=KO3"); from datetime import date as _dt
+        alld = [(w, d) for w in f3["weeks"] for d in w["days"]]
+        ok_camp = all(d["camp"] == "%d-%02d" % kampanj.camp_week(_dt.fromisoformat(d["date"])).isocalendar()[:2] and w["monday"] <= d["date"] <= w["to"] for w, d in alld)
+        fw = [w for w in f3["weeks"] if w["monday"] == mon.isoformat()]; fd = {d["wd"]: d for d in fw[0]["days"]} if fw else {}
+        chk["fredag: kalenderveckan visar både torsdag och fredag; torsdagen hör till veckans kampanj och fredagen till nästa"] = st == 200 and ok_camp and set(fd) == {"Tor", "Fre"} and fd["Tor"]["camp"] == wk and fd["Fre"]["camp"] == wk2 and {r["article"] for r in fw[0]["camps"][wk2]["rows"]} == {"KOA2"}
+        pg.goto(f"{B}/bestallning?kund=KO3"); pg.wait_for_timeout(2200); fri = fd.get("Fre", {}).get("date", ""); thu = fd.get("Tor", {}).get("date", "")
+        sec = pg.locator(f'.wkh[data-w="{wk}"] + .ps-card')
+        chk["fredag på sidan: fredagens kolumn finns, vara som inte är med på nästa kampanj går inte att fylla i, och avvikande pris står under rutan (72,00)"] = sec.locator(f'input.q[data-d="{thu}"]').count() == 2 and sec.locator(f'input.q[data-d="{fri}"]').count() == 1 and sec.locator("td.y.off").count() == 1 and "72,00" in sec.inner_text() and "kampanj v" in sec.inner_text().lower()
+        sec.locator(f'input.q[data-d="{fri}"][data-a="KOA2"]').fill("4"); sec.locator(f'input.q[data-d="{thu}"][data-a="KOA2"]').fill("2"); pg.wait_for_timeout(300); fs_ = pg.inner_text("#sumtxt")
+        pg.locator("#send").click(); pg.wait_for_timeout(700)
+        if pg.locator("#up[open]").count(): pg.locator("#upno").click()
+        pg.wait_for_timeout(3000)
+        fo = sorted(tuple(r) for r in db.execute("SELECT week_monday, delivery_date, total FROM camp_orders WHERE customer_number='KO3'"))
+        chk["fredag: torsdag och fredag i samma tabell blir två order med var sin kampanjs pris (2×76 + 4×72 = 440,00)"] = "440,00" in fs_ and fo == sorted([(mon.isoformat(), thu, 152.0), (mon2.isoformat(), fri, 288.0)])
+        if len(fo) != 2: print("fredag:", fo, fs_, pg.inner_text("#toast"))
+        db.execute("DELETE FROM camp_order_rows WHERE order_id IN (SELECT id FROM camp_orders WHERE customer_number='KO3')"); db.execute("DELETE FROM camp_orders WHERE customer_number='KO3'"); db.execute("DELETE FROM fx_customers WHERE customer_number='KO3'")
         db.execute("DELETE FROM camp_rows WHERE camp_id=?", (cid2,)); db.execute("DELETE FROM camp WHERE id=?", (cid2,)); db.commit()
         pg.goto(f"{B}/bestallning?kund=KO1&vecka={wk}"); pg.wait_for_timeout(1800)
         url0 = pg.url; pg.locator("#change").click(); pg.wait_for_timeout(200)

@@ -13,8 +13,8 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}table.t th,table.t td
 table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .muted{color:var(--ps-sec);font-size:12.5px}.wrap{overflow:auto}h2{font-size:16px;margin:0 0 8px}
 td.y{background:rgba(255,236,130,.28);padding:3px 4px!important;text-align:center}html[data-theme=dark] td.y{background:rgba(245,184,90,.16)}
-input.q{width:70px;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-weight:600;text-align:right;padding:6px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
-input.q:focus{outline:none;border-color:var(--ps-neu);background:var(--ps-in)}input.q.bad{border-color:var(--ps-neg)}
+input.q{width:70px;border:1.5px solid #b9a44a;background:var(--ps-card,#fff);box-shadow:inset 0 1px 2px rgba(0,0,0,.08);color:inherit;font:inherit;font-weight:600;text-align:right;padding:6px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
+input.q:focus{outline:2px solid var(--ps-neu);outline-offset:1px;border-color:var(--ps-neu)}input.q::placeholder{color:var(--ps-sec);opacity:.55;font-weight:400}td.y.off{color:var(--ps-sec)}.pack{display:inline-block;min-width:34px;text-align:center;font-weight:800;font-size:15px;border:1.5px solid var(--ps-text,#222);border-radius:7px;padding:2px 7px}.negm{color:var(--ps-neg)}th small.b{text-transform:none;font-weight:400}td.y small.b{text-align:center}input.q.bad{border-color:var(--ps-neg)}
 th.d{text-align:center}th.d b{display:block;font-size:13px;color:var(--ps-text,inherit)}
 .cust{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ks{position:relative;flex:1;min-width:240px;max-width:560px}.ks input{width:100%}
@@ -25,7 +25,7 @@ th.d{text-align:center}th.d b{display:block;font-size:13px;color:var(--ps-text,i
 #cname{cursor:pointer}
 .prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}.prod{border:1px solid var(--ps-line);border-left:4px solid var(--ps-neu);border-radius:10px;padding:10px 12px}.prod>b{display:block;font-size:15px}
 .pk{display:grid;grid-template-columns:repeat(4,auto);gap:4px 14px;margin-top:8px}.pk span{display:block;font-size:11px;text-transform:uppercase}.pk b{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.t tr.hashit td{border-bottom:0}.t tr.hitrow td{padding-top:0}
+.t tr.hashit td{border-bottom:0}.t tr.x td{opacity:.5}.t tr.hitrow td{padding-top:0}
 .hits{border-left:3px solid var(--ps-neu);background:rgba(94,159,232,.08);border-radius:0 8px 8px 0;padding:4px 12px;display:grid;gap:2px}
 .hits>div{display:grid;grid-template-columns:70px minmax(160px,1fr) 90px 90px 110px;gap:10px;align-items:baseline;font-size:13.5px}.hits .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .selbar{background:rgba(94,159,232,.12);border:1px solid var(--ps-neu);border-radius:10px;padding:8px 12px;margin-bottom:8px}
@@ -104,8 +104,9 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
   }
 
   // Alla kommande kampanjveckor ligger på samma sida. En leveransdag hör till exakt en kampanjvecka (fredag–torsdag).
-  const weekOf = day => (D.weeks || []).find(w => w.days.some(x => x.date === day));
-  const rowOf = (day, a) => { const w = weekOf(day); return w && w.rows.find(x => x.article === a); };
+  // Tabellerna är per kalendervecka, men varje leveransdag hör till en kampanj (fredag–torsdag): campOf(dag) ger kampanjens rader och pris.
+  const dayOf = day => { for (const w of D.weeks || []) { const x = w.days.find(x => x.date === day); if (x) return { w, d: x, camp: w.camps[x.camp] }; } return null; };
+  const rowOf = (day, a) => { const x = dayOf(day); return x && x.camp && x.camp.rows.find(r => r.article === a); };
   function totals() {
     let kr = 0, n = 0; const perDay = {};
     for (const day in QTY) for (const a in QTY[day]) { const q = num(QTY[day][a]), r = rowOf(day, a); if (r && q > 0) { kr += q * r.net; n++; perDay[day] = (perDay[day] || 0) + q * r.net; } }
@@ -122,23 +123,32 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
     $("#sub").textContent = KUND() ? `Inloggad som ${D.me}` : `Prislista ${D.customer.price_list || "saknas"}`;
     const tabs = `<div class="ps-chips" style="margin:14px 0 0"><button type="button" class="ps-chip ${TAB === "order" ? "on" : ""}" data-tab="order">Beställ kampanjer</button><button type="button" class="ps-chip ${TAB === "hist" ? "on" : ""}" data-tab="hist">Orderhistorik</button></div>`;
     if (TAB === "hist") { $("#body").innerHTML = tabs + histHtml(); bindTabs(); bindHist(); return; }
-    const WK = D.weeks || [], canOrder = WK.some(w => w.rows.length && w.days.length);
+    const WK = D.weeks || [], canOrder = WK.some(w => w.days.length);
     const nav = !KUND() && W.prev ? `<div class="ps-chips" style="margin:14px 0 0"><button type="button" class="ps-chip" data-wk="${W.prev}">← Visa veckan före (vecka ${+W.prev.slice(5)})</button></div>` : "";
-    const ordHtml = w => w.orders.length ? `<div class="ps-card" style="margin-top:8px"><h2>Redan lagt för vecka ${w.week}</h2>${w.orders.map(o => `<div class="ord ${o.status === "makulerad" ? "x" : ""}">
-        <div class="cust"><b>P${o.id} · leverans ${esc(o.delivery_date)}</b><span class="ps-pill ${o.status === "makulerad" ? "grey" : "green"}">${esc(o.status_sv)}</span>
-          ${o.status === "sparad" && !KUND() ? (o.mail_at ? `<span class="ps-pill blue">Mejlad ${esc(o.mail_at.slice(11, 16))}</span>` : `<span class="ps-pill red" title="${esc(o.mail_error)}">Mejlet gick inte iväg</span>`) : ""}
-          <span class="muted">${esc(o.our_ref)}${o.your_ref ? " · er ref " + esc(o.your_ref) : ""} · ${f2.format(o.total)} kr</span><div class="ps-grow"></div>
-          ${o.status === "sparad" && !o.mail_at && !KUND() ? `<button type="button" class="ps-btn" data-mail="${o.id}">Skicka mejlet igen</button>` : ""}${o.status === "sparad" ? `<button type="button" class="ps-btn" data-del="${o.id}">Makulera</button>` : ""}</div>
-        <div class="muted" style="margin-top:4px">${o.rows.map(r => `${f1.format(r.qty)} ${esc(r.unit || "st")} ${esc(r.description)} à ${f2.format(r.price)}`).join(" · ")}${o.message ? `<br>Meddelande: ${esc(o.message)}` : ""}${o.status === "sparad" && !o.mail_at && o.mail_error && !KUND() ? `<br><span style="color:var(--ps-neg)">${esc(o.mail_error)}</span>` : ""}</div></div>`).join("")}</div>` : "";
-    const wkHtml = w => `<div class="wkh" data-w="${w.key}"><h2>Kampanjvecka ${w.week}</h2><span class="muted">leverans fre ${dm(w.from)} – tor ${dm(w.to)}</span></div>` + (
-      !w.rows.length ? (KUND() ? `<div class="ps-card">Det finns ingen kampanj att beställa vecka ${w.week}.</div>` : `<div class="ps-card">Det finns ingen aktiv kampanj för prislistan <b>${esc(D.customer.price_list)}</b> vecka ${w.week}. Kampanjer läggs upp under <a href="/kampanj">Kampanjer</a>.</div>`)
-      : !w.days.length ? `<div class="ps-card">Det finns inga leveransdagar kvar att beställa till för vecka ${w.week}. ${KUND() ? "Era" : "Kundens"} leveransdagar: ${esc(wd)}.</div>`
-      : `<div class="ps-card wrap"><table class="t"><thead><tr><th>Artikel</th><th class="n">Ord. pris</th><th class="n">Rabatt</th><th class="n">Kampanjpris</th><th class="n">Rek. utpris</th>
-        ${w.days.map(d => `<th class="d"><b>${d.wd} ${dm(d.date)}</b>antal</th>`).join("")}<th class="n">Summa</th></tr></thead><tbody>
-        ${w.rows.map(r => `<tr data-a="${esc(r.article)}"><td><b>${esc(r.name)}</b>${r.vip ? ` <span class="ps-pill red">Viktig</span>` : ""}<small class="b">${esc(r.article)} · ${esc(r.unit || "st")}${r.pack ? ` · ${f1.format(r.pack)} per back` : ""}${r.min_order ? ` · minst ${f1.format(r.min_order)}` : ""}${r.message ? " · " + esc(r.message) : ""}</small></td>
-          <td class="n old">${f2.format(r.price)}</td><td class="n">${f1.format(r.discount_pct)} %</td><td class="n"><b>${f2.format(r.net)}</b></td><td class="n">${r.rec_price ? f2.format(r.rec_price) : "–"}</td>
-          ${w.days.map(d => `<td class="y"><input class="q" inputmode="decimal" data-d="${d.date}" data-a="${esc(r.article)}" aria-label="${esc(r.name)} ${d.wd} ${dm(d.date)}"></td>`).join("")}<td class="n" data-rs></td></tr>`).join("")}
-        </tbody></table></div>`) + ordHtml(w);
+    const ordHtml = w => w.orders.length ? `<div class="ps-card wrap" style="margin-top:8px"><h2>Lagda kampanjorder vecka ${w.week}</h2><table class="t"><thead><tr><th>Order</th><th>Leveransdag</th><th>Lagd av</th><th>Er referens</th><th>Läge</th><th class="n">Summa</th><th></th></tr></thead><tbody>
+        ${w.orders.map(o => `<tr class="hashit ${o.status === "makulerad" ? "x" : ""}" data-po="${o.id}"><td><b>P${o.id}</b></td><td>${esc(o.delivery_date)}</td><td>${esc(o.our_ref)}</td><td>${esc(o.your_ref)}</td>
+          <td><span class="ps-pill ${o.status === "makulerad" ? "grey" : "green"}">${esc(o.status_sv)}</span>${o.status === "sparad" && !KUND() ? (o.mail_at ? ` <span class="ps-pill blue">Mejlad ${esc(o.mail_at.slice(11, 16))}</span>` : ` <span class="ps-pill red" title="${esc(o.mail_error)}">Mejlet gick inte iväg</span>`) : ""}</td>
+          <td class="n"><b>${f2.format(o.total)} kr</b></td><td class="n">${o.status === "sparad" && !o.mail_at && !KUND() ? `<button type="button" class="ps-btn" data-mail="${o.id}">Skicka mejlet igen</button> ` : ""}${o.status === "sparad" ? `<button type="button" class="ps-btn" data-del="${o.id}">Makulera</button>` : ""}</td></tr>
+          <tr class="hitrow ${o.status === "makulerad" ? "x" : ""}"><td colspan="7"><div class="hits">${o.rows.map(r => `<div><span class="muted">${esc(r.article_number)}</span><b>${esc(r.description)}</b><span class="n"><b>${f1.format(r.qty)}</b> ${esc(r.unit || "st")}</span><span class="n muted">à ${f2.format(r.price)}</span><span class="n"><b>${f2.format(r.qty * r.price)} kr</b></span></div>`).join("")}
+            ${o.message ? `<div style="display:block" class="muted">Meddelande: ${esc(o.message)}</div>` : ""}${o.status === "sparad" && !o.mail_at && o.mail_error && !KUND() ? `<div style="display:block;color:var(--ps-neg)">${esc(o.mail_error)}</div>` : ""}</div></td></tr>`).join("")}</tbody></table></div>` : "";
+    const wkHtml = w => {
+      // radernas artiklar = alla kampanjvaror som går att beställa någon av veckans dagar; pris i kolumnerna från första kampanjen varan finns i
+      const arts = [], seen = new Set();
+      for (const d of w.days) for (const r of w.camps[d.camp].rows) if (!seen.has(r.article)) { seen.add(r.article); arts.push(r); }
+      const multi = new Set(w.days.map(d => d.camp)).size > 1;
+      return `<div class="wkh" data-w="${w.key}"><h2>Vecka ${w.week}</h2><span class="muted">leverans ${w.days.length ? w.days.map(d => d.wd.toLowerCase() + " " + dm(d.date)).join(" · ") : "–"}</span></div>` + (
+        !w.days.length ? (w.orders.length ? "" : `<div class="ps-card">Det finns inga leveransdagar med kampanj att beställa till vecka ${w.week}. ${KUND() ? "Era" : "Kundens"} leveransdagar: ${esc(wd)}.</div>`)
+        : `<div class="ps-card wrap"><table class="t"><thead><tr><th>Artikel</th><th class="n">Antal i back</th><th class="n">Ord. pris</th><th class="n">Rabatt</th><th class="n">Kampanjpris</th><th class="n" title="Rekommenderat pris i butik, inkl. moms">Rek. utpris<small class="b">inkl. moms</small></th><th class="n" title="Rek. utpris omräknat till exkl. moms, jämfört med kampanjpriset">${KUND() ? "Er marginal" : "Butikens marginal"}</th>
+          ${w.days.map(d => `<th class="d"><b>${d.wd} ${dm(d.date)}</b>${multi ? `kampanj v ${d.camp_week}` : "antal"}</th>`).join("")}<th class="n">Summa</th></tr></thead><tbody>
+          ${arts.map(r => `<tr data-a="${esc(r.article)}"><td><b>${esc(r.name)}</b>${r.vip ? ` <span class="ps-pill red">Viktig</span>` : ""}<small class="b">${esc(r.article)} · ${esc(r.unit || "st")}${r.min_order ? ` · minst ${f1.format(r.min_order)}` : ""}${r.message ? " · " + esc(r.message) : ""}</small></td>
+            <td class="n">${r.pack ? `<span class="pack">${f1.format(r.pack)}</span><small class="b">${esc(r.unit || "st")}/back</small>` : "–"}</td>
+            <td class="n old">${f2.format(r.price)}</td><td class="n">${f1.format(r.discount_pct)} %</td><td class="n"><b>${f2.format(r.net)}</b></td><td class="n">${r.rec_price ? f2.format(r.rec_price) : "–"}</td>
+            <td class="n">${r.margin_pct == null ? `<span class="muted" title="${r.rec_price ? "Momssatsen för artikeln är inte känd (finns varken på artikelkortet eller på en kundfaktura)" : "Inget rek. utpris på kampanjen"}">–</span>` : `<b class="${r.margin_pct < 0 ? "negm" : ""}">${f1.format(r.margin_pct)} %</b><small class="b">moms ${f1.format(r.vat)} %</small>`}</td>
+            ${w.days.map(d => { const x = w.camps[d.camp].rows.find(y => y.article === r.article);
+              return x ? `<td class="y"><input class="q" inputmode="decimal" placeholder="0" data-d="${d.date}" data-a="${esc(r.article)}" aria-label="${esc(r.name)} ${d.wd} ${dm(d.date)}">${x.net !== r.net ? `<small class="b" title="Den här dagen hör till kampanj vecka ${d.camp_week}">à ${f2.format(x.net)}</small>` : ""}</td>`
+                : `<td class="y off" title="Varan är inte med på kampanjen vecka ${d.camp_week}">–</td>`; }).join("")}<td class="n" data-rs></td></tr>`).join("")}
+          </tbody></table>${multi ? `<div class="muted" style="margin-top:6px">Kampanjveckan går fredag–torsdag. Fredagens leverans hör därför till nästa veckas kampanj – varor och pris kan skilja sig, det står under rutan när priset är ett annat.</div>` : ""}</div>`) + ordHtml(w);
+    };
     let main;
     if (!D.customer.price_list) main = KUND() ? `<div class="ps-card" style="margin-top:14px">Det finns ingen kampanjlista för er butik just nu. Kontakta er säljare på Petterssons.</div>` : `<div class="ps-card" style="margin-top:14px">Kunden har ingen prislista i Fortnox, så det går inte att avgöra vilken kampanjlista som gäller.</div>`;
     else if (!WK.length) main = `<div class="ps-card" style="margin-top:14px">${KUND() ? "Det finns inga kommande kampanjer att beställa just nu." : `Det finns inga publicerade kampanjer de närmaste veckorna för prislistan <b>${esc(D.customer.price_list)}</b>. Kampanjer läggs upp under <a href="/kampanj">Kampanjer</a>.`}</div>`;
@@ -158,9 +168,9 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
     document.querySelectorAll("input.q").forEach(i => i.oninput = () => {
       const v = i.value.trim(), q = num(v), bad = v !== "" && !(q > 0); i.classList.toggle("bad", bad);
       (QTY[i.dataset.d] = QTY[i.dataset.d] || {})[i.dataset.a] = bad || v === "" ? "" : q;
-      const tr = i.closest("tr"), r = rowOf(i.dataset.d, i.dataset.a); let s = 0;
-      tr.querySelectorAll("input.q").forEach(x => { const y = num(x.value); if (y > 0) s += y; });
-      tr.querySelector("[data-rs]").innerHTML = s ? `${f1.format(s)}${r.pack && !/^(kg|kilo)$/i.test(r.unit || "") ? `<small class="b">${f1.format(s / r.pack)} backar</small>` : ""}<small class="b">${f2.format(s * r.net)} kr</small>` : "";
+      const tr = i.closest("tr"), r = rowOf(i.dataset.d, i.dataset.a); let s = 0, kr = 0;
+      tr.querySelectorAll("input.q").forEach(x => { const y = num(x.value), rr = rowOf(x.dataset.d, x.dataset.a); if (y > 0 && rr) { s += y; kr += y * rr.net; } });
+      tr.querySelector("[data-rs]").innerHTML = s ? `${f1.format(s)}${r.pack && !/^(kg|kilo)$/i.test(r.unit || "") ? `<small class="b">${f1.format(s / r.pack)} backar</small>` : ""}<small class="b">${f2.format(kr)} kr</small>` : "";
       updSum();
     });
     document.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (!confirm("Makulera ordern i Portalen? Orderkontoret får ett mejl om det.")) return;
@@ -218,10 +228,10 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
   function upsell(qty) {
     return new Promise(res => {
       const have = new Set(); for (const d in qty) for (const a in qty[d]) have.add(a);
-      const day = Object.keys(qty).sort()[0], wk = day && weekOf(day), dlg = $("#up");   // förslagen gäller veckan för första leveransdagen i ordern
-      const list = ((wk && wk.suggestions) || []).filter(x => !have.has(x.article)).slice(0, 3);
+      const day = Object.keys(qty).sort()[0], dx = day && dayOf(day), dlg = $("#up");   // förslagen gäller kampanjen för första leveransdagen i ordern
+      const list = ((dx && dx.camp && dx.camp.suggestions) || []).filter(x => !have.has(x.article)).slice(0, 3);
       if (!list.length || !day || !dlg.showModal) return res(qty);
-      const dd = wk.days.find(x => x.date === day);
+      const dd = dx.d;
       dlg.innerHTML = `<h2 style="margin:0 0 4px">Vill ni lägga till något?</h2><div class="muted">Kampanjpris, levereras ${dd ? dd.wd + " " + dm(day) : day} tillsammans med resten.</div>
         <div style="margin:10px 0">${list.map((x, i) => `<label class="sg"><input type="checkbox" data-s="${i}"><div><b>${x.crate ? "1 back" : f1.format(x.qty) + " " + esc(x.unit || "st")} ${esc(x.name)}</b>
           <small class="b">${x.crate ? f1.format(x.qty) + " " + esc(x.unit || "st") + " · " : ""}${f2.format(x.net)} kr/${esc(x.unit || "st")} · ${f2.format(x.qty * x.net)} kr · ${esc(x.why)}</small></div></label>`).join("")}</div>
@@ -235,15 +245,15 @@ small.b{display:block;color:var(--ps-sec);font-size:11px;font-weight:400}
     if (BUSY) return; if (document.querySelector("input.q.bad")) { toast("Rätta de rödmarkerade rutorna först", true); return; }
     let qty = {}; for (const d in QTY) for (const a in QTY[d]) if (num(QTY[d][a]) > 0) (qty[d] = qty[d] || {})[a] = num(QTY[d][a]);
     qty = await upsell(qty);
-    // En sändning per kampanjvecka (servern räknar pris per vecka). Varje vecka har sin egen kontrollnyckel, så ett omtag ger inga dubbletter.
-    const per = {}; for (const d in qty) { const w = weekOf(d); if (w) (per[w.key] = per[w.key] || {})[d] = qty[d]; }
+    // En sändning per kampanjvecka (fredag–torsdag; servern räknar pris per kampanj). Varje vecka har sin egen kontrollnyckel, så ett omtag ger inga dubbletter.
+    const per = {}; for (const d in qty) { const x = dayOf(d); if (x) (per[x.d.camp] = per[x.d.camp] || {})[d] = qty[d]; }
     BUSY = true; updSum();
     const ref = $("#yref").value, msg = $("#msg").value; let n = 0, mailErr = "", mailTo = "", fail = "";
     for (const key of Object.keys(per).sort()) {
       try { const r = await api("/api/kampanjorder", { method: "POST", body: { customer: CUST.customer_number, week: key, token: key.replace("-", "") + "-" + TOKEN.slice(0, 30), your_ref: ref, message: msg, qty: per[key] } });
         n += r.orders.length; mailErr = mailErr || r.mail_error || ""; mailTo = r.mail_to || mailTo;
         for (const d in per[key]) delete QTY[d];
-      } catch (e) { fail = `Vecka ${+key.slice(5)}: ${e.message}`; break; }
+      } catch (e) { fail = `Kampanj vecka ${+key.slice(5)}: ${e.message}`; break; }
     }
     BUSY = false;
     if (fail && !n) { updSum(); toast(fail, true); return; }
