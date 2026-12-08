@@ -63,13 +63,13 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 2. **Produktionsmappen** `C:\Users\mattias\OneDrive - Pettersons Chark i Boden AB\Skrivbordet\Lagersaldo\lagerapp`: läs `claude-inbox.md`, `logs\app.log` och `..\Aktuell_Ringlista.xlsx` (testfil). Programkod skrivs dit bara i installationssteget (punkt 7). Statusfilerna `devtools\activity.json`, `devtools\heartbeat.json`, `devtools\session.json`, `devtools\handled.json` uppdateras alltid med expectedMtimeMs så att Mattias ser "Sedan sist" i Min arbetsyta.
 3. Sätt heartbeat till working med uppgiften. Läs inkorgen: fel med hög prioritet först, sedan besluten, sedan `devtools/session.json` → next. Ta EN avgränsad uppgift per pass.
 4. Bygg, och kör sedan `RINGX=/mnt/user-data/uploads/Lagersaldo/Aktuell_Ringlista.xlsx python devtools/run_tests.py`. Allt ska vara grönt; annars rätta eller backa ändringen. Titta på skärmbilder av ändrade sidor.
-5. Uppdatera activity.json, session.json, CHANGELOG.md, handled.json, features.json (testblock), build_status, och lägg till ändrade filer i `PENDING_DEPLOY.md` (vad, varför, testat). Installera enligt punkt 7. Heartbeat → paused.
+5. Uppdatera activity.json, session.json, CHANGELOG.md, handled.json, features.json (testblock), build_status, och lägg till ändrade filer i `PENDING_DEPLOY.md` (vad, varför, testat, berörda moduler, risk, återställning). **Installera inte** – se punkt 7. Heartbeat → paused.
 6. Skriv tillbaka ändrade filer till utvecklingsmappen (stage först för mtime, expectedMtimeMs vid skrivning). Uppdatera statusfilerna i produktionsmappen enligt punkt 2.
-7. **Installera alltid (Mattias 2026-12-04: "Installera du hela tiden")** när allt är grönt:
+7. **Installation i produktionen – ERSATT 2026-12-08 av avsnittet "Kontrollerad driftsättning (beslut 2026-12-08)" sist i filen.** Obevakade pass installerar ingenting i produktionen: det färdiga läggs i driftsättningskön (`PENDING_DEPLOY.md`) och utvecklingen fortsätter i utvecklingsmappen. Stegen a–e nedan är *tillvägagångssättet* när en installation är godkänd eller uppfyller villkoren för automatisk installation:
    a. Stage produktionens nuvarande versioner av filerna och jämför med passets baslinje. Skiljer sig en fil (någon har ändrat i produktionen) – installera inte den filen, skriv det i PENDING_DEPLOY.md och notisen.
    b. Kopiera de gamla versionerna till `kod-backup\ÅÅÅÅ-MM-DD_HHMM\` (samma relativa sökvägar) innan något skrivs över.
    c. Skriv de nya filerna med expectedMtimeMs. Aldrig `miljo.txt`, `lager*.db*`, `logs\`, `backup\`, `fortnox_filer\`.
-   d. Flytta posten i PENDING_DEPLOY.md till "Installerat <datum tid>", logga i activity.json och skicka notis: **"Starta om appen"** (Ctrl+C i appens fönster – kor_server.bat startar om den, eller stäng och starta igen). Python-ändringar gäller först efter omstart; sidor (static) direkt.
+   d. Flytta posten i PENDING_DEPLOY.md till "Installerat <datum tid>", logga i activity.json och skicka notis: **"Tryck Starta om nu"** (Utvecklingscentret → Drift → Starta om nu; görs annars automatiskt på natten 00–05). Hänvisa aldrig till Ctrl+C eller att stänga fönstret (Mattias 2026-12-08). Efter omstart: kontrollera i logs\app.log att "Omstart klar" kom och att inga fel följde. Python-ändringar gäller först efter omstart; sidor (static) direkt.
    e. Databasändringar får bara vara additiva och testade med äldre databas (starttestet). Allt i listan "aldrig utan godkännande" gäller fortfarande: inga Fortnox-skrivningar, inga mejl, inga destruktiva databasändringar, ingen extern publicering, inga nya schemalagda pass.
 8. Vid användningsgräns: spara det som är klart och testat, skriv vad som återstår i session.json.
 
@@ -85,12 +85,15 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 - **Mattias räknas aldrig som ansvarig säljare.**
 - **"B2B" i Vår referens är ordersystemet, inte en säljare.** Systemreferenser (inställningen `crm_system_refs`, standard "B2B, Mattias, Mattias Vestberg, John Mattias Vestberg, Matte, Mattias Westberg") används aldrig som säljare: ordern räknas till kundens ansvariga säljare, och de föreslås aldrig som kundansvarig.
 
+## Omstart efter installation (Mattias 2026-12-08)
+- Säg alltid "Tryck Starta om nu" (Utvecklingscentret → Drift) när Python-filer installerats – aldrig Ctrl+C. Sidor (static) gäller direkt efter omladdning av fliken.
+
 ## Ändringsförslag och flytt i ringlistan (Mattias 2026-12-04)
 - Personalen föreslår ändring av artikelns namn, art.nr, leverantör, plats (itemprop.py). Godkänns med behörigheten `item_approve` (egen behörighet; `manage_stock` och Admin har den). Aldrig eget förslag.
 - Onådd kund i ringlistan följer med dag för dag, max 5 arbetsdagar ("max en vecka"), släpps vid nästa ordinarie ringdag.
 
 ## Installation från chatten och ordermejl (Mattias 2026-12-04)
-- I chatten med Mattias: installera det som byggs i produktionen direkt när alla tester är gröna ("Ja, och alltid framöver"). Backup i kod-backup och mtime-vakt som vanligt. Gäller inte obevakade schemalagda pass.
+- **ERSATT 2026-12-08:** den tidigare regeln att alltid installera direkt från chatten när testerna är gröna gäller inte längre. Se "Kontrollerad driftsättning (beslut 2026-12-08)" sist i filen.
 - Ordermejl (ordermejl.py): steg 1 = klistra in mejlet, regler + kundhistorik, ingen AI, inget till Fortnox. Steg 2 (läsa orderbrevlådan direkt) kräver Mattias godkännande av kopplingen.
 
 ## Säljaraktivitet (Mattias 2026-12-04)
@@ -113,7 +116,7 @@ Varje pass startar i en ny molnsession utan minne. Gör så här:
 
 ## Kontrollerad utveckling och driftsättning (Mattias uppdrag 2026-12-07, avsnitt 16–17) – gäller permanent
 Reglerna gäller all utveckling, oavsett vilken AI-modell, utvecklare eller konversation, och för både nya och befintliga funktioner.
-- Arbeta aldrig direkt i produktionsmiljön. Använd aldrig verkliga produktionsintegrationer för skrivande tester.
+- Arbeta aldrig direkt i produktionsmiljön. Installation i produktionen följer "Kontrollerad driftsättning (beslut 2026-12-08)" nedan. Använd aldrig verkliga produktionsintegrationer för skrivande tester.
 - Gör alltid beroendeanalys innan en gemensam del ändras (inloggning, server.py, Fortnox-kopian, kpi/signage, ps-ui/ps-nav). Skriv i CHANGELOG vilka moduler som påverkas.
 - Kör hela testsviten före varje installation. `test_sysmap.py` stoppar installationen om det tillkommit en publik funktion, en funktion för kundinloggning, en Fortnox-skrivning, en extern adress eller en programfil utan modul – lägg bara till sådant i de godkända listorna när Mattias har sagt ja.
 - Ny funktion ska ha: beskrivning (docstring på ruttens funktion), modul i `sysmap.MODULES`, behörighet på rutten och test. Bakgrundsjobb ska in i `sysmap.JOBS`, externa adresser i `sysmap.EXTERNAL`.
@@ -121,3 +124,31 @@ Reglerna gäller all utveckling, oavsett vilken AI-modell, utvecklare eller konv
 - **Driftsättning just nu (Mattias 2026-12-07 kl 22:49):** installera fortsatt direkt när alla tester är gröna, tills han säger att modulerna börjar läggas ut. Då gäller: inget publiceras utan hans uttryckliga godkännande, Claude godkänner aldrig sin egen driftsättning, och produktionslåsta moduler ändras inte.
 - Produktionslåsning, versioner per modul, tre separata miljöer (utveckling/test/produktion), underhållsläge och godkännandeflöde är INTE byggda än. Påstå aldrig att systemet uppfyller kraven förrän det är verifierat. Presentera plan före större arkitekturändringar.
 - Systemöversikten (/admin/systemoversikt) är den centrala kontrollpanelen. Håll den sann: uppdatera registret i sysmap.py när något manuellt dokumenterat ändras.
+
+## Kontrollerad driftsättning (beslut av Mattias 2026-12-08) – gäller permanent och ersätter äldre instruktioner om att alltid installera direkt
+**Grundprincip:** utvecklingen behöver aldrig stanna, men driftsättningen kan vänta. Arbetet fortsätter självständigt i utvecklingsmiljön även när en installation väntar på godkännande, så att personalens arbete aldrig störs.
+
+**Prioritering (beslut 2026-12-08):** försäljningssystemet är högsta affärsmässiga utvecklingsprioritet. Kritiska säkerhetsåtgärder, risk för dataförlust och det som krävs för stabil drift har alltid företräde. Övriga arkitekturförbättringar görs så långt möjligt parallellt – försäljningssystemet stoppas inte i väntan på att framtida arkitektur ska bli klar.
+
+**Automatisk installation är bara tillåten för mindre, isolerade och reversibla förändringar där ALLA punkter är uppfyllda:**
+1. Samtliga obligatoriska tester är godkända (hela testsviten).
+2. Beroendeanalys är gjord och skriven i CHANGELOG.
+3. Ingen produktionslåst modul påverkas.
+4. Ingen kritisk affärslogik ändras.
+5. Inga säkerhetskontroller försvagas.
+6. Inga databasförändringar i produktionen krävs (inte heller additiva).
+7. Säkerhetskopia (`kod-backup\<datum_tid>\`) och återställningsmöjlighet finns.
+8. Förändringen är dokumenterad och loggad (CHANGELOG, PENDING_DEPLOY/driftsättningskön, activity.json).
+
+**Kräver alltid Mattias uttryckliga godkännande före installation:** allt som påverkar driftsatta verksamhetsmoduler, gemensamma systemkomponenter (server.py, inloggning, Fortnox-kopian, kpi/signage, ps-ui/ps-nav, sysmap), databasen, Fortnox, behörigheter, säkerhet eller externa funktioner.
+
+**Vid osäkerhet: installera inte.** Lägg förändringen i kön och fortsätt utveckla.
+
+**Särskilt restriktivt tills vidare:** fram till att produktionslåsning, modulberoendekontroll och kontrollerad driftsättning är tekniskt byggda och verifierade ska automatiska installationer i produktionen i praktiken undvikas. Obevakade schemalagda pass installerar aldrig.
+
+**Driftsättningskö:** varje färdigtestad förändring som väntar ska stå i kön med: vad, varför, berörda moduler, testresultat, risker, databaspåverkan och hur den återställs. Kön förs i `PENDING_DEPLOY.md` tills den finns som vy i Min arbetsyta, där Mattias ska kunna godkänna flera förändringar samtidigt. Ett godkännande gäller de förändringar som stod i kön när det gavs, inte senare tillägg.
+
+Samtliga tidigare säkerhetskrav gäller fortsatt (inga Fortnox-skrivningar, inga mejl, inga destruktiva databasändringar, ingen extern publicering, inga nya schemalagda pass utan godkännande).
+
+## Ägardirektiv 2026-12-08 – under införande
+Mattias ägardirektiv "Övergripande vision, ägardirektiv och permanenta utvecklingskrav" (2026-12-08) gäller. Sammanfattning och status står i `PROJECT_PLAN.md` avsnitt 12. Skapa inga parallella projektplaner, kunskapsbanker, administrationslösningar eller uppgiftssystem – bygg vidare på PROJECT_PLAN.md, projektregistret, arbetslistan, notifieringscentret och Min arbetsyta. Den AI som utvecklar en funktion får inte ensam godkänna att kraven är uppfyllda.

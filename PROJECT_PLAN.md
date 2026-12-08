@@ -18,6 +18,7 @@ Senast uppdaterad: 2026-12-04 01:10 (Fas 0–1 klara, Fas 2 i stort klar)
 ## 1. Mål
 
 - 50 Mkr omsättning 2028, på sikt >1 000 ton/år.
+- Minst 2 Mkr i resultat före skatt varje år (ägardirektiv 2026-12-08; ett minimimål, inte ett tak).
 - Kort sikt (störst potential): bredda sortimentet hos befintliga kunder, återintroducera artiklar,
   fånga uteblivna beställningar, öka frekvens och ordervärde, återaktivera kunder – utan onödiga rabatter.
 - Systemet ska berätta *vad vi borde sälja härnäst, till vilken kund, genom vilken säljare och med vilka argument*.
@@ -72,7 +73,7 @@ kampanjdatamodell, API, autentisering, hur priser räknas. **Ingen ändring gör
 ## 3. Arkitekturbeslut
 
 **Rekommendation: Alternativ D nu, B på sikt.**
-- B2B förblir kundportal + kampanjer + plock/pack. Vi rör inte dess produktion.
+- ~~B2B förblir kundportal + kampanjer + plock/pack.~~ **Ändrat genom ägardirektivet 2026-12-08:** Portalen ska ersätta gamla B2B-portalen (kampanjer och kundbeställning är redan byggda här). Gamla portalen avvecklas inte förrän motsvarande funktion i Portalen är verifierad, färdigtestad och godkänd. Vi rör fortfarande inte dess produktion.
 - Den här appen blir den interna säljplattformen (CRM, kundansvar, analys, orderregistrering, skärmar).
 - Gemensam sanning = **Fortnox** (kunder, artiklar, prislistor, ordrar, fakturor). Båda systemen läser därifrån,
   så vi får inga dubbla kund- eller prisregister. B2B-ordrar syns automatiskt här eftersom de hamnar i Fortnox.
@@ -82,7 +83,7 @@ kampanjdatamodell, API, autentisering, hur priser räknas. **Ingen ändring gör
   Bygg inte två kampanjmotorer innan vi sett B2B-koden.
 - Gemensam analysmotor (`insikter.py` → på sikt `analys/`): alla vyer och skärmar använder samma funktioner och
   samma nyckeltalsdefinitioner (avsnitt 5).
-- AI: SQL/Python för all räkning, AI för resonemang/text. AI får bara sammanställd data, aldrig skrivrätt.
+- AI: SQL/Python för all räkning, AI för resonemang/text. AI får bara sammanställd data. **Skrivrätt (ändrat genom ägardirektivet 2026-12-08):** utgångsläget är fortfarande att AI analyserar, rekommenderar och förbereder. Självständiga åtgärder får bara införas genom den centrala behörighetsmatrisen (tillåten / inom gränser / godkännande varje gång / förbjuden) efter Mattias godkännande per åtgärdstyp. Ingen skrivrätt är aktiverad.
 
 Varför inte bygga om allt i Next.js som B2B? Den här appen har redan Fortnox-synk, behörigheter och analys,
 kör utan byggsteg och kan drivas på en vanlig PC. Att flytta funktionalitet till en gemensam plattform (alternativ C)
@@ -164,3 +165,24 @@ L1 intern utveckling → L2 intern användning → L3 intern test av kundfunktio
 ## 11. Testresultat
 - `tools/apitest.py` (regression hela API:t) – ALLT OK efter Fas 1.
 - Fas 1: import med exakt/osäker/ingen matchning, massfördelning, historik, export, analyser mot kundansvar – se README.
+
+## 12. Ägardirektiv 2026-12-08 (införs)
+
+Beslutsunderlag från Mattias, VD och ägare, 2026-12-08: "Portalen – Petterssons 4.0. Övergripande vision, ägardirektiv och permanenta utvecklingskrav" (26 avsnitt), med tilläggen om AI-infrastruktur, kunskapsbank, AI Training Center och permanent bevakning av ägardirektiven samma dag.
+
+**Beslutat 2026-12-08:**
+- Prioritering: försäljningssystemet är högsta affärsmässiga prioritet. Kritisk säkerhet, risk för dataförlust och stabil drift har alltid företräde. Övrig arkitektur görs parallellt.
+- Kontrollerad driftsättning gäller och ersätter "installera direkt" (se CLAUDE.md). Utvecklingen stannar aldrig, driftsättningen kan vänta.
+- Portalen ersätter på sikt gamla B2B-portalen, Excel-ringlistor, Excel-produktionsplanering, receptprogram och manuella kvalitetsdokument. Fortnox behålls som ekonomisystem och huvudkälla för bokföring, fakturering, kunder, artiklar och ordinarie prislistor.
+- Arkitekturen förbereds för flera livsmedelsbolag och för framtida licensiering, utan att flerbolagsstöd eller licenssystem byggs nu.
+
+**Motsägelser mot tidigare beslut (redovisade för Mattias 2026-12-08):**
+1. B2B-portalens roll (avsnitt 3 ovan) – löst: direktivet gäller.
+2. AI och skrivrätt (avsnitt 3 ovan) – löst: behörighetsmatris, inget aktiverat.
+3. Prioritetsordning – löst genom beslutet ovan.
+4. Direktinstallation – löst genom kontrollerad driftsättning.
+5. Privat VD- och ägaryta "endast Mattias" – ÖPPEN: dagens behörighetsmodell ger administratörer allt, och databas och säkerhetskopior är okrypterade. Kräver egen behörighetsmodell och kryptering.
+6. Parallella planer och uppgiftssystem – PÅGÅR: plandokumenten från 2026-12-08 (central systemadministration; AI-plattform och kunskapsbank) ska föras in här, och AI-planens uppgiftscentral ska bygga på arbetslistan, notifieringscentret och Min arbetsyta.
+7. Hårdkodat som direktivet inte tillåter – ÖPPEN: företagsuppgifter på flera ställen, moms 12 % i kampanjregistret, regler om B2B och namn i kod.
+
+**Återstår (inte påbörjat):** inventering per krav (finns / driftsatt / testas / utvecklas / saknas, återanvändning, beroenden, risk, tid, nytta, acceptanskriterier), kravregister med krav-ID, driftsättningskö i Min arbetsyta, uppdaterad prioriterad plan i Min arbetsyta. Direktivet är inget godkännande att starta alla projekt, ändra produktionsmiljön eller aktivera externa integrationer.
