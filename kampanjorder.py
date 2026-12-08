@@ -38,6 +38,10 @@ CREATE TABLE IF NOT EXISTS camp_order_rows (
   unit TEXT NOT NULL DEFAULT '', qty REAL NOT NULL, list_price REAL, discount_pct REAL NOT NULL DEFAULT 0, price REAL
 );
 CREATE INDEX IF NOT EXISTS camp_orders_cust ON camp_orders(customer_number, week_monday);
+-- order som rensats bort inför driftstart: hela ordern sparas här som JSON, så att ingenting går förlorat
+CREATE TABLE IF NOT EXISTS camp_orders_removed (
+  id INTEGER PRIMARY KEY, removed_at TEXT NOT NULL, removed_by TEXT NOT NULL DEFAULT '', order_id INTEGER, customer_number TEXT, created_at TEXT, data TEXT NOT NULL
+);
 """
 STATUS = {"sparad": "Sparad i Portalen", "makulerad": "Makulerad"}
 
@@ -407,7 +411,7 @@ def basis(h, u):
                                              "prev": "" if own and mon <= kampanj.camp_week(today + timedelta(days=1)) else "%d-%02d" % (mon - timedelta(days=7)).isocalendar()[:2], "next": "%d-%02d" % (mon + timedelta(days=7)).isocalendar()[:2]},
                  "camp_id": camp_id, "rows": rows, "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days],
                  "orders": orders, "mail_to": "" if own else srv.get_setting("ko_order_email", DEFAULT_MAIL), "today": today.isoformat(),
-                 "customer_mode": bool(own), "can_accounts": can_acc, "weeks": wks, "me": u["display_name"] or u["username"], "suggestions": sugg,
+                 "customer_mode": bool(own), "can_accounts": can_acc, "can_remove": bool(not own and srv.can(u, "manage_users") and test_mode()), "weeks": wks, "me": u["display_name"] or u["username"], "suggestions": sugg,
                  "my_contact": {"email": mine["email"] or "", "mail_ok": bool(mine["mail_ok"])} if mine else None})
 
 
@@ -812,7 +816,109 @@ def resend(h, u, oid):
     h.send_json({"order": od, "mail_error": err or ""})
 
 
+def _test_scope(c, before):
+    q, args = "SELECT * FROM camp_orders", []
+    if before:
+        q, args = q + " WHERE COALESCE(created_at,'')<>'' AND created_at < ?", [before]
+    return c.execute(q + " ORDER BY id", args).fetchall()
+
+
+def _before(v):
+    """'2026-12-15' eller '2026-12-15 08:00' -> jämförelsesträng mot created_at (order lagda FÖRE den tiden). Tomt = alla."""
+    v = str(v or "").strip().replace("T", " ")
+    if not v:
+        return ""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?", v):
+        raise srv.ApiError(400, "Datumet ska skrivas ÅÅÅÅ-MM-DD (och ev. klockslag TT:MM)")
+    return v
+
+
+def test_mode():
+    """Testläge (på tills ni går i drift): bara då får administratören ta bort kampanjorder ur Portalen. Inställningen ko_test_mode."""
+    return srv.get_setting("ko_test_mode", "1") != "0"
+
+
+def _archive_delete(c, o, who):
+    import json
+    od = _order_dict(c, o)
+    c.execute("INSERT INTO camp_orders_removed(removed_at, removed_by, order_id, customer_number, created_at, data) VALUES(?,?,?,?,?,?)",
+              (srv.now(), who, o["id"], o["customer_number"], o["created_at"], json.dumps({**od, "token": o["token"], "camp_id": o["camp_id"]}, ensure_ascii=False)))
+    c.execute("DELETE FROM camp_order_rows WHERE order_id=?", (o["id"],))
+    c.execute("DELETE FROM camp_orders WHERE id=?", (o["id"],))
+
+
+def test_order_remove(h, u, oid):
+    """POST /api/kampanjorder/<id>/tabort – ta bort EN testorder (Mattias 2026-12-08). Bara administratör och bara i testläge.
+    Ordern sparas hel i arkivet först. Inget mejl skickas och ingenting ändras i Fortnox."""
+    if not test_mode():
+        raise srv.ApiError(403, "Testläget är avstängt – order kan inte tas bort, bara makuleras")
+    who = u["display_name"] or u["username"]
+    with srv.db_lock:
+        c = srv.db()
+        o = c.execute("SELECT * FROM camp_orders WHERE id=?", (int(oid),)).fetchone()
+        if not o:
+            raise srv.ApiError(404, "Ordern finns inte")
+        _archive_delete(c, o, who)
+        c.commit()
+    print(f"Kampanjorder: testorder P{oid} borttagen av {who}")
+    h.send_json({"removed": int(oid)})
+
+
+def test_mode_set(h, u):
+    """PUT /api/kampanjorder/testlage {on: true|false} – slå av testläget när ni går i drift (då går order inte längre att ta bort)."""
+    on = bool(h.body().get("on"))
+    with srv.db_lock:
+        c = srv.db()
+        c.execute("INSERT INTO settings(key, value) VALUES('ko_test_mode', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", ("1" if on else "0",))
+        c.commit()
+    print(f"Kampanjorder: testläge {'på' if on else 'av'} ({u['display_name'] or u['username']})")
+    h.send_json({"test_mode": on})
+
+
+def test_orders(h, u):
+    """GET /api/kampanjorder/testorder[?fore=ÅÅÅÅ-MM-DD] – vad en rensning inför driftstart skulle ta bort (inget ändras)."""
+    with srv.db_lock:
+        c = srv.db()
+        rows = _test_scope(c, _before(h.query.get("fore")))
+        per = {}
+        for o in rows:
+            x = per.setdefault(o["customer_number"], {"customer_number": o["customer_number"], "name": o["customer_name"], "orders": 0, "value": 0.0})
+            x["orders"] += 1
+            x["value"] += o["total"] or 0
+        removed = c.execute("SELECT COUNT(*) FROM camp_orders_removed").fetchone()[0]
+    h.send_json({"orders": len(rows), "first": min((o["created_at"] or "" for o in rows), default=""), "last": max((o["created_at"] or "" for o in rows), default=""),
+                 "saved": sum(1 for o in rows if o["status"] == "sparad"), "cancelled": sum(1 for o in rows if o["status"] == "makulerad"),
+                 "customers": sorted(({**x, "value": round(x["value"], 2)} for x in per.values()), key=lambda x: -x["orders"]), "removed_before": removed,
+                 "test_mode": test_mode()})
+
+
+def test_orders_clear(h, u):
+    """POST /api/kampanjorder/testorder/rensa {confirm: "RENSA", fore: ""} – tar bort Portalens kampanjorder inför driftstart
+    (Mattias 2026-12-08). Bara administratör, och bara med ordet RENSA. Varje order sparas först hel i camp_orders_removed.
+    Rör bara Portalens egna tabeller – ingenting i Fortnox, inga kampanjer, inga kundinloggningar. Inget mejl skickas."""
+    d = h.body()
+    if not test_mode():
+        raise srv.ApiError(403, "Testläget är avstängt – order kan inte tas bort")
+    if str(d.get("confirm") or "").strip() != "RENSA":
+        raise srv.ApiError(400, "Skriv RENSA för att bekräfta")
+    before = _before(d.get("fore"))
+    who = u["display_name"] or u["username"]
+    with srv.db_lock:
+        c = srv.db()
+        rows = _test_scope(c, before)
+        for o in rows:
+            _archive_delete(c, o, who)
+        c.commit()
+        left = c.execute("SELECT COUNT(*) FROM camp_orders").fetchone()[0]
+    print(f"Kampanjorder: {len(rows)} order rensade inför driftstart av {who} (kvar: {left})")
+    h.send_json({"removed": len(rows), "left": left})
+
+
 ROUTES = [("GET", r"/api/kampanjorder/kunder", customers, PERMS),
+          ("GET", r"/api/kampanjorder/testorder", test_orders, ("manage_users",)),
+          ("POST", r"/api/kampanjorder/testorder/rensa", test_orders_clear, ("manage_users",)),
+          ("PUT", r"/api/kampanjorder/testlage", test_mode_set, ("manage_users",)),
+          ("POST", r"/api/kampanjorder/(\d+)/tabort", test_order_remove, ("manage_users",)),
           ("GET", r"/api/kampanjorder/underlag", basis, PERMS),
           ("GET", r"/api/kampanjorder/historik", history, PERMS),
           ("GET", r"/api/kampanjorder/foljesedel/([A-Za-z0-9_\-]{1,30})", slip, PERMS),

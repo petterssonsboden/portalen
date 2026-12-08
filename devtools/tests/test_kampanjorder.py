@@ -312,6 +312,26 @@ try:
         k3.goto(B + "/admin/kundinloggningar"); k3.wait_for_timeout(1200)
         chk["kundinloggningar: en inloggad kund når varken sidan eller funktionerna bakom den"] = l3 == 200 and g1 == 403 and g2 == 403 and g3 == 403 and "/kundinloggningar" not in k3.url and "Kunder som har inloggning" not in k3.inner_text("body") and st == 200 and len(la["accounts"]) == 3
         kc.close()
+        # rensa testorder inför driftstart (Mattias 2026-12-08): bara admin, bara med ordet RENSA, allt sparas i arkiv
+        n0 = db.execute("SELECT COUNT(*) FROM camp_orders").fetchone()[0]; r0 = db.execute("SELECT COUNT(*) FROM camp_order_rows").fetchone()[0]; a0 = db.execute("SELECT COUNT(*) FROM camp_orders_removed").fetchone()[0]
+        st, tp = A("GET", "/api/kampanjorder/testorder"); st1, _ = A("POST", "/api/kampanjorder/testorder/rensa", {"confirm": "ja"}); st2, _ = A("POST", "/api/kampanjorder/testorder/rensa", {"confirm": "RENSA", "fore": "inte ett datum"})
+        chk["rensa testorder: förhandsvisningen räknar orderna och ändrar inget; fel bekräftelseord och fel datum avvisas"] = st == 200 and tp["orders"] == n0 and tp["test_mode"] is True and n0 >= 3 and st1 == 400 and st2 == 400 and db.execute("SELECT COUNT(*) FROM camp_orders").fetchone()[0] == n0
+        # ta bort en enstaka testorder; kund får inte; i drift (testläge av) går varken enstaka eller alla att ta bort
+        one = db.execute("SELECT id FROM camp_orders ORDER BY id LIMIT 1").fetchone()[0]
+        stc = K("POST", f"/api/kampanjorder/{one}/tabort", {})[0]; A("PUT", "/api/kampanjorder/testlage", {"on": False})
+        off1 = A("POST", f"/api/kampanjorder/{one}/tabort", {})[0]; off2 = A("POST", "/api/kampanjorder/testorder/rensa", {"confirm": "RENSA"})[0]; off3 = A("GET", f"/api/kampanjorder/underlag?kund=KO1&vecka={wk}")[1]["can_remove"]
+        A("PUT", "/api/kampanjorder/testlage", {"on": True}); on3 = A("GET", f"/api/kampanjorder/underlag?kund=KO1&vecka={wk}")[1]["can_remove"]
+        st, rm = A("POST", f"/api/kampanjorder/{one}/tabort", {})
+        chk["ta bort testorder: admin kan ta bort en enstaka order i testläge (sparas i arkivet); kund kan inte; i drift är det spärrat"] = stc in (401, 403) and off1 == 403 and off2 == 403 and off3 is False and on3 is True and st == 200 and db.execute("SELECT COUNT(*) FROM camp_orders WHERE id=?", (one,)).fetchone()[0] == 0 and db.execute("SELECT COUNT(*) FROM camp_orders_removed WHERE order_id=?", (one,)).fetchone()[0] == 1 and A("POST", f"/api/kampanjorder/{one}/tabort", {})[0] == 404
+        n0 -= 1; a0 += 1
+        st, t0 = A("POST", "/api/kampanjorder/testorder/rensa", {"confirm": "RENSA", "fore": "2000-01-01"})
+        chk["rensa testorder: med datum rensas bara order lagda före det (här: inga)"] = st == 200 and t0 == {"removed": 0, "left": n0}
+        pg.goto(f"{B}/admin/kundinloggningar"); pg.wait_for_timeout(1800)
+        dis = pg.locator("#cgo").is_disabled(); pg.locator("#cconf").fill("RENSA"); pg.wait_for_timeout(200); pg.locator("#cgo").click(); pg.wait_for_timeout(1500)
+        arch = db.execute("SELECT data FROM camp_orders_removed ORDER BY id DESC LIMIT 1").fetchone()
+        chk["rensa testorder: knappen kräver ordet RENSA; alla order och rader tas bort och sparas hela i arkivet"] = dis and db.execute("SELECT COUNT(*) FROM camp_orders").fetchone()[0] == 0 and db.execute("SELECT COUNT(*) FROM camp_order_rows").fetchone()[0] == 0 and db.execute("SELECT COUNT(*) FROM camp_orders_removed").fetchone()[0] == a0 + n0 and r0 > 0 and "rows" in json.loads(arch[0]) and "0 order" in pg.inner_text("#clr")
+        st, nb = A("GET", f"/api/kampanjorder/underlag?kund=KO1&vecka={wk}")
+        chk["rensa testorder: kampanjen, kunden och kundinloggningarna finns kvar; inga lagda order visas längre"] = st == 200 and len(nb["rows"]) == 2 and nb["orders"] == [] and db.execute("SELECT COUNT(*) FROM users WHERE customer_number='KO1'").fetchone()[0] >= 1 and db.execute("SELECT COUNT(*) FROM camp WHERE price_list='KOTEST'").fetchone()[0] >= 1
         chk["inga JS-fel i kundens vy"] = not kerr
         if kerr: print("JS-fel kund:", kerr[:3])
         db.execute("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE customer_number IN ('KO1','KO2'))"); db.execute("DELETE FROM users WHERE customer_number IN ('KO1','KO2')")

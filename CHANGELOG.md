@@ -1,5 +1,15 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 71: ta bort testorder och rensa inför driftstart
+
+- **Testläge** (på tills ni går i drift, inställningen `ko_test_mode`): administratören kan ta bort enstaka kampanjorder med knappen
+  "Ta bort testorder" under Beställ kampanjer, och rensa alla på en gång under System → Kundinloggningar → Testorder (kräver ordet RENSA,
+  valfritt "bara order lagda före datum"). Varje borttagen order sparas hel i arkivtabellen `camp_orders_removed`.
+  Rör bara Portalens egna order – ingenting i Fortnox, inga kampanjer, inga kundinloggningar, inget mejl.
+- **I drift:** knappen "Vi är i drift – stäng av testläget" spärrar all borttagning (order går då bara att makulera). Kan slås på igen.
+- Nya funktioner (bara administratör): GET /api/kampanjorder/testorder, POST /api/kampanjorder/testorder/rensa,
+  POST /api/kampanjorder/<id>/tabort, PUT /api/kampanjorder/testlage. Kundinloggningar nekas. Test: 43/43 godkända.
+
 ## 2026-12-08 – del 70: Beställ kampanjer – fredagen med, tydliga rutor, antal i back, butikens marginal, lagda order under veckan
 
 - **Fredagen är med:** tabellerna är nu per kalendervecka (mån–sön) med alla kundens leveransdagar. Priset följer fortfarande
