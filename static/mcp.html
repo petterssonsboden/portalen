@@ -42,12 +42,15 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
     if (prov === "claude_code") return `<div class="guide"><b>Claude Code</b> <span class="st g">Fungerar lokalt</span><ol>
       <li>Öppna en terminal på servern där Portalen körs.</li><li>Kör kommandot:</li></ol>${copyBox(`claude mcp add --transport http portalen ${url} --header "Authorization: Bearer ${t}"`)}
       <div class="muted">Ingen publik adress behövs – Claude Code och tjänsten finns på samma dator.</div></div>`;
-    if (prov === "chatgpt") return `<div class="guide"><b>ChatGPT</b> <span class="st y">Kan inte slutföras ännu</span><ol>
+    if (prov === "chatgpt") { const E = D.entra || {};
+      return `<div class="guide"><b>ChatGPT</b> ${E.configured ? `<span class="st y">Kräver tunnel-client på servern</span>` : `<span class="st y">Ställ först in Entra ID ovan</span>`}<ol>
       <li>Kräver ChatGPT Business eller Enterprise/Edu och admin- eller ägarroll i arbetsytan.</li>
+      <li>Inloggningen sker med <b>Microsoft Entra ID</b>: ställ in katalog, app och tillåtna konton i rutan ovan, och välj inloggningssättet Entra med appens klient-id på den här anslutningen.</li>
       <li>OpenAI:s program <i>tunnel-client</i> installeras på servern och pekar på ${esc(url)}. Det kopplar upp sig <b>utåt</b> – ingen port öppnas, ingen DNS ändras. Installationen kräver ditt godkännande.</li>
       <li>I ChatGPT: Plugins → + → Add custom MCP server → Connection: <b>Tunnel</b> → välj tunneln.</li>
-      <li>Autentisering: ChatGPT använder OAuth. Portalens tjänst har i den här versionen bara nyckel i header – OAuth byggs innan ChatGPT ansluts.</li></ol>
-      ${copyBox(url, "Lokal adress")}</div>`;
+      <li>Authentication: <b>OAuth</b> → manuell klient (fördefinierad) → fyll i:</li></ol>
+      ${E.configured ? copyBox(E.app_id, "Client ID") + `<div class="copy"><span class="muted" style="min-width:120px">Client secret</span><span class="muted">värdet du skapade i Entra – klistra in det direkt i ChatGPT, aldrig här</span></div>` + copyBox(E.authorization_endpoint, "Authorization URL") + copyBox(E.token_endpoint, "Token URL") + copyBox(E.client_scope, "Scope") : `<div class="muted">Uppgifterna visas här när Entra är inställt.</div>`}
+      <div class="muted" style="margin-top:6px">Logga in med ett av de tillåtna kontona när ChatGPT frågar. Därefter ser ChatGPT bara den här anslutningens verktyg.</div></div>`; }
     if (prov === "grok" || prov === "claude") return `<div class="guide"><b>${prov === "grok" ? "Grok" : "Claude (chatt)"}</b> <span class="st r">Kräver publik adress</span><ol>
       <li>${prov === "grok" ? "Grok" : "Claude"} anropar MCP-tjänsten från leverantörens egna servrar och når därför inte en adress som bara finns på er server.</li>
       <li>En publik HTTPS-adress kräver ditt uttryckliga godkännande och ett separat beslutsunderlag (risker, kostnader, alternativ).</li>
@@ -61,17 +64,38 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
     const L = LOG[c.id];
     return `<div class="cn ${c.revoked ? "rev" : c.enabled ? "" : "off"}" data-id="${c.id}">
       <div class="row"><b style="font-size:15px">${esc(c.name)}</b>${st}<span class="ps-grow"></span>
-        ${c.revoked ? "" : `<button class="ps-btn sm" data-act="test">Testa anslutning</button><button class="ps-btn sm" data-act="toggle">${c.enabled ? "Stäng av" : "Aktivera"}</button><button class="ps-btn sm" data-act="rotate">Ny nyckel</button><button class="ps-btn sm" data-act="revoke">Återkalla</button>`}
+        ${c.revoked ? "" : `<button class="ps-btn sm" data-act="test">Testa anslutning</button><button class="ps-btn sm" data-act="toggle">${c.enabled ? "Stäng av" : "Aktivera"}</button>${c.auth_mode === "entra" ? "" : `<button class="ps-btn sm" data-act="rotate">Ny nyckel</button>`}<button class="ps-btn sm" data-act="revoke">Återkalla</button>`}
         <button class="ps-btn sm" data-act="log">${L ? "Dölj logg" : "Visa logg"}</button></div>
-      <div class="kv"><div><b>Leverantör</b>${esc(c.provider_name)}</div><div><b>Adress</b>${esc(D.url)}</div><div><b>Autentisering</b>${esc(c.auth)} · slutar på …${esc(c.token_hint)}</div>
+      <div class="kv"><div><b>Leverantör</b>${esc(c.provider_name)}</div><div><b>Adress</b>${esc(D.url)}</div><div><b>Autentisering</b>${esc(c.auth)}${c.auth_mode === "entra" ? (c.oauth_client_id ? " · klient-id " + esc(c.oauth_client_id) : " · <span style='color:#b03030'>klient-id saknas</span>") : " · slutar på …" + esc(c.token_hint)}</div>
         <div><b>Behörighet</b>Läsa: ja · Skriva: <b style="min-width:0;color:inherit">låst</b></div><div><b>Senaste aktivitet</b>${esc(c.last_used || "–")}</div><div><b>Antal anrop</b>${c.calls}</div>
         <div><b>Senaste fel</b>${c.last_error ? esc(c.last_error) + " (" + esc(c.last_error_at || "") + ")" : "–"}</div><div><b>Skapad</b>${esc((c.created_at || "").slice(0, 16))}</div></div>
+      ${c.revoked ? "" : `<h3>Inloggning</h3><div class="row"><select class="ps-in" data-auth><option value="key" ${c.auth_mode !== "entra" ? "selected" : ""}>Nyckel i header (Claude Code, lokala verktyg)</option><option value="entra" ${c.auth_mode === "entra" ? "selected" : ""}>Microsoft Entra ID – OAuth (ChatGPT, Grok)</option></select>
+        ${c.auth_mode === "entra" ? `<input class="ps-in" data-cid value="${esc(c.oauth_client_id || "")}" placeholder="Entra-appens klient-id (GUID)" style="min-width:330px"><button class="ps-btn sm" data-act="saveauth">Spara</button>` : ""}</div>`}
       <h3>Kunskapsområden</h3><div class="row">${areas}</div>
       <h3>Tillåtna verktyg (bara läsning)</h3><div class="row">${tools}</div>
       <div class="tres"></div>
       ${L ? `<h3>Logg</h3>${L.length ? `<table class="t"><thead><tr><th>Tid</th><th>Anrop</th><th>Verktyg</th><th>Resultat</th><th>ms</th></tr></thead><tbody>${L.map(r => `<tr><td>${esc(r.ts)}</td><td>${esc(r.method)}</td><td>${esc(r.tool)}</td><td>${r.ok ? "OK" : `<span style="color:#b03030">${esc(r.error)}</span>`}</td><td>${r.ms ?? ""}</td></tr>`).join("")}</tbody></table>` : `<div class="muted">Inga anrop ännu.</div>`}` : ""}
       ${c.revoked ? "" : `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Installationsguide för ${esc(c.provider_name)}</summary>${guide(c.provider)}</details>`}
     </div>`;
+  }
+  function entraHtml() {
+    const E = D.entra || {}, redirect = "https://chatgpt.com/connector_platform_oauth_redirect";
+    return `<div class="ps-card" style="margin-top:14px"><h2>Inloggning via Microsoft Entra ID (OAuth)</h2>
+      <div class="muted">För ChatGPT och andra tjänster som kräver OAuth. Användaren loggar in med sitt Microsoft-konto; Portalen kontrollerar bara Microsofts signerade token och hanterar inga lösenord. Inga hemligheter sparas här.</div>
+      <div class="row" style="margin-top:10px;align-items:flex-start">
+        <label class="muted" style="display:flex;flex-direction:column;gap:3px">Katalog-id (Directory (tenant) ID)<input class="ps-in" id="eTenant" value="${esc(E.tenant || "")}" placeholder="00000000-0000-0000-0000-000000000000" style="min-width:330px"></label>
+        <label class="muted" style="display:flex;flex-direction:column;gap:3px">Portalens MCP-app (Application (client) ID)<input class="ps-in" id="eApp" value="${esc(E.app_id || "")}" placeholder="00000000-0000-0000-0000-000000000000" style="min-width:330px"></label>
+        <label class="muted" style="display:flex;flex-direction:column;gap:3px;flex:1;min-width:260px">Tillåtna konton (e-post, åtskilda med komma)<input class="ps-in" id="eUsers" value="${esc((E.users || []).join(", "))}" placeholder="namn@pettersonschark.se"></label>
+        <button class="ps-btn primary" id="eSave" style="align-self:flex-end">Spara</button></div>
+      <div style="margin-top:6px">${E.configured ? `<span class="st g">Inställt</span> <span class="muted">${(E.users || []).length ? (E.users || []).length + " tillåtna konton" : "<b style='color:#b03030'>inga tillåtna konton – ingen kan logga in</b>"}</span>` : `<span class="st y">Inte inställt</span>`}</div>
+      <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Guide: skapa appen i Microsoft Entra (cirka 15 minuter)</summary><div class="guide"><ol>
+        <li>Öppna <b>Microsoft Entra admin center</b> → App registrations → <b>New registration</b>. Namn: <i>Portalen MCP</i>. Supported account types: <b>Single tenant</b> (bara ert företag).</li>
+        <li>Redirect URI: plattform <b>Web</b>, adress:</li></ol>${copyBox(redirect)}<ol start="3">
+        <li>Kopiera <b>Application (client) ID</b> och <b>Directory (tenant) ID</b> från appens översikt till fälten ovan och tryck Spara.</li>
+        <li><b>Expose an API</b> → Application ID URI → godkänn förslaget <code>api://&lt;app-id&gt;</code> → <b>Add a scope</b>: namn <code>mcp.read</code>, Who can consent: Admins and users, beskrivning <i>Läsa Portalen</i>.</li>
+        <li><b>Certificates &amp; secrets</b> → New client secret → kopiera <b>värdet</b> direkt in i ChatGPT. Skriv det aldrig i Portalen eller i en chatt.</li>
+        <li>Skriv in de konton som får ansluta i fältet Tillåtna konton ovan.</li>
+        <li>Skapa en anslutning nedan med leverantören ChatGPT, välj inloggningen <b>Microsoft Entra ID</b> och fyll i samma klient-id.</li></ol></div></details></div>`;
   }
   function draw() {
     const s = D.service;
@@ -81,6 +105,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
           <label class="chk" title="Startar tjänsten varje gång Portalen startar (även efter Starta om nu)"><input type="checkbox" id="svcAuto" ${D.autostart ? "checked" : ""}> Starta automatiskt när Portalen startar</label></div>
         ${copyBox(D.url, "Adress")}
         <div class="muted">Bara den här datorn (127.0.0.1) – ingen publik adress, ingen öppen port, ingen DNS. Bara läsverktyg, skrivskyddad databasanslutning, inga anrop till Fortnox, inga inställningar, nycklar eller kontaktuppgifter i svaren. Varje anrop loggas per anslutning. Högst 60 anrop per minut och anslutning.</div></div>
+      ${entraHtml()}
       <div class="ps-card" style="margin-top:14px"><h2>Ny anslutning</h2>
         <div class="row"><input class="ps-in" id="nName" placeholder="Namn, t.ex. ChatGPT – Mattias" style="min-width:260px">
           <select class="ps-in" id="nProv">${Object.entries(D.providers).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select>
@@ -93,6 +118,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
     const t = e.target;
     if (t.matches("[data-copy]")) { try { await navigator.clipboard.writeText(t.dataset.copy); toast("Kopierat"); } catch (err) { toast("Markera och kopiera texten själv", true); } return; }
     if (t.id === "tokDone") { NEW = null; draw(); return; }
+    if (t.id === "eSave") { try { await api("PUT", "/api/mcp/entra", { tenant: $("#eTenant").value.trim(), app_id: $("#eApp").value.trim(), users: $("#eUsers").value }); toast("Entra-inställningarna är sparade"); await load(); } catch (err) { toast(err.message, true); } return; }
     if (t.id === "svcStart" || t.id === "svcStop") { t.disabled = true; t.textContent = t.id === "svcStart" ? "Startar …" : "Stoppar …";
       try { await api("POST", "/api/mcp/tjanst", { action: t.id === "svcStart" ? "start" : "stop" }); toast(t.id === "svcStart" ? "MCP-tjänsten är startad" : "MCP-tjänsten är stoppad"); } catch (err) { toast(err.message, true); }
       await load(); return; }
@@ -100,6 +126,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
     const box = t.closest(".cn"); if (!box || !t.dataset.act) return;
     const id = +box.dataset.id, c = D.connections.find(x => x.id === id);
     try {
+      if (t.dataset.act === "saveauth") { await api("PUT", "/api/mcp/" + id, { auth_mode: "entra", oauth_client_id: box.querySelector("[data-cid]").value.trim() }); toast("Inloggningen är sparad"); }
       if (t.dataset.act === "toggle") { await api("PUT", "/api/mcp/" + id, { enabled: !c.enabled }); toast(c.enabled ? "Anslutningen är avstängd" : "Anslutningen är aktiv"); }
       if (t.dataset.act === "rotate") { if (!confirm("Skapa ny nyckel? Den gamla slutar gälla direkt.")) return; NEW = await api("POST", `/api/mcp/${id}/nyckel`); toast("Ny nyckel skapad"); }
       if (t.dataset.act === "revoke") { if (!confirm(`Återkalla ${c.name}? Nyckeln slutar gälla för gott. Loggen sparas.`)) return; await api("DELETE", "/api/mcp/" + id); toast("Anslutningen är återkallad"); }
@@ -110,6 +137,10 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
     } catch (err) { toast(err.message, true); }
   });
   document.addEventListener("change", async e => {
+    if (e.target.matches("[data-auth]")) { const box = e.target.closest(".cn"), id = +box.dataset.id;
+      if (e.target.value === "key") { try { await api("PUT", "/api/mcp/" + id, { auth_mode: "key" }); toast("Inloggning med nyckel – tryck Ny nyckel för att få en"); await load(); } catch (err) { toast(err.message, true); } }
+      else { const c = D.connections.find(x => x.id === id); c.auth_mode = "entra"; draw(); }
+      return; }
     if (e.target.id === "svcAuto") { try { await api("POST", "/api/mcp/tjanst", { autostart: e.target.checked }); toast(e.target.checked ? "Tjänsten startas automatiskt med Portalen" : "Tjänsten startas inte automatiskt"); } catch (err) { toast(err.message, true); } return; }
     const t = e.target, box = t.closest(".cn"); if (!box || !(t.dataset.area || t.dataset.tool)) return;
     const id = +box.dataset.id, areas = [...box.querySelectorAll("[data-area]:checked")].map(x => x.dataset.area), tools = [...box.querySelectorAll("[data-tool]:checked")].map(x => x.dataset.tool);

@@ -4,7 +4,11 @@ Körs som en EGEN process bredvid Portalen:   python mcpserver.py [--port 8765]
 - Lyssnar bara på 127.0.0.1. Ingen publik adress, ingen öppen port, ingen DNS. Externa AI-tjänster når den först när
   Mattias uttryckligen godkänt en väg dit (för ChatGPT: OpenAI:s Secure MCP Tunnel, som kopplar upp sig utåt).
 - MCP över HTTP (Streamable HTTP, JSON-svar): POST /mcp med JSON-RPC 2.0 – initialize, ping, tools/list, tools/call.
-- Varje anrop kräver en anslutningsnyckel (Authorization: Bearer …) som skapats under Systemadministration → MCP-anslutningar.
+- Varje anrop kräver antingen en anslutningsnyckel (Authorization: Bearer psmcp_…) som skapats under Systemadministration →
+  MCP-anslutningar, eller en åtkomsttoken från Microsoft Entra ID (OAuth) för en anslutning med inloggningssättet Entra.
+  Entra-tokens kontrolleras i entra.py (signatur, katalog, mottagare, giltighetstid), användaren måste finnas bland de tillåtna
+  kontona och klient-id:t avgör vilken anslutning (och därmed vilka verktyg) anropet får. Metadatan för OAuth-upptäckt
+  (/.well-known/oauth-protected-resource och /.well-known/oauth-authorization-server) pekar mot Entra.
   Varje anslutning har egna tillåtna verktyg och kunskapsområden, egen logg och kan stängas av eller återkallas direkt.
 - Affärsdata läses med en SKRIVSKYDDAD databasanslutning (SQLite mode=ro). Den enda skrivning tjänsten gör är loggen
   (mcp_log) och anslutningens statistik (mcp_connections) – via en separat anslutning som bara används till det.
@@ -270,25 +274,54 @@ def _hash(tok):
     return hashlib.sha256(tok.encode()).hexdigest()
 
 
+_KEYS = None
+
+
+def _entra():
+    import mcp
+    return mcp.entra_settings(lambda k, d="": _Srv.get_setting(k, d))
+
+
 def _auth(header):
-    """Returnerar anslutningsraden för nyckeln, eller None. Testnycklar från Portalens Testa anslutning gäller i 60 s."""
+    """Returnerar (anslutningsraden, användare, felorsak). Nyckel i header, testnyckel (60 s) eller Entra-token."""
+    global _KEYS
     m = re.fullmatch(r"\s*Bearer\s+(\S+)\s*", header or "")
     if not m:
-        return None
-    hsh = _hash(m.group(1))
+        return None, "", "Nyckel eller token saknas"
+    tok = m.group(1)
+    if tok.count(".") == 2 and not tok.startswith("psmcp_"):   # JWT från Entra ID
+        import entra
+        es = _entra()
+        if not es["configured"]:
+            return None, "", "Inloggning via Entra är inte inställd i Portalen"
+        if _KEYS is None:
+            _KEYS = entra.Keys()
+        try:
+            claims = entra.verify(tok, es["tenant"], es["audiences"], _KEYS, scope=es["scope"])
+        except entra.TokenError as e:
+            return None, "", str(e)
+        user, client = entra.user_of(claims), entra.client_of(claims)
+        if not user or user not in es["users"]:
+            return None, user, "Kontot får inte ansluta (lägg till det under Tillåtna konton)"
+        with _lock:
+            r = rw().execute("SELECT * FROM mcp_connections WHERE auth_mode='entra' AND lower(oauth_client_id)=? AND oauth_client_id<>'' AND revoked_at IS NULL", (client,)).fetchone()
+        if not r:
+            return None, user, "Ingen anslutning har det här klient-id:t"
+        return r, user, ""
+    hsh = _hash(tok)
     with _lock:
         c = rw()
-        r = c.execute("SELECT * FROM mcp_connections WHERE token_hash=? AND token_hash<>'' AND revoked_at IS NULL", (hsh,)).fetchone()
+        r = c.execute("SELECT * FROM mcp_connections WHERE token_hash=? AND token_hash<>'' AND revoked_at IS NULL AND COALESCE(auth_mode,'key')='key'", (hsh,)).fetchone()
         if not r:
             r = c.execute("SELECT * FROM mcp_connections WHERE test_hash=? AND test_hash<>'' AND test_expires>=? AND revoked_at IS NULL", (hsh, now())).fetchone()
-    return r
+    return (r, "", "") if r else (None, "", "Nyckeln godtogs inte")
 
 
-def _log(conn_id, method, tool, ok, error, ms):
+def _log(conn_id, method, tool, ok, error, ms, subject=""):
     try:
         with _lock:
             c = rw()
-            c.execute("INSERT INTO mcp_log(ts, conn_id, method, tool, ok, error, ms) VALUES(?,?,?,?,?,?,?)", (now(), conn_id, method or "", tool or "", 1 if ok else 0, (error or "")[:300], int(ms)))
+            c.execute("INSERT INTO mcp_log(ts, conn_id, method, tool, ok, error, ms, subject) VALUES(?,?,?,?,?,?,?,?)", (now(), conn_id, method or "", tool or "", 1 if ok else 0, (error or "")[:300], int(ms), (subject or "")[:120]))
             if conn_id:
                 if ok:
                     c.execute("UPDATE mcp_connections SET last_used=?, calls=calls+1 WHERE id=?", (now(), conn_id))
@@ -383,9 +416,29 @@ class Handler(BaseHTTPRequestHandler):
         o = self.headers.get("Origin")
         return not o or o.lower() in {f"http://127.0.0.1:{p}", f"http://localhost:{p}"}
 
+    def _resource(self):
+        return f"http://{self.headers.get('Host') or '127.0.0.1'}/mcp"
+
     def do_GET(self):
         if self.path == "/health":
             return self._send(200, {"ok": True, "name": "Portalen MCP", "version": VERSION, "pid": os.getpid()})
+        path = self.path.split("?")[0]
+        if path.startswith("/.well-known/"):
+            if not self._local_only():
+                return self._send(403, {"error": "Endast lokala anrop"})
+            es = _entra()
+            if not es["configured"]:
+                return self._send(404, {"error": "Inloggning via Entra är inte inställd"})
+            import entra
+            ep = entra.endpoints(es["tenant"])
+            if path in ("/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"):
+                return self._send(200, {"resource": self._resource(), "authorization_servers": [ep["issuer"]], "bearer_methods_supported": ["header"],
+                                        "scopes_supported": es["client_scope"].split(), "resource_name": "Portalen – Petterssons Charkuteri (läsbehörighet)"})
+            if path.startswith("/.well-known/oauth-authorization-server") or path.startswith("/.well-known/openid-configuration"):
+                return self._send(200, {**ep, "response_types_supported": ["code"], "grant_types_supported": ["authorization_code", "refresh_token"],
+                                        "code_challenge_methods_supported": ["S256"], "token_endpoint_auth_methods_supported": ["client_secret_post", "client_secret_basic"],
+                                        "scopes_supported": es["client_scope"].split()})
+            return self._send(404, {"error": "Finns inte"})
         self._send(405, {"error": "Använd POST /mcp"}, {"Allow": "POST"})
 
     def do_DELETE(self):
@@ -397,12 +450,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "Finns inte"})
         if not self._local_only():
             return self._send(403, {"error": "Endast lokala anrop"})
-        conn = _auth(self.headers.get("Authorization"))
+        conn, user, why = _auth(self.headers.get("Authorization"))
         if not conn:
-            _log(None, "", "", False, "Nyckeln saknas eller godtogs inte", (time.time() - t0) * 1000)
-            return self._send(401, {"error": "Nyckel saknas eller är ogiltig"}, {"WWW-Authenticate": 'Bearer realm="Portalen"'})
+            _log(None, "", "", False, why or "Nyckeln saknas eller godtogs inte", (time.time() - t0) * 1000, user)
+            wa = 'Bearer realm="Portalen"'
+            if _entra()["configured"]:
+                wa += f', resource_metadata="http://{self.headers.get("Host") or "127.0.0.1"}/.well-known/oauth-protected-resource"'
+            return self._send(401, {"error": "Nyckel eller token saknas eller är ogiltig"}, {"WWW-Authenticate": wa})
+        self._user = user
         if not conn["enabled"]:
-            _log(conn["id"], "", "", False, "Anslutningen är avstängd", (time.time() - t0) * 1000)
+            _log(conn["id"], "", "", False, "Anslutningen är avstängd", (time.time() - t0) * 1000, user)
             return self._send(403, {"error": "Anslutningen är avstängd i Portalen"})
         if not _rate_ok(conn["id"]):
             _log(conn["id"], "", "", False, "För många anrop", (time.time() - t0) * 1000)
@@ -422,11 +479,11 @@ class Handler(BaseHTTPRequestHandler):
             res = handle_rpc(msg, conn)
         except Exception as e:
             res = {"jsonrpc": "2.0", "id": msg.get("id"), "error": {"code": -32603, "message": "Internt fel i Portalens MCP-tjänst"}}
-            _log(conn["id"], method, tool, False, e.__class__.__name__, (time.time() - t0) * 1000)
+            _log(conn["id"], method, tool, False, e.__class__.__name__, (time.time() - t0) * 1000, user)
             return self._send(200, res)
         bad = res is not None and ("error" in res or (res.get("result") or {}).get("isError"))
         if method not in ("ping",) and not method.startswith("notifications/"):
-            _log(conn["id"], method, tool, not bad, ((res or {}).get("error") or {}).get("message", "") if bad and "error" in res else ("Verktyget svarade med fel" if bad else ""), (time.time() - t0) * 1000)
+            _log(conn["id"], method, tool, not bad, ((res or {}).get("error") or {}).get("message", "") if bad and "error" in res else ("Verktyget svarade med fel" if bad else ""), (time.time() - t0) * 1000, user)
         if res is None:
             return self._send(202)
         self._send(200, res)
@@ -444,8 +501,7 @@ def main():
             port = 8765
     with _lock:   # tabellerna skapas av Portalen; finns de inte (äldre databas) skapas de här, additivt
         import mcp
-        rw().executescript(mcp.SCHEMA)
-        rw().commit()
+        mcp.migrate(rw())
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     import signal
     try:

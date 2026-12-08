@@ -15,6 +15,7 @@ lever vidare om Portalen startas om; Stoppa avslutar den process som svarar som 
 import hashlib
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -48,13 +49,35 @@ CREATE TABLE IF NOT EXISTS mcp_log (
 );
 CREATE INDEX IF NOT EXISTS mcp_log_conn ON mcp_log(conn_id, id);
 """
+SCOPE = "mcp.read"   # behörigheten (scope) som Portalens MCP-app i Entra exponerar
+
+
+def migrate(c):
+    """Additiva kolumner (2026-12-08, inloggning via Entra ID): inloggningssätt och Entra-klient per anslutning, användare i loggen."""
+    c.executescript(SCHEMA)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(mcp_connections)")}
+    if "auth_mode" not in cols:
+        c.execute("ALTER TABLE mcp_connections ADD COLUMN auth_mode TEXT NOT NULL DEFAULT 'key'")
+    if "oauth_client_id" not in cols:
+        c.execute("ALTER TABLE mcp_connections ADD COLUMN oauth_client_id TEXT NOT NULL DEFAULT ''")
+    if "subject" not in {r[1] for r in c.execute("PRAGMA table_info(mcp_log)")}:
+        c.execute("ALTER TABLE mcp_log ADD COLUMN subject TEXT NOT NULL DEFAULT ''")
+    c.commit()
+
+
+def entra_settings(get):
+    """Entra-inställningarna ur valfri inställningsläsare get(key, default)."""
+    users = [u.strip().lower() for u in str(get("mcp_entra_users", "") or "").replace(";", ",").split(",") if u.strip()]
+    app = str(get("mcp_entra_app_id", "") or "").strip().lower()
+    return {"tenant": str(get("mcp_entra_tenant", "") or "").strip().lower(), "app_id": app, "users": users,
+            "audiences": [app, f"api://{app}"] if app else [], "scope": SCOPE, "client_scope": f"api://{app}/{SCOPE} offline_access" if app else "",
+            "configured": bool(app and str(get("mcp_entra_tenant", "") or "").strip())}
 
 
 def init(server_module, c):
     global srv
     srv = server_module
-    c.executescript(SCHEMA)
-    c.commit()
+    migrate(c)
     try:
         auto = c.execute("SELECT value FROM settings WHERE key='mcp_autostart'").fetchone()
     except Exception:
@@ -177,7 +200,7 @@ def _row(r):
         d.pop(k, None)
     d["provider_name"] = PROVIDERS.get(d["provider"], d["provider"])
     d["write"] = False
-    d["auth"] = "Nyckel i HTTP-header (Authorization: Bearer)"
+    d["auth"] = "Microsoft Entra ID (OAuth)" if d.get("auth_mode") == "entra" else "Nyckel i HTTP-header (Authorization: Bearer)"
     d["revoked"] = bool(d.get("revoked_at"))
     return d
 
@@ -204,7 +227,10 @@ def overview(h, u):
     with srv.db_lock:
         c = srv.db()
         rows = [_row(r) for r in c.execute("SELECT * FROM mcp_connections ORDER BY revoked_at IS NOT NULL, id")]
-    h.send_json({"connections": rows, "url": url(), "port": port(), "service": service_status(), "autostart": srv.get_setting("mcp_autostart", "0") == "1", "providers": PROVIDERS, "areas": AREAS,
+    import entra
+    es = entra_settings(srv.get_setting)
+    ent = {**es, **(entra.endpoints(es["tenant"]) if es["tenant"] else {})}
+    h.send_json({"entra": ent, "connections": rows, "url": url(), "port": port(), "service": service_status(), "autostart": srv.get_setting("mcp_autostart", "0") == "1", "providers": PROVIDERS, "areas": AREAS,
                  "tools": [{"name": t, "area": a} for t, a in TOOL_AREAS.items()], "write_tools": [], "default_areas": DEFAULT_AREAS})
 
 
@@ -213,6 +239,7 @@ def create(h, u):
     d = h.body()
     name = srv.txt(d, "name", 60)
     prov = str(d.get("provider") or "")
+    mode, cli = _auth_fields(d, "key", "")
     if not name:
         raise srv.ApiError(400, "Ge anslutningen ett namn")
     if prov not in PROVIDERS:
@@ -221,11 +248,23 @@ def create(h, u):
     tok = new_token()
     with srv.db_lock:
         c = srv.db()
-        cid = c.execute("INSERT INTO mcp_connections(name, provider, token_hash, token_hint, enabled, areas, tools, created_at, created_by, updated_at) VALUES(?,?,?,?,1,?,?,?,?,?)",
-                        (name, prov, token_hash(tok), tok[-4:], json.dumps(areas), json.dumps(tools), srv.now(), u["id"], srv.now())).lastrowid
+        cid = c.execute("INSERT INTO mcp_connections(name, provider, token_hash, token_hint, enabled, areas, tools, created_at, created_by, updated_at, auth_mode, oauth_client_id) VALUES(?,?,?,?,1,?,?,?,?,?,?,?)",
+                        (name, prov, token_hash(tok) if mode == "key" else "", tok[-4:] if mode == "key" else "", json.dumps(areas), json.dumps(tools), srv.now(), u["id"], srv.now(), mode, cli)).lastrowid
         c.commit()
         row = _row(_get_conn(c, cid))
-    h.send_json({"connection": row, "token": tok, "url": url()}, 201)
+    h.send_json({"connection": row, "token": tok if mode == "key" else None, "url": url()}, 201)
+
+
+def _auth_fields(d, cur_mode, cur_client):
+    """Inloggningssätt per anslutning: 'key' (nyckel i header) eller 'entra' (OAuth via Microsoft Entra ID, kräver klient-id)."""
+    import entra
+    mode = str(d.get("auth_mode") or cur_mode)
+    if mode not in ("key", "entra"):
+        raise srv.ApiError(400, "Okänt inloggningssätt")
+    cli = str(d.get("oauth_client_id", cur_client) or "").strip().lower()
+    if mode == "entra" and not entra.GUID.match(cli):
+        raise srv.ApiError(400, "Ange appens klient-id (Application (client) ID) från Entra – ett GUID")
+    return mode, (cli if mode == "entra" else "")
 
 
 def update(h, u, cid):
@@ -239,10 +278,14 @@ def update(h, u, cid):
         cur = _row(r)
         areas, tools = _clean_lists(d, cur["areas"], cur["tools"])
         en = (1 if d.get("enabled") else 0) if "enabled" in d else r["enabled"]
+        mode, cli = _auth_fields(d, r["auth_mode"], r["oauth_client_id"])
+        if mode == "entra" and cli and c.execute("SELECT 1 FROM mcp_connections WHERE oauth_client_id=? AND id<>? AND revoked_at IS NULL", (cli, r["id"])).fetchone():
+            raise srv.ApiError(400, "Klient-id:t används redan av en annan anslutning")
         name = srv.txt(d, "name", 60) if "name" in d else r["name"]
         if not name:
             raise srv.ApiError(400, "Ge anslutningen ett namn")
-        c.execute("UPDATE mcp_connections SET name=?, enabled=?, areas=?, tools=?, updated_at=? WHERE id=?", (name, en, json.dumps(areas), json.dumps(tools), srv.now(), r["id"]))
+        c.execute("UPDATE mcp_connections SET name=?, enabled=?, areas=?, tools=?, updated_at=?, auth_mode=?, oauth_client_id=?, token_hash=CASE WHEN ?='entra' THEN '' ELSE token_hash END WHERE id=?",
+                  (name, en, json.dumps(areas), json.dumps(tools), srv.now(), mode, cli, mode, r["id"]))
         c.commit()
         h.send_json({"connection": _row(_get_conn(c, cid))})
 
@@ -255,6 +298,8 @@ def rotate(h, u, cid):
         r = _get_conn(c, cid)
         if r["revoked_at"]:
             raise srv.ApiError(400, "Anslutningen är återkallad – skapa en ny")
+        if r["auth_mode"] == "entra":
+            raise srv.ApiError(400, "Anslutningen loggar in via Microsoft Entra ID – ingen nyckel behövs")
         c.execute("UPDATE mcp_connections SET token_hash=?, token_hint=?, updated_at=? WHERE id=?", (token_hash(tok), tok[-4:], srv.now(), r["id"]))
         c.commit()
         row = _row(_get_conn(c, cid))
@@ -305,6 +350,27 @@ def test(h, u, cid):
     h.send_json(out)
 
 
+def entra_put(h, u):
+    """PUT /api/mcp/entra {tenant, app_id, users} – Entra-katalog, Portalens MCP-app och vilka konton som får ansluta.
+    Inga hemligheter sparas här: klienthemligheten skrivs bara in i AI-tjänsten (t.ex. ChatGPT)."""
+    import entra
+    d = h.body()
+    t, a = str(d.get("tenant") or "").strip().lower(), str(d.get("app_id") or "").strip().lower()
+    if t and not entra.GUID.match(t):
+        raise srv.ApiError(400, "Katalog-id (Directory (tenant) ID) ska vara ett GUID")
+    if a and not entra.GUID.match(a):
+        raise srv.ApiError(400, "App-id (Application (client) ID) ska vara ett GUID")
+    users = [x.strip().lower() for x in str(d.get("users") or "").replace(";", ",").replace("\n", ",").split(",") if x.strip()]
+    if any(not re.fullmatch(r"[^@\s,]+@[^@\s,]+\.[a-z]{2,}", x) for x in users) or len(users) > 50:
+        raise srv.ApiError(400, "Tillåtna konton ska vara e-postadresser (Microsoft-konton), åtskilda med komma")
+    with srv.db_lock:
+        c = srv.db()
+        for k, v in (("mcp_entra_tenant", t), ("mcp_entra_app_id", a), ("mcp_entra_users", ", ".join(users))):
+            c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, v))
+        c.commit()
+    h.send_json({"entra": entra_settings(srv.get_setting)})
+
+
 def service(h, u):
     """POST /api/mcp/tjanst {action: start|stop, autostart?: bool} – starta eller stoppa MCP-tjänsten från Portalen."""
     d = h.body()
@@ -340,6 +406,7 @@ ROUTES = [("GET", r"/api/mcp", overview, ADMIN),
           ("POST", r"/api/mcp", create, ADMIN),
           ("GET", r"/api/mcp/logg", log, ADMIN),
           ("POST", r"/api/mcp/tjanst", service, ADMIN),
+          ("PUT", r"/api/mcp/entra", entra_put, ADMIN),
           ("PUT", r"/api/mcp/(\d+)", update, ADMIN),
           ("DELETE", r"/api/mcp/(\d+)", revoke, ADMIN),
           ("POST", r"/api/mcp/(\d+)/nyckel", rotate, ADMIN),

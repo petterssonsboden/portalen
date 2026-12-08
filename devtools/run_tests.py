@@ -210,6 +210,7 @@ def t_live(tmp):
         t_suite("Säljaraktivitet (test_saljaktivitet.py)", "test_saljaktivitet.py")
         t_suite("Prislista: PDF, Excel, mejl, dölja artiklar (test_prislista.py)", "test_prislista.py")
         t_suite("Direktorder (test_direktorder.py)", "test_direktorder.py")
+        t_suite("Inloggning via Entra ID – kontroll av tokens (test_entra.py)", "test_entra.py")
         t_suite("MCP-tjänst och MCP-anslutningar (test_mcp.py)", "test_mcp.py")
         t_suite("El- och fraktleverantörer (test_costsup.py)", "test_costsup.py")
         t_suite("Produktionsprognos (test_prognos.py)", "test_prognos.py")

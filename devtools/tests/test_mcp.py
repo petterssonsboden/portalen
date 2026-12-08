@@ -23,7 +23,22 @@ for i, n in enumerate((10, 20)):
     c.execute("INSERT INTO fx_order_rows(doc, article_number, description, unit, ordered, delivered, price, total) VALUES(?,?,?,?,?,?,?,?)", (f"MCO{i}", "MC1", "MCP-KORV 500G", "st", n, n, 50, n * 50))
 c.commit(); c.close()
 
-env = {**os.environ, "LAGER_DB": DB, "PYTHONDONTWRITEBYTECODE": "1"}
+# låtsas-Entra: egen RSA-nyckel och en lokal JWKS-server (inget går till Microsoft)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import threading, test_entra
+from http.server import BaseHTTPRequestHandler, HTTPServer
+KN, KE, KD = test_entra.rsa_key()
+class JW(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        raw = json.dumps({"keys": [test_entra.jwk(KN, KE, "kid1")]}).encode(); self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
+jws = HTTPServer(("127.0.0.1", 8768), JW); threading.Thread(target=jws.serve_forever, daemon=True).start()
+TEN, APP, CLI = "11111111-2222-3333-4444-555555555555", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "cccccccc-0000-0000-0000-000000000001"
+def etok(**kw):
+    n = time.time()
+    return test_entra.sign({"iss": f"https://login.microsoftonline.com/{TEN}/v2.0", "tid": TEN, "aud": APP, "exp": n + 3600, "nbf": n - 5, "scp": "mcp.read", "preferred_username": "mattias@exempel.se", "azp": CLI, **kw}, KN, KD, "kid1")
+
+env = {**os.environ, "LAGER_DB": DB, "PYTHONDONTWRITEBYTECODE": "1", "PS_MCP_JWKS_URL": "http://127.0.0.1:8768/keys"}
 proc = subprocess.Popen([sys.executable, os.path.join(SRC, "mcpserver.py"), "--port", str(PORT)], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 U = f"http://127.0.0.1:{PORT}"
 for _ in range(50):
@@ -116,6 +131,49 @@ try:
         chk["Testa anslutning: riktigt anrop med anslutningens behörigheter"] = st == 200 and te["ok"] is True and sorted(te["tools"]) == ["forsaljning_per_kedja", "forsaljning_per_period", "toppartiklar"]
         cdb = sqlite3.connect(DB); th = cdb.execute("SELECT test_hash FROM mcp_connections WHERE id=?", (c2["id"],)).fetchone()[0]; cdb.close()
         chk["Testa anslutning: testnyckeln tas bort direkt efteråt"] = th == ""
+        # ---- inloggning via Microsoft Entra ID (OAuth)
+        st, wk = 0, None
+        try:
+            urllib.request.urlopen(U + "/.well-known/oauth-protected-resource", timeout=3)
+        except urllib.error.HTTPError as e:
+            st = e.code
+        chk["Entra: utan inställning finns ingen OAuth-metadata (404)"] = st == 404
+        chk["Entra: katalog och app måste vara GUID, konton e-post"] = A("PUT", "/api/mcp/entra", {"tenant": "abc", "app_id": APP})[0] == 400 and A("PUT", "/api/mcp/entra", {"tenant": TEN, "app_id": APP, "users": "inte en adress"})[0] == 400
+        st, es = A("PUT", "/api/mcp/entra", {"tenant": TEN, "app_id": APP, "users": ""})
+        chk["Entra: inställningen sparas, inga konton tillåtna från start"] = st == 200 and es["entra"]["configured"] is True and es["entra"]["users"] == []
+        st, ne = A("POST", "/api/mcp", {"name": "ChatGPT Entra", "provider": "chatgpt", "auth_mode": "entra", "oauth_client_id": "inte-guid"})
+        chk["Entra-anslutning kräver klient-id (GUID)"] = st == 400
+        st, ne = A("POST", "/api/mcp", {"name": "ChatGPT Entra", "provider": "chatgpt", "auth_mode": "entra", "oauth_client_id": CLI})
+        ce = ne["connection"]
+        chk["Entra-anslutning: ingen nyckel skapas, Ny nyckel går inte"] = st == 201 and ne["token"] is None and ce["auth_mode"] == "entra" and A("POST", f"/api/mcp/{ce['id']}/nyckel")[0] == 400
+        with urllib.request.urlopen(U + "/.well-known/oauth-protected-resource", timeout=3) as r:
+            prm = json.loads(r.read())
+        with urllib.request.urlopen(U + "/.well-known/oauth-authorization-server", timeout=3) as r:
+            asm = json.loads(r.read())
+        chk["OAuth-upptäckt: resursens metadata pekar mot er Entra-katalog med scope mcp.read"] = prm["authorization_servers"] == [f"https://login.microsoftonline.com/{TEN}/v2.0"] and f"api://{APP}/mcp.read" in prm["scopes_supported"] and prm["resource"].endswith("/mcp")
+        chk["OAuth-upptäckt: Entras inloggnings- och tokenadress med PKCE S256"] = asm["authorization_endpoint"] == f"https://login.microsoftonline.com/{TEN}/oauth2/v2.0/authorize" and asm["token_endpoint"].endswith("/oauth2/v2.0/token") and asm["code_challenge_methods_supported"] == ["S256"]
+        try:
+            rq = urllib.request.Request(U + "/mcp", data=b"{}", method="POST", headers={"Content-Type": "application/json"}); urllib.request.urlopen(rq, timeout=3); wa = ""
+        except urllib.error.HTTPError as e:
+            wa = e.headers.get("WWW-Authenticate") or ""
+        chk["401 pekar ut var inloggningen beskrivs (resource_metadata)"] = "resource_metadata=" in wa and "/.well-known/oauth-protected-resource" in wa
+        chk["Entra: giltig token men kontot finns inte bland tillåtna – nekas"] = rpc(etok(), "tools/list")[0] == 401
+        A("PUT", "/api/mcp/entra", {"tenant": TEN, "app_id": APP, "users": "Mattias@Exempel.se"})
+        st, tl = rpc(etok(), "tools/list")
+        chk["Entra: tillåtet konto med giltig token når anslutningens verktyg"] = st == 200 and sorted(t["name"] for t in tl["result"]["tools"]) == ["dokument_las", "dokument_lista", "portalen_status"]
+        chk["Entra: annat konto nekas"] = rpc(etok(preferred_username="annan@exempel.se"), "tools/list")[0] == 401
+        chk["Entra: annat klient-id (annan app) nekas"] = rpc(etok(azp="dddddddd-0000-0000-0000-000000000009"), "tools/list")[0] == 401
+        chk["Entra: utgången token, fel katalog och fel mottagare nekas"] = rpc(etok(exp=time.time() - 999), "tools/list")[0] == 401 and rpc(etok(tid="99999999-2222-3333-4444-555555555555"), "tools/list")[0] == 401 and rpc(etok(aud="00000003-0000-0000-c000-000000000000"), "tools/list")[0] == 401
+        chk["Entra: förfalskad signatur nekas"] = rpc(etok()[:-6] + "AAAAAA", "tools/list")[0] == 401
+        A("PUT", f"/api/mcp/{ce['id']}", {"enabled": False})
+        chk["Entra: avstängd anslutning nekas direkt"] = rpc(etok(), "tools/list")[0] == 403
+        A("PUT", f"/api/mcp/{ce['id']}", {"enabled": True})
+        st, lg = A("GET", f"/api/mcp/logg?id={ce['id']}")
+        chk["Entra: loggen visar vilket konto som anropade – aldrig token"] = any(x.get("subject") == "mattias@exempel.se" and x["ok"] == 1 for x in lg["rows"]) and "eyJ" not in json.dumps(lg)
+        st, lg = A("GET", "/api/mcp/logg")
+        chk["Entra: nekade inloggningar loggas med orsak"] = any("får inte ansluta" in (x.get("error") or "") for x in lg["rows"]) and any("Signaturen" in (x.get("error") or "") for x in lg["rows"])
+        A("DELETE", f"/api/mcp/{ce['id']}")
+        chk["Entra: återkallad anslutning nekas"] = rpc(etok(), "tools/list")[0] == 401
         A("DELETE", f"/api/mcp/{c2['id']}")
         chk["återkallelse: nyckeln slutar gälla för gott och går inte att aktivera igen"] = rpc(tok2, "tools/list")[0] == 401 and A("PUT", f"/api/mcp/{c2['id']}", {"enabled": True})[0] == 400
         st, lg = A("GET", f"/api/mcp/logg?id={c2['id']}")
@@ -132,6 +190,7 @@ try:
         # sidan
         pg.goto(B + "/admin/mcp"); pg.wait_for_timeout(1800); t = pg.inner_text("body")
         chk["sidan MCP-anslutningar: tjänst, anslutningar, verktyg, områden, logg och knappar"] = all(x in t for x in ("Kör", "ChatGPT test", "Testa anslutning", "Stäng av", "Ny nyckel", "Återkalla", "Kunskapsområden", "Tillåtna verktyg", "Återkallad")) and "psmcp_" not in t
+        chk["sidan: rutan för Entra ID med katalog, app, tillåtna konton och guide"] = all(x in t for x in ("Inloggning via Microsoft Entra ID", "Katalog-id", "Tillåtna konton", "Inställt", "Guide: skapa appen")) and pg.input_value("#eTenant") == "11111111-2222-3333-4444-555555555555"
         pg.fill("#nName", "Claude Code test"); pg.select_option("#nProv", "claude_code"); pg.click("#nAdd"); pg.wait_for_timeout(1500)
         t = pg.inner_text("body")
         chk["sidan: ny anslutning visar nyckeln en gång och installationsguiden med kopieringsbart kommando"] = "visas bara nu" in t and "claude mcp add --transport http portalen" in t and pg.locator(".tok [data-copy]").count() >= 2
