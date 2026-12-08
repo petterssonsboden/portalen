@@ -1,5 +1,22 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 84: OpenAI-tunneln (Secure MCP Tunnel) styrs från Portalen
+
+- Mattias godkände installation och konfiguration av OpenAI:s tunnelprogram 2026-12-08 15:55 (inga inkommande portar, ingen DNS).
+  Claude kan inte köra program på servern, så tunneln sköts från sidan **MCP-anslutningar** – rutan *OpenAI-tunnel*.
+- Programmet hämtas från OpenAI (Platform → Settings → Tunnels) och sparas som `tools\tunnel-client.exe` i Portalens mapp. Portalen
+  startar bara den filen (sökvägen går inte att ändra) med `run`, och med tunnel-id, MCP-adress (`http://127.0.0.1:8765/mcp`) och
+  API-nyckeln som miljövariabler – nyckeln aldrig på kommandoraden eller i loggar. Statusporten flyttas till 127.0.0.1:8769
+  (programmets standard 8080 krockar med Portalen).
+- **Verklig status** ur programmets egna adresser (/healthz, /readyz, /health?details=true): Programmet saknas / Kör inte / Kör – inte
+  redo / Ansluten till OpenAI, plus programmets statusdetaljer med nycklar bortplockade.
+- Starta, Stoppa och **Starta automatiskt när Portalen startar** (slår även på MCP-tjänstens automatiska start; tunneln startas efter
+  den). Knappen **Kontrollera OAuth-upptäckt** kontrollerar metadatan och 401-svaret i den lokala MCP-tjänsten.
+- MCP-tjänsten godtar nu Origin från ChatGPT (tunneln kan skicka den vidare) och loggar nekade Host/Origin-värden, så att det syns
+  om tunneln skickar andra värden än väntat.
+- API-nyckeln (OpenAI, Restricted: Tunnels Read + Use) skrivs in i Portalen och visas aldrig igen. Test: test_mcp.py med ett
+  låtsastunnelprogram. run_tests.py 46/46.
+
 ## 2026-12-08 – del 83: inloggning via Microsoft Entra ID (OAuth) till MCP-tjänsten (installerad 15:20 efter Mattias godkännande)
 
 - **Entra ID är inloggningsservern** (Mattias godkände upplägget 2026-12-08 14:33). Användaren loggar in med sitt Microsoft-konto;

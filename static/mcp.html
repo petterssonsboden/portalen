@@ -78,6 +78,27 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
       ${c.revoked ? "" : `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Installationsguide för ${esc(c.provider_name)}</summary>${guide(c.provider)}</details>`}
     </div>`;
   }
+  let DISC = null;
+  function tunnelHtml() {
+    const T = D.tunnel || {}, st = !T.installed ? `<span class="st r">Programmet saknas</span>` : T.ready ? `<span class="st g">Ansluten till OpenAI</span>` : T.running ? `<span class="st y">Kör – inte redo</span>` : `<span class="st r">Kör inte</span>`;
+    const det = T.details ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Tunnelprogrammets egen status</summary><pre style="white-space:pre-wrap;font-size:12px;max-height:260px;overflow:auto">${esc(typeof T.details === "string" ? T.details : JSON.stringify(T.details, null, 2))}</pre></details>` : "";
+    const dl = DISC ? `<div style="margin-top:8px">${[["protected_resource", "Resursens OAuth-metadata"], ["authorization_server", "Inloggningsserverns metadata (Entra)"], ["challenge", "401-svar pekar ut metadatan"]].map(([k, n]) => `<div>${DISC[k] && DISC[k].ok ? "✓" : "✗"} ${n}${DISC[k] && DISC[k].error ? ` <span class="muted">– ${esc(DISC[k].error)}</span>` : ""}</div>`).join("")}</div>` : "";
+    return `<div class="ps-card" style="margin-top:14px"><h2>OpenAI-tunnel (Secure MCP Tunnel) – för ChatGPT</h2>
+      <div class="row">${st}${T.running ? `<span class="muted">status på 127.0.0.1:${T.health_port}</span>` : ""}<span class="ps-grow"></span>
+        ${T.running ? `<button class="ps-btn" id="tStop">Stoppa tunneln</button>` : `<button class="ps-btn primary" id="tStart" ${T.installed && T.tunnel_id && T.has_key ? "" : "disabled"}>Starta tunneln</button>`}
+        <label class="chk"><input type="checkbox" id="tAuto" ${T.autostart ? "checked" : ""}> Starta automatiskt när Portalen startar</label></div>
+      <div class="muted" style="margin-top:6px">Programmet kopplar upp sig <b>utåt</b> mot OpenAI och skickar vidare anrop till MCP-tjänsten på den här datorn. Ingen inkommande port öppnas och ingen DNS ändras.</div>
+      <div class="row" style="margin-top:10px;align-items:flex-end">
+        <label class="muted" style="display:flex;flex-direction:column;gap:3px">Tunnel-id<input class="ps-in" id="tId" value="${esc(T.tunnel_id || "")}" placeholder="tunnel_…" style="min-width:340px"></label>
+        <label class="muted" style="display:flex;flex-direction:column;gap:3px">Tunnelns API-nyckel ${T.has_key ? "(sparad)" : ""}<input class="ps-in" id="tKey" type="password" autocomplete="new-password" placeholder="${T.has_key ? "tomt = behåll" : "sk-…"}" style="min-width:300px"></label>
+        <button class="ps-btn" id="tSave">Spara</button>${T.has_key ? `<button class="ps-btn sm" id="tClear">Ta bort nyckeln</button>` : ""}
+        <button class="ps-btn sm" id="tDisc">Kontrollera OAuth-upptäckt</button></div>${dl}${det}
+      <details style="margin-top:10px" ${T.installed && T.has_key ? "" : "open"}><summary class="muted" style="cursor:pointer">Guide: hämta programmet och skapa nyckeln</summary><div class="guide"><ol>
+        <li>${T.installed ? "✓ " : ""}Hämta <b>tunnel-client</b> för Windows från OpenAI: Platform → Settings → <b>Tunnels</b> (nedladdningslänken där), eller den senaste officiella utgåvan på github.com/openai/tunnel-client. Spara filen som <code>tools\tunnel-client.exe</code> i Portalens mapp (skapa mappen <code>tools</code>). Portalen startar bara den filen.</li>
+        <li>${T.has_key ? "✓ " : ""}Skapa en API-nyckel: Platform → API keys → Create new secret key → <b>Restricted</b> → bara <b>Tunnels: Read</b> och <b>Use</b> (inget annat). Klistra in den i fältet ovan – aldrig i en chatt.</li>
+        <li>${T.tunnel_id ? "✓ " : ""}Skriv in tunnelns id och tryck Spara.</li>
+        <li>Starta MCP-tjänsten och tunneln. När statusen visar <b>Ansluten till OpenAI</b>: skapa anslutningen i ChatGPT med Connection = Tunnel och samma tunnel.</li></ol></div></details></div>`;
+  }
   function entraHtml() {
     const E = D.entra || {}, redirect = "https://chatgpt.com/connector_platform_oauth_redirect";
     return `<div class="ps-card" style="margin-top:14px"><h2>Inloggning via Microsoft Entra ID (OAuth)</h2>
@@ -105,6 +126,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
           <label class="chk" title="Startar tjänsten varje gång Portalen startar (även efter Starta om nu)"><input type="checkbox" id="svcAuto" ${D.autostart ? "checked" : ""}> Starta automatiskt när Portalen startar</label></div>
         ${copyBox(D.url, "Adress")}
         <div class="muted">Bara den här datorn (127.0.0.1) – ingen publik adress, ingen öppen port, ingen DNS. Bara läsverktyg, skrivskyddad databasanslutning, inga anrop till Fortnox, inga inställningar, nycklar eller kontaktuppgifter i svaren. Varje anrop loggas per anslutning. Högst 60 anrop per minut och anslutning.</div></div>
+      ${tunnelHtml()}
       ${entraHtml()}
       <div class="ps-card" style="margin-top:14px"><h2>Ny anslutning</h2>
         <div class="row"><input class="ps-in" id="nName" placeholder="Namn, t.ex. ChatGPT – Mattias" style="min-width:260px">
@@ -118,6 +140,9 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
     const t = e.target;
     if (t.matches("[data-copy]")) { try { await navigator.clipboard.writeText(t.dataset.copy); toast("Kopierat"); } catch (err) { toast("Markera och kopiera texten själv", true); } return; }
     if (t.id === "tokDone") { NEW = null; draw(); return; }
+    if (t.id === "tSave" || t.id === "tClear") { try { const b = t.id === "tClear" ? { clear_key: true } : { tunnel_id: $("#tId").value.trim(), ...($("#tKey").value.trim() ? { api_key: $("#tKey").value.trim() } : {}) }; if (t.id === "tClear" && !confirm("Ta bort tunnelns API-nyckel?")) return; await api("PUT", "/api/mcp/tunnel", b); toast("Sparat"); await load(); } catch (err) { toast(err.message, true); } return; }
+    if (t.id === "tStart" || t.id === "tStop") { t.disabled = true; t.textContent = t.id === "tStart" ? "Startar …" : "Stoppar …"; try { await api("POST", "/api/mcp/tunnel", { action: t.id === "tStart" ? "start" : "stop" }); toast(t.id === "tStart" ? "Tunneln är startad" : "Tunneln är stoppad"); } catch (err) { toast(err.message, true); } await load(); return; }
+    if (t.id === "tDisc") { try { DISC = await api("GET", "/api/mcp/upptackt"); draw(); toast(DISC.ok ? "OAuth-upptäckten fungerar lokalt" : "OAuth-upptäckten har fel – se rutan", !DISC.ok); } catch (err) { toast(err.message, true); } return; }
     if (t.id === "eSave") { try { await api("PUT", "/api/mcp/entra", { tenant: $("#eTenant").value.trim(), app_id: $("#eApp").value.trim(), users: $("#eUsers").value }); toast("Entra-inställningarna är sparade"); await load(); } catch (err) { toast(err.message, true); } return; }
     if (t.id === "svcStart" || t.id === "svcStop") { t.disabled = true; t.textContent = t.id === "svcStart" ? "Startar …" : "Stoppar …";
       try { await api("POST", "/api/mcp/tjanst", { action: t.id === "svcStart" ? "start" : "stop" }); toast(t.id === "svcStart" ? "MCP-tjänsten är startad" : "MCP-tjänsten är stoppad"); } catch (err) { toast(err.message, true); }
@@ -141,6 +166,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
       if (e.target.value === "key") { try { await api("PUT", "/api/mcp/" + id, { auth_mode: "key" }); toast("Inloggning med nyckel – tryck Ny nyckel för att få en"); await load(); } catch (err) { toast(err.message, true); } }
       else { const c = D.connections.find(x => x.id === id); c.auth_mode = "entra"; draw(); }
       return; }
+    if (e.target.id === "tAuto") { try { await api("PUT", "/api/mcp/tunnel", { autostart: e.target.checked }); toast(e.target.checked ? "Tunneln (och MCP-tjänsten) startas automatiskt med Portalen" : "Tunneln startas inte automatiskt"); await load(); } catch (err) { toast(err.message, true); } return; }
     if (e.target.id === "svcAuto") { try { await api("POST", "/api/mcp/tjanst", { autostart: e.target.checked }); toast(e.target.checked ? "Tjänsten startas automatiskt med Portalen" : "Tjänsten startas inte automatiskt"); } catch (err) { toast(err.message, true); } return; }
     const t = e.target, box = t.closest(".cn"); if (!box || !(t.dataset.area || t.dataset.tool)) return;
     const id = +box.dataset.id, areas = [...box.querySelectorAll("[data-area]:checked")].map(x => x.dataset.area), tools = [...box.querySelectorAll("[data-tool]:checked")].map(x => x.dataset.tool);

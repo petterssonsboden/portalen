@@ -229,10 +229,49 @@ try:
         chk["Starta när den redan kör: ingen andra process"] = st == 200 and s2.get("already") is True
         st, s3 = A("POST", "/api/mcp/tjanst", {"action": "stop"})
         chk["Stoppa från Portalen: tjänsten stannar, Portalen kör vidare"] = st == 200 and s3["service"]["running"] is False and A("GET", "/api/me")[0] == 200
+        # ---- OpenAI-tunneln (tunnel-client): ett låtsasprogram i tools/ som beter sig som det riktiga (statusport, miljövariabler)
+        st, tv = A("GET", "/api/mcp")
+        chk["tunnel: utan program visas Programmet saknas och start nekas"] = tv["tunnel"]["installed"] is False and A("POST", "/api/mcp/tunnel", {"action": "start"})[0] == 400
+        os.makedirs(os.path.join(DST, "tools"), exist_ok=True)
+        fake = os.path.join(DST, "tools", "tunnel-client")
+        open(fake, "w").write("#!" + sys.executable + "\n" + r'''
+import json, os, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "args.json"), "w").write(json.dumps({"argv": sys.argv[1:], "has_key": os.environ.get("CONTROL_PLANE_API_KEY", "").startswith("sk-"), "tid": os.environ.get("CONTROL_PLANE_TUNNEL_ID"), "mcp": os.environ.get("MCP_SERVER_URL"), "health": os.environ.get("HEALTH_LISTEN_ADDR")}))
+h, p = os.environ["HEALTH_LISTEN_ADDR"].rsplit(":", 1)
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        body = json.dumps({"status": "ready", "tunnel_id": os.environ.get("CONTROL_PLANE_TUNNEL_ID"), "authorization": "Bearer " + os.environ.get("CONTROL_PLANE_API_KEY", ""), "control_plane": {"connected": True}}).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+HTTPServer((h, int(p)), H).serve_forever()
+''')
+        os.chmod(fake, 0o755)
+        chk["tunnel: fel tunnel-id och fel nyckel avvisas"] = A("PUT", "/api/mcp/tunnel", {"tunnel_id": "abc"})[0] == 400 and A("PUT", "/api/mcp/tunnel", {"api_key": "inte-en-nyckel"})[0] == 400
+        TKEY = "sk-proj-" + "T" * 40
+        st, tv = A("PUT", "/api/mcp/tunnel", {"tunnel_id": "tunnel_6b1819f00d888191923ebfda93ddac34", "api_key": TKEY})
+        chk["tunnel: id och nyckel sparas; nyckeln visas aldrig"] = st == 200 and tv["tunnel"]["has_key"] is True and tv["tunnel"]["tunnel_id"] == "tunnel_6b1819f00d888191923ebfda93ddac34" and "TTTT" not in json.dumps(A("GET", "/api/mcp")[1])
+        st, tr = A("POST", "/api/mcp/tunnel", {"action": "start"}); time.sleep(0.5)
+        ar = json.load(open(os.path.join(DST, "tools", "args.json")))
+        chk["tunnel: startas med run, nyckeln som miljövariabel (aldrig på kommandoraden), lokal MCP-adress och egen statusport"] = st == 200 and ar["argv"][0] == "run" and not any("sk-" in x for x in ar["argv"]) and ar["has_key"] and ar["tid"] == "tunnel_6b1819f00d888191923ebfda93ddac34" and ar["mcp"] == f"http://127.0.0.1:{PORT}/mcp" and ar["health"] == "127.0.0.1:8769"
+        chk["tunnel: MCP-tjänsten startas först om den inte kör"] = A("GET", "/api/mcp")[1]["service"]["running"] is True
+        st, tv = A("GET", "/api/mcp"); T = tv["tunnel"]
+        chk["tunnel: verklig status ur programmets egna statusadresser – kör och redo"] = T["running"] is True and T["ready"] is True and T["details"]["tunnel_id"] == "tunnel_6b1819f00d888191923ebfda93ddac34"
+        chk["tunnel: nyckeln är bortplockad ur statusdetaljerna"] = "TTTT" not in json.dumps(tv) and "(dold)" in json.dumps(T["details"])
+        A("PUT", "/api/mcp/entra", {"tenant": TEN, "app_id": APP, "users": "mattias@exempel.se"})
+        st, dc = A("GET", "/api/mcp/upptackt")
+        chk["OAuth-upptäckt: kontrollen visar metadata och 401 med resource_metadata"] = st == 200 and dc["ok"] is True and dc["protected_resource"]["data"]["authorization_servers"][0].startswith("https://login.microsoftonline.com/")
+        chk["MCP-tjänsten godtar ChatGPT:s Origin men inte andras"] = rpc("psmcp_x", "tools/list", headers={"Origin": "https://chatgpt.com"})[0] == 401 and rpc("psmcp_x", "tools/list", headers={"Origin": "https://evil.example"})[0] == 403
+        st, tr = A("POST", "/api/mcp/tunnel", {"action": "stop"})
+        chk["tunnel: Stoppa stoppar programmet"] = st == 200 and tr["tunnel"]["running"] is False
+        st, ta = A("PUT", "/api/mcp/tunnel", {"autostart": True})
+        chk["tunnel: automatisk start slår på även MCP-tjänstens automatiska start"] = ta["tunnel"]["autostart"] is True and A("GET", "/api/mcp")[1]["autostart"] is True
+        A("PUT", "/api/mcp/tunnel", {"autostart": False}); A("POST", "/api/mcp/tjanst", {"action": "stop", "autostart": False})
         st, s4 = A("POST", "/api/mcp/tjanst", {"autostart": True})
         chk["Starta automatiskt: inställningen sparas (av som standard)"] = ov.get("autostart") is False and st == 200 and s4["autostart"] is True and A("POST", "/api/mcp/tjanst", {"autostart": False})[1]["autostart"] is False
         chk["okänd åtgärd avvisas"] = A("POST", "/api/mcp/tjanst", {"action": "rm -rf"})[0] == 400
         pg.goto(B + "/admin/mcp"); pg.wait_for_timeout(1500)
+        chk["sidan: tunnelrutan med status, tunnel-id, nyckel, start och guide"] = pg.is_visible("#tStart") and pg.input_value("#tId") == "tunnel_6b1819f00d888191923ebfda93ddac34" and "Tunnels: Read" in pg.text_content("body") and "(sparad)" in pg.inner_text("body")
         chk["sidan: knappen Starta och valet Starta automatiskt finns"] = pg.is_visible("#svcStart") and pg.is_visible("#svcAuto")
         pg.click("#svcStart"); pg.wait_for_timeout(3500)
         chk["sidan: Starta startar tjänsten och visar Kör och Stoppa"] = pg.is_visible("#svcStop") and "Kör" in pg.inner_text(".ps-card")

@@ -90,13 +90,198 @@ def init(server_module, c):
 
 
 def _autostart():
-    """Startar MCP-tjänsten några sekunder efter att Portalen startat, om inställningen mcp_autostart är på och den inte redan kör."""
+    """Startar MCP-tjänsten några sekunder efter att Portalen startat, om inställningen mcp_autostart är på och den inte redan kör.
+    Är även OpenAI-tunneln inställd på automatisk start startas den efteråt."""
     time.sleep(4)
     try:
         if not service_status()["running"]:
             start_service()
     except Exception:
         pass
+    try:
+        if srv.get_setting("mcp_tunnel_autostart", "0") == "1" and not tunnel_status()["running"]:
+            tunnel_start()
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------------------- OpenAI:s Secure MCP Tunnel (tunnel-client)
+# Programmet hämtas av Mattias från OpenAI (Platform → Settings → Tunnels) och läggs i tools\ i Portalens mapp. Portalen startar
+# BARA den filen – sökvägen går inte att ändra härifrån. Programmet kopplar upp sig UTÅT mot OpenAI (ingen inkommande port,
+# ingen DNS) och skickar vidare anrop till MCP-tjänsten på 127.0.0.1. Nyckeln (CONTROL_PLANE_API_KEY, begränsad: Tunnels Read +
+# Use) skrivs in i Portalen och visas aldrig igen; den skickas till programmet som miljövariabel, aldrig på kommandoraden.
+TUNNEL_HEALTH_PORT = 8769   # tunnelprogrammets statusport (standard 8080 krockar med Portalen)
+
+
+def tunnel_exe():
+    return os.path.join(srv.BASE, "tools", "tunnel-client.exe" if os.name == "nt" else "tunnel-client")
+
+
+def _tget(path, timeout=1.5):
+    with urllib.request.urlopen(f"http://127.0.0.1:{TUNNEL_HEALTH_PORT}{path}", timeout=timeout) as r:
+        raw = r.read()
+        try:
+            return r.status, json.loads(raw or b"null")
+        except ValueError:
+            return r.status, raw.decode("utf-8", "replace")[:300]
+
+
+def tunnel_status():
+    """Tunnelprogrammets verkliga status ur dess egna statusadresser (/healthz, /readyz, /health?details=true)."""
+    out = {"installed": os.path.isfile(tunnel_exe()), "tunnel_id": srv.get_setting("mcp_tunnel_id", ""), "has_key": bool(srv.get_setting("mcp_tunnel_key", "")),
+           "autostart": srv.get_setting("mcp_tunnel_autostart", "0") == "1", "running": False, "ready": False, "health_port": TUNNEL_HEALTH_PORT}
+    try:
+        st, _ = _tget("/healthz")
+        out["running"] = st == 200
+    except urllib.error.HTTPError as e:
+        out["running"] = True
+        out["error"] = f"healthz {e.code}"
+    except Exception:
+        return out
+    try:
+        st, _ = _tget("/readyz")
+        out["ready"] = st == 200
+    except urllib.error.HTTPError as e:
+        out["ready"] = False
+        out["not_ready"] = f"readyz {e.code}"
+    except Exception:
+        pass
+    try:
+        st, d = _tget("/health?details=true", timeout=2)
+        out["details"] = _scrub(d)
+    except Exception:
+        pass
+    return out
+
+
+def _scrub(d):
+    """Statusdetaljer utan nycklar eller tokens."""
+    s = json.dumps(d, ensure_ascii=False, default=str) if not isinstance(d, str) else d
+    s = re.sub(r"(sk-[A-Za-z0-9_\-]{6})[A-Za-z0-9_\-]+", r"\1…", s)
+    s = re.sub(r'(?i)("(?:authorization|api[_-]?key|token|secret)[^"]*"\s*:\s*")[^"]*"', r'\1(dold)"', s)
+    try:
+        return json.loads(s)
+    except ValueError:
+        return s[:2000]
+
+
+_tproc = {"p": None}
+
+
+def tunnel_start():
+    exe = tunnel_exe()
+    if not os.path.isfile(exe):
+        raise srv.ApiError(400, "Tunnelprogrammet saknas: lägg tunnel-client.exe i mappen tools i Portalens mapp")
+    tid, key = srv.get_setting("mcp_tunnel_id", ""), srv.get_setting("mcp_tunnel_key", "")
+    if not tid or not key:
+        raise srv.ApiError(400, "Ange tunnel-id och tunnelns API-nyckel först")
+    if tunnel_status()["running"]:
+        return {"already": True}
+    if not service_status()["running"]:
+        start_service()   # tunneln behöver MCP-tjänsten
+    logdir = os.path.join(srv.BASE, "logs")
+    out = open(os.path.join(logdir, "tunnel.log"), "ab") if os.path.isdir(logdir) else subprocess.DEVNULL
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("CONTROL_PLANE", "OPENAI"))}
+    env.update({"CONTROL_PLANE_API_KEY": key, "CONTROL_PLANE_TUNNEL_ID": tid, "MCP_SERVER_URL": url(), "HEALTH_LISTEN_ADDR": f"127.0.0.1:{TUNNEL_HEALTH_PORT}"})
+    kw = {"cwd": os.path.dirname(exe), "stdin": subprocess.DEVNULL, "stdout": out, "stderr": subprocess.STDOUT, "env": env, "close_fds": True}
+    if os.name == "nt":
+        kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000
+    else:
+        kw["start_new_session"] = True
+    p = subprocess.Popen([exe, "run", "--log.level=info", "--log.format=struct-text"], **kw)
+    _tproc["p"] = p
+    if out is not subprocess.DEVNULL:
+        out.close()
+    with srv.db_lock:
+        srv.db().execute("INSERT INTO settings(key,value) VALUES('mcp_tunnel_pid',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(p.pid),))
+        srv.db().commit()
+    for _ in range(60):
+        time.sleep(0.25)
+        if tunnel_status()["running"]:
+            return {"started": True}
+        if p.poll() is not None:
+            raise srv.ApiError(500, "Tunnelprogrammet avslutades direkt – se logs/tunnel.log")
+    raise srv.ApiError(500, "Tunnelprogrammet svarade inte efter start – se logs/tunnel.log")
+
+
+def tunnel_stop():
+    if not tunnel_status()["running"]:
+        return {"already": True}
+    p = _tproc.get("p")
+    try:
+        if p is not None and p.poll() is None:
+            p.terminate()
+        else:
+            pid = int(srv.get_setting("mcp_tunnel_pid", "0") or 0)
+            if not pid:
+                raise srv.ApiError(400, "Tunnelprogrammet startades utanför Portalen – stoppa det där det startades")
+            import signal
+            os.kill(pid, signal.SIGTERM)
+    except (OSError, ValueError) as e:
+        raise srv.ApiError(500, f"Kunde inte stoppa tunnelprogrammet: {e.__class__.__name__}")
+    for _ in range(40):
+        time.sleep(0.25)
+        if not tunnel_status()["running"]:
+            return {"stopped": True}
+    raise srv.ApiError(500, "Tunnelprogrammet stoppades inte")
+
+
+def tunnel_api(h, u):
+    """PUT /api/mcp/tunnel {tunnel_id?, api_key?, clear_key?, autostart?} och POST /api/mcp/tunnel {action: start|stop|status}."""
+    d = h.body() if h.command in ("PUT", "POST") else {}
+    if h.command == "PUT":
+        with srv.db_lock:
+            c = srv.db()
+            if "tunnel_id" in d:
+                tid = str(d.get("tunnel_id") or "").strip()
+                if tid and not re.fullmatch(r"tunnel_[A-Za-z0-9]{8,64}", tid):
+                    raise srv.ApiError(400, "Tunnel-id ska se ut som tunnel_… (från OpenAI Platform → Tunnels)")
+                c.execute("INSERT INTO settings(key,value) VALUES('mcp_tunnel_id',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (tid,))
+            if d.get("api_key"):
+                k = str(d["api_key"]).strip()
+                if not re.fullmatch(r"sk-[A-Za-z0-9_\-]{20,300}", k):
+                    raise srv.ApiError(400, "Det ser inte ut som en OpenAI API-nyckel (börjar med sk-)")
+                c.execute("INSERT INTO settings(key,value) VALUES('mcp_tunnel_key',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k,))
+            if d.get("clear_key"):
+                c.execute("INSERT INTO settings(key,value) VALUES('mcp_tunnel_key','') ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+            if "autostart" in d:
+                c.execute("INSERT INTO settings(key,value) VALUES('mcp_tunnel_autostart',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", ("1" if d.get("autostart") else "0",))
+                if d.get("autostart"):   # tunneln kräver att även MCP-tjänsten startar automatiskt
+                    c.execute("INSERT INTO settings(key,value) VALUES('mcp_autostart','1') ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+            c.commit()
+        return h.send_json({"tunnel": tunnel_status()})
+    act, res = d.get("action"), {}
+    if act == "start":
+        res = tunnel_start()
+    elif act == "stop":
+        res = tunnel_stop()
+    elif act not in (None, "", "status"):
+        raise srv.ApiError(400, "Okänd åtgärd")
+    h.send_json({**res, "tunnel": tunnel_status()})
+
+
+def discovery_check(h, u):
+    """GET /api/mcp/upptackt – kontrollerar OAuth-upptäckten i den lokala MCP-tjänsten (samma adresser som tunneln läser)."""
+    out = {}
+    for name, path in (("protected_resource", "/.well-known/oauth-protected-resource"), ("authorization_server", "/.well-known/oauth-authorization-server")):
+        try:
+            st, d = _local(path)
+            out[name] = {"ok": st == 200, "data": d}
+        except urllib.error.HTTPError as e:
+            out[name] = {"ok": False, "error": f"{e.code}" + (" – Entra är inte inställt" if e.code == 404 else "")}
+        except Exception as e:
+            out[name] = {"ok": False, "error": "MCP-tjänsten kör inte" if isinstance(e, urllib.error.URLError) else e.__class__.__name__}
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port()}/mcp", data=b"{}", method="POST", headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=2)
+        out["challenge"] = {"ok": False, "error": "MCP-tjänsten svarade utan inloggning"}
+    except urllib.error.HTTPError as e:
+        wa = e.headers.get("WWW-Authenticate") or ""
+        out["challenge"] = {"ok": e.code == 401 and "resource_metadata=" in wa, "www_authenticate": wa}
+    except Exception:
+        out["challenge"] = {"ok": False, "error": "MCP-tjänsten kör inte"}
+    out["ok"] = all(v.get("ok") for v in out.values() if isinstance(v, dict))
+    h.send_json(out)
 
 
 _proc = {"p": None}
@@ -233,7 +418,7 @@ def overview(h, u):
     import entra
     es = entra_settings(srv.get_setting)
     ent = {**es, **(entra.endpoints(es["tenant"]) if es["tenant"] else {})}
-    h.send_json({"entra": ent, "connections": rows, "url": url(), "port": port(), "service": service_status(), "autostart": srv.get_setting("mcp_autostart", "0") == "1", "providers": PROVIDERS, "areas": AREAS,
+    h.send_json({"tunnel": tunnel_status(), "entra": ent, "connections": rows, "url": url(), "port": port(), "service": service_status(), "autostart": srv.get_setting("mcp_autostart", "0") == "1", "providers": PROVIDERS, "areas": AREAS,
                  "tools": [{"name": t, "area": a} for t, a in TOOL_AREAS.items()], "write_tools": [], "default_areas": DEFAULT_AREAS})
 
 
@@ -420,6 +605,9 @@ ROUTES = [("GET", r"/api/mcp", overview, ADMIN),
           ("GET", r"/api/mcp/logg", log, ADMIN),
           ("POST", r"/api/mcp/tjanst", service, ADMIN),
           ("PUT", r"/api/mcp/entra", entra_put, ADMIN),
+          ("PUT", r"/api/mcp/tunnel", tunnel_api, ADMIN),
+          ("POST", r"/api/mcp/tunnel", tunnel_api, ADMIN),
+          ("GET", r"/api/mcp/upptackt", discovery_check, ADMIN),
           ("PUT", r"/api/mcp/(\d+)", update, ADMIN),
           ("DELETE", r"/api/mcp/(\d+)", revoke, ADMIN),
           ("POST", r"/api/mcp/(\d+)/nyckel", rotate, ADMIN),

@@ -421,13 +421,16 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
 
     def _local_only(self):
-        """Skydd mot DNS-rebinding: bara lokala Host/Origin godtas."""
+        """Skydd mot DNS-rebinding: bara lokala Host/Origin godtas. OpenAI:s tunnelprogram kör på samma dator och anropar
+        127.0.0.1; ChatGPT:s Origin godtas eftersom tunneln kan skicka den vidare. Nekade värden loggas så att de syns i Portalen."""
         p = self.server.server_address[1]
         hosts = {f"127.0.0.1:{p}", f"localhost:{p}", "127.0.0.1", "localhost"}
-        if (self.headers.get("Host") or "").lower() not in hosts:
-            return False
-        o = self.headers.get("Origin")
-        return not o or o.lower() in {f"http://127.0.0.1:{p}", f"http://localhost:{p}"}
+        host, o = (self.headers.get("Host") or "").lower(), (self.headers.get("Origin") or "").lower()
+        chat = {"https:" + "//chatgpt.com", "https:" + "//chat.openai.com"}   # ihopfogat: det är bara jämförelsevärden, inga adresser som anropas
+        ok = host in hosts and (not o or o in {f"http://127.0.0.1:{p}", f"http://localhost:{p}"} | chat)
+        if not ok and _rate_ok("nekad"):
+            _log(None, self.command, "", False, f"Nekad adress: Host={host[:60]} Origin={o[:60]}", 0)
+        return ok
 
     def _resource(self):
         return f"http://{self.headers.get('Host') or '127.0.0.1'}/mcp"
