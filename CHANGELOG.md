@@ -1,5 +1,18 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 79: Systemadministration – samlad ingång, Fortnox/Användare/Skärmar ur flikraden
+
+- **Ny sida Systemadministration** (`/admin/system`, bara administratörer): alla inställningssidor som finns, grupperade och sökbara –
+  användare, behörigheter, kundinloggningar, Fortnox, e-post, AI, regler, testläge, kampanjer, prislistor, skärmar, drift.
+  Första versionen är en samlad ingång: länkarna öppnar de befintliga sidorna, ingenting är ändrat i hur inställningar sparas.
+- **Flikarna Fortnox, Användare och Skärmar & mål visas inte längre i flikraden** under Lager, Recept och Sälj, och knappen
+  Behörigheter i sidhuvudet är ersatt av **⚙ Systemadministration** (Mattias 2026-12-08). Sidorna finns kvar och öppnas därifrån
+  eller från menyn (gruppen heter nu Systemadministration).
+- **E-postinställningarna** (låg bakom en knapp under Sälj → Erbjudanden) och **AI-inställningarna** nås nu direkt: menyn och
+  Systemadministrationen öppnar rutan (`?open=epost`, `?open=ai`).
+- Beroendeanalys: `server.py` (en sidadress), `devcenter.py` (sidregistret), `static/index.html` (flikraden, sidhuvudet, djuplänkar),
+  `static/ps-nav.js` (menyn). Inga rutter, behörigheter eller databastabeller ändrade.
+
 ## 2026-12-08 – del 78: AI-gateway med OpenAI, logg, avstängning och dygnsgräns
 
 - **AI-gateway (`aigw.py`, ny):** alla AI-anrop i Portalen går nu en väg. `insikter._ai_call` anropar gatewayen, så säljanalysen,

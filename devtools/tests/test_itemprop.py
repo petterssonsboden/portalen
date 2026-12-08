@@ -85,9 +85,9 @@ with sync_playwright() as p:
     chk["borttagsförslag finns kvar som förut"] = I("POST", f"/api/items/{iid}/remove-request", {"reason": "test"})[0] == 200
     # genväg till behörigheterna (flikraden rullar i sidled och gömde Användare)
     adm.goto(B + "/?app=1"); adm.wait_for_timeout(1500)
-    chk["genvägen Behörigheter syns för admin"] = adm.is_visible("#usersBtn") and not inv.is_visible("#usersBtn")
-    adm.click("#usersBtn"); adm.wait_for_timeout(1300)
-    chk["genvägen öppnar behörighetsöversikten"] = adm.is_visible("#permMatrix table") and adm.locator("#permMatrix [data-pmk='item_approve']").count() >= 1
+    chk["genvägen Systemadministration syns för admin (Behörigheter, Fortnox och Användare ligger där sedan 2026-12-08)"] = adm.is_visible("#sysLink") and not inv.is_visible("#sysLink") and not adm.is_visible("#usersBtn") and not adm.is_visible('#tabs button[data-view="fortnox"]') and not adm.is_visible('#tabs button[data-view="users"]')
+    adm.goto(B + "/?app=1#users"); adm.wait_for_timeout(1500)
+    chk["adressen #users öppnar behörighetsöversikten"] = adm.is_visible("#permMatrix table") and adm.locator("#permMatrix [data-pmk='item_approve']").count() >= 1
     adm.screenshot(path="/tmp/users_shortcut.png")
     chk["inga JS-fel"] = not errs
     if errs: print("JS-fel:", errs[:3])

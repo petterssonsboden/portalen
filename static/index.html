@@ -554,6 +554,8 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
   #priceTable td.c-act{grid-column:3;grid-row:1 / span 2}
   #priceTable input.pin{width:104px;font-size:17px;min-height:44px}
 }
+/* Fortnox, Användare och Skärmar & mål nås från Systemadministrationen (Mattias 2026-12-08) – flikarna finns kvar i koden men visas inte i flikraden */
+#tabs button.sysadm,#usersBtn.sysadm{display:none!important}
 </style>
 </head>
 <body>
@@ -621,15 +623,16 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
         <button data-view="customers" data-mod="sale" data-perm="sale">Kunder</button>
         <button data-view="sellers" data-mod="sale" data-perm="sale">Säljare</button>
         <button data-view="discounts" data-mod="sale" data-perm="sale">Rabatter</button>
-        <button data-view="screens" data-mod="sale" data-perm="display_admin budget_admin">Skärmar & mål</button>
+        <button data-view="screens" data-mod="sale" data-perm="display_admin budget_admin" class="sysadm">Skärmar & mål</button>
         <button data-view="offers" data-mod="sale" data-perm="sale">Erbjudanden<span class="tabbadge hidden" id="offerBadge"></span></button>
-        <button data-view="fortnox" data-mod="stock rec sale" data-perm="manage_users manage_stock rec_ingredients fx_invoices fx_customers">Fortnox</button>
-        <button data-view="users" data-mod="stock rec sale" data-perm="manage_users">Användare<span class="tabbadge hidden" id="resetBadge"></span></button>
+        <button data-view="fortnox" data-mod="stock rec sale" data-perm="manage_users manage_stock rec_ingredients fx_invoices fx_customers" class="sysadm">Fortnox</button>
+        <button data-view="users" data-mod="stock rec sale" data-perm="manage_users" class="sysadm">Användare<span class="tabbadge hidden" id="resetBadge"></span></button>
       </nav>
       <div class="who">
         <button class="btn ghost sm hidden" id="tabsMore" type="button" title="Fler flikar finns till höger – tryck för att bläddra">Fler ›</button>
         <a class="btn ghost sm hidden" id="wsLink" href="/admin/my-workspace" title="Min arbetsyta">🧭 Min arbetsyta</a>
-        <button class="btn ghost sm hidden" id="usersBtn" type="button" title="Användare, behörighetsgrupper och behörighetsöversikt">👥 Behörigheter</button>
+        <button class="btn ghost sm hidden sysadm" id="usersBtn" type="button" title="Användare, behörighetsgrupper och behörighetsöversikt">👥 Behörigheter</button>
+        <a class="btn ghost sm hidden" id="sysLink" href="/admin/system" title="Systemadministration: Fortnox, användare, behörigheter, e-post, AI, skärmar">⚙ Systemadministration</a>
         <button class="btn ghost sm nbell" id="nBell" title="Notiser" type="button">🔔<span class="tabbadge hidden" id="nBadge"></span></button>
         <span class="name" id="whoName"></span><span class="badge" id="whoRole"></span>
         <button class="btn ghost sm" id="pwBtn" title="Byt lösenord">Lösenord</button>
@@ -1644,7 +1647,14 @@ function start() {
   $("#whoName").textContent = state.me.display_name || state.me.username;
   $("#whoRole").textContent = state.me.group_name || "";
   { const w = document.getElementById("wsLink"); if (w) w.classList.toggle("hidden", !(state.me.perms || []).includes("manage_users")); }
-  $("#usersBtn").classList.toggle("hidden", !can("manage_users")); setTimeout(tabsOverflow, 300);
+  $("#usersBtn").classList.toggle("hidden", !can("manage_users")); $("#sysLink").classList.toggle("hidden", !can("manage_users"));
+  // Systemadministrationens djuplänkar: ?open=epost / ai / behorighet öppnar rätt ruta (Mattias 2026-12-08)
+  { const op = new URLSearchParams(location.search).get("open");
+    if (op && can("manage_users")) setTimeout(() => { try {
+      if (op === "epost" && window.openMailSet) window.openMailSet();
+      if (op === "ai") { let n = 0; const t = setInterval(() => { const b = document.querySelector("#inSetBtn"); if (b && !b.closest(".hidden") && b.offsetParent) { clearInterval(t); b.click(); } else if (++n > 40) clearInterval(t); }, 250); }
+      if (op === "behorighet") { const h = document.querySelector("#permMatrix"); if (h) h.scrollIntoView({ block: "start" }); }
+    } catch (e) {} }, 900); } setTimeout(tabsOverflow, 300);
   if (state.me.env === "utveckling" && !document.getElementById("envBanner")) { const b = document.createElement("div"); b.id = "envBanner";
     b.textContent = "UTVECKLINGSMILJÖ – testdata · inga ordrar skickas till Fortnox · ingen e-post till kunder"; b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:80;background:#b3261e;color:#fff;text-align:center;font:700 13px system-ui;padding:5px";
     document.body.appendChild(b); document.title = "[UTV] " + document.title; }

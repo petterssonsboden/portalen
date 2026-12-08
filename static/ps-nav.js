@@ -34,7 +34,6 @@
       ["Säljare", A + "sellers", "sale", "Säljare och referenser"],
       ["Rabatter", A + "discounts", "sale", "Rabatter per kund och säljare"],
       ["Erbjudanden", A + "offers", "sale", "Aktuella erbjudanden"],
-      ["Skärmar och mål", A + "screens", "display_admin budget_admin", "Informationsskärmar, temperaturskylt och budget"],
       ["Dölj skärmarna", "/dolj#status", "display_admin mgmt_view manage_users", "Visa bara loggan på alla skärmar när besökare kommer"]]],
     ["Ekonomi och ledning", [
       ["Ledning", "/admin/ledning", "mgmt_view", "Nyckeltal, orderingång och fakturerat"],
@@ -46,7 +45,11 @@
     ["Kvalitet", [
       ["HACCP-planer", "/admin/kvalitet/planer", "quality_admin manage_users", "Granska planerna punkt för punkt och fastställ utgåvor"],
       ["HACCP-pärmen", "/admin/kvalitet", "quality_admin manage_users", "Inventering, granskningspunkter och dokumentregister"]]],
-    ["System", [
+    ["Systemadministration", [
+      ["Systemadministration", "/admin/system", "manage_users", "Alla inställningar på ett ställe, sökbart"],
+      ["E-postinställningar", "/?app=1&open=epost#offers", "manage_users", "Konto som order, erbjudanden och prislistor mejlas från"],
+      ["AI-inställningar", "/?app=1&open=ai#insights", "manage_users", "Claude, Grok eller OpenAI: nycklar, modell, dygnsgräns och avstängning"],
+      ["Skärmar och mål", A + "screens", "display_admin budget_admin", "Informationsskärmar, temperaturskylt och budget"],
       ["Fortnox", A + "fortnox", "manage_users manage_stock rec_ingredients fx_invoices fx_customers", "Anslutning, hämtning och register"],
       ["Användare och behörigheter", A + "users", "manage_users", "Användare, grupper och behörighetsöversikt"],
       ["Kundinloggningar", "/admin/kundinloggningar", "calls_admin mgmt_view manage_users", "Kundernas inloggningar till beställningssidan: skapa, nytt lösenord, stäng av, e-post för utskick"],

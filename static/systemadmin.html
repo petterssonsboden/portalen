@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Systemadministration – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:12.5px}
+.q{width:100%;max-width:560px;font-size:16px}
+.cat{margin:18px 0 6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ps-sec)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+a.it{display:block;padding:12px 14px;border:1px solid var(--ps-line);border-radius:12px;background:var(--ps-card,#fff);color:inherit;text-decoration:none}
+a.it:hover,a.it:focus{border-color:var(--ps-neu);box-shadow:0 2px 10px rgba(0,0,0,.08)}
+a.it b{display:block;font-size:15px;margin-bottom:3px}a.it span{font-size:12.5px;color:var(--ps-sec)}
+.no{padding:20px;text-align:center}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Systemadministration</h1><div class="s">Alla inställningar på ett ställe – syns bara för administratörer</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="ps-card" id="top" style="margin-bottom:6px"><input class="ps-in q" id="q" type="search" placeholder="Sök inställning – t.ex. e-post, Fortnox, behörighet, AI, skärm" autocomplete="off" autofocus>
+    <div class="muted" style="margin-top:8px">Första versionen (2026-12-08): en samlad ingång till de inställningssidor som finns. Varje länk öppnar den befintliga sidan – inget är flyttat eller ändrat i hur inställningarna sparas.</div></div>
+  <div id="body"></div>
+</div>
+<script>
+(async function () {
+  "use strict";
+  const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // [namn, adress, beskrivning, sökord]
+  const CATS = [
+    ["Användare och behörigheter", [
+      ["Användare", "/?app=1#users", "Personalens inloggningar, grupper och glömda lösenord", "användare personal lösenord grupp konto"],
+      ["Behörigheter", "/?app=1&open=behorighet#users", "Behörighetsöversikten: vem får göra vad", "behörighet rättigheter roll matris"],
+      ["Kundinloggningar", "/admin/kundinloggningar", "Kundernas inloggningar till beställningssidan", "kund inloggning portal lösenord"]]],
+    ["Integrationer", [
+      ["Fortnox", "/?app=1#fortnox", "Anslutning, hämtning, register och behörigheter i Fortnox", "fortnox koppling synk hämtning scope"],
+      ["E-post", "/?app=1&open=epost#offers", "Konto som erbjudanden, order och prislistor mejlas från (SMTP), avsändare och testmejl", "e-post epost mejl mail smtp avsändare"]]],
+    ["AI och automatisering", [
+      ["AI-inställningar", "/?app=1&open=ai#insights", "Leverantör (Claude, Grok, OpenAI), nycklar, modell, dygnsgräns och avstängning", "ai claude grok openai chatgpt nyckel modell anthropic xai gräns"],
+      ["Regler för säljinsikter", "/?app=1&open=ai#insights", "Vad som inte räknas (emballage, Korder), varianter, säsonger och dolda kunder", "regler emballage korder säsong dold variant"]]],
+    ["Försäljning, kampanjer och order", [
+      ["Testläge och testorder", "/admin/kundinloggningar", "Slå av testläget och rensa testorder inför driftstart", "test testorder rensa testläge driftstart"],
+      ["Kampanjer", "/kampanj", "Lägg upp och ändra kampanjveckor per prislista", "kampanj rabatt vecka prislista"],
+      ["Prislistor", "/prislista", "Visningsnamn per prislista och dolda artiklar", "prislista dölj artikel namn"],
+      ["Säljare och referenser", "/?app=1#sellers", "Säljarregistret och vilka referenser som hör till vem", "säljare referens vår referens"]]],
+    ["Informationsskärmar", [
+      ["Skärmar och mål", "/?app=1#screens", "Informationsskärmar, mallar, temperaturskylt, mål och budget", "skärm display tv mall mål budget skylt"],
+      ["Dölj skärmarna", "/dolj#status", "Visa bara loggan på alla skärmar när besökare kommer", "dölj skärm besök logga"]]],
+    ["Lager och recept", [
+      ["Kategorier och säkerhetskopia", "/?app=1#cats", "Lagrets kategorier och säkerhetskopia av lagret", "kategori lager backup säkerhetskopia"]]],
+    ["Kvalitet och HACCP", [
+      ["HACCP-pärmen", "/admin/kvalitet", "Dokumentregister, granskningspunkter och inventering", "haccp kvalitet dokument"]]],
+    ["Drift, utveckling och test", [
+      ["Drift och omstart", "/admin/development#drift", "Säkerhetskopior, programfiler och Starta om nu", "drift omstart starta om backup säkerhetskopia"],
+      ["Systemöversikt", "/admin/systemoversikt", "Hela systemet på en sida: funktioner, dataflöden, behörigheter, säkerhet och moduler", "systemöversikt systemkarta modul säkerhet"],
+      ["Utvecklingscenter", "/admin/development", "Vad som är byggt, testat och på gång", "utveckling test status"],
+      ["Min arbetsyta", "/admin/my-workspace", "Beslut som väntar på dig och senaste ändringar", "arbetsyta beslut"]]]];
+  let me = null;
+  try { const r = await fetch("/api/me", { headers: { "X-Requested-With": "lagerapp" }, credentials: "same-origin" }); if (r.ok) me = await r.json(); } catch (e) {}
+  const perms = me ? (me.perms || (me.user && me.user.perms) || []) : [];
+  if (!me) { location.href = "/?app=1"; return; }
+  if (!perms.includes("manage_users")) { $("#top").remove(); $("#body").innerHTML = `<div class="ps-card no">Systemadministrationen är bara för administratörer.</div>`; return; }
+  function draw() {
+    const q = $("#q").value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+    const hit = i => words.every(w => (i[0] + " " + i[2] + " " + i[3]).toLowerCase().includes(w));
+    const html = CATS.map(([name, items]) => { const its = items.filter(hit); return its.length ? `<div class="cat">${esc(name)}</div><div class="grid">${its.map(i => `<a class="it" href="${esc(i[1])}"><b>${esc(i[0])}</b><span>${esc(i[2])}</span></a>`).join("")}</div>` : ""; }).join("");
+    $("#body").innerHTML = html || `<div class="ps-card no">Ingen inställning matchar "${esc(q)}".</div>`;
+  }
+  $("#q").oninput = draw; $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { const a = document.querySelector("a.it"); if (a) location.href = a.getAttribute("href"); } });
+  draw();
+})();
+</script>
+<script src="/ps-nav.js"></script>
+</body>
+</html>

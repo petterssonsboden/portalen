@@ -902,6 +902,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/kund.html"
         if path == "/foljesedel":
             path = "/foljesedel.html"
+        if path in ("/admin/system", "/admin/systemadministration"):   # samlad ingång till alla inställningar (bara admin ser innehållet)
+            path = "/systemadmin.html"
         if path in ("/admin/kundinloggningar", "/kundinloggningar"):
             path = "/kundkonton.html"
         if path in ("/admin/systemoversikt", "/systemoversikt"):

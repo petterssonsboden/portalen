@@ -13,7 +13,7 @@ js = open(os.path.join(SRC, "static", "ps-nav.js"), encoding="utf-8").read()
 srv = open(os.path.join(SRC, "server.py"), encoding="utf-8").read()
 views = set(re.findall(r'data-view="(\w+)"', open(os.path.join(SRC, "static", "index.html"), encoding="utf-8").read()))
 links = re.findall(r'\["[^"]+", (A \+ "(\w+)"|"(/[^"]*)"), "([^"]+)"', js)
-chk["alla menyval pekar på en flik eller sida som finns"] = len(links) >= 30 and all((v in views) if v else (p.split("#")[0] in srv or p.split("#")[0] == "/ringlista") for _, v, p, _ in links)
+chk["alla menyval pekar på en flik eller sida som finns"] = len(links) >= 30 and all((v in views) if v else ((p.split("#")[1] in views) if p.startswith("/?app=1&open=") else (p.split("#")[0] in srv or p.split("#")[0] == "/ringlista")) for _, v, p, _ in links)
 with sync_playwright() as p:
     b = p.chromium.launch(); errs = []
     pg = b.new_context(viewport={"width": 1400, "height": 950}).new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -24,7 +24,20 @@ with sync_playwright() as p:
     chk["knappen Meny ligger först i sidhuvudet"] = pg.evaluate("document.querySelector('.ps-head').firstElementChild.id") == "psNavB"
     pg.click("#psNavB"); pg.wait_for_timeout(400)
     txt = pg.inner_text("#psNavL")
-    chk["admin ser alla grupper"] = all(g.upper() in txt.upper() for g in ("Start", "Lager", "Recept", "Sälj", "Ekonomi och ledning", "Kvalitet", "System"))
+    chk["admin ser alla grupper"] = all(g.upper() in txt.upper() for g in ("Start", "Lager", "Recept", "Sälj", "Ekonomi och ledning", "Kvalitet", "Systemadministration"))
+    pg.goto(B + "/admin/system"); pg.wait_for_timeout(1500); st0 = pg.inner_text("body")
+    chk["Systemadministration: en samlad sida med Fortnox, användare, behörigheter, e-post, AI och skärmar"] = all(x in st0 for x in ("Fortnox", "Användare", "Behörigheter", "E-post", "AI-inställningar", "Skärmar och mål", "Drift och omstart")) and pg.locator("a.it").count() >= 15
+    pg.fill("#q", "smtp"); pg.wait_for_timeout(300)
+    chk["Systemadministration: sökningen hittar e-postinställningarna på ordet smtp"] = pg.locator("a.it").count() == 1 and "E-post" in pg.inner_text("a.it")
+    pg.click("a.it"); pg.wait_for_timeout(3000)
+    chk["Systemadministration: länken E-post öppnar e-postinställningarna direkt"] = pg.evaluate("document.querySelector('#dlgMailSet').open") is True
+    pg.goto(B + "/?app=1&open=ai#insights"); pg.wait_for_timeout(5000)
+    chk["Systemadministration: länken AI-inställningar öppnar AI-rutan direkt"] = pg.evaluate("document.querySelector('#dlgInSet').open") is True
+    pg.goto(B + "/?app=1"); pg.wait_for_timeout(1500)
+    chk["Fortnox, Användare och Skärmar & mål visas inte längre i flikraden"] = not any(pg.is_visible(f'#tabs button[data-view="{v}"]') for v in ("fortnox", "users", "screens")) and pg.is_visible("#sysLink")
+    pg.goto(B + "/?app=1#fortnox"); pg.wait_for_timeout(1500)
+    chk["…men sidorna öppnas som förut från Systemadministrationen (#fortnox)"] = pg.is_visible("#view-fortnox")
+    pg.goto(B + "/admin/kontrollcenter"); pg.wait_for_timeout(1500); pg.click("#psNavB"); pg.wait_for_timeout(400)
     chk["sidan man står på är markerad"] = pg.locator("#psNavL a.cur").count() == 1 and "Kontrollcenter" in pg.inner_text("#psNavL a.cur")
     pg.fill("#psNavQ", "pris"); pg.wait_for_timeout(300)
     chk["sökning filtrerar"] = "Priser" in pg.inner_text("#psNavL") and "HACCP" not in pg.inner_text("#psNavL")
