@@ -130,6 +130,8 @@ Reglerna gäller all utveckling, oavsett vilken AI-modell, utvecklare eller konv
 
 **Prioritering (beslut 2026-12-08):** försäljningssystemet är högsta affärsmässiga utvecklingsprioritet. Kritiska säkerhetsåtgärder, risk för dataförlust och det som krävs för stabil drift har alltid företräde. Övriga arkitekturförbättringar görs så långt möjligt parallellt – försäljningssystemet stoppas inte i väntan på att framtida arkitektur ska bli klar.
 
+**Tillfälligt undantag (Mattias 2026-12-08 12:50: "Nu när vi inte skriver i Fortnox så kan vi driftsätta direkt"):** så länge Portalen inte skriver till Fortnox får färdigtestade förändringar installeras direkt från chatten med Mattias, utan godkännande per förändring. Fortfarande krav: hela testsviten grön, beroendeanalys, säkerhetskopia i `kod-backup`, mtime-vakt, CHANGELOG och post i PENDING_DEPLOY.md under "Installerat". Undantaget gäller INTE: obevakade schemalagda pass (de installerar aldrig), Fortnox-skrivningar, extern publicering eller nya externa anslutningar, försvagade säkerhetskontroller, destruktiva databasändringar, nya schemalagda pass. **Undantaget upphör den dag orderskrivning till Fortnox slås på** – då gäller reglerna nedan fullt ut. Vid osäkerhet: installera inte.
+
 **Automatisk installation är bara tillåten för mindre, isolerade och reversibla förändringar där ALLA punkter är uppfyllda:**
 1. Samtliga obligatoriska tester är godkända (hela testsviten).
 2. Beroendeanalys är gjord och skriven i CHANGELOG.

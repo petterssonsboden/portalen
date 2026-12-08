@@ -74,6 +74,7 @@ def _fin(x):
     x["orders_value"] = round(x["korder_value"] + x["other_value"])
     x["korder_value"], x["other_value"] = round(x["korder_value"]), round(x["other_value"])
     x["avg_order"] = round(x["orders_value"] / x["orders_n"]) if x["orders_n"] else None
+    x["korder_pct"] = round(x["korder_value"] / x["orders_value"] * 100) if x["orders_value"] else None  # kampanjens andel av ordervärdet
     x["answer_pct"] = round(x["answered"] / x["contacts"] * 100) if x["contacts"] else None
     return x
 
@@ -148,7 +149,8 @@ def build(c, today=None, days=14):
         sellers.append({"seller": name, "known": name not in unknown, "today": span(today, today), "week": span(wk0, today), "month": span(m0, today),
                         "avg_weekday": avg, "avg_days": len(same),
                         "days": [{"day": d.isoformat(), "wd": WD[d.weekday()], **_fin(dd.get(d.isoformat(), _blank()))} for d in daylist]})
-    sellers.sort(key=lambda s: (-s["week"]["orders_value"], s["seller"]))
+    # Mattias 2026-12-08: säljaraktiviteten ska framhäva kampanjordrarna – flest kampanjkronor i veckan först
+    sellers.sort(key=lambda s: (-s["week"]["korder_value"], -s["week"]["korder_n"], -s["week"]["orders_value"], s["seller"]))
     team = {p: _fin(_add(_blank(), {k: sum(s[p][k] for s in sellers) for k in _blank()})) for p in ("today", "week", "month")}
     first_open = c.execute("SELECT MIN(day) FROM sa_opens").fetchone()[0]
     return {"today": today.isoformat(), "weekday": WD[today.weekday()], "sellers": sellers, "team": team,
@@ -156,7 +158,7 @@ def build(c, today=None, days=14):
             "unknown_refs": [{"ref": k, "orders": v} for k, v in sorted(unknown.items(), key=lambda kv: -kv[1])][:10],
             "notes": ["Kampanj = ordrar med orderraden KORDER (kampanjsystemets märkning). Övrig försäljning = ordrar utan KORDER (defektering, direktorder m.m.).",
                       "En order räknas till den säljare som står som Vår referens i Fortnox. B2B och personer som inte är säljare räknas inte.",
-                      "Ordervärde är orderns summa i Fortnox. Öppnade kunder räknas från " + (first_open or "den dag funktionen lades in") + "."]}
+                      "Ordervärde är exkl. moms och utan emballage och frakt. Säljarna står i ordning efter veckans kampanjordrar. Öppnade kunder räknas från " + (first_open or "den dag funktionen lades in") + "."]}
 
 
 def api(h, u):
@@ -168,7 +170,7 @@ def api(h, u):
 def screen(c):
     """Data för informationsskärmen (vyn 'activity'): dagens och veckans siffror per säljare – inga kundnamn."""
     d = build(c, days=5)
-    keys = ("opened", "contacts", "korder_n", "korder_value", "other_n", "other_value", "orders_n", "orders_value")
+    keys = ("opened", "contacts", "korder_n", "korder_value", "korder_pct", "other_n", "other_value", "orders_n", "orders_value")
     return {"today": d["today"], "team": {p: {k: d["team"][p][k] for k in keys} for p in ("today", "week")},
             "sellers": [{"seller": s["seller"], "today": {k: s["today"][k] for k in keys}, "week": {k: s["week"][k] for k in keys}} for s in d["sellers"] if s["known"]][:8]}
 

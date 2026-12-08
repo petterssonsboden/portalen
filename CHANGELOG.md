@@ -58,6 +58,18 @@
 - **Orderhistorik:** läget "Under arbete" heter nu "Produktionsplanerad".
 - Test: ny test_direktorder.py, test_kampanjorder.py uppdaterad; 44/44 grupper godkända.
 
+## 2026-12-08 – del 73: säljaraktiviteten framhäver kampanjordrar
+
+- Mattias: "Säljaktiviteten ska framhäva kampanjordrar". **Fliken Säljaraktivitet (ringlistan):** stort grönt kort överst med
+  kampanjordrar (raden KORDER) i kronor, antal och andel av ordervärdet (+ veckan när Idag är vald). Kolumnen *Kampanjordrar* står direkt
+  efter säljaren, grön, med jämförelse mot eget snitt; dag för dag har kampanjkolumnen först. Övrig försäljning visas diskret.
+- **Ordning:** säljarna sorteras på veckans kampanjordrar (kronor, sedan antal) i stället för totalt ordervärde.
+- **Skärmvyn Säljaraktivitet** (display.html, `activity`): kampanjkortet först och dubbelt så brett, listan heter *Kampanjordrar idag per
+  säljare* och stapeln visar kampanjordrar. Säljare utan kampanjorder idag visas gråa.
+- `saljaktivitet.py`: nytt fält `korder_pct` (kampanjens andel av ordervärdet), skärmdatat får det också. Inaktuell rad i förklaringen
+  ("orderns summa i Fortnox") rättad till exkl. moms och utan emballage/frakt. Påverkar bara säljaraktiviteten (flik + skärmvy).
+- Test: test_saljaktivitet.py utökad (andel, ordning, skärmvyn, kolumnordning). run_tests.py 44/44.
+
 ## 2026-12-08 – del 72: kundordrar hämtas från Fortnox varje minut
 
 - Den automatiska orderhämtningen går nu varje minut i stället för var tionde (`fortnox.ORDER_EVERY_S = 60`). Bara ordrar som ändrats

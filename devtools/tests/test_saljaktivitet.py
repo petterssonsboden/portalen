@@ -53,6 +53,10 @@ with sync_playwright() as p:
     chk["eget snitt samma veckodag finns"] = (S["Anna Aktiv"]["avg_weekday"] or {}).get("korder_n") == 1
     chk["okänd referens visas och flaggas"] = S.get("Okänd Olle", {}).get("known") is False and any(r["ref"] == "Okänd Olle" for r in d["unknown_refs"])
     chk["teamet summerar säljarna"] = d["team"]["today"]["orders_n"] == sum(s["today"]["orders_n"] for s in d["sellers"])
+    # Kampanjordrar framhävs (Mattias 2026-12-08): andel av ordervärdet och säljarna i ordning efter veckans kampanjordrar
+    chk["kampanjens andel av ordervärdet (3 000 av 8 000 = 38 %)"] = a.get("korder_pct") == 38
+    wk = [s["week"]["korder_value"] for s in d["sellers"]]
+    chk["säljarna står i ordning efter veckans kampanjordrar"] = wk == sorted(wk, reverse=True) and d["sellers"][0]["seller"] == "Anna Aktiv"
     # skärmen Säljarna – kampanjorder (Mattias 2026-12-08): var och en mot sitt eget snitt, inga kundnamn
     st, k = A("GET", "/api/saljaktivitet/kampanj"); KS = {s["seller"]: s for s in (k or {}).get("sellers", [])}; ka = KS.get("Anna Aktiv", {})
     chk["kampanjskärm: säljarens kampanjorder idag och i veckan (2 st, 3 000 kr, 1 kund) – övriga order räknas inte"] = st == 200 and ka.get("today") == {"n": 2, "value": 3000, "customers": 1} and ka["week"]["n"] == 2 and ka["week"]["value"] == 3000
@@ -69,11 +73,23 @@ with sync_playwright() as p:
         sp.goto(f"{B}/display?preview={kp_[0]['id']}"); sp.wait_for_timeout(3500); stx = sp.inner_text("body").replace("\xa0", " ").replace("\u202f", " ")
         chk["kampanjskärm: skärmen visar säljaren, veckan, eget tempo och B2B-raden utan att något hamnar utanför"] = "Anna Aktiv" in stx and "2 400 %" in stx and "bästa dag" in stx and "ej säljare" in stx and "B2B" in stx and sp.evaluate("document.documentElement.scrollHeight <= innerHeight + 2 && document.documentElement.scrollWidth <= innerWidth + 2")
         sp.screenshot(path="/tmp/skarm_korder.png")
+    st, ap = A("POST", "/api/display/profiles", {"name": "Test säljaraktivitet", "views": [{"type": "activity", "seconds": 600}], "settings": {"names": True, "rotate": False}})
+    if st == 200:
+        sp2 = b.new_context(viewport={"width": 1920, "height": 1080}).new_page(); sp2.on("pageerror", lambda e: errs.append(str(e)))
+        sp2.goto(B + "/?app=1"); sp2.evaluate(P, ["POST", "/api/login", {"username": "admin", "password": "Admin12345"}])
+        sp2.goto(f"{B}/display?preview={ap['id']}"); sp2.wait_for_timeout(3500); atx = sp2.inner_text("body").replace("\xa0", " ").replace("\u202f", " ").lower()  # etiketterna visas med versaler (CSS)
+        chk["skärmen Säljaraktivitet: kampanjordrar först, per säljare, inget utanför skärmen"] = ("kampanjordrar idag" in atx and "3 000 kr" in atx and "2 st kampanj" in atx
+            and atx.index("kampanjordrar idag") < atx.index("övrig försäljning") and sp2.evaluate("document.documentElement.scrollHeight <= innerHeight + 2 && document.documentElement.scrollWidth <= innerWidth + 2"))
+        sp2.screenshot(path="/tmp/skarm_aktivitet.png")
+    else:
+        chk["skärmen Säljaraktivitet: kampanjordrar först, per säljare, inget utanför skärmen"] = False
     pg.goto(B + "/ringlista#aktivitet"); pg.wait_for_timeout(2500)
     if not pg.locator("#v-aktivitet table").count():
         pg.click("#tabs [data-tab=aktivitet]"); pg.wait_for_timeout(2000)
     txt = pg.inner_text("#v-aktivitet")
-    chk["fliken Säljaraktivitet visar säljarna"] = "Anna Aktiv" in txt and "kampanj (korder)" in txt.lower() and "övrig försäljning" in txt.lower()
+    chk["fliken Säljaraktivitet visar säljarna"] = "Anna Aktiv" in txt and "kampanjordrar (korder)" in txt.lower() and "övrig försäljning" in txt.lower()
+    ths = pg.locator("#v-aktivitet > .ps-card table thead th").all_inner_texts()
+    chk["fliken: kampanjordrar är första kolumnen efter säljaren och första kortet"] = len(ths) > 1 and ths[1].lower().startswith("kampanjordrar") and txt.lower().index("kampanjordrar (korder)") < txt.lower().index("öppnade kunder")
     pg.click("#v-aktivitet tr[data-as] >> nth=0"); pg.wait_for_timeout(1500)
     chk["dag för dag visas vid klick"] = pg.locator("#v-aktivitet table table").count() == 1
     pg.screenshot(path="/tmp/saljaktivitet.png", full_page=True)
