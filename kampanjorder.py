@@ -51,6 +51,8 @@ def init(server_module, c):
     global srv
     srv = server_module
     c.executescript(SCHEMA)
+    if "is_packaging" not in {r[1] for r in c.execute("PRAGMA table_info(camp_order_rows)")}:   # emballageraden märks (additivt)
+        c.execute("ALTER TABLE camp_order_rows ADD COLUMN is_packaging INTEGER NOT NULL DEFAULT 0")
     if "customer_number" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
         c.execute("ALTER TABLE users ADD COLUMN customer_number TEXT")  # kundinloggning: kontot hör till en kund i Fortnox
     if "email" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
@@ -239,7 +241,25 @@ def _customer(c, nr):
     notes = note_values(r[6], r[5])
     days, stated = delivery_days(notes)
     return {"customer_number": r[0], "name": r[1], "city": r[2] or "", "price_list": r[3] or "", "active": bool(r[4]),
-            "delivery_days": days, "delivery_days_stated": stated, "terminal": notes.get("TERMINAL", "")}
+            "delivery_days": days, "delivery_days_stated": stated, "terminal": notes.get("TERMINAL", ""), "packaging": notes.get("EMBALLAGE", "").strip()}
+
+
+def packaging_article(c, cust):
+    """Emballaget som ska stå först på kundens order (Mattias 2026-12-08): artikeln i EMBALLAGE= på kundkortet. Finns ingen (eller
+    är artikeln inte aktiv) används standardemballaget: inställningen default_packaging_article, annars den aktiva artikel som heter
+    brun papperspåse. Returnerar (artikelrad, källa) eller (None, "")."""
+    def art(nr):
+        return c.execute("SELECT article_number, description, unit, sales_price, active FROM fx_articles WHERE article_number=? AND active=1", (nr,)).fetchone() if nr else None
+    a = art(cust.get("packaging"))
+    if a:
+        return a, "kundkort"
+    a = art(str(srv.get_setting("default_packaging_article", "")).strip())
+    if a:
+        return a, "standard"
+    hits = [r for r in c.execute("SELECT article_number, description, unit, sales_price, active FROM fx_articles WHERE active=1")
+            if "papperspåse" in (r["description"] or "").casefold()]
+    hits.sort(key=lambda r: ("brun" not in (r["description"] or "").casefold(), len(r["description"] or "")))
+    return (hits[0], "standard") if hits else (None, "")
 
 
 def window(monday, days, today):
@@ -322,7 +342,8 @@ def _order_dict(c, o, rows=True):
     d = {k: o[k] for k in ("id", "customer_number", "customer_name", "price_list", "week_monday", "delivery_date", "our_ref", "your_ref", "message", "status", "total", "mail_at", "mail_error", "created_at")}
     d["status_sv"] = STATUS.get(o["status"], o["status"])
     if rows:
-        d["rows"] = [dict(r) for r in c.execute("SELECT article_number, description, unit, qty, list_price, discount_pct, price FROM camp_order_rows WHERE order_id=? ORDER BY id", (o["id"],))]
+        d["rows"] = [dict(r) for r in c.execute("SELECT article_number, description, unit, qty, list_price, discount_pct, price, COALESCE(is_packaging,0) is_packaging FROM camp_order_rows WHERE order_id=? ORDER BY id", (o["id"],))]
+        d["packaging_sum"] = round(sum(r["qty"] * (r["price"] or 0) for r in d["rows"] if r["is_packaging"]), 2)
     return d
 
 
@@ -653,8 +674,8 @@ def _mail_text(orders):
         L += [f"KAMPANJORDER från Portalen – nr P{o['id']}", f"Kund: {o['customer_number']} {o['customer_name']}", f"Prislista: {o['price_list']}",
               f"Leveransdag: {o['delivery_date']}", f"Vår referens: {o['our_ref']}", f"Er referens: {o['your_ref'] or '–'}", f"Meddelande: {o['message'] or '–'}", "",
               "Art.nr\tBenämning\tAntal\tEnhet\tPris (kampanj, exkl. moms)\tRabatt"]
-        L += [f"{r['article_number']}\t{r['description']}\t{_n(r['qty'])}\t{r['unit']}\t{_n(r['price'], 2)}\t{_n(r['discount_pct'])} %" for r in o["rows"]]
-        L += [f"KORDER\tKampanjmärkning\t1", "", f"Summa exkl. moms: {_n(o['total'], 2)} kr", "", "-" * 50, ""]
+        L += [f"{r['article_number']}\t{r['description']}\t{_n(r['qty'])}\t{r['unit']}\t{_n(r['price'], 2)}\t" + ("emballage" if r.get("is_packaging") else f"{_n(r['discount_pct'])} %") for r in o["rows"]]
+        L += [f"KORDER\tKampanjmärkning\t1", "", f"Summa varor exkl. moms (utan emballage): {_n(o['total'], 2)} kr", "", "-" * 50, ""]
     L += ["Ordern är sparad i Portalen men INTE inlagd i Fortnox. Lägg in den i Fortnox med priserna ovan och raden KORDER.",
           "En order per leveransdag."]
     return "\n".join(L)
@@ -741,11 +762,20 @@ def create(h, u):
         if own and not your_ref:
             your_ref = (u["display_name"] or "")[:50]
         ids = []
+        pk, _src = packaging_article(c, cust)   # kundens emballage läggs alltid först på ordern; det räknas aldrig in i ordervärdet
+        if pk:
+            import direktorder
+            pk_price = direktorder.Pricer(c, cust["price_list"]).price(pk["article_number"], 1, pk["sales_price"])[0] or 0.0
         for day, lines in plan:
             total = round(sum(q * r["net"] for r, q in lines), 2)
             oid = c.execute("INSERT INTO camp_orders(token, customer_number, customer_name, price_list, camp_id, week_monday, delivery_date, our_ref, your_ref, message, status, total, created_at, created_by) "
                             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (token, cust["customer_number"], cust["name"], cust["price_list"], camp_id, mon.isoformat(), day, our_ref, your_ref, message,
                                                                 "sparad", total, srv.now(), u["id"])).lastrowid
+            if pk:   # antal = antal backar orderns varor fyller (antal / antal i back, uppåt), minst 1
+                import math
+                crates = sum(math.ceil(q / r["pack"]) for r, q in lines if r.get("pack") and not re.fullmatch(r"(?i)kg|kilo", r["unit"] or ""))
+                c.execute("INSERT INTO camp_order_rows(order_id, article_number, description, unit, qty, list_price, discount_pct, price, is_packaging) VALUES(?,?,?,?,?,?,0,?,1)",
+                          (oid, pk["article_number"], pk["description"] or "", pk["unit"] or "st", max(1, crates), pk_price, pk_price))
             for r, q in lines:
                 c.execute("INSERT INTO camp_order_rows(order_id, article_number, description, unit, qty, list_price, discount_pct, price) VALUES(?,?,?,?,?,?,?,?)",
                           (oid, r["article"], r["name"], r["unit"], q, r["price"], r["discount_pct"], r["net"]))

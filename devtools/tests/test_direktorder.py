@@ -97,7 +97,7 @@ with sync_playwright() as p:
     chk["kund: ser bara egna order, kan makulera egen men inte en annan kunds, och når inte borttagning, mejl eller andra funktioner"] = all(o["customer_number"] == "DO1" for o in K("GET", "/api/direktorder?kund=DO2")[1]["orders"]) and K("DELETE", f"/api/direktorder/{oid2}")[0] == 404 and K("DELETE", f"/api/direktorder/{mine['id']}")[0] == 200 \
         and [K("POST", f"/api/direktorder/{mine['id']}/tabort", {})[0], K("POST", f"/api/direktorder/{mine['id']}/mejl", {})[0], K("GET", "/api/prislista/listor")[0], K("GET", "/api/kampanjorder/kunder")[0]] == [403] * 4
     kp.goto(B + "/direktorder"); kp.wait_for_timeout(2000); kt = kp.inner_text("body")
-    chk["kundens sida: egen butik, leveransdagar som knappar (inget fritt datum), ingen rabattkolumn, ingen meny, ingen kundsök, flikar till kampanjer och orderhistorik"] = "WILLYS TESTSTAD" in kt and kp.locator("#dchips [data-day]").count() == 10 and kp.locator("#deliv").is_disabled() and "Rabatt %" not in kt and kp.locator("#psNavB").count() == 0 and kp.locator("#cq").count() == 0 and kp.locator("#oref").count() == 0 and "Logga ut" in kt and "Till appen" not in kt and "Dora" not in kt and kp.locator('a.ps-chip[href="/bestallning"]').count() == 1
+    chk["kundens sida: egen butik, leveransdagar som knappar (inget fritt datum), ingen rabattkolumn, ingen meny, ingen kundsök, flikar till kampanjer och orderhistorik"] = "WILLYS TESTSTAD" in kt and kp.locator("#dchips [data-day]").count() == 10 and kp.locator("#deliv").is_disabled() and kp.locator("#cal [data-cal]:not([disabled])").count() == kp.locator("#cal button.cd.del:not([disabled])").count() > 0 and "Rabatt %" not in kt and kp.locator("#psNavB").count() == 0 and kp.locator("#cq").count() == 0 and kp.locator("#oref").count() == 0 and "Logga ut" in kt and "Till appen" not in kt and "Dora" not in kt and kp.locator('a.ps-chip[href="/bestallning"]').count() == 1
     ka = kp.locator('#rows tr[data-i="0"] [data-f="article"]'); ka.fill("DA2"); kp.wait_for_timeout(700); ka.press("Enter"); kp.wait_for_timeout(500); kp.keyboard.type("3"); kp.keyboard.press("Tab"); kp.wait_for_timeout(400)
     kp.locator("#dchips [data-day]").nth(2).click(); kp.wait_for_timeout(400); kp.locator("#save").click(); kp.wait_for_timeout(2500)
     kl = db.execute("SELECT total, delivery_date, our_ref FROM do_orders WHERE customer_number='DO1' ORDER BY id DESC LIMIT 1").fetchone()
@@ -108,9 +108,26 @@ with sync_playwright() as p:
     pg.goto(B + "/bestallning?kund=DO1&flik=historik"); pg.wait_for_timeout(2000)
     chk["flik=historik öppnar orderhistoriken direkt"] = pg.locator("#hq").count() == 1
     kc.close()
+    # emballage först på ordern, referenser förifyllda, kalender med leveransdagar (Mattias 2026-12-08)
+    db.execute("INSERT INTO fx_articles(article_number,description,unit,sales_price,active,ean,raw,detail) VALUES('DA7','SRS BACK','st',40.0,1,'','{}','{}')")
+    db.execute("INSERT INTO fx_articles(article_number,description,unit,sales_price,active,ean,raw,detail) VALUES('DA8','BRUN PAPPERSPÅSE','st',3.0,1,'','{}','{}')")
+    db.execute("UPDATE fx_customers SET detail=?, raw=? WHERE customer_number='DO1'", (json.dumps({"Comments": "DELIVERY_DAYS=Mån, Tor\r\nEMBALLAGE=DA7"}), json.dumps({"YourReference": "Butikschefen"})))
+    db.execute("UPDATE crm_sellers SET user_id=(SELECT id FROM users WHERE username='admin') WHERE name='Dora Direkt'"); db.commit()
+    ME = db.execute("SELECT name FROM crm_sellers WHERE user_id=(SELECT id FROM users WHERE username='admin') AND COALESCE(active,1)=1 ORDER BY id LIMIT 1").fetchone()[0]   # i hela sviten kan en tidigare säljare redan vara kopplad
+    st, be = A("GET", "/api/direktorder/underlag?kund=DO1")
+    chk["emballage: kundkortets EMBALLAGE är förvalt; er referens hämtas ur kundkortet; vår referens = den inloggades säljarnamn"] = st == 200 and be["packaging"]["article"] == "DA7" and be["packaging"]["source"] == "kundkort" and be["packaging"]["price"] == 40.0 and be["your_ref"] == "Butikschefen" and be["our_ref"] == ME and be["refs"][0] == ME
+    st, eo = A("POST", "/api/direktorder", {"customer": "DO1", "delivery_date": D1, "token": "do-test-emb-1", "rows": [{"article": "DA7", "qty": 2, "discount_pct": 10}, {"article": "DA1", "qty": 1}]}); eo = eo["order"]
+    chk["emballage: raden sparas märkt, får ingen rabatt och räknas inte i ordervärdet (415,80 + emballage 80,00 för sig)"] = st == 201 and eo["total"] == 415.8 and eo["packaging_sum"] == 80.0 and eo["rows"][0]["article_number"] == "DA7" and eo["rows"][0]["is_packaging"] == 1 and eo["rows"][0]["discount_pct"] == 0 and A("POST", "/api/direktorder", {"customer": "DO1", "delivery_date": D1, "token": "do-test-emb-2", "rows": [{"article": "DA7", "qty": 2}]})[0] == 400
+    pg.goto(B + "/direktorder?kund=DO1"); pg.wait_for_timeout(2000)
+    r0 = pg.locator('#rows tr[data-i="0"]').inner_text(); first = pg.locator('#rows tr[data-i="0"] [data-f="article"]').input_value()
+    chk["sidan: emballaget står först på en ny order, er referens och vår referens är ifyllda"] = first == "DA7" and "Emballage" in r0 and pg.locator("#yref").input_value() == "Butikschefen" and pg.locator("#oref").input_value() == ME and pg.locator("#rows tr").count() == 2
+    ndel = pg.locator("#cal button.cd.del:not([disabled])").count(); allcd = pg.locator("#cal [data-cal]:not([disabled])").count(); target = pg.locator("#cal button.cd.del:not([disabled])").nth(3).get_attribute("data-cal"); pg.locator(f'#cal [data-cal="{target}"]').click(); pg.wait_for_timeout(400)
+    chk["kalender: kundens leveransdagar är markerade (bara måndagar och torsdagar), personalen kan välja alla dagar, klick väljer datum"] = ndel >= 8 and allcd > ndel and date.fromisoformat(target).weekday() in (0, 3) and pg.locator("#deliv").input_value() == target and pg.locator(f'#cal [data-cal="{target}"].on').count() == 1
+    db.execute("UPDATE fx_customers SET detail=? WHERE customer_number='DO1'", (json.dumps({"Comments": "DELIVERY_DAYS=Mån, Tor"}),)); db.commit()
+    chk["emballage: saknas EMBALLAGE på kundkortet används brun papperspåse"] = A("GET", "/api/direktorder/underlag?kund=DO1")[1]["packaging"]["article"] == "DA8" and A("GET", "/api/direktorder/underlag?kund=DO1")[1]["packaging"]["source"] == "standard"
+    pg.screenshot(path="/tmp/direktorder.png", full_page=True)
     c2 = b.new_context().new_page(); c2.goto(B + "/?app=1")
     chk["utloggad: inga direktorder"] = [c2.evaluate(P, [m, u, None if m == "GET" else {}])[0] for m, u in (("GET", "/api/direktorder"), ("GET", "/api/direktorder/underlag?kund=DO1"), ("POST", "/api/direktorder"))] == [401] * 3
-    pg.screenshot(path="/tmp/direktorder.png", full_page=True)
     chk["inga JS-fel"] = not errs
     if errs: print("JS-fel:", errs[:3])
     clean(); b.close()

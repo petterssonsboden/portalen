@@ -25,6 +25,10 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
 .acl div{padding:7px 10px;border-bottom:1px solid var(--ps-line);cursor:pointer;display:grid;grid-template-columns:80px 1fr auto;gap:10px;align-items:baseline}.acl div.on,.acl div:hover{background:rgba(94,159,232,.16)}
 .xb{border:0;background:transparent;color:var(--ps-sec);cursor:pointer;font-size:18px;padding:4px 8px}.xb:hover{color:var(--ps-neg)}
 .sumbar{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:12px}.sumbar b.big{font-size:20px}
+.cal{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-top:10px}.calm b{display:block;text-transform:capitalize;margin-bottom:4px;font-size:13px}
+.calg{display:grid;grid-template-columns:repeat(7,34px);gap:3px}.calg i{font-style:normal;font-size:11px;color:var(--ps-sec);text-align:center}
+.cd{width:34px;height:30px;border:1px solid var(--ps-line);border-radius:7px;background:var(--ps-card,#fff);color:inherit;font:inherit;font-size:13px;cursor:pointer;padding:0;text-align:center;line-height:28px}
+.cd:disabled{opacity:.3;cursor:default}.cd.del{background:rgba(63,195,131,.22);border-color:#3fa66f;font-weight:700}.cd.on{background:var(--ps-neu);border-color:var(--ps-neu);color:#fff}
 .t tr.hashit td{border-bottom:0}.t tr.x td{opacity:.5}.t tr.hitrow td{padding-top:0}
 .hits{border-left:3px solid var(--ps-neu);background:rgba(94,159,232,.08);border-radius:0 8px 8px 0;padding:4px 12px;display:grid;gap:2px}
 .hits>div{display:grid;grid-template-columns:70px minmax(160px,1fr) 90px 150px 110px;gap:10px;align-items:baseline;font-size:13.5px}.hits .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -88,6 +92,10 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
     if (changed || !HEAD.delivery) HEAD.delivery = KUND() ? (D.next_days[0] || "") : (HEAD.delivery || D.today);
     if (KUND() && !D.next_days.includes(HEAD.delivery)) HEAD.delivery = D.next_days[0] || "";
     if (changed || !HEAD.oref) HEAD.oref = D.our_ref;
+    if (changed) HEAD.yref = D.your_ref || "";   // er referens ur kundkortet, om det står något där
+    // Kundens förvalda emballage står alltid först på ordern (EMBALLAGE på kundkortet, annars standardemballaget)
+    ROWS = ROWS.filter(r => !r.emb);
+    if (D.packaging && D.packaging.price != null && !ROWS.some(r => r.article === D.packaging.article)) ROWS.unshift({ article: D.packaging.article, name: D.packaging.name, unit: D.packaging.unit, price: D.packaging.price, price_source: D.packaging.price_source, vat: D.packaging.vat, qty: "1", disc: "", emb: true, emb_src: D.packaging.source });
     if (changed && ROWS.some(r => r.article)) { for (const r of ROWS) if (r.article) await reprice(r); }   // ny kund: samma varor, kundens priser
     if (!keepRows && !ROWS.length) ROWS = [];
     pick(); render();
@@ -99,23 +107,24 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
   const net = r => r.price == null ? null : Math.round(r.price * (1 - (num(r.disc) || 0) / 100) * 100) / 100;
   function totals() {
     let kr = 0, n = 0, vat = 0, vatOk = true;
-    for (const r of ROWS) { const q = num(r.qty), p = net(r); if (r.article && q > 0 && p != null) { kr += q * p; n++; if (r.vat == null) vatOk = false; else vat += q * p * r.vat / 100; } }
-    return { kr, n, vat: vatOk && n ? vat : null };
+    let emb = 0;
+    for (const r of ROWS) { const q = num(r.qty), p = net(r); if (r.article && q > 0 && p != null) { if (r.emb) { emb += q * p; continue; } kr += q * p; n++; if (r.vat == null) vatOk = false; else vat += q * p * r.vat / 100; } }
+    return { kr, n, emb, vat: vatOk && n ? vat : null };
   }
   function rowHtml(r, i) {
     const q = num(r.qty), p = net(r), badQ = r.article && r.qty !== "" && !(q > 0), badD = r.disc !== "" && !(num(r.disc) >= 0 && num(r.disc) <= D.max_discount);
     return `<tr data-i="${i}"><td style="width:120px"><div class="ac"><input data-f="article" value="${esc(r.q != null ? r.q : r.article)}" placeholder="Art.nr eller namn" autocomplete="off"><div class="acl"></div></div></td>
-      <td class="ro">${r.article ? `<b>${esc(r.name)}</b>${r.pack ? `<small class="b">${f1.format(r.pack)} ${esc(r.unit)}/back</small>` : ""}${r.price_source === "artikelkort" ? `<small class="b" style="color:var(--ps-warn,#a15c00)">pris ur artikelkortet – saknas i kundens prislista</small>` : ""}${r.article && r.price == null ? `<small class="b" style="color:var(--ps-neg)">pris saknas – raden går inte att lägga</small>` : ""}` : `<span class="muted">sök en vara</span>`}</td>
+      <td class="ro">${r.article ? `<b>${esc(r.name)}</b>${r.emb ? ` <span class="ps-pill grey" title="${r.emb_src === "kundkort" ? "Kundens förvalda emballage (EMBALLAGE på kundkortet)" : "Standardemballage – kunden har inget eget på kundkortet"}. Räknas inte i ordervärdet.">Emballage</span>` : ""}${r.pack ? `<small class="b">${f1.format(r.pack)} ${esc(r.unit)}/back</small>` : ""}${r.price_source === "artikelkort" ? `<small class="b" style="color:var(--ps-warn,#a15c00)">pris ur artikelkortet – saknas i kundens prislista</small>` : ""}${r.article && r.price == null ? `<small class="b" style="color:var(--ps-neg)">pris saknas – raden går inte att lägga</small>` : ""}` : `<span class="muted">sök en vara</span>`}</td>
       <td style="width:90px"><input class="num ${badQ ? "bad" : ""}" data-f="qty" inputmode="decimal" value="${esc(r.qty)}" placeholder="0" ${r.article ? "" : "disabled"}></td><td class="ro" style="width:60px">${esc(r.unit || "")}</td>
       <td class="ro n" style="width:90px">${r.price == null ? "" : f2.format(r.price)}</td>
-      ${KUND() ? "" : `<td style="width:80px"><input class="num ${badD ? "bad" : ""}" data-f="disc" inputmode="decimal" value="${esc(r.disc)}" placeholder="0" title="Radrabatt i procent, högst ${D.max_discount} %" ${r.article ? "" : "disabled"}></td>`}
+      ${KUND() ? "" : r.emb ? `<td></td>` : `<td style="width:80px"><input class="num ${badD ? "bad" : ""}" data-f="disc" inputmode="decimal" value="${esc(r.disc)}" placeholder="0" title="Radrabatt i procent, högst ${D.max_discount} %" ${r.article ? "" : "disabled"}></td>`}
       <td class="ro n" style="width:110px"><b>${r.article && q > 0 && p != null ? f2.format(q * p) : ""}</b>${num(r.disc) > 0 && p != null ? `<small class="b">à ${f2.format(p)}</small>` : ""}</td>
       <td class="ro n" style="width:60px">${r.vat == null ? "" : f1.format(r.vat) + " %"}</td><td style="width:36px">${r.article ? `<button type="button" class="xb" data-rm title="Ta bort raden">×</button>` : ""}</td></tr>`;
   }
   function sumHtml() {
     const t = totals(), bad = document.querySelector("table.rows input.bad");
-    return `<div><b class="big">${f2.format(t.kr)} kr</b> <span class="muted">exkl. moms · ${t.n} rad${t.n === 1 ? "" : "er"}${t.vat != null ? ` · moms ${f2.format(t.vat)} · inkl. moms ${f2.format(t.kr + t.vat)}` : ""}</span></div><div class="ps-grow"></div>
-      <button type="button" class="ps-btn" id="clear" ${ROWS.some(r => r.article) ? "" : "disabled"}>Töm</button><button type="button" class="ps-btn primary" id="save" ${t.n && !BUSY ? "" : "disabled"}>Spara order</button>`;
+    return `<div><b class="big">${f2.format(t.kr)} kr</b> <span class="muted">exkl. moms · ${t.n} rad${t.n === 1 ? "" : "er"}${t.emb ? ` · emballage ${f2.format(t.emb)} (räknas inte i summan)` : ""}${t.vat != null ? ` · moms ${f2.format(t.vat)} · inkl. moms ${f2.format(t.kr + t.vat)}` : ""}</span></div><div class="ps-grow"></div>
+      <button type="button" class="ps-btn" id="clear" ${ROWS.some(r => r.article) ? "" : "disabled"}>Töm</button><button type="button" class="ps-btn primary" id="save" ${t.n && !BUSY ? "" : "disabled"}>${KUND() ? "Skicka order" : "Spara order"}</button>`;
   }
   function render() {
     if (!ROWS.length || ROWS[ROWS.length - 1].article) ROWS.push({ article: "", name: "", qty: "", disc: "", unit: "", price: null });
@@ -124,6 +133,7 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
     const dayNote = KUND() ? "" : dno >= 0 && !CUST.delivery_days.includes(dno) ? `<small class="b" style="color:var(--ps-warn,#a15c00)">${wd} är inte en av kundens leveransdagar (${dnames})</small>` : `<small class="b">${wd}${dno >= 0 ? " – kundens leveransdag" : ""}</small>`;
     // Leveransdagar: kunden kan bara välja sina leveransdagar (knappar). Personalen ser dem som snabbval men får välja valfri dag.
     const dchips = `<div class="ps-chips" id="dchips" style="margin-top:8px">${D.next_days.map(x => { const t = new Date(x + "T12:00:00"); return `<button type="button" class="ps-chip ${x === HEAD.delivery ? "on" : ""}" data-day="${x}">${WD[t.getDay()]} ${t.getDate()}/${t.getMonth() + 1}</button>`; }).join("") || `<span class="muted">Inga leveransdagar är angivna.</span>`}</div>`;
+    const cal = calHtml();
     const tabs = `<div class="ps-chips" style="margin:14px 0 0"><a class="ps-chip" href="/bestallning${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Beställ kampanjer</a><a class="ps-chip" href="/bestallning?${KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number) + "&"}flik=historik">Orderhistorik</a><span class="ps-chip on">Direktorder</span></div>`;
     $("#body").innerHTML = tabs + `<div class="ps-card" style="margin-top:12px"><div class="cust"><h2 style="margin:0">Ny order</h2><span class="muted">${KUND() ? "beställningen skickas till Petterssons orderkontor" : `sparas i Portalen och mejlas till ${esc(D.mail_to)} – läggs inte in i Fortnox automatiskt`}</span></div>
         <div class="fld"><label class="muted">Orderdatum<input class="ps-in" value="${esc(D.today)}" disabled></label>
@@ -131,20 +141,33 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
             : `<label class="muted">Leveransdatum<input class="ps-in" type="date" id="deliv" min="${esc(D.today)}" value="${esc(HEAD.delivery)}">${dayNote}</label>`}
           ${KUND() ? "" : `<label class="muted">Vår referens<select class="ps-in" id="oref" style="width:100%">${D.refs.map(x => `<option ${x === HEAD.oref ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>`}
           <label class="muted">Er referens<input class="ps-in" id="yref" maxlength="50" value="${esc(HEAD.yref)}" placeholder="${KUND() ? esc(D.me) : ""}"></label>
-          <label class="muted" style="grid-column:span 2">Meddelande till ${KUND() ? "Petterssons" : "orderkontoret"}<input class="ps-in" id="msg" maxlength="500" value="${esc(HEAD.msg)}"></label></div>
-        <div class="muted" style="margin-top:8px">${KUND() ? "Era leveransdagar" : `Kundens leveransdagar (${esc(dnames)}${CUST.delivery_days_stated ? "" : " – DELIVERY_DAYS saknas på kunden, mån–fre används"})`}:</div>${dchips}
+          <label class="muted" style="grid-column:span 2">${KUND() ? "Meddelande till Petterssons" : "Kommentar till ordern"}<input class="ps-in" id="msg" maxlength="500" value="${esc(HEAD.msg)}"></label></div>
+        <div class="muted" style="margin-top:8px">${KUND() ? "Era leveransdagar" : `Kundens leveransdagar (${esc(dnames)}${CUST.delivery_days_stated ? "" : " – DELIVERY_DAYS saknas på kunden, mån–fre används"})`} är markerade i kalendern${KUND() ? " – bara de går att välja" : ""}:</div>${dchips}${cal}
         <table class="t rows" style="margin-top:14px"><thead><tr><th>Artikelnr</th><th>Benämning</th><th class="n">Antal</th><th>Enhet</th><th class="n">À-pris</th>${KUND() ? "" : `<th class="n">Rabatt %</th>`}<th class="n">Summa</th><th class="n">Moms</th><th></th></tr></thead>
           <tbody id="rows">${ROWS.map(rowHtml).join("")}</tbody></table>
         <div class="sumbar" id="sumbar">${sumHtml()}</div>
         <div class="muted" style="margin-top:8px">${KUND() ? "Priserna är era priser exkl. moms. Tab eller Enter går till nästa fält." : `À-priset är kundens pris i Fortnox prislista (prissteget för antalet) och går inte att ändra här. Radrabatt högst ${D.max_discount} %; rabatterade rader märks i mejlet. Tab eller Enter går till nästa fält.`}</div></div>` + listHtml(D.orders, KUND() ? "Era senaste direktorder" : "Kundens senaste direktorder");
     bind();
   }
+  // Kalender: två månader, kundens leveransdagar markerade (Mattias 2026-12-08). Kunden kan bara välja leveransdagar, personalen alla dagar.
+  let CALM = null;
+  function calHtml() {
+    const today = new Date(D.today + "T12:00:00"), base = CALM || new Date(today.getFullYear(), today.getMonth(), 1, 12), iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const month = m0 => { const y = m0.getFullYear(), m = m0.getMonth(), first = new Date(y, m, 1, 12), lead = (first.getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate(); let cells = "";
+      for (let i = 0; i < lead; i++) cells += "<span></span>";
+      for (let d = 1; d <= n; d++) { const dt = new Date(y, m, d, 12), s = iso(dt), wdn = (dt.getDay() + 6) % 7, del = CUST.delivery_days.includes(wdn), past = KUND() ? s <= D.today : s < D.today, off = past || (KUND() && !del);
+        cells += `<button type="button" class="cd${del && !past ? " del" : ""}${s === HEAD.delivery ? " on" : ""}" data-cal="${s}" ${off ? "disabled" : ""} title="${del ? "Leveransdag" : ""}">${d}</button>`; }
+      return `<div class="calm"><b>${m0.toLocaleDateString("sv-SE", { month: "long", year: "numeric" })}</b><div class="calg"><i>må</i><i>ti</i><i>on</i><i>to</i><i>fr</i><i>lö</i><i>sö</i>${cells}</div></div>`; };
+    const canPrev = base > new Date(today.getFullYear(), today.getMonth(), 1, 12);
+    return `<div class="cal" id="cal"><button type="button" class="ps-btn" id="calprev" ${canPrev ? "" : "disabled"}>←</button>${month(base)}${month(new Date(base.getFullYear(), base.getMonth() + 1, 1, 12))}<button type="button" class="ps-btn" id="calnext">→</button>
+      <span class="muted"><span class="cd del" style="display:inline-block;pointer-events:none">1</span> = leveransdag</span></div>`;
+  }
   function listHtml(orders, title) {
     return orders.length ? `<div class="ps-card" style="margin-top:12px"><h2>${title}</h2><table class="t"><thead><tr><th>Order</th><th>Leveransdag</th><th>Orderdatum</th><th>Vår referens</th><th>Er referens</th><th>Läge</th><th class="n">Summa</th><th></th></tr></thead><tbody>
       ${orders.map(o => `<tr class="hashit ${o.status === "makulerad" ? "x" : ""}" data-do="${o.id}"><td><b>D${o.id}</b>${o.discounted ? ` <span class="ps-pill yellow" title="Ordern har radrabatt">Rabatt</span>` : ""}</td><td>${esc(o.delivery_date)}</td><td>${esc(o.order_date)}</td><td>${esc(o.our_ref)}</td><td>${esc(o.your_ref)}</td>
         <td><span class="ps-pill ${o.status === "makulerad" ? "grey" : "green"}">${esc(KUND() && o.status === "sparad" ? "Skickad" : o.status_sv)}</span>${o.status === "sparad" && !KUND() ? (o.mail_at ? ` <span class="ps-pill blue">Mejlad ${esc(o.mail_at.slice(11, 16))}</span>` : ` <span class="ps-pill red" title="${esc(o.mail_error)}">Mejlet gick inte iväg</span>`) : ""}</td>
         <td class="n"><b>${f2.format(o.total)} kr</b></td><td class="n"><button type="button" class="ps-btn" data-copy="${o.id}" title="Lägg samma varor i en ny order">Kopiera</button>${o.status === "sparad" && !o.mail_at && !KUND() ? ` <button type="button" class="ps-btn" data-mail="${o.id}">Skicka mejlet igen</button>` : ""}${o.status === "sparad" ? ` <button type="button" class="ps-btn" data-del="${o.id}">Makulera</button>` : ""}${D.can_remove ? ` <button type="button" class="ps-btn" data-rm="${o.id}" style="border-color:var(--ps-neg);color:var(--ps-neg)" title="Testläge: tar bort ordern helt ur Portalen. Inget mejl skickas.">Ta bort testorder</button>` : ""}</td></tr>
-        <tr class="hitrow ${o.status === "makulerad" ? "x" : ""}"><td colspan="8"><div class="hits">${o.rows.map(r => `<div><span class="muted">${esc(r.article_number)}</span><b>${esc(r.description)}</b><span class="n"><b>${f1.format(r.qty)}</b> ${esc(r.unit)}</span><span class="n muted">à ${f2.format(r.price)}${r.discount_pct ? ` (−${f1.format(r.discount_pct)} %)` : ""}</span><span class="n"><b>${f2.format(r.qty * r.price)} kr</b></span></div>`).join("")}
+        <tr class="hitrow ${o.status === "makulerad" ? "x" : ""}"><td colspan="8"><div class="hits">${o.rows.map(r => `<div><span class="muted">${esc(r.article_number)}</span><b>${esc(r.description)}${r.is_packaging ? ` <span class="muted" style="font-weight:400">emballage</span>` : ""}</b><span class="n"><b>${f1.format(r.qty)}</b> ${esc(r.unit)}</span><span class="n muted">à ${f2.format(r.price)}${r.discount_pct ? ` (−${f1.format(r.discount_pct)} %)` : ""}</span><span class="n"><b>${f2.format(r.qty * r.price)} kr</b></span></div>`).join("")}
           ${o.message ? `<div style="display:block" class="muted">Meddelande: ${esc(o.message)}</div>` : ""}${o.status === "sparad" && !o.mail_at && o.mail_error && !KUND() ? `<div style="display:block;color:var(--ps-neg)">${esc(o.mail_error)}</div>` : ""}</div></td></tr>`).join("")}</tbody></table></div>` : "";
   }
   function refreshRow(i, focus) {
@@ -173,14 +196,17 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
   }
   function bindSum() {
     if ($("#save")) $("#save").onclick = save;
-    if ($("#clear")) $("#clear").onclick = () => { if (confirm("Tömma ordern?")) { ROWS = []; HEAD.yref = HEAD.msg = ""; TOKEN = newToken(); render(); } };
+    if ($("#clear")) $("#clear").onclick = () => { if (confirm("Tömma ordern?")) { ROWS = ROWS.filter(r => r.emb); HEAD.msg = ""; TOKEN = newToken(); render(); } };
   }
   function bind() {
     ROWS.forEach((_, i) => bindRow(i)); bindSum();
     if (!KUND()) $("#deliv").onchange = e => { keep(); HEAD.delivery = e.target.value; render(); };
     document.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { keep(); HEAD.delivery = b.dataset.day; render(); });
+    document.querySelectorAll("[data-cal]").forEach(b => b.onclick = () => { keep(); HEAD.delivery = b.dataset.cal; render(); });
+    const step = n => { keep(); const t = new Date(D.today + "T12:00:00"), b0 = CALM || new Date(t.getFullYear(), t.getMonth(), 1, 12); CALM = new Date(b0.getFullYear(), b0.getMonth() + n, 1, 12); render(); };
+    if ($("#calprev")) $("#calprev").onclick = () => step(-1); if ($("#calnext")) $("#calnext").onclick = () => step(1);
     document.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => { const o = D.orders.find(x => x.id === +b.dataset.copy); if (!o) return; if (ROWS.some(r => r.article) && !confirm("Ersätta raderna i den nya ordern?")) return;
-      ROWS = o.rows.map(r => ({ article: r.article_number, name: r.description, unit: r.unit, qty: String(r.qty).replace(".", ","), disc: r.discount_pct ? String(r.discount_pct).replace(".", ",") : "", price: null }));
+      ROWS = o.rows.map(r => ({ article: r.article_number, name: r.description, unit: r.unit, qty: String(r.qty).replace(".", ","), disc: r.discount_pct ? String(r.discount_pct).replace(".", ",") : "", price: null, emb: !!r.is_packaging }));
       for (const r of ROWS) await reprice(r); TOKEN = newToken(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); toast("Raderna är kopierade med dagens priser – välj leveransdatum och spara"); });
     const act = (sel, fn) => document.querySelectorAll(sel).forEach(b => b.onclick = () => fn(b));
     act("[data-del]", async b => { if (!confirm(`Makulera direktorder D${b.dataset.del}? Orderkontoret får ett mejl om det.`)) return; try { await api("/api/direktorder/" + b.dataset.del, { method: "DELETE" }); toast("Ordern är makulerad"); keep(); load(CUST.customer_number, true); } catch (e) { toast(e.message, true); } });
@@ -196,7 +222,7 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
     BUSY = true; $("#save").disabled = true;
     try { const r = await api("/api/direktorder", { method: "POST", body: { customer: CUST.customer_number, delivery_date: HEAD.delivery, our_ref: HEAD.oref, your_ref: HEAD.yref, message: HEAD.msg, token: TOKEN, rows } });
       toast(KUND() ? `Order D${r.order.id} är skickad till Petterssons` : r.mail_error ? `Order D${r.order.id} sparad – men mejlet gick inte iväg: ${r.mail_error}` : `Order D${r.order.id} sparad och mejlad till ${r.mail_to}`, !!r.mail_error);
-      ROWS = []; HEAD.yref = HEAD.msg = ""; TOKEN = newToken(); BUSY = false; await load(CUST.customer_number);
+      ROWS = []; HEAD.msg = ""; HEAD.yref = D.your_ref || ""; TOKEN = newToken(); BUSY = false; CUST = null; await load(D.customer.customer_number);
     } catch (e) { BUSY = false; $("#save").disabled = false; toast(e.message, true); }
   }
   try { ME = await api("/api/me"); } catch (e) { return; }

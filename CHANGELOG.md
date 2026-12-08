@@ -1,5 +1,19 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-08 – del 76: emballage först på ordern, referenser ifyllda, kalender med leveransdagar
+
+- **Emballage först på varje order:** kundens förvalda emballage (`EMBALLAGE=<art.nr>` på kundkortet) läggs som första rad på
+  direktorder och på varje kampanjorder. Saknas det används standardemballaget: inställningen `default_packaging_article`, annars
+  den aktiva artikel som heter brun papperspåse. Raden märks `is_packaging`, får ingen rabatt och räknas aldrig in i ordervärdet
+  (summan är alltid utan emballage). På kampanjorder blir antalet antal backar varorna fyller (antal / antal i back, uppåt), minst 1;
+  på direktorder föreslås 1 och går att ändra. `kampanjorder.packaging_article`.
+- **Direktorder – Vår referens** är förifylld med den inloggade (säljarregistrets namn om användaren är kopplad till en säljare).
+- **Direktorder – Er referens** hämtas ur kundkortet i Fortnox (Er referens) när det står något där; går att ändra.
+- **Direktorder – kalender:** två månader visas med kundens leveransdagar markerade. Kunden kan bara välja sina leveransdagar,
+  personalen alla dagar.
+- **Text:** "Meddelande till orderkontoret" heter nu "Kommentar till ordern" (kunden ser "Meddelande till Petterssons").
+- Additivt i databasen: kolumnen `is_packaging` på `camp_order_rows` och `do_rows`. Inget skrivs till Fortnox.
+
 ## 2026-12-08 – del 75: kampanjförslag från förra gången, direktorder för kund, vår referens, leveransdagar
 
 - **Kampanjer – förslag när en artikel läggs på en kampanjvecka igen:** minsta beställning, förslag till utpris, meddelande och antal

@@ -274,7 +274,8 @@ try:
         # fredagen (Mattias 2026-12-08): en kampanj går att beställa till från fredagen före t.o.m. fredagen i veckan – alla kundens leveransdagar.
         # Samma fredag står därför i två kampanjers tabeller, med var sin kampanjs varor och pris.
         db.execute("DELETE FROM fx_customers WHERE customer_number='KO3'")
-        db.execute("INSERT INTO fx_customers(customer_number,name,city,active,raw,price_list,detail) VALUES('KO3','Fredagsbutiken','Testköping',1,'{}','KOTEST',?)", (json.dumps({"Comments": "DELIVERY_DAYS=Tor, Fre"}),)); db.commit()
+        db.execute("INSERT INTO fx_customers(customer_number,name,city,active,raw,price_list,detail) VALUES('KO3','Fredagsbutiken','Testköping',1,'{}','KOTEST',?)", (json.dumps({"Comments": "DELIVERY_DAYS=Tor, Fre\r\nEMBALLAGE=KOEMB"}),))
+        db.execute("DELETE FROM fx_articles WHERE article_number='KOEMB'"); db.execute("INSERT INTO fx_articles(article_number,description,unit,sales_price,active,ean,raw,detail) VALUES('KOEMB','SRS BACK','st',40.0,1,'','{}','{}')"); db.commit()
         st, f3 = A("GET", "/api/kampanjorder/underlag?kund=KO3"); W3 = {w["key"]: w for w in f3["weeks"]}
         fri = (mon + timedelta(days=4)).isoformat(); thu = (mon + timedelta(days=3)).isoformat(); d1 = [d["date"] for d in W3.get(wk, {}).get("days", [])]; d2 = [d["date"] for d in W3.get(wk2, {}).get("days", [])]
         chk["fredag: kampanjen går att beställa till torsdag och fredag i veckan (och fredagen före om den inte passerat); samma fredag finns också på nästa kampanj"] = st == 200 and d1[-2:] == [thu, fri] and all(x in ((mon - timedelta(days=3)).isoformat(), thu, fri) for x in d1) and d2[0] == fri and len(d2) == 3
@@ -288,6 +289,9 @@ try:
         fo = sorted(tuple(r) for r in db.execute("SELECT week_monday, delivery_date, total FROM camp_orders WHERE customer_number='KO3'"))
         chk["fredag: samma fredag beställd på två kampanjer blir två order med var sin kampanjs pris (2×76 + 4×72 = 440,00)"] = "440,00" in fs_ and fo == sorted([(mon.isoformat(), fri, 152.0), (mon2.isoformat(), fri, 288.0)])
         if len(fo) != 2: print("fredag:", fo, fs_, pg.inner_text("#toast"))
+        er = [tuple(r) for r in db.execute("SELECT r.article_number, r.qty, r.price, r.is_packaging, r.id FROM camp_order_rows r JOIN camp_orders o ON o.id=r.order_id WHERE o.customer_number='KO3' ORDER BY r.id")]
+        chk["emballage på kampanjorder: kundens emballage (EMBALLAGE på kundkortet) läggs först på varje order, märkt, och räknas inte i ordervärdet"] = len(er) == 4 and er[0][:4] == ("KOEMB", 1, 40.0, 1) and er[1][0] == "KOA2" and er[2][:4] == ("KOEMB", 1, 40.0, 1) and "emballage" in pg.inner_text("body").lower()
+        db.execute("DELETE FROM fx_articles WHERE article_number='KOEMB'")
         db.execute("DELETE FROM camp_order_rows WHERE order_id IN (SELECT id FROM camp_orders WHERE customer_number='KO3')"); db.execute("DELETE FROM camp_orders WHERE customer_number='KO3'"); db.execute("DELETE FROM fx_customers WHERE customer_number='KO3'")
         db.execute("DELETE FROM camp_rows WHERE camp_id=?", (cid2,)); db.execute("DELETE FROM camp WHERE id=?", (cid2,)); db.commit()
         pg.goto(f"{B}/bestallning?kund=KO1&vecka={wk}"); pg.wait_for_timeout(1800)
