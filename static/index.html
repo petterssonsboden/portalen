@@ -100,6 +100,7 @@ nav.tabs button.on{background:var(--brand-soft);color:var(--brand-2);box-shadow:
 footer.brandfoot{max-width:1500px;margin:10px auto 0;padding:14px 20px 26px;display:flex;align-items:center;justify-content:center;gap:14px;color:var(--muted);font-size:12px}
 footer.brandfoot img{height:34px;opacity:.85}
 .who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:14px}
+.who .hi{display:none}
 .badge{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:20px;background:var(--line2);color:var(--muted);white-space:nowrap}
 header .btn.ghost{color:var(--ink)}
 header .btn.ghost:hover{background:var(--line2)}
@@ -476,7 +477,11 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
   nav.tabs{margin-left:0;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
   nav.tabs::-webkit-scrollbar{display:none}
   nav.tabs button{padding:8px 10px}
-  .who{gap:2px;flex:none}
+  /* mobil: rubrikraden får aldrig göra sidan bredare än skärmen – knapparna blir ikoner och raden rullar inom sig själv */
+  .who{gap:2px;flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+  .who::-webkit-scrollbar{display:none}
+  .who>*{flex:none}
+  .who .hl{display:none}.who .hi{display:inline}
   .who .name,.who .badge{display:none}
   .who .btn{padding:6px 8px}
   main{padding:12px 12px calc(24px + env(safe-area-inset-bottom))}
@@ -556,6 +561,85 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
 }
 /* Fortnox, Användare och Skärmar & mål nås från Systemadministrationen (Mattias 2026-12-08) – flikarna finns kvar i koden men visas inte i flikraden */
 #tabs button.sysadm,#usersBtn.sysadm{display:none!important}
+/* ---------------------------------------------------------- dator från 861 px (nattpass 2026-12-08 natt)
+   Knapparna till höger (Min arbetsyta, Systemadministration, Lösenord) blir ikoner och rollen döljs, så att flikarna får plats.
+   Namnet visas från 1500 px (rubriken blir inte bredare än 1500 px) och står annars när man håller musen över Logga ut.
+   Före: flikraden var 25 px bred vid 1280 px och 245 px på stor skärm för admin. */
+@media (min-width: 861px){
+  .hbar{gap:10px}
+  nav.tabs{flex:1 1 auto;min-width:0;margin-left:4px}
+  .who{gap:4px;flex:none}
+  .who .hl{display:none}.who .hi{display:inline}
+  .who .name,.who .badge{display:none}
+  .who .btn{padding:6px 9px}
+}
+@media (min-width: 1500px){ .who .name{display:inline;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} }
+@media (min-width: 861px) and (max-width: 1099px){
+  .logo .appname{display:none}
+  .modsw{margin-left:0}
+}
+/* ---------------------------------------------------------- Lager-vyn på mellanstora skärmar (nattpass 2026-12-09)
+   Före: artikeltabellen krävde ca 955 px och hela sidan rullade i sidled 861–1245 px (på Windows med rullningslist ända upp till ca 1265 px). Nu: smalare kategorilista,
+   tätare celler, långa produktnamn får brytas, och under 1080 px flyttas Leverantör och Plats in under produktnamnet.
+   Under 980 px ännu lite tätare (kategorilistan 180 px) så att även rader med märken som "Föreslås bort" får plats. */
+#itemTable .sub.lv-mid{display:none}
+@media (min-width: 861px) and (max-width: 1299px){
+  .stock{grid-template-columns:200px minmax(0,1fr);gap:14px}
+  #itemTable th,#itemTable td{padding-left:8px;padding-right:8px}
+  #itemTable td.c-main{overflow-wrap:anywhere;min-width:100px}
+}
+@media (min-width: 861px) and (max-width: 1079px){
+  #itemTable .hide-lv{display:none}
+  #itemTable .sub.lv-mid{display:block}
+}
+@media (min-width: 861px) and (max-width: 979px){
+  .stock{grid-template-columns:180px minmax(0,1fr)}
+  .cats .cat>span:first-child{min-width:0;overflow-wrap:anywhere}
+  #itemTable th,#itemTable td{padding-left:6px;padding-right:6px}
+}
+/* ---------------------------------------------------------- Priser, Ändringslogg och Ingredienser på mellanstora skärmar (nattpass 2026-12-09 03:35)
+   Före: tabellerna krävde 933 resp. 945 px men kortet klipper (overflow:clip) – vid 861 px syntes inte kolumnen Värde i Priser
+   och Kommentar (delvis Ändring) i Ändringsloggen, och Recept i Ingredienser (879 px) – det gick inte att rulla fram dem. Nu: tätare celler, rubriker får brytas,
+   smalare prisruta och tiden på två rader (datum / klockslag) under 1100 px. Telefonvyn (under 861 px) är oförändrad. */
+@media (min-width: 861px) and (max-width: 1099px){
+  #priceTable th,#priceTable td,#logTable th,#logTable td,#iTable th,#iTable td{padding-left:7px;padding-right:7px}
+  #priceTable th,#logTable th,#iTable th{white-space:normal;letter-spacing:.02em}
+  #priceTable td.c-main{overflow-wrap:anywhere;min-width:120px}
+  #logTable td.c-main{overflow-wrap:anywhere;min-width:150px}
+  #priceTable td.small,#logTable td.small{overflow-wrap:anywhere}
+  #priceTable input.pin{width:92px}
+  #logTable td:first-child{white-space:normal!important;min-width:92px}
+  /* stora tal: enheten får hamna på en egen rad i stället för att tabellen blir bredare än kortet */
+  #logTable td.num{white-space:normal}
+}
+@media (min-width: 861px) and (max-width: 979px){ #logTable td{font-size:13px} }
+/* Lager-vyn: samma sak för saldot (enheten under talet bara när raden annars inte får plats) – rättat nattpasset 2026-12-09 03:35,
+   tabellen blev 841 px i ett 830 px brett kort vid 1099 px med saldon på åtta siffror */
+@media (min-width: 861px) and (max-width: 1299px){
+  #itemTable td.c-qty{white-space:normal}
+  #itemTable td.c-qty .u{display:inline-block}
+}
+/* ---------------------------------------------------------- smal telefon: rubriken på två rader (nattpass 2026-12-08)
+   Rad 1: Meny, logga, Lager/Recept/Sälj, notisklockan. Rad 2: flikarna (rullar i sidled) + Fler, Lösenord, Logga ut.
+   Min arbetsyta och Systemadministration finns i Meny. Sidan blir aldrig bredare än skärmen. */
+@media (max-width: 560px){
+  .hbar{flex-wrap:wrap;height:auto;min-height:52px;row-gap:0;padding-bottom:4px}
+  .hbar::after{content:"";order:1;flex-basis:100%;height:0}
+  .hbar>.logo,.hbar>.modsw,#psNavB{order:0;margin-top:5px}
+  .hbar .who{display:contents}
+  .hbar>.logo img{width:36px;height:36px}
+  .modsw{margin-left:0}.modsw button{padding:6px 9px}
+  #psNavB{padding:7px 10px}
+  .hbar{gap:4px}
+  .hbar #nBell{order:1;margin-left:auto;margin-top:5px;padding:6px 10px 6px 4px}
+  .hbar #nBadge{position:absolute;top:-2px;right:-4px;margin:0}
+  .hbar nav.tabs{order:2;flex:1 1 0;min-width:0}
+  .hbar #tabsMore,.hbar #pwBtn,.hbar #logoutBtn{order:3}
+  .hbar #wsLink,.hbar #sysLink{display:none}
+  th,.lines th{top:92px}
+  .cats,.crbulk{top:92px}
+  .npanel{top:calc(92px + 4px)}
+}
 </style>
 </head>
 <body>
@@ -630,12 +714,12 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
       </nav>
       <div class="who">
         <button class="btn ghost sm hidden" id="tabsMore" type="button" title="Fler flikar finns till höger – tryck för att bläddra">Fler ›</button>
-        <a class="btn ghost sm hidden" id="wsLink" href="/admin/my-workspace" title="Min arbetsyta">🧭 Min arbetsyta</a>
+        <a class="btn ghost sm hidden" id="wsLink" href="/admin/my-workspace" title="Min arbetsyta">🧭<span class="hl"> Min arbetsyta</span></a>
         <button class="btn ghost sm hidden sysadm" id="usersBtn" type="button" title="Användare, behörighetsgrupper och behörighetsöversikt">👥 Behörigheter</button>
-        <a class="btn ghost sm hidden" id="sysLink" href="/admin/system" title="Systemadministration: Fortnox, användare, behörigheter, e-post, AI, skärmar">⚙ Systemadministration</a>
+        <a class="btn ghost sm hidden" id="sysLink" href="/admin/system" title="Systemadministration: Fortnox, användare, behörigheter, e-post, AI, skärmar">⚙<span class="hl"> Systemadministration</span></a>
         <button class="btn ghost sm nbell" id="nBell" title="Notiser" type="button">🔔<span class="tabbadge hidden" id="nBadge"></span></button>
         <span class="name" id="whoName"></span><span class="badge" id="whoRole"></span>
-        <button class="btn ghost sm" id="pwBtn" title="Byt lösenord">Lösenord</button>
+        <button class="btn ghost sm" id="pwBtn" title="Byt lösenord"><span class="hi">🔑</span><span class="hl">Lösenord</span></button>
         <button class="btn ghost sm" id="logoutBtn">Logga ut</button>
       </div>
     </div>
@@ -675,7 +759,7 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
         <div class="card">
           <table class="resp" id="itemTable">
             <thead><tr>
-              <th>Produkt</th><th class="hide-m">Art.nr</th><th class="hide-m">Leverantör</th><th class="hide-m">Plats</th>
+              <th>Produkt</th><th class="hide-m">Art.nr</th><th class="hide-m hide-lv">Leverantör</th><th class="hide-m hide-lv">Plats</th>
               <th class="num">Saldo</th>
               <th class="num hide-m" data-perm="see_prices">Lagerpris</th><th class="num hide-m" data-perm="see_prices">Värde</th>
               <th></th>
@@ -1650,6 +1734,7 @@ function start() {
   $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
   $("#whoName").textContent = state.me.display_name || state.me.username;
   $("#whoRole").textContent = state.me.group_name || "";
+  $("#logoutBtn").title = "Inloggad som " + (state.me.display_name || state.me.username) + (state.me.group_name ? " (" + state.me.group_name + ")" : "") + " – logga ut";
   { const w = document.getElementById("wsLink"); if (w) w.classList.toggle("hidden", !(state.me.perms || []).includes("manage_users")); }
   $("#usersBtn").classList.toggle("hidden", !can("manage_users")); $("#sysLink").classList.toggle("hidden", !can("manage_users"));
   // Systemadministrationens djuplänkar: ?open=epost / ai / behorighet öppnar rätt ruta (Mattias 2026-12-08)
@@ -1912,10 +1997,10 @@ function renderItems(flashId) {
                  i.remove && (state.removal || isStockAdmin()) ? `Föreslagen bort av ${i.remove.by}${i.remove.reason ? ": " + i.remove.reason : ""}` : "",
                  (np || nr) && i.created_by ? `Upplagd av ${i.created_by} ${(i.created_at || "").slice(0, 16).replace("T", " ")}` : ""].filter(Boolean).join(" · ");
     return `<tr data-id="${i.id}" class="${low ? "low" : ""} ${i.counted ? "done" : ""} ${i.id === flashId && !i.counted ? "flash" : ""}">
-      <td class="c-main">${i.counted ? `<span class="okmark ${i.id === flashId ? "pop" : ""}" title="Kontrollerad idag">✓</span>` : ""}<b>${esc(i.name)}</b>${low ? `<span class="pill">Beställ</span>` : ""}${nr ? `<span class="pill new">Ny</span>` : ""}${i.remove ? `<span class="pill bad" title="${esc("Föreslagen av " + (i.remove.by || "") + (i.remove.reason ? ": " + i.remove.reason : ""))}">Föreslås bort</span>` : ""}${np ? `<span class="pill bad">Pris saknas</span>` : ""}${sub ? `<span class="sub">${esc(sub)}</span>` : ""}</td>
+      <td class="c-main">${i.counted ? `<span class="okmark ${i.id === flashId ? "pop" : ""}" title="Kontrollerad idag">✓</span>` : ""}<b>${esc(i.name)}</b>${low ? `<span class="pill">Beställ</span>` : ""}${nr ? `<span class="pill new">Ny</span>` : ""}${i.remove ? `<span class="pill bad" title="${esc("Föreslagen av " + (i.remove.by || "") + (i.remove.reason ? ": " + i.remove.reason : ""))}">Föreslås bort</span>` : ""}${np ? `<span class="pill bad">Pris saknas</span>` : ""}${sub ? `<span class="sub">${esc(sub)}</span>` : ""}${i.supplier || (i.location && !(i.places && i.places.length)) ? `<span class="sub lv-mid">${esc([i.supplier, i.places && i.places.length ? "" : i.location ? "Plats " + i.location : ""].filter(Boolean).join(" · "))}</span>` : ""}</td>
       <td class="hide-m small">${esc(i.article_no)}</td>
-      <td class="hide-m small">${esc(i.supplier)}</td>
-      <td class="hide-m small">${esc(i.location)}</td>
+      <td class="hide-m hide-lv small">${esc(i.supplier)}</td>
+      <td class="hide-m hide-lv small">${esc(i.location)}</td>
       <td class="num c-qty"><span class="qty">${fmt(i.quantity)}<span class="u">${esc(i.unit)}</span></span></td>
       ${seePrices() ? `<td class="num hide-m small">${i.price ? kr2.format(i.price) : np ? "–" : kr2.format(0)}${i.price_from_recipe && !showAge ? `<span class="sub" title="Räknas från receptet ${esc(i.price_calc.recipe)}">från recept</span>` : ""}${showAge ? `<span class="sub" title="${esc((which === "recipe" && i.recipe_price != null ? "Receptpris " + kr2.format(i.recipe_price) + " kr, " : "") + "senast sparat " + (priceDate(i, which) || "okänt") + (i.price_by ? " av " + i.price_by : which === "stock" ? " (import)" : ""))}">${which === "recipe" && i.recipe_price != null ? "rp " + kr2.format(i.recipe_price) + " · " : ""}${esc((priceDate(i, which) || "").slice(0, 10) || "okänt")}${!i.price_by && which === "stock" ? " import" : ""}<br>${ageTxt(priceDate(i, which))}</span>` : ""}</td><td class="num hide-m">${np ? "–" : kr.format(i.quantity * i.price)}</td>` : ""}
       <td class="num c-act"><button class="btn sm ${np || nr ? "primary" : ""}" type="button" ${np || nr ? 'data-price="1"' : ""}>${nr ? "Granska" : np ? "Sätt pris" : actLabel(i)}</button></td>
@@ -2997,14 +3082,19 @@ document.head.appendChild(st);
 <script src="/worklist.js"></script>
 <script>
 // indikator i sidhuvudet: visar när appen hämtar från Fortnox (t.ex. direkt efter start), på alla sidor
+// Dold flik (annan flik vald, fönstret minimerat): frågar inte servern – direkt när fliken visas igen.
+// Bakgrund: produktionens logg 2026-12-08/09 – tre dolda flikar per dator frågade var 16:e sekund hela natten (~1 300 rader/timme).
 (function () {
-  let t = null, was = false;
+  let t = null, was = false, busy = false;
   async function tick() {
-    if (!state.me) { t = setTimeout(tick, 5000); return; }   // utloggad: fråga inte servern
-    let p = null;
+    clearTimeout(t);
+    if (busy) return;   // en fråga pågår redan – den schemalägger nästa
+    if (!state.me || document.hidden) { t = setTimeout(tick, 5000); return; }   // utloggad eller dold: fråga inte servern
+    let p = null; busy = true;
     try { const r = await fetch("/api/fortnox/progress", { headers: { "X-Requested-With": "lagerapp" }, credentials: "same-origin" });
-      if (r.status === 401) { sessionGone(); t = setTimeout(tick, 5000); return; }
+      if (r.status === 401) { busy = false; sessionGone(); t = setTimeout(tick, 5000); return; }
       p = r.ok ? await r.json() : null; } catch (e) { p = null; }
+    busy = false;
     const pill = document.getElementById("fxPill");
     const on = p && (p.running || p.starting || p.left);
     if (pill) {
@@ -3016,6 +3106,7 @@ document.head.appendChild(st);
     t = setTimeout(tick, on ? 3000 : 15000);
   }
   document.addEventListener("click", e => { if (e.target.closest("#fxPill") && typeof showView === "function" && document.querySelector('#tabs [data-view="fortnox"]')) showView("fortnox"); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
   setTimeout(tick, 1500);
 })();
 </script>
@@ -3051,7 +3142,10 @@ document.head.appendChild(st);
       await fetch("/api/notiser/" + id, { method: "PUT", headers: H, credentials: "same-origin", body: JSON.stringify({ status: st.dataset.st }) }); return load(); }
     if (!e.target.closest("#nPanel")) P.classList.add("hidden");
   });
-  (function first() { state.me ? load() : setTimeout(first, 2500); })(); setInterval(load, 60000);
+  (function first() { state.me ? load() : setTimeout(first, 2500); })();
+  // varje minut, men inte när fliken är dold – då direkt när den visas igen
+  setInterval(() => { if (!document.hidden) load(); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 })();
 </script>
 <script>boot();</script>
