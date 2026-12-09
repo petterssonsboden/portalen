@@ -17,12 +17,12 @@ def clean():
     db.execute("DELETE FROM fx_customers WHERE customer_number IN ('SH1','SH2')"); db.commit()
 clean()
 for nr, nm, un, note, sp in (("SHA1", "SHOPKORV 120G KP", "st", "CATEGORY=KORV:ÖLKORV KP\nPACK_SIZE=9", None), ("SHA2", "SHOPSKINKA 140G", "st", "CATEGORY=CHARK:SKIVAT", None),
-                              ("SHA3", "SHOPPÅLÄGG UTAN GRUPP", "kg", "", None), ("SHA4", "SHOPVARA UTAN PRIS", "st", "CATEGORY=KORV", None)):
+                              ("SHA3", "SHOPPÅLÄGG UTAN GRUPP", "kg", "", None), ("SHA4", "SHOPVARA UTAN PRIS", "st", "CATEGORY=KORV", None), ("SHA9", "SHOPBACK EMBALLAGE", "st", "", 5.0)):
     db.execute("INSERT INTO fx_articles(article_number,description,unit,sales_price,active,ean,raw,detail) VALUES(?,?,?,?,1,'','{}',?)", (nr, nm, un, sp, json.dumps({"Note": note})))
 for a, p in (("SHA1", 24.9), ("SHA2", 19.7), ("SHA3", 149.0)):
     db.execute("INSERT INTO fx_prices(price_list,article_number,from_qty,price) VALUES('SHL',?,0,?)", (a, p))
 for cn, nm in (("SH1", "ICA SHOPSTAD"), ("SH2", "ICA ANDRA SHOPSTAD")):
-    db.execute("INSERT INTO fx_customers(customer_number,name,city,active,raw,price_list,detail) VALUES(?,?,'Shopstad',1,'{}','SHL',?)", (cn, nm, json.dumps({"Comments": "DELIVERY_DAYS=Mån, Tis, Ons, Tor, Fre"})))
+    db.execute("INSERT INTO fx_customers(customer_number,name,city,active,raw,price_list,detail) VALUES(?,?,'Shopstad',1,'{}','SHL',?)", (cn, nm, json.dumps({"Comments": "DELIVERY_DAYS=Mån, Tis, Ons, Tor, Fre\nEMBALLAGE=SHA9"})))
 k = 0
 def order(cn, d, arts):
     global k; k += 1
@@ -37,8 +37,8 @@ with sync_playwright() as p:
     pg.goto(B + "/?app=1"); A = lambda m, u, body=None: pg.evaluate(P, [m, u, body])
     A("POST", "/api/login", {"username": "admin", "password": "Admin12345"})
     st, s = A("GET", "/api/shoppen/sortiment?kund=SH1"); I = {x["article"]: x for x in s["items"]}
-    chk["sortiment: kundens priser, grupp och undergrupp ur CATEGORY, antal i back; vara utan pris och märkningsrader visas inte"] = st == 200 and I["SHA1"]["price"] == 24.9 and I["SHA1"]["group"] == "KORV" and I["SHA1"]["sub"] == "ÖLKORV" \
-        and I["SHA1"]["pack"] == 9 and I["SHA2"]["group"] == "CHARK" and I["SHA3"]["group"] == "ÖVRIGT" and "SHA4" not in I and not ({"KORDER", "OORDER"} & set(I)) and I["SHA3"]["bought"] == 2
+    chk["sortiment: kundens priser, grupp och undergrupp ur CATEGORY, antal i back; vara utan pris, märkningsrader och kundens emballage (EMBALLAGE på kundkortet) visas inte"] = st == 200 and I["SHA1"]["price"] == 24.9 and I["SHA1"]["group"] == "KORV" and I["SHA1"]["sub"] == "ÖLKORV" \
+        and I["SHA1"]["pack"] == 9 and I["SHA2"]["group"] == "CHARK" and I["SHA3"]["group"] == "ÖVRIGT" and "SHA4" not in I and not ({"KORDER", "OORDER"} & set(I)) and I["SHA3"]["bought"] == 2 and "SHA9" not in I
     st, _ = A("POST", "/api/shoppen/favorit", {"customer": "SH1", "article": "SHA2", "on": True})
     chk["favorit: sparas per kund"] = st == 200 and {x["article"]: x for x in A("GET", "/api/shoppen/sortiment?kund=SH1")[1]["items"]}["SHA2"]["fav"] is True and {x["article"]: x for x in A("GET", "/api/shoppen/sortiment?kund=SH2")[1]["items"]}["SHA2"]["fav"] is False
     st, t = A("GET", "/api/shoppen/forslag?kund=SH1&vagn=SHA1")

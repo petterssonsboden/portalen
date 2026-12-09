@@ -63,7 +63,7 @@ def _helpers(c, cust):
         kinds = artkind.kinds(c)
     except Exception:
         kinds = {}
-    return pr, exc, (pk or {}).get("article_number"), salesq.categories(c), kinds
+    return pr, exc, (pk["article_number"] if pk else None), salesq.categories(c), kinds   # pk är en databasrad (inte dict)
 
 
 def _bought(c, nr, days=180):

@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 112: rättat – Shoppen kraschade för kunder med eget emballage
+
+- **Fel:** sortimentet och förslagen gav fel 500 för kunder som har EMBALLAGE på kundkortet (kundens emballage kom tillbaka som en
+  databasrad, och koden läste den som en ordbok). Testkunderna saknade emballage, så testet fångade det inte. Rättat i shoppen.py (en rad).
+- **Test:** test_shoppen.py har nu en kund med EMBALLAGE på kundkortet och kontrollerar att emballaget inte visas i sortimentet
+  (testet fallerar mot den gamla koden). 18 kontroller.
+
 ## 2026-12-09 – del 111: kunderna ser Manuell order, säljarna Direktorder
 
 - Mattias: "De som benämns direktorder ska endast säljarna se – manuell och kampanj ska kunderna se." En kundinloggning ser nu knappen och
