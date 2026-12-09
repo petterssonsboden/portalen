@@ -109,6 +109,7 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
     }
   }
   const DNAME = () => KUND() ? "Manuell order" : "Direktorder";   // Mattias 2026-12-09: Direktorder ser bara säljarna, kunderna ser Manuell order
+  const setHead = () => { if (!OVS) return; document.querySelector(".ps-head h1").textContent = "Överskott"; $("#sub").textContent = KUND() ? "Begränsat antal till lägre pris – först till kvarn" : "Begränsat antal till lägre pris – du sätter priset, aldrig under lägsta pris"; document.title = "Överskott – Portalen"; };
   let OVDONE = false; const OVQ = new URLSearchParams(location.search).get("overskott"), OVS = !!OVQ || new URLSearchParams(location.search).get("flik") === "overskott";
   async function reprice(r) {
     if (r.offer) return;   // överskottets pris styrs av överskottet
@@ -145,6 +146,17 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
         <span class="muted">beställ senast ${esc(o.valid_until)}</span>${o.message ? `<span class="muted" style="flex-basis:100%">${esc(o.message)}</span>` : ""}
         <span class="ps-grow"></span><button type="button" class="ps-btn ${on ? "" : "primary"}" data-offer="${o.offer}" ${on ? "disabled" : ""}>${on ? "På ordern" : "Lägg på ordern"}</button></div>`; }).join("")}</div>`;
   }
+  function ovsLanding() {
+    const L = D.offers || [];
+    return `<div class="ps-card" style="margin-top:12px;border:2px solid #d9822b"><h2 style="margin:0;color:#b05d10">Överskott – begränsat antal till lägre pris</h2>
+      <div class="muted" style="margin-top:4px">${KUND() ? "Först till kvarn. Välj ett överskott, ange antal och leveransdag." : "Välj ett överskott åt kunden. Du sätter priset på ordern, men aldrig under lägsta pris."}</div>
+      ${L.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:14px">${L.map(o => `<div style="border:1px solid var(--ps-line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;background:rgba(217,130,43,.06)">
+          <b style="font-size:15px">${esc(o.name)}</b><span class="muted">${esc(o.article)}${o.best_before ? " · bäst före " + esc(o.best_before) : ""}</span>
+          <span style="font-size:20px;font-weight:800">${f2.format(o.price)} kr<span class="muted" style="font-weight:400">/${esc(o.unit)}</span>${o.list_price != null && o.price < o.list_price ? ` <s class="muted" style="font-size:13px">${f2.format(o.list_price)}</s>` : ""}</span>
+          <span><b>${f1.format(o.left)} ${esc(o.unit)}</b> kvar · beställ senast ${esc(o.valid_until)}</span>${KUND() ? "" : `<span class="muted">lägsta pris ${f2.format(o.floor)} kr</span>`}${o.message ? `<span class="muted">${esc(o.message)}</span>` : ""}
+          <button type="button" class="ps-btn primary" style="margin-top:6px;align-self:flex-start" data-offer="${o.offer}">Beställ</button></div>`).join("")}</div>`
+        : `<div style="margin-top:14px">Det finns inga överskott just nu.${KUND() ? "" : ` <a href="/overskott">Lägg upp ett överskott</a> under Sälj → Överskott.`}</div>`}</div>`;
+  }
   function addOffer(id) {
     const o = (D.offers || []).find(x => x.offer === +id); if (!o) { toast("Överskottet finns inte längre eller är slut", true); return; }
     if (ROWS.some(r => r.offer === o.offer)) return;
@@ -167,6 +179,10 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
     const dchips = `<div class="ps-chips" id="dchips" style="margin-top:8px">${D.next_days.map(x => { const t = new Date(x + "T12:00:00"); return `<button type="button" class="ps-chip ${x === HEAD.delivery ? "on" : ""}" data-day="${x}">${WD[t.getDay()]} ${t.getDate()}/${t.getMonth() + 1}</button>`; }).join("") || `<span class="muted">Inga leveransdagar är angivna.</span>`}</div>`;
     const cal = calHtml();
     const tabs = `<div class="ps-chips" style="margin:14px 0 0"><a class="ps-chip" href="/bestallning${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Beställ kampanjer</a><a class="ps-chip" href="/bestallning?${KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number) + "&"}flik=historik">Orderhistorik</a>${OVS ? `<a class="ps-chip" href="/direktorder${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">${DNAME()}</a><span class="ps-chip on">Överskott${(D.offers || []).length ? ` (${D.offers.length})` : ""}</span>` : `<span class="ps-chip on">${DNAME()}</span><a class="ps-chip" href="/direktorder?${KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number) + "&"}flik=overskott">Överskott${(D.offers || []).length ? ` (${D.offers.length})` : ""}</a>`}<a class="ps-chip" href="/shoppen${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Shoppen</a></div>`;
+    setHead();
+    if (OVS && !ROWS.some(r => r.offer)) {   // överskottsfliken: först överskotten som kort – orderbilden visas när man valt ett (Mattias: "såg precis ut som direktorder")
+      $("#body").innerHTML = tabs + ovsLanding(); document.querySelectorAll("[data-offer]").forEach(b => b.onclick = () => addOffer(b.dataset.offer)); return;
+    }
     $("#body").innerHTML = tabs + `<div class="ps-card" style="margin-top:12px"><div class="cust"><h2 style="margin:0">${OVS ? "Beställ överskott" : "Ny order"}</h2><span class="muted">${KUND() ? "beställningen skickas till Petterssons orderkontor" : `sparas i Portalen och mejlas till ${esc(D.mail_to)} – läggs inte in i Fortnox automatiskt`}</span></div>
         <div class="fld"><label class="muted">Orderdatum<input class="ps-in" value="${esc(D.today)}" disabled></label>
           ${KUND() ? `<label class="muted">Leveransdatum<input class="ps-in" id="deliv" value="${esc(HEAD.delivery)}" disabled><small class="b">${wd} · välj bland era leveransdagar nedan</small></label>`

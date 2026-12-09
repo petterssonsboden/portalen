@@ -73,12 +73,13 @@ with sync_playwright() as p:
     chk["kund: knappen Överskott (1) står bredvid Beställ kampanjer, Orderhistorik och Direktorder"] = kp.locator("#tabovs", has_text="Överskott (1)").count() == 1
     kp.click("#tabovs"); kp.wait_for_selector("[data-offer]", timeout=15000)
     t = kp.inner_text("body")
-    chk["kund: överskottsfliken visar överskottet med pris, kvar och bäst före, utan lägsta pris"] = "Beställ överskott" in t and "TESTKORV ÖVERSKOTT 500G" in t and "10 st kvar" in t and "70,00 kr" in t and "lägst" not in t
+    chk["kund: överskottsfliken visar överskotten som kort med pris, kvar och bäst före, utan lägsta pris – ingen orderbild förrän man valt"] = "Överskott – begränsat antal" in t and "TESTKORV ÖVERSKOTT 500G" in t and "10 st kvar" in t and "70,00 kr" in t and "lägst" not in t and kp.locator("#rows").count() == 0
     chk["kund: inga JS-fel"] = not kerr
     kc.close()
     # ---- personalens sidor
     pg.goto(B + f"/direktorder?kund=OV1&flik=overskott"); pg.wait_for_selector("[data-offer]", timeout=15000)
-    chk["personal: överskottsfliken visar lägsta pris och har ingen fri artikelrad"] = "lägst 60,00" in pg.inner_text("body") and pg.locator("#rows [data-f=article]").count() == pg.locator("#rows tr").count() and pg.locator("#rows tr").count() <= 1
+    chk["personal: överskottsfliken visar korten med lägsta pris och ingen orderbild förrän ett överskott är valt"] = "lägsta pris 60,00 kr" in pg.inner_text("body") and pg.locator("#rows").count() == 0 and pg.inner_text(".ps-head h1") == "Överskott"
+    pg.screenshot(path="/tmp/ovs_landing.png")
     pg.click(f"[data-offer='{A_ID}']"); pg.wait_for_selector("#rows [data-f=oprice]")
     pg.fill("#rows [data-f=qty]", "3"); pg.locator("#rows [data-f=qty]").dispatch_event("change"); pg.wait_for_timeout(300)
     pg.fill("#rows [data-f=oprice]", "50"); pg.locator("#rows [data-f=oprice]").dispatch_event("change"); pg.wait_for_timeout(300)

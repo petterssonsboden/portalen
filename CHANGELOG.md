@@ -1,5 +1,13 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 113: Överskottsfliken ser inte längre ut som Direktorder
+
+- Mattias: "förstod inte riktigt överskottet, såg precis ut som direktorder". Fliken Överskott visar nu först överskotten som tydliga
+  kort (namn, pris med överstruket ordinarie pris, kvar, bäst före, sista dag, för personalen lägsta pris) med en Beställ-knapp.
+  Orderbilden visas först när man valt ett överskott. Finns inga överskott står det så, och personalen får en länk för att lägga upp ett.
+  Sidrubriken heter Överskott på den fliken.
+- Test: test_overskott.py (24 kontroller).
+
 ## 2026-12-09 – del 112: rättat – Shoppen kraschade för kunder med eget emballage
 
 - **Fel:** sortimentet och förslagen gav fel 500 för kunder som har EMBALLAGE på kundkortet (kundens emballage kom tillbaka som en
