@@ -1,5 +1,18 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 103: etapp 7b – tester och godkänd produkttext
+
+- **Marknadsplan → Tester**: rubrik, hypotes, period, artiklar eller produktgrupp, testbutiker och jämförelsebutiker (en butik kan inte vara
+  i båda), ansvarig, status och slutsats (krävs för att avsluta). Resultat: testbutikernas och jämförelsebutikernas förändring mot lika lång
+  period före, effekt i procentenheter, uppskattat extra kg (eller kr) och tabell per butik. Varning vid färre än tre butiker per grupp och
+  när testet pågår. Ändringar loggas.
+- **Marknadsplan → Produkttexter**: godkänd text och sakuppgifter per artikel. Spara som utkast eller godkänn; vem och när sparas. En ändrad
+  text blir utkast igen tills den godkänns. Telefonnummer och e-post nekas.
+- MCP-verktyget **marknadsplan** visar också tester med resultat och **bara godkända** produkttexter; regeln säger att produktpåståenden bara
+  får bygga på dem. Fortfarande bara läsning.
+- Behörighet: Marknadsplan ändrar och godkänner; sälj och ledning läser. Nya tabeller mkt_test, mkt_text och mkt_text_log.
+  Test: test_marknad.py (27 kontroller).
+
 ## 2026-12-09 – del 102: etapp 7a – marknadsplan
 
 - Ny sida **Sälj → Marknadsplan** (/marknad): veckokalender med kampanjerna ur kampanjregistret (publicerade, bara läsning härifrån) och egna

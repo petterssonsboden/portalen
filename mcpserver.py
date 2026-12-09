@@ -601,9 +601,30 @@ def t_marketing(a):
                 except Exception as e:
                     r["utfall"] = {"error": str(e)[:200]}
             out.append(r)
-    return {"period": f"{f.isoformat()}–{t.isoformat()}", "aktiviteter": out, "fler": max(0, len(items) - 60),
+        arts = {y.split(" ")[0] for r_ in out for y in r_["artiklar"]} | set(marknad._arts(a.get("artiklar")))
+        try:
+            txt = [{"artikel": x["article_number"], "benamning": x["name"], "text": x["text"], "sakuppgifter": x["facts"] or None,
+                    "godkand_av": x["approved_by"], "godkand": (x["approved_at"] or "")[:10]} for x in marknad.texts(c, True, arts)]
+        except Exception:
+            txt = []
+        tst = []
+        try:
+            for x in marknad.tests(c):
+                if x["date_to"] < f.isoformat() or x["date_from"] > t.isoformat():
+                    continue
+                r = {"rubrik": x["title"], "hypotes": x["hypothesis"], "fran": x["date_from"], "till": x["date_to"], "status": x["status_sv"],
+                     "artiklar": x["articles"] or None, "produktgrupp": x["product_group"] or None, "testbutiker": [y["name"] for y in x["test_list"]],
+                     "jamforelsebutiker": [y["name"] for y in x["control_list"]], "slutsats": x["conclusion"] or None}
+                if a.get("utfall", True) and x["date_from"] <= today.isoformat():
+                    res = marknad.test_result(c, x, today)
+                    r["resultat"] = {k: res.get(k) for k in ("status", "period", "jamforelse", "matt", "test", "jamforelsegrupp", "effekt_procentenheter", "extra", "varningar", "text")}
+                tst.append(r)
+        except Exception as e:
+            tst = [{"error": str(e)[:200]}]
+    return {"period": f"{f.isoformat()}–{t.isoformat()}", "aktiviteter": out, "fler": max(0, len(items) - 60), "tester": tst,
+            "godkanda_produkttexter": txt,
             "regler": ["Portalen skickar eller publicerar ingenting. Utkast till utskick, inlägg och demomanus skrivs i chatten och används av människor.",
-                       "Påståenden om produkterna ska bygga på godkänt produktmaterial; saknas det, säg det i stället för att hitta på.",
+                       "Påståenden om produkterna får bara bygga på godkanda_produkttexter (text och sakuppgifter); saknas godkänd text för en artikel, säg det i stället för att hitta på.",
                        "Uppföljningen jämför ordervärde mot lika lång period före – den visar samband, inte orsak."],
             "kalla": "Portalens marknadsplan, kampanjregister och ordrar", "hamtad": now()}
 
@@ -767,12 +788,13 @@ TOOLS = {
                        "arbete_per_kg": {"type": "number", "description": "Antagande: arbete och indirekta kostnader i kr per kg (standard 26,27)"},
                        "recept_id": {"type": "integer", "description": "Räkna på detta recept om artikeln inte är kopplad till något"},
                        "produktkostnad_per_enhet": {"type": "number", "description": "Skriv in produktkostnaden per enhet för hand (ersätter receptet)"}}, t_campaign_calc),
-    "marknadsplan": ("kampanjer", "Marknadsplanen: kampanjer ur kampanjregistret och aktiviteter (demo, lansering, inlägg/publicering, utskick) med period, artiklar, "
+    "marknadsplan": ("kampanjer", "Marknadsplanen: tester med testbutiker mot jämförelsebutiker och resultat, godkända produkttexter, kampanjer ur kampanjregistret och aktiviteter (demo, lansering, inlägg/publicering, utskick) med period, artiklar, "
                      "kedja, län, kanal, ansvarig och kostnad, och för dem som börjat: uppföljning mot försäljningen före, nya listningar och kostnad per "
                      "extra kg. Underlag för utkast till utskick, butiksmaterial, inlägg och demomanus. Bara läsning – publicerar ingenting.",
                      {"fran": {"type": "string", "description": "Från datum ÅÅÅÅ-MM-DD (standard i dag)"},
                       "till": {"type": "string", "description": "Till datum ÅÅÅÅ-MM-DD (standard två veckor fram)"},
-                      "utfall": {"type": "boolean", "description": "Räkna uppföljning för aktiviteter som har börjat (standard true)"}}, t_marketing),
+                      "artiklar": {"type": "string", "description": "Fler artikelnummer (kommaseparerade) att hämta godkänd produkttext för"},
+                      "utfall": {"type": "boolean", "description": "Räkna uppföljning för aktiviteter och tester som har börjat (standard true)"}}, t_marketing),
     "arenden": ("forsaljning", "Reklamationer och leveransavvikelser: typ, orsak, beskrivning, vad kunden väntar på (kreditering, ersättningsleverans, besked), "
                 "status (öppet, väntar på kund, åtgärdat), ägare, uppföljningsdatum och om den passerat, om det kan gälla livsmedelssäkerhet, åtgärd och "
                 "kreditfakturor till kunden efter ärendet. Säljaren ser sina kunders och sina egna ärenden; Ringlista: administratör ser alla. "

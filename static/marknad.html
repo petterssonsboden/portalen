@@ -20,6 +20,13 @@
 dialog.dl{border:1px solid var(--ps-line);border-radius:14px;padding:20px;max-width:640px;width:calc(100% - 32px);background:var(--ps-card,#fff);color:inherit}dialog.dl::backdrop{background:rgba(0,0,0,.45)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.grid label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--ps-sec)}.grid .w2{grid-column:span 2}
 .grid input,.grid select,.grid textarea{width:100%;box-sizing:border-box}
+table.t{width:100%;border-collapse:collapse;font-size:14px}table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--ps-line);text-align:left;vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;white-space:nowrap}table.t td.n{text-align:right;white-space:nowrap}
+tr.cl{cursor:pointer}tr.cl:hover td{background:rgba(94,159,232,.08)}
+.ks{position:relative}.ksl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--ps-card,#fff);border:1px solid var(--ps-line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:240px;overflow:auto;display:none}.ksl.on{display:block}
+.hit{padding:7px 10px;border-bottom:1px solid var(--ps-line);cursor:pointer}.hit:hover{background:rgba(94,159,232,.16)}
+.pick{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.pick .tag{cursor:pointer}
+.tag.godkand{border-color:#2a8a3e;color:#2a8a3e}.tag.utkast{border-color:#d9822b;color:#b05d10}
 .log{font-size:12.5px;color:var(--ps-sec);max-height:140px;overflow:auto;margin-top:8px}
 </style>
 </head>
@@ -27,7 +34,10 @@ dialog.dl{border:1px solid var(--ps-line);border-radius:14px;padding:20px;max-wi
 <div class="ps-wrap">
   <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Marknadsplan</h1><div class="s">Kampanjer, demos, lanseringar och utskick – med uppföljning</div></div>
     <div class="ps-grow"></div><a class="ps-btn" href="/kampanjer">Kampanjer</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
-  <div class="ps-card"><div class="bar" id="bar"></div><div class="muted" style="margin-top:6px">Portalen skickar eller publicerar ingenting. Uppföljningen jämför ordervärde (exkl. moms och emballage) mot lika många dagar före perioden – den visar samband, inte orsak.</div><div id="cal" style="margin-top:10px"></div></div>
+  <div class="bar" id="tabs" style="margin-bottom:10px"><button class="ps-chip on" data-v="kal">Kalender</button><button class="ps-chip" data-v="test">Tester</button><button class="ps-chip" data-v="text">Produkttexter</button></div>
+  <div class="ps-card" id="vtest" style="display:none"></div>
+  <div class="ps-card" id="vtext" style="display:none"></div>
+  <div class="ps-card" id="vkal"><div class="bar" id="bar"></div><div class="muted" style="margin-top:6px">Portalen skickar eller publicerar ingenting. Uppföljningen jämför ordervärde (exkl. moms och emballage) mot lika många dagar före perioden – den visar samband, inte orsak.</div><div id="cal" style="margin-top:10px"></div></div>
 </div>
 <dialog class="dl" id="dl"></dialog>
 <div class="ps-toast" id="toast"></div>
@@ -123,6 +133,108 @@ dialog.dl{border:1px solid var(--ps-line);border-radius:14px;padding:20px;max-wi
     f.onsubmit = async ev => { if (!ev.submitter || ev.submitter.value !== "save") return; ev.preventDefault();
       const b = Object.fromEntries(new FormData(f)); b.owner_id = b.owner_id ? +b.owner_id : null;
       try { if (nw) await api("POST", "/api/marknad", b); else await api("PUT", "/api/marknad/" + x.id, b); toast("Sparat"); dl.close(); load(); } catch (e) { toast(e.message, true); } };
+  }
+  // ---------------------------------------------------------------- flikar
+  const VIEWS = { kal: "#vkal", test: "#vtest", text: "#vtext" };
+  const show = v => { Object.entries(VIEWS).forEach(([k, sel]) => $(sel).style.display = k === v ? "" : "none");
+    $("#tabs").querySelectorAll("[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v)); if (v === "test") loadTests(); if (v === "text") loadTexts(); };
+  $("#tabs").querySelectorAll("[data-v]").forEach(b => b.onclick = () => show(b.dataset.v));
+  // ---------------------------------------------------------------- tester
+  let TS = [];
+  async function loadTests() {
+    try { TS = (await api("GET", "/api/marknad/tester")).tests; } catch (e) { return toast(e.message, true); }
+    $("#vtest").innerHTML = `<div class="bar"><h2 style="margin:0">Tester</h2><span class="muted">Testbutiker mot jämförelsebutiker – samma period, samma artiklar</span><span class="ps-grow"></span>${M.can_edit ? `<button class="ps-btn primary" id="tnew">+ Nytt test</button>` : ""}</div>
+      ${TS.length ? `<div style="overflow:auto;margin-top:8px"><table class="t"><tr><th>Test</th><th>Period</th><th>Butiker</th><th>Status</th><th>Ansvarig</th></tr>${TS.map(x => `<tr class="cl" data-t="${x.id}">
+        <td><b>${esc(x.title)}</b><div class="muted">${esc(x.hypothesis.slice(0, 140))}</div></td><td>${esc(x.date_from)} – ${esc(x.date_to)}</td>
+        <td>${x.test_list.length} test / ${x.control_list.length} jämf.</td><td>${esc(x.status_sv)}</td><td>${esc(x.owner)}</td></tr>`).join("")}</table></div>` : `<div class="muted" style="margin-top:8px">Inga tester ännu.</div>`}`;
+    if ($("#tnew")) $("#tnew").onclick = () => editTest(null);
+    $("#vtest").querySelectorAll("[data-t]").forEach(e => e.onclick = () => editTest(TS.find(x => x.id === +e.dataset.t)));
+  }
+  function picker(box, list, key) {
+    const draw = () => { box.querySelector(".pick").innerHTML = list.map((c, i) => `<span class="tag" data-i="${i}" title="Ta bort">${esc(c.name || c.nr)} (${esc(c.nr)}) ×</span>`).join("") || `<span class="muted">Inga valda</span>`;
+      box.querySelectorAll("[data-i]").forEach(t => t.onclick = () => { list.splice(+t.dataset.i, 1); draw(); }); };
+    const inp = box.querySelector("input"), L = box.querySelector(".ksl"); let tm;
+    inp.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { try { const r = await api("GET", "/api/marknad/kunder?q=" + encodeURIComponent(inp.value));
+      L.innerHTML = r.customers.slice(0, 10).map(c => `<div class="hit" data-c="${esc(c.customer_number)}" data-n="${esc(c.name)}"><b>${esc(c.name)}</b> <span class="muted">${esc(c.customer_number)}${c.city ? " · " + esc(c.city) : ""}${c.price_list ? " · " + esc(c.price_list) : ""}</span></div>`).join("") || `<div class="muted" style="padding:8px">Ingen kund matchar.</div>`; L.classList.add("on"); } catch (e) { toast(e.message, true); } }, 150); };
+    inp.onblur = () => setTimeout(() => L.classList.remove("on"), 150);
+    L.onmousedown = e => { const h = e.target.closest("[data-c]"); if (!h) return; e.preventDefault(); if (!list.some(x => x.nr === h.dataset.c)) list.push({ nr: h.dataset.c, name: h.dataset.n }); inp.value = ""; L.classList.remove("on"); draw(); };
+    draw();
+  }
+  function resTest(r) {
+    if (r.error) return `<span class="neg">${esc(r.error)}</span>`;
+    if (!r.test) return `<span class="muted">${esc(r.text)}</span>`;
+    const u = r.matt, f = v => v == null ? "–" : (v > 0 ? "+" : "") + n1.format(v);
+    return `<div><b>Testbutiker:</b> ${n1.format(r.test.nu)} ${u} mot ${n1.format(r.test.fore)} ${u} (${f(r.test.forandring_pct)} %) · <b>Jämförelse:</b> ${n1.format(r.jamforelsegrupp.nu)} ${u} mot ${n1.format(r.jamforelsegrupp.fore)} ${u} (${f(r.jamforelsegrupp.forandring_pct)} %)</div>
+      <div style="margin-top:4px"><b>Effekt:</b> <span class="${(r.effekt_procentenheter || 0) >= 0 ? "pos" : "neg"}">${f(r.effekt_procentenheter)} procentenheter</span>${r.extra != null ? ` · uppskattat extra ${f(r.extra)} ${u}` : ""}</div>
+      ${r.varningar.map(w => `<div class="neg">${esc(w)}</div>`).join("")}
+      <div class="muted">Period ${esc(r.period)}, jämfört med ${esc(r.jamforelse)}. ${esc(r.text)}</div>
+      <table class="t" style="margin-top:6px"><tr><th>Butik</th><th>Grupp</th><th>Nu kg</th><th>Före kg</th><th>Nu kr</th><th>Före kr</th></tr>${r.butiker.map(b => `<tr><td>${esc(b.namn || b.kund)}</td><td>${esc(b.grupp)}</td><td class="n">${n1.format(b.kg)}</td><td class="n">${n1.format(b.jmf_kg)}</td><td class="n">${n0.format(b.kr)}</td><td class="n">${n0.format(b.jmf_kr)}</td></tr>`).join("")}</table>`;
+  }
+  function editTest(x) {
+    const dl = $("#dl"), nw = !x, ro = !M.can_edit, t0 = iso(new Date());
+    const TL = x ? x.test_list.map(y => ({ ...y })) : [], CL = x ? x.control_list.map(y => ({ ...y })) : [];
+    const opt = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${v === k ? "selected" : ""}>${esc(l)}</option>`).join("");
+    dl.innerHTML = `<form method="dialog" id="tf"><h2>${nw ? "Nytt test" : esc(x.title)}</h2>
+      <div class="grid">
+        <label class="w2">Rubrik *<input name="title" maxlength="160" value="${esc(x ? x.title : "")}"></label>
+        <label class="w2">Hypotes *<textarea name="hypothesis" rows="2" maxlength="1000" placeholder="T.ex. Demo i butik ökar försäljningen av julskinka med minst 20 % under veckan">${esc(x ? x.hypothesis : "")}</textarea></label>
+        <label>Från *<input type="date" name="date_from" value="${esc(x ? x.date_from : t0)}"></label>
+        <label>Till *<input type="date" name="date_to" value="${esc(x ? x.date_to : t0)}"></label>
+        <label>Artikelnummer<input name="articles" value="${esc(x ? x.articles : "")}" placeholder="kommaseparerade"></label>
+        <label>eller produktgrupp<input name="product_group" value="${esc(x ? x.product_group : "")}" placeholder="t.ex. KORV"></label>
+        <label class="w2 ks" id="tcb">Testbutiker *<input placeholder="Sök kund…" autocomplete="off"><div class="ksl"></div><div class="pick"></div></label>
+        <label class="w2 ks" id="ccb">Jämförelsebutiker *<input placeholder="Sök kund…" autocomplete="off"><div class="ksl"></div><div class="pick"></div></label>
+        <label>Ansvarig<select name="owner_id"><option value="">–</option>${M.users.map(u => `<option value="${u.id}" ${(x ? x.owner_id : M.me) === u.id ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</select></label>
+        <label>Status<select name="status">${opt(M.test_status, x ? x.status : "planerad")}</select></label>
+        <label class="w2">Slutsats (krävs för att avsluta)<textarea name="conclusion" rows="2" maxlength="2000">${esc(x ? x.conclusion : "")}</textarea></label>
+      </div>
+      ${nw ? "" : `<h3>Resultat</h3><div id="tres" class="res">Räknar…</div><div class="log" id="tlog"></div>`}
+      <div style="display:flex;gap:8px;margin-top:14px">${ro ? "" : `<button class="ps-btn primary" value="save">Spara</button>`}<div class="ps-grow"></div><button class="ps-btn" value="cancel" formnovalidate>Stäng</button></div></form>`;
+    dl.showModal();
+    const f = $("#tf");
+    picker($("#tcb"), TL); picker($("#ccb"), CL);
+    if (ro) f.querySelectorAll("input,select,textarea").forEach(i => i.disabled = true);
+    if (!nw) { api("GET", `/api/marknad/tester/${x.id}/resultat`).then(r => $("#tres").innerHTML = resTest(r)).catch(e => $("#tres").textContent = e.message);
+      api("GET", `/api/marknad/tester/${x.id}/logg`).then(r => $("#tlog").innerHTML = r.log.map(l => `<div>${esc(l.at.slice(0, 16))} ${esc(l.who)}: ${esc(l.what)}</div>`).join("")).catch(() => {}); }
+    f.onsubmit = async ev => { if (!ev.submitter || ev.submitter.value !== "save") return; ev.preventDefault();
+      const b = Object.fromEntries(new FormData(f)); b.owner_id = b.owner_id ? +b.owner_id : null; b.test_customers = TL.map(y => y.nr).join(","); b.control_customers = CL.map(y => y.nr).join(",");
+      try { if (nw) await api("POST", "/api/marknad/tester", b); else await api("PUT", "/api/marknad/tester/" + x.id, b); toast("Sparat"); dl.close(); loadTests(); } catch (e) { toast(e.message, true); } };
+  }
+  // ---------------------------------------------------------------- produkttexter
+  let TX = [], TQ = "";
+  async function loadTexts() {
+    let r; try { r = await api("GET", "/api/marknad/texter"); TX = r.texts; } catch (e) { return toast(e.message, true); }
+    const rows = TX.filter(x => !TQ || `${x.article_number} ${x.name} ${x.text}`.toLowerCase().includes(TQ));
+    $("#vtext").innerHTML = `<div class="bar"><h2 style="margin:0">Godkända produkttexter</h2><span class="muted">Det enda AI och säljare får bygga produktpåståenden på. En ändrad text blir utkast tills den godkänns igen.</span></div>
+      <div class="bar" style="margin-top:8px"><input id="txq" placeholder="Sök artikel eller text" value="${esc(TQ)}" style="max-width:240px"><span class="ps-grow"></span>
+      ${M.can_edit ? `<span class="ks" style="width:280px"><input id="txa" placeholder="+ Text för artikel – sök…" autocomplete="off" style="width:100%"><div class="ksl" id="txal"></div></span>` : ""}</div>
+      ${rows.length ? `<div style="overflow:auto;margin-top:8px"><table class="t"><tr><th>Artikel</th><th>Text</th><th>Status</th></tr>${rows.map(x => `<tr class="cl" data-a="${esc(x.article_number)}">
+        <td><b>${esc(x.article_number)}</b><div class="muted">${esc(x.name)}</div></td><td>${esc(x.text.slice(0, 200))}${x.text.length > 200 ? " …" : ""}</td>
+        <td><span class="tag ${esc(x.status)}">${x.status === "godkand" ? "Godkänd" : "Utkast"}</span>${x.approved_by ? `<div class="muted">${esc(x.approved_by)} ${esc((x.approved_at || "").slice(0, 10))}</div>` : ""}</td></tr>`).join("")}</table></div>` : `<div class="muted" style="margin-top:8px">Inga produkttexter ännu.</div>`}`;
+    $("#txq").oninput = e => { TQ = e.target.value.toLowerCase(); const p = e.target.selectionStart; loadTexts().then(() => { const i = $("#txq"); i.focus(); i.setSelectionRange(p, p); }); };
+    $("#vtext").querySelectorAll("[data-a]").forEach(e => e.onclick = () => { const x = TX.find(y => y.article_number === e.dataset.a); editText(x.article_number, x.name, x); });
+    if ($("#txa")) { const inp = $("#txa"), L = $("#txal"); let tm;
+      inp.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { try { const r = await api("GET", "/api/marknad/artiklar?q=" + encodeURIComponent(inp.value));
+        L.innerHTML = r.articles.slice(0, 10).map(a => `<div class="hit" data-n="${esc(a.nr)}" data-m="${esc(a.name)}"><b>${esc(a.nr)}</b> ${esc(a.name)}</div>`).join("") || `<div class="muted" style="padding:8px">Ingen artikel matchar.</div>`; L.classList.add("on"); } catch (e) { toast(e.message, true); } }, 150); };
+      inp.onblur = () => setTimeout(() => L.classList.remove("on"), 150);
+      L.onmousedown = e => { const h = e.target.closest("[data-n]"); if (!h) return; e.preventDefault(); L.classList.remove("on"); editText(h.dataset.n, h.dataset.m, TX.find(y => y.article_number === h.dataset.n)); }; }
+  }
+  function editText(nr, name, x) {
+    const dl = $("#dl"), ro = !M.can_edit;
+    dl.innerHTML = `<form method="dialog" id="xf"><h2>${esc(nr)} ${esc(name)}</h2>
+      <div class="muted">${x ? (x.status === "godkand" ? `Godkänd av ${esc(x.approved_by)} ${esc((x.approved_at || "").slice(0, 10))}` : "Utkast – inte godkänd") : "Ny text"}</div>
+      <div class="grid" style="margin-top:8px">
+        <label class="w2">Produkttext *<textarea name="text" rows="5" maxlength="2000" placeholder="Hur vi beskriver produkten mot butik och konsument">${esc(x ? x.text : "")}</textarea></label>
+        <label class="w2">Sakuppgifter som får användas<textarea name="facts" rows="3" maxlength="2000" placeholder="T.ex. svenskt kött, lövträrökt, tillverkad i Boden, hållbarhet">${esc(x ? x.facts : "")}</textarea></label>
+      </div><div class="log" id="xlog"></div>
+      <div style="display:flex;gap:8px;margin-top:14px">${ro ? "" : `<button class="ps-btn" value="save">Spara utkast</button><button class="ps-btn primary" value="approve">Spara och godkänn</button>`}<div class="ps-grow"></div><button class="ps-btn" value="cancel" formnovalidate>Stäng</button></div></form>`;
+    dl.showModal();
+    const f = $("#xf");
+    if (ro) f.querySelectorAll("textarea").forEach(i => i.disabled = true);
+    if (x) api("GET", `/api/marknad/texter/${encodeURIComponent(nr)}/logg`).then(r => $("#xlog").innerHTML = r.log.map(l => `<div>${esc(l.at.slice(0, 16))} ${esc(l.who)}: ${esc(l.what)}</div>`).join("")).catch(() => {});
+    f.onsubmit = async ev => { const v = ev.submitter && ev.submitter.value; if (v !== "save" && v !== "approve") return; ev.preventDefault();
+      const b = Object.fromEntries(new FormData(f)); b.approve = v === "approve";
+      try { const r = await api("PUT", "/api/marknad/texter/" + encodeURIComponent(nr), b); toast(r.status === "godkand" ? "Godkänd" : "Sparad som utkast"); dl.close(); loadTexts(); } catch (e) { toast(e.message, true); } };
   }
   await load();
 })();
