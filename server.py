@@ -53,6 +53,7 @@ import reclink
 import artkind
 import listning
 import arenden
+import marknad
 import sysmap
 import costsup
 import prognos
@@ -250,6 +251,7 @@ PERM_DEFS = [
         {"key": "calls_profiles", "label": "Ringlista: ändra kundprofiler (ringdagar, ringtid, kontakter, ansvarig, lägga till/ta bort, massändring)"},
         {"key": "calls_delivery", "label": "Ringlista: leveransformer, orderstopp, terminaler och leveranskalender"},
         {"key": "calls_import", "label": "Ringlista: importera Excel-ringlistan och ångra import"},
+        {"key": "mkt_plan", "label": "Marknadsplan: lägga in och ändra aktiviteter (demo, lansering, publicering, utskick)"},
         {"key": "calls_admin", "label": "Ringlista: administratör (allt ovan + förbättringsförslag och fördela kunder i dagens lista)"},
     ]},
     {"section": "Kvalitet", "perms": [
@@ -493,6 +495,7 @@ def init_db():
         artkind.init(sys.modules[__name__], c)
         listning.init(sys.modules[__name__], c)
         arenden.init(sys.modules[__name__], c)
+        marknad.init(sys.modules[__name__], c)
         sysmap.init(sys.modules[__name__], c)
         costsup.init(sys.modules[__name__], c)
         prognos.init(sys.modules[__name__], c)
@@ -911,6 +914,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/display.html"
         if path in ("/kampanj", "/admin/kampanj"):
             path = "/kampanj.html"
+        if path in ("/marknad", "/marknadsplan"):
+            path = "/marknad.html"
         if path in ("/arenden", "/admin/arenden", "/reklamationer"):
             path = "/arenden.html"
         if path in ("/listningar", "/admin/listningar"):
@@ -2097,7 +2102,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + kampanj.ROUTES + kampanjorder.ROUTES + kampanjkalk.ROUTES + prodbesked.ROUTES + reclink.ROUTES + artkind.ROUTES + listning.ROUTES + arenden.ROUTES + sysmap.ROUTES + costsup.ROUTES + prognos.ROUTES + datapaket.ROUTES + haccp.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + restart.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES + plock.ROUTES + prislista.ROUTES + direktorder.ROUTES + mcp.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + kampanj.ROUTES + kampanjorder.ROUTES + kampanjkalk.ROUTES + prodbesked.ROUTES + reclink.ROUTES + artkind.ROUTES + listning.ROUTES + arenden.ROUTES + marknad.ROUTES + sysmap.ROUTES + costsup.ROUTES + prognos.ROUTES + datapaket.ROUTES + haccp.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + restart.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES + plock.ROUTES + prislista.ROUTES + direktorder.ROUTES + mcp.ROUTES
 
 
 def reset_admin_password():

@@ -573,6 +573,41 @@ def t_campaign_calc(a):
     return res
 
 
+def t_marketing(a):
+    """Marknadsplanen: aktiviteter och kampanjer i en period, med uppföljning för dem som har börjat. Bara läsning."""
+    import marknad, salesq
+    _modules()
+    marknad.srv = salesq.srv = _Srv
+    today = date.today()
+    f = marknad._d(a.get("fran")) or today
+    t = marknad._d(a.get("till")) or f + timedelta(days=14)
+    if (t - f).days > 400:
+        raise ValueError("Högst ett år åt gången")
+    with _Srv.db_lock:
+        c = ro()
+        try:
+            items = marknad.calendar(c, f, t)
+        except Exception:
+            items = []
+        out = []
+        for x in items[:60]:
+            r = {"typ": x["kind_sv"], "rubrik": x["title"], "fran": x["date_from"], "till": x["date_to"], "kanal": x.get("channel_sv") or None,
+                 "kedja": x.get("price_list") or None, "lan": x.get("county") or None, "status": x.get("status_sv"), "ansvarig": x.get("owner") or None,
+                 "kostnad": x.get("cost"), "artiklar": [f"{y['nr']} {y['name']}" for y in x.get("article_list", [])], "produktgrupp": x.get("product_group") or None,
+                 "anteckning": _CONTACT_RE.sub("(kontaktuppgift borttagen)", x.get("note") or "") or None, "kalla": "kampanjregistret" if x["source"] == "kampanj" else "marknadsplanen"}
+            if a.get("utfall", True) and marknad._d(x["date_from"]) and marknad._d(x["date_from"]) <= today:
+                try:
+                    r["utfall"] = marknad.outcome(c, x, today)
+                except Exception as e:
+                    r["utfall"] = {"error": str(e)[:200]}
+            out.append(r)
+    return {"period": f"{f.isoformat()}–{t.isoformat()}", "aktiviteter": out, "fler": max(0, len(items) - 60),
+            "regler": ["Portalen skickar eller publicerar ingenting. Utkast till utskick, inlägg och demomanus skrivs i chatten och används av människor.",
+                       "Påståenden om produkterna ska bygga på godkänt produktmaterial; saknas det, säg det i stället för att hitta på.",
+                       "Uppföljningen jämför ordervärde mot lika lång period före – den visar samband, inte orsak."],
+            "kalla": "Portalens marknadsplan, kampanjregister och ordrar", "hamtad": now()}
+
+
 def t_cases(a):
     """Reklamationer och leveransavvikelser. Säljaren ser sina kunders ärenden och ärenden där hen är ägare. Bara läsning."""
     u, full, me = _person("Ärendena")
@@ -732,6 +767,12 @@ TOOLS = {
                        "arbete_per_kg": {"type": "number", "description": "Antagande: arbete och indirekta kostnader i kr per kg (standard 26,27)"},
                        "recept_id": {"type": "integer", "description": "Räkna på detta recept om artikeln inte är kopplad till något"},
                        "produktkostnad_per_enhet": {"type": "number", "description": "Skriv in produktkostnaden per enhet för hand (ersätter receptet)"}}, t_campaign_calc),
+    "marknadsplan": ("kampanjer", "Marknadsplanen: kampanjer ur kampanjregistret och aktiviteter (demo, lansering, inlägg/publicering, utskick) med period, artiklar, "
+                     "kedja, län, kanal, ansvarig och kostnad, och för dem som börjat: uppföljning mot försäljningen före, nya listningar och kostnad per "
+                     "extra kg. Underlag för utkast till utskick, butiksmaterial, inlägg och demomanus. Bara läsning – publicerar ingenting.",
+                     {"fran": {"type": "string", "description": "Från datum ÅÅÅÅ-MM-DD (standard i dag)"},
+                      "till": {"type": "string", "description": "Till datum ÅÅÅÅ-MM-DD (standard två veckor fram)"},
+                      "utfall": {"type": "boolean", "description": "Räkna uppföljning för aktiviteter som har börjat (standard true)"}}, t_marketing),
     "arenden": ("forsaljning", "Reklamationer och leveransavvikelser: typ, orsak, beskrivning, vad kunden väntar på (kreditering, ersättningsleverans, besked), "
                 "status (öppet, väntar på kund, åtgärdat), ägare, uppföljningsdatum och om den passerat, om det kan gälla livsmedelssäkerhet, åtgärd och "
                 "kreditfakturor till kunden efter ärendet. Säljaren ser sina kunders och sina egna ärenden; Ringlista: administratör ser alla. "

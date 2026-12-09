@@ -1,5 +1,18 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 102: etapp 7a – marknadsplan
+
+- Ny sida **Sälj → Marknadsplan** (/marknad): veckokalender med kampanjerna ur kampanjregistret (publicerade, bara läsning härifrån) och egna
+  aktiviteter – demo, lansering, inlägg/publicering, utskick, annat. Fält: period, artiklar eller produktgrupp, kedja, län, kanal (butik,
+  sociala medier, nyhetsbrev, B2B-portalen, annat), ansvarig, kostnad, status (planerad/genomförd/inställd), anteckning. Ändringar loggas.
+- **Uppföljning** per aktivitet och kampanj: ordervärde och kg (exkl. moms och emballage) för artiklarna/produktgruppen i kedjan och länet
+  under perioden mot lika många dagar närmast före, nya listningar under och fyra veckor efter, och kostnad per extra kg. Pågående perioder
+  märks preliminära. Visar samband, inte orsak.
+- Ny behörighet **Marknadsplan** (mkt_plan) för att lägga in och ändra; sälj, ringlista och ledning kan läsa.
+- MCP-verktyget **marknadsplan** (område kampanjer, bara läsning): planen med utfall som underlag för utkast till utskick, inlägg och demomanus.
+  Portalen skickar eller publicerar ingenting. Kontaktuppgifter i anteckningar tas bort.
+- Nya tabeller mkt_activity och mkt_log; inga befintliga tabeller ändras. Test: test_marknad.py (17 kontroller).
+
 ## 2026-12-09 – del 101: etapp 6 – reklamationer och leveransavvikelser
 
 - Ny sida **Sälj → Ärenden**: den som tar emot ärendet registrerar. Obligatoriskt: kund, typ (reklamation/leveransavvikelse), orsak (kvalitet,

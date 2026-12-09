@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Marknadsplan – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:12.5px}h2{font-size:16px;margin:0 0 8px}h3{font-size:14px;margin:14px 0 6px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wk{border-top:1px solid var(--ps-line);padding:8px 0}.wk:first-child{border-top:0}
+.it{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:10px;cursor:pointer}.it:hover{background:rgba(94,159,232,.10)}
+.it .d{min-width:110px;font-size:12.5px;color:var(--ps-sec)}.it .b{flex:1}
+.tag{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;border:1px solid var(--ps-line);white-space:nowrap;margin:1px 2px 1px 0}
+.tag.kampanj{border-color:#5e9fe8;color:#2f6fb7}.tag.demo{border-color:#2a8a3e;color:#2a8a3e}.tag.lansering{border-color:#b05d10;color:#b05d10}.tag.inst{opacity:.6;text-decoration:line-through}
+.res{font-size:12.5px;margin-top:3px}.pos{color:#2a8a3e}.neg{color:var(--ps-neg)}
+dialog.dl{border:1px solid var(--ps-line);border-radius:14px;padding:20px;max-width:640px;width:calc(100% - 32px);background:var(--ps-card,#fff);color:inherit}dialog.dl::backdrop{background:rgba(0,0,0,.45)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.grid label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--ps-sec)}.grid .w2{grid-column:span 2}
+.grid input,.grid select,.grid textarea{width:100%;box-sizing:border-box}
+.log{font-size:12.5px;color:var(--ps-sec);max-height:140px;overflow:auto;margin-top:8px}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Marknadsplan</h1><div class="s">Kampanjer, demos, lanseringar och utskick – med uppföljning</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/kampanjer">Kampanjer</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="ps-card"><div class="bar" id="bar"></div><div class="muted" style="margin-top:6px">Portalen skickar eller publicerar ingenting. Uppföljningen jämför ordervärde (exkl. moms och emballage) mot lika många dagar före perioden – den visar samband, inte orsak.</div><div id="cal" style="margin-top:10px"></div></div>
+</div>
+<dialog class="dl" id="dl"></dialog>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const n0 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 0 }), n1 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 1 });
+  const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "ps-toast on"; e.style.borderColor = bad ? "var(--ps-neg)" : ""; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "ps-toast", 5000); };
+  const api = async (m, u, b) => { const r = await fetch(u, { method: m, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: b ? JSON.stringify(b) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+  const iso = d => d.toLocaleDateString("sv-SE");
+  const monday = d => { const x = new Date(d); x.setHours(12); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  const week = d => { const x = new Date(d); x.setHours(12); x.setDate(x.getDate() + 3 - ((x.getDay() + 6) % 7)); const y = new Date(x.getFullYear(), 0, 4); return 1 + Math.round(((x - y) / 864e5 - 3 + ((y.getDay() + 6) % 7)) / 7); };
+  let M, I = [], START = monday(new Date(Date.now() - 14 * 864e5)), SPAN = 10, FK = "";
+  try { M = await api("GET", "/api/marknad/meta"); } catch (e) { $("#cal").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; return; }
+  async function load() {
+    const end = new Date(START); end.setDate(end.getDate() + SPAN * 7 - 1);
+    try { I = (await api("GET", `/api/marknad?fran=${iso(START)}&till=${iso(end)}`)).items; } catch (e) { toast(e.message, true); } draw();
+  }
+  function draw() {
+    const kinds = [["", "Alla"], ["kampanj", "Kampanjer"], ...Object.entries(M.kinds)];
+    $("#bar").innerHTML = `<button class="ps-btn" id="prev">‹ Tidigare</button><button class="ps-btn" id="today">I dag</button><button class="ps-btn" id="next">Senare ›</button>`
+      + kinds.map(([k, l]) => `<button class="ps-chip ${FK === k ? "on" : ""}" data-k="${k}">${esc(l)}</button>`).join("")
+      + `<span class="ps-grow"></span>${M.can_edit ? `<button class="ps-btn primary" id="new">+ Ny aktivitet</button>` : ""}`;
+    $("#prev").onclick = () => { START.setDate(START.getDate() - 28); load(); };
+    $("#next").onclick = () => { START.setDate(START.getDate() + 28); load(); };
+    $("#today").onclick = () => { START = monday(new Date(Date.now() - 14 * 864e5)); load(); };
+    $("#bar").querySelectorAll("[data-k]").forEach(b => b.onclick = () => { FK = b.dataset.k; draw(); });
+    if ($("#new")) $("#new").onclick = () => edit(null);
+    let h = "";
+    for (let w = 0; w < SPAN; w++) {
+      const mo = new Date(START); mo.setDate(mo.getDate() + w * 7); const su = new Date(mo); su.setDate(su.getDate() + 6);
+      const a = iso(mo), b = iso(su);
+      const its = I.filter(x => x.date_from <= b && x.date_to >= a && (!FK || x.kind === FK));
+      h += `<div class="wk"><b>Vecka ${week(mo)}</b> <span class="muted">${a} – ${b}</span>${its.length ? its.map(x => `<div class="it" data-id="${esc(x.id)}">
+        <div class="d">${esc(x.date_from.slice(5))} – ${esc(x.date_to.slice(5))}</div>
+        <div class="b"><span class="tag ${esc(x.kind)} ${x.status === "installd" ? "inst" : ""}">${esc(x.kind_sv)}</span> <b>${esc(x.title)}</b>
+          <div class="muted">${[x.channel_sv, x.price_list, x.county, x.owner, x.status_sv, x.cost != null ? n0.format(x.cost) + " kr" : ""].filter(Boolean).map(esc).join(" · ")}</div>
+          ${x.article_list.length ? `<div class="muted">${x.article_list.slice(0, 6).map(y => esc(y.nr + " " + y.name)).join(", ")}${x.article_list.length > 6 ? " …" : ""}</div>` : x.product_group ? `<div class="muted">Produktgrupp ${esc(x.product_group)}</div>` : ""}
+          <div class="res" data-res="${esc(x.id)}"></div></div></div>`).join("") : `<div class="muted" style="padding:4px 8px">Inget planerat.</div>`}</div>`;
+    }
+    $("#cal").innerHTML = h;
+    $("#cal").querySelectorAll("[data-id]").forEach(e => e.onclick = () => open(I.find(x => String(x.id) === e.dataset.id)));
+  }
+  function resHtml(r) {
+    if (r.error) return `<span class="neg">${esc(r.error)}</span>`;
+    if (r.kr === undefined) return `<span class="muted">${esc(r.text)}</span>`;
+    const cls = r.forandring_kr >= 0 ? "pos" : "neg";
+    return `<b>${esc(r.status === "pågår" ? "Preliminärt" : "Utfall")}:</b> ${n0.format(r.kr)} kr${r.kg ? " / " + n1.format(r.kg) + " kg" : ""} mot ${n0.format(r.jmf_kr)} kr${r.jmf_kg ? " / " + n1.format(r.jmf_kg) + " kg" : ""}
+      <span class="${cls}">(${r.forandring_kr >= 0 ? "+" : ""}${n0.format(r.forandring_kr)} kr${r.forandring_pct != null ? ", " + n1.format(r.forandring_pct) + " %" : ""})</span>
+      · nya listningar ${r.nya_listningar}${r.kostnad_per_extra_kg != null ? " · " + n1.format(r.kostnad_per_extra_kg) + " kr per extra kg" : ""}
+      <div class="muted">Period ${esc(r.period)}, jämfört med ${esc(r.jamforelse)}. ${esc(r.text)}</div>`;
+  }
+  function open(x) {
+    if (x.source === "aktivitet" && M.can_edit) return edit(x);
+    const dl = $("#dl");
+    dl.innerHTML = `<form method="dialog"><h2>${esc(x.kind_sv)} – ${esc(x.title)}</h2><div class="muted">${esc(x.date_from)} – ${esc(x.date_to)}${x.source === "kampanj" ? " · ändras under Kampanjer" : ""}</div>
+      ${x.article_list.length ? `<div style="margin-top:6px">${x.article_list.map(y => esc(y.nr + " " + y.name)).join("<br>")}</div>` : ""}
+      <h3>Uppföljning</h3><div id="res" class="res">Räknar…</div>
+      <div style="display:flex;margin-top:14px"><div class="ps-grow"></div><button class="ps-btn" value="cancel">Stäng</button></div></form>`;
+    dl.showModal();
+    api("GET", `/api/marknad/${x.id}/utfall`).then(r => $("#res").innerHTML = resHtml(r)).catch(e => $("#res").textContent = e.message);
+  }
+  function edit(x) {
+    const dl = $("#dl"), nw = !x;
+    const opt = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${v === k ? "selected" : ""}>${esc(l)}</option>`).join("");
+    const t0 = iso(new Date());
+    dl.innerHTML = `<form method="dialog" id="ef"><h2>${nw ? "Ny aktivitet" : esc(x.title)}</h2>
+      <div class="grid">
+        <label>Typ *<select name="kind">${opt(M.kinds, x && x.kind)}</select></label>
+        <label>Status<select name="status">${opt(M.status, x ? x.status : "planerad")}</select></label>
+        <label class="w2">Rubrik *<input name="title" maxlength="160" value="${esc(x ? x.title : "")}"></label>
+        <label>Från *<input type="date" name="date_from" value="${esc(x ? x.date_from : t0)}"></label>
+        <label>Till *<input type="date" name="date_to" value="${esc(x ? x.date_to : t0)}"></label>
+        <label class="w2">Artikelnummer (kommaseparerade)<input name="articles" value="${esc(x ? x.articles : "")}" placeholder="t.ex. 1012, 1044"></label>
+        <label>Produktgrupp<input name="product_group" value="${esc(x ? x.product_group : "")}" placeholder="t.ex. KORV"></label>
+        <label>Kanal<select name="channel"><option value="">–</option>${opt(M.channels, x && x.channel)}</select></label>
+        <label>Kedja<select name="price_list"><option value="">Alla</option>${M.price_lists.map(p => `<option ${x && x.price_list === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+        <label>Län<select name="county"><option value="">Alla</option>${M.counties.map(p => `<option ${x && x.county === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+        <label>Ansvarig<select name="owner_id"><option value="">–</option>${M.users.map(u => `<option value="${u.id}" ${(x ? x.owner_id : M.me) === u.id ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</select></label>
+        <label>Kostnad (kr)<input name="cost" inputmode="decimal" value="${esc(x && x.cost != null ? x.cost : "")}"></label>
+        <label class="w2">Anteckning<textarea name="note" rows="2" maxlength="1000" placeholder="Inga telefonnummer eller e-postadresser.">${esc(x ? x.note : "")}</textarea></label>
+      </div>
+      ${nw ? "" : `<h3>Uppföljning</h3><div id="res" class="res">Räknar…</div><div class="log" id="elog"></div>`}
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="ps-btn primary" value="save">Spara</button><div class="ps-grow"></div><button class="ps-btn" value="cancel" formnovalidate>Stäng</button></div></form>`;
+    dl.showModal();
+    const f = $("#ef");
+    if (!nw) {
+      api("GET", `/api/marknad/${x.id}/utfall`).then(r => $("#res").innerHTML = resHtml(r)).catch(e => $("#res").textContent = e.message);
+      api("GET", `/api/marknad/${x.id}/logg`).then(r => { $("#elog").innerHTML = r.log.map(l => `<div>${esc(l.at.slice(0, 16))} ${esc(l.who)}: ${esc(l.what)}</div>`).join(""); }).catch(() => {});
+    }
+    f.onsubmit = async ev => { if (!ev.submitter || ev.submitter.value !== "save") return; ev.preventDefault();
+      const b = Object.fromEntries(new FormData(f)); b.owner_id = b.owner_id ? +b.owner_id : null;
+      try { if (nw) await api("POST", "/api/marknad", b); else await api("PUT", "/api/marknad/" + x.id, b); toast("Sparat"); dl.close(); load(); } catch (e) { toast(e.message, true); } };
+  }
+  await load();
+})();
+</script>
+</body>
+</html>
