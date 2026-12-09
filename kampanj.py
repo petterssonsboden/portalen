@@ -261,7 +261,7 @@ def _camp_dict(c, r, full=False):
                               "active": bool(a and a["active"]), "price": price, "price_source": src, "discount_pct": x["discount_pct"], "net": net,
                               "rec_price": x["rec_price"], "margin_pct": round((ex - net) / ex * 100, 2) if ex and net is not None else None,
                               "min_order": x["min_order"], "per_back": x["per_back"], "message": x["message"],
-                              "deli": bool(a) and is_bulk(a["description"], a["unit"])})   # DELI = lösvikt (Mattias 2026-12-09)
+                              "deli": bool(a) and _kind(c, x["article_number"], a["description"], a["unit"])})   # DELI = lösvikt (Mattias 2026-12-09)
     return d
 
 
@@ -469,11 +469,16 @@ def weeks_get(h, u):
         t = min(t, f + timedelta(weeks=26))
         weights, back = _art_info(c)
         packs = _pack_sizes(c)
+        rl = row_lists(c, pl)
         out, w = [], f
         while w <= t:
             r = _week_camp(c, pl, w)
             d = _camp_dict(c, r, True) if r else {"id": None, "rows": [], "status": "publicerad"}
+            on = defaultdict(list)   # artikel -> prislistor där den ligger samma vecka (bockarna på raden)
+            for a_, pl_ in c.execute("SELECT r.article_number, k.price_list FROM camp_rows r JOIN camp k ON k.id=r.camp_id WHERE k.date_from=?", (w.isoformat(),)):
+                on[a_].append(pl_)
             for x in d["rows"]:
+                x["lists"] = sorted(set(on.get(x["article"], [])))
                 x["weight"] = weights.get(x["article"])
                 x["pack_size"] = packs.get(x["article"])
                 if packs.get(x["article"]):   # artikelkortets PACK_SIZE visas alltid – det är den som gäller vid beställning
@@ -483,7 +488,7 @@ def weeks_get(h, u):
                         "ended": d["status"] == "avslutad", "rows": d["rows"]})
             w += timedelta(weeks=1)
         yw = lambda d_: "%d-%02d" % d_.isocalendar()[:2]
-        h.send_json({"price_list": pl, "price_lists": lists, "from": yw(f), "to": yw(t), "weeks": out, "can_edit": any(srv.can(u, p) for p in ADMIN), "can_clear": srv.can(u, "manage_users"),
+        h.send_json({"price_list": pl, "price_lists": lists, "from": yw(f), "to": yw(t), "weeks": out, "can_edit": any(srv.can(u, p) for p in ADMIN), "can_clear": srv.can(u, "manage_users"), "row_lists": rl,
                      "defaults": {**{a: {"per_back": v[0], "min_order": v[1]} for a, v in back.items()},
                                   **{a: {"per_back": pk, "min_order": (back.get(a) or (None, None))[1]} for a, pk in packs.items()}}})
 
@@ -540,7 +545,7 @@ def defaults(v, ordp, pack=None):
     return used
 
 
-def is_bulk(desc, unit):
+def rule_bulk(desc, unit):
     """Lösvikt eller konsumentpackat (Mattias 2026-12-09). Benämningen går före enheten, eftersom många konsumentpackade varor säljs per kg:
     1. LÖSVIKT / LV → lösvikt.
     2. KP / K.P / PLB / "x 8 ST" / "4P" / PACK / BITPACK / FÖRP → konsumentpackat.
@@ -557,6 +562,19 @@ def is_bulk(desc, unit):
     if w:
         return max(w) >= 1.5
     return (unit or "").strip().lower() in ("kg", "kilo")
+
+
+def is_bulk(desc, unit):
+    """Bara regeln (benämning/enhet). Valet i listan Lösvikt/paketerat och TYP= i Fortnox går före – se artkind.is_bulk."""
+    return rule_bulk(desc, unit)
+
+
+def _kind(c, art, desc, unit, km=None):
+    try:
+        import artkind
+        return artkind.is_bulk(c, art, desc, unit, km)
+    except Exception:
+        return rule_bulk(desc, unit)
 
 
 def _setnum(key, default):
@@ -645,7 +663,7 @@ def week_suggestions(c, pl, mon, today=None, busy=None):
         if any(abs((m - mon).days) < max(1, gap - 1) * 7 for m in near):   # även vid högtid minst 3 veckor emellan (Mattias 2026-12-09: "3–4 veckor")
             continue
         last = max((m for m in camps.get(a, ()) if m < mon), default=None)
-        bulk = is_bulk(art["description"], art["unit"])
+        bulk = _kind(c, a, art["description"], art["unit"])
         why = [f"sålt för {round(recent):,} kr på kampanjorder senaste 26 veckorna".replace(",", " ")]
         if season:
             why.append(f"högtid: sålde {season_v / avg:.1f} gånger sitt veckosnitt samma vecka förra året".replace(".", ","))
@@ -740,7 +758,60 @@ def row_put(h, u):
         weights, _ = _art_info(c)
         row = next(x for x in _camp_dict(c, c.execute("SELECT * FROM camp WHERE id=?", (camp["id"],)).fetchone(), True)["rows"] if x["article"] == art)
         row["weight"] = weights.get(art)
+        row["lists"] = sorted({r_[0] for r_ in c.execute("SELECT k.price_list FROM camp_rows r JOIN camp k ON k.id=r.camp_id WHERE k.date_from=? AND r.article_number=?", (mon.isoformat(), art))})
         h.send_json({"id": camp["id"], "row": row})
+
+
+def row_lists(c, pl=None):
+    """Prislistor som visas som bockar på varje kampanjrad: de med minst tre aktiva kunder, störst först (och alltid den valda)."""
+    out = [r[0] for r in c.execute("SELECT price_list, COUNT(*) n FROM fx_customers WHERE active=1 AND TRIM(COALESCE(price_list,''))<>'' "
+                                   "GROUP BY price_list HAVING n>=3 ORDER BY n DESC, price_list")]
+    if pl and pl not in out:
+        out.insert(0, pl)
+    return out
+
+
+def row_list_toggle(h, u):
+    """PUT /api/kampanjer/rad/prislista {lista, monday, article, prislista, on} – lägger samma artikel med samma villkor i en annan
+    prislistas kampanj samma vecka (bock på raden), eller tar bort den därifrån. Förslag brutto räknas om mot den prislistans pris."""
+    d = h.body() or {}
+    src, mon, art, dst = str(d.get("lista") or "").strip(), _d(str(d.get("monday") or "")), str(d.get("article") or "").strip(), str(d.get("prislista") or "").strip()
+    if not src or not mon or not art or not dst:
+        raise srv.ApiError(400, "Prislista, vecka, artikel och prislista att lägga till behövs")
+    if dst == src:
+        raise srv.ApiError(400, "Artikeln ligger redan i den här prislistan")
+    mon = mon - timedelta(days=mon.weekday())
+    with srv.db_lock:
+        c = srv.db()
+        if dst not in row_lists(c, src) and not c.execute("SELECT 1 FROM fx_prices WHERE price_list=? LIMIT 1", (dst,)).fetchone():
+            raise srv.ApiError(400, f"Prislistan {dst} finns inte")
+        sc = _week_camp(c, src, mon)
+        sr = c.execute("SELECT * FROM camp_rows WHERE camp_id=? AND article_number=?", (sc["id"], art)).fetchone() if sc else None
+        dc = _week_camp(c, dst, mon)
+        cur = c.execute("SELECT * FROM camp_rows WHERE camp_id=? AND article_number=?", (dc["id"], art)).fetchone() if dc else None
+        if not d.get("on"):
+            if cur:
+                c.execute("DELETE FROM camp_rows WHERE id=?", (cur["id"],))
+                c.execute("UPDATE camp SET updated_at=?, updated_by=? WHERE id=?", (srv.now(), u["id"], dc["id"]))
+                c.commit()
+            return h.send_json({"ok": True, "on": False})
+        if not sr:
+            raise srv.ApiError(400, "Artikeln finns inte på veckans kampanj")
+        if cur:
+            return h.send_json({"ok": True, "on": True})
+        a = c.execute("SELECT sales_price FROM fx_articles WHERE article_number=?", (art,)).fetchone()
+        ordp = _prices(c, dst).get(art, (None, None))[0]
+        if not ordp:
+            raise srv.ApiError(400, f"Artikel {art} har inget pris i prislistan {dst}")
+        v = {"discount_pct": sr["discount_pct"], "rec_price": None, "min_order": sr["min_order"], "per_back": sr["per_back"], "message": sr["message"]}
+        defaults(v, ordp)
+        dc = dc or _week_camp(c, dst, mon, create_by=u["id"])
+        n = c.execute("SELECT COALESCE(MAX(sort),-1)+1 FROM camp_rows WHERE camp_id=?", (dc["id"],)).fetchone()[0]
+        c.execute("INSERT INTO camp_rows(camp_id, article_number, discount_pct, rec_price, min_order, per_back, message, sort) VALUES(?,?,?,?,?,?,?,?)",
+                  (dc["id"], art, v["discount_pct"] or 0, v["rec_price"], v["min_order"], v["per_back"], v["message"] or "", n))
+        c.execute("UPDATE camp SET updated_at=?, updated_by=? WHERE id=?", (srv.now(), u["id"], dc["id"]))
+        c.commit()
+    h.send_json({"ok": True, "on": True})
 
 
 def row_delete(h, u):
@@ -788,6 +859,7 @@ ROUTES = [("GET", r"/api/kampanj", api, PERMS),
           ("GET", r"/api/kampanjer/veckor", weeks_get, PERMS),
           ("GET", r"/api/kampanjer/forslag", suggestions_get, ADMIN),
           ("PUT", r"/api/kampanjer/rad", row_put, ADMIN),
+          ("PUT", r"/api/kampanjer/rad/prislista", row_list_toggle, ADMIN),
           ("DELETE", r"/api/kampanjer/rad", row_delete, ADMIN),
           ("POST", r"/api/kampanjer/vecka", week_action, ADMIN),
           ("GET", r"/api/kampanjer", camp_list, PERMS),

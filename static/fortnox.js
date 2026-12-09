@@ -11,6 +11,7 @@
     if (canAny("manage_users manage_stock rec_ingredients")) t.push("articles");
     if (can("manage_stock")) t.push("link", "sales");
     if (canAny("rec_edit manage_users")) t.push("reclink");
+    if (canAny("manage_users manage_stock calls_admin")) t.push("artkind");
     if (can("fx_invoices")) t.push("invoices");
     if (can("fx_customers")) t.push("customers");
     if (can("manage_users")) t.push("conn");
@@ -63,6 +64,7 @@
       else if (t === "articles") { await loadArts(); renderArticles(); }
       else if (t === "link") { await loadArts(); F.items = await api("/api/items"); renderLink(); }
       else if (t === "reclink") { F.rl = await api("/api/rec/fx-links"); renderRecLink(); }
+      else if (t === "artkind") { F.ak = await api("/api/artikeltyp"); renderArtKind(); }
       else if (t === "invoices") await loadInvoices();
       else if (t === "customers") { F.cust = await api("/api/fortnox/customers"); renderCustomers(); }
       else if (t === "sales") {
@@ -213,6 +215,37 @@
         || `<tr><td colspan="7" class="empty">${F.st.articles ? "Inga artiklar matchar" : "Inga artiklar hämtade ännu"}</td></tr>`;
     };
     $("#faQ").oninput = draw; $("#faF").onchange = draw; draw();
+  }
+
+  // ======================================================================= lösvikt eller paketerat
+  // Valet sparas i Portalen nu och förs över till artikelns anteckning i Fortnox (TYP=LÖSVIKT / TYP=PAKETERAT) när ni är i drift (Mattias 2026-12-09).
+  function renderArtKind() {
+    const D = F.ak, K = D.kinds;
+    $("#fxBody").innerHTML = `
+      <div class="bulk" style="flex-wrap:wrap">
+        <select id="akF" style="width:auto"><option value="all">Alla</option><option value="lv">Lösvikt</option><option value="kp">Paketerat</option><option value="own">Satta för hand</option><option value="note">Ska föras över till Fortnox</option></select>
+        <div class="search" style="flex:1;min-width:180px;position:relative"><input type="search" id="akQ" placeholder="Sök artikel…"></div>
+      </div>
+      <div class="small muted" style="margin:0 0 8px" id="akSum"></div>
+      <div class="card"><table class="resp"><thead><tr><th>Fortnox-artikel</th><th class="num hide-m">Fakturerat 12 mån</th><th>Lösvikt eller paketerat</th><th class="hide-m">Anteckning i Fortnox</th></tr></thead><tbody id="akBody"></tbody></table></div>`;
+    const sum = () => { $("#akSum").textContent = `${D.rows.filter(r => r.kind === "lv").length} lösvikt · ${D.rows.filter(r => r.kind === "kp").length} paketerat · ${D.rows.filter(r => r.own).length} satta för hand. Utan val gäller regeln: LÖSVIKT/LV i benämningen → lösvikt; KP, PLB, "x 8 ST", PACK → paketerat; annars vikten (under 1,5 kg paketerat). Valet sparas i Portalen och förs över till anteckningen i Fortnox (TYP=…) när ni är i drift – inget skrivs till Fortnox nu.`; };
+    const draw = () => {
+      sum();
+      const f = $("#akF").value, q = $("#akQ").value.trim().toLowerCase();
+      const rows = D.rows.filter(r => (!q || (r.article + " " + r.description).toLowerCase().includes(q)) && (f === "all" || (f === "own" ? r.own : f === "note" ? r.own && r.note_missing : r.kind === f)));
+      $("#akBody").innerHTML = rows.slice(0, 500).map(r => `<tr data-a="${esc(r.article)}"><td class="c-main"><b>${esc(r.description)}</b><span class="sub">Art.nr ${esc(r.article)} · ${esc(r.unit)}</span></td>
+        <td class="num hide-m">${r.sales_kr ? n0.format(r.sales_kr) + " kr" : "–"}</td>
+        <td><select data-k style="width:auto"><option value="">Automatiskt: ${esc(K[r.fortnox || r.rule])}${r.fortnox ? " (Fortnox)" : ""}</option>${Object.entries(K).map(([k, v]) => `<option value="${k}" ${r.own === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>
+          ${r.own ? `<span class="small muted"> satt av ${esc(r.by || "")} ${esc((r.at || "").slice(0, 10))}</span>` : ""}</td>
+        <td class="hide-m small"><code>${esc(r.note)}</code>${r.note_missing ? ` <span class="muted">– ${r.own ? "förs över vid drift" : "regeln"}</span>` : ` <span class="muted">– finns i Fortnox</span>`}</td></tr>`).join("")
+        || `<tr><td colspan="4" class="empty">Inga artiklar</td></tr>`;
+    };
+    $("#akBody").addEventListener("change", async e => {
+      const sel = e.target.closest("[data-k]"); if (!sel) return; const art = sel.closest("tr").dataset.a;
+      try { await api("/api/artikeltyp", { method: "PUT", body: { items: [{ article: art, kind: sel.value || null }] } }); F.ak = await api("/api/artikeltyp"); Object.assign(D, F.ak); toast("Sparat"); draw(); }
+      catch (err) { toast(err.message, true); }
+    });
+    $("#akF").onchange = draw; $("#akQ").oninput = draw; draw();
   }
 
   // ======================================================================= koppla recepten

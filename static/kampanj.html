@@ -23,6 +23,7 @@ tr.ok td{transition:background .2s;background:rgba(85,220,150,.22)!important}but
 .fl2{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--ps-sec);text-transform:uppercase;letter-spacing:.05em}
 .sug{margin-top:10px;padding:10px 12px;border:1px dashed var(--ps-line);border-radius:10px;background:rgba(59,110,184,.05)}.sugh{margin:8px 0 2px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ps-sec)}
 .sugr{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:4px 0;cursor:pointer}.sugr input{flex:none}
+td.pls{white-space:normal!important;min-width:150px;font-size:11.5px}td.pls label{display:inline-flex;gap:2px;align-items:center;margin-right:6px;cursor:pointer}td.pls input{margin:0}
 .ps-pill.deli{background:#efe3c8;color:#7a5410;border-color:#d8b874;font-weight:700}
 </style>
 </head>
@@ -109,6 +110,7 @@ tr.ok td{transition:background .2s;background:rgba(85,220,150,.22)!important}but
       ${cell(r, "per_back", g(r.per_back))}<td class="n">${r.weight ? g(r.weight) : ""}</td><td class="n">${r.price == null ? `<span class="ps-pill red" title="Artikeln har inget pris i prislistan">saknas</span>` : d2(r.price)}</td>
       ${cell(r, "price", d2(r.net))}${cell(r, "discount_pct", g(r.discount_pct))}${cell(r, "rec_price", d2(r.rec_price))}${cell(r, "min_order", g(r.min_order))}
       <td class="n mar">${r.margin_pct == null ? "–" : d2(r.margin_pct)}</td><td class="y"><input class="c msg" data-f="message" value="${esc(r.message || "")}" maxlength="200" ${R.d.can_edit ? "" : "disabled"} aria-label="meddelande"></td>
+      <td class="pls">${(R.d.row_lists || []).map(l => `<label title="${l === R.d.price_list ? "Prislistan du arbetar i" : "Bocka i: samma artikel och villkor läggs i " + esc(l) + " samma vecka"}"><input type="checkbox" data-pl="${esc(l)}" ${(r.lists || [R.d.price_list]).includes(l) ? "checked" : ""} ${l === R.d.price_list || !R.d.can_edit ? "disabled" : ""}>${esc(l)}</label>`).join("")}</td>
       <td>${R.d.can_edit ? `<button class="x" data-del title="Ta bort artikeln ur veckans kampanj">×</button>` : ""}</td></tr>`;
   }
   // Förslag på artiklar till veckan (Mattias 2026-12-08): räknas ur kampanjordrarna. Ingenting sparas förrän man trycker Lägg till.
@@ -138,8 +140,8 @@ tr.ok td{transition:background .2s;background:rgba(85,220,150,.22)!important}but
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h2 style="margin:0">Vecka ${w.week}</h2><span class="muted">${w.monday} – ${w.to}${w.id ? " · Id:" + w.id : ""}</span>
           <label class="muted" style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" data-act ${w.active ? "checked" : ""} ${ed ? "" : "disabled"}> Aktiv</label><span class="ps-grow"></span>
           ${ed ? `<button class="ps-btn sm" data-sug title="Förslag ur kampanjordrarna: vad som sålt, minst fyra veckor mellan samma artikel, högtider">Föreslå artiklar</button>` : ""}${ed && !w.rows.length ? `<button class="ps-btn sm" data-copy>Kopiera förra veckan hit</button>` : ""}${D2.can_clear && w.rows.length ? `<button class="ps-btn sm" data-clear title="Ta bort alla artiklar i veckan (går inte om kampanjorder har lagts)">Töm veckan</button>` : ""}</div>
-        <div class="wrap"><table class="t s"><thead><tr><th>Art.nr</th><th>Produkt</th><th>Enhet</th><th class="n">Antal i back</th><th class="n">Vikt</th><th class="n">Ord pris</th><th class="n">Pris</th><th class="n">Rab %</th><th class="n">Förslag brutto</th><th class="n">Min order</th><th class="n">Kampanj netto %</th><th>Meddelande</th><th></th></tr></thead>
-          <tbody>${w.rows.map(r => rowHtml(w, r)).join("")}${ed ? `<tr class="new"><td colspan="13" class="y"><input class="c add" list="cArts" placeholder="+ artikelnummer…" aria-label="Lägg till artikel"></td></tr>` : ""}</tbody></table></div>${sugHtml(w)}</div>`).join("")}`;
+        <div class="wrap"><table class="t s"><thead><tr><th>Art.nr</th><th>Produkt</th><th>Enhet</th><th class="n">Antal i back</th><th class="n">Vikt</th><th class="n">Ord pris</th><th class="n">Pris</th><th class="n">Rab %</th><th class="n">Förslag brutto</th><th class="n">Min order</th><th class="n">Kampanj netto %</th><th>Meddelande</th><th title="Bocka i de prislistor där samma artikel ska ligga på kampanj samma vecka">Prislistor</th><th></th></tr></thead>
+          <tbody>${w.rows.map(r => rowHtml(w, r)).join("")}${ed ? `<tr class="new"><td colspan="14" class="y"><input class="c add" list="cArts" placeholder="+ artikelnummer…" aria-label="Lägg till artikel"></td></tr>` : ""}</tbody></table></div>${sugHtml(w)}</div>`).join("")}`;
     const reload = () => { R.q = { lista: $("#fLista").value, fran: $("#fFran").value.trim(), till: $("#fTill").value.trim() }; regLoad(); };
     ["fFran", "fTill", "fLista"].forEach(i => $("#" + i).onchange = reload);
   }
@@ -147,6 +149,11 @@ tr.ok td{transition:background .2s;background:rgba(85,220,150,.22)!important}but
   $("#reg").addEventListener("change", async e => {
     const t = e.target;
     if (t.matches("[data-act]")) { const { w } = wkOf(t); try { const o = await api("POST", "/api/kampanjer/vecka", { lista: R.d.price_list, monday: w.monday, active: t.checked }); w.id = o.id; w.active = t.checked; toast(t.checked ? "Veckan är aktiv" : "Veckan är inte aktiv"); } catch (err) { t.checked = !t.checked; toast(err.message, true); } return; }
+    if (t.matches("[data-pl]")) { const { w } = wkOf(t), tr = t.closest("tr"), r = w.rows.find(x => x.article === tr.dataset.a), pl = t.dataset.pl;
+      try { await api("PUT", "/api/kampanjer/rad/prislista", { lista: R.d.price_list, monday: w.monday, article: tr.dataset.a, prislista: pl, on: t.checked });
+        r.lists = [...new Set([...(r.lists || [R.d.price_list]).filter(x => x !== pl), ...(t.checked ? [pl] : [])])].sort();
+        toast(t.checked ? `${tr.dataset.a} ligger nu även på ${pl} vecka ${w.week}` : `${tr.dataset.a} togs bort från ${pl} vecka ${w.week}`); }
+      catch (err) { t.checked = !t.checked; toast(err.message, true); } return; }
     if (t.matches(".add")) {
       const { w } = wkOf(t), nr = t.value.trim().split(" ")[0]; if (!nr) return;
       if (w.rows.some(r => r.article === nr)) { toast("Artikeln finns redan i veckan", true); t.value = ""; return; }

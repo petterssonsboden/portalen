@@ -1,5 +1,16 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 98: Lösvikt/paketerat per artikel och prislistebockar på kampanjraden
+
+- Ny flik **Fortnox → Lösvikt/paketerat** (administratör, lageradministratör, ringlistans administratör): en rad per säljande artikel med
+  valet *Automatiskt / Lösvikt / Paketerat*. Ordning: valet i listan → **TYP=LÖSVIKT / TYP=PAKETERAT** i artikelns anteckning i Fortnox →
+  regeln ur benämningen. Listan visar vilken anteckning som ska föras över till Fortnox när ni är i drift – inget skrivs till Fortnox nu.
+  Ny tabell art_kind (bara tillägg).
+- **Prislistor på varje kampanjrad:** en bock per prislista (de med minst tre aktiva kunder). Bocka i → samma artikel med samma rabatt,
+  min order, antal i back och meddelande läggs på den prislistans kampanj samma vecka; förslag brutto räknas mot den prislistans pris
+  (ca 22 % butiksmarginal). Bocka ur → artikeln tas bort därifrån. Saknar artikeln pris i prislistan nekas det.
+- Nytt test test_artkind.py.
+
 ## 2026-12-09 – del 97: kampanjförslag – standardvillkor, 3–4 veckor mellan samma artikel, lösvikt ur benämningen, Töm veckan
 
 - **Standardvillkor** på ny kampanjrad och i förslagen när tidigare villkor saknas: rabatt **3 %** (inställningen camp_default_discount),

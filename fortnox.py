@@ -1928,7 +1928,7 @@ ADMIN = ("manage_users",)
 STOCKADM = ("manage_users", "manage_stock")
 VIEW = ("manage_users", "manage_stock", "rec_ingredients", "fx_invoices", "fx_customers")
 ROUTES = [
-    ("GET", r"/api/fortnox/status", _wrap(status), VIEW + ("rec_edit",)),   # rec_edit: fliken Koppla recepten (2026-12-09)
+    ("GET", r"/api/fortnox/status", _wrap(status), VIEW + ("rec_edit", "calls_admin")),   # rec_edit: fliken Koppla recepten (2026-12-09)
     ("POST", r"/api/fortnox/behorigheter", _wrap(scope_test), "manage_users"),
     ("GET", r"/api/fortnox/progress", progress, "any"),
     ("PUT", r"/api/fortnox/settings", _wrap(save_settings), ADMIN),
