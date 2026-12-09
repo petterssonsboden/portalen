@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Shoppen – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:12.5px}h2{font-size:16px;margin:0 0 8px}
+.cust{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ks{position:relative;flex:1;min-width:240px;max-width:560px}.ks input{width:100%}
+.ksl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--ps-card,#fff);border:1px solid var(--ps-line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:300px;overflow:auto;display:none}.ksl.on{display:block}
+.hit{padding:8px 10px;border-bottom:1px solid var(--ps-line);cursor:pointer}.hit:hover{background:rgba(94,159,232,.16)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+table.t{width:100%;border-collapse:collapse;font-size:14px}table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--ps-line);text-align:left;vertical-align:middle}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;white-space:nowrap}table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.g td{border-bottom:0;padding-top:16px}tr.g h3{margin:0;font-size:17px;color:#5b4bd6}tr.s td{padding-top:2px;border-bottom:1px solid var(--ps-line)}tr.s b{font-style:italic;font-size:14px}
+tr.in td{background:rgba(255,214,0,.12)}
+.heart{border:0;background:transparent;cursor:pointer;font-size:18px;line-height:1;color:#d33;padding:2px 4px}.heart.off{color:var(--ps-sec);opacity:.55}
+.qty{display:inline-flex;align-items:center;gap:4px}.qty button{width:30px;height:30px;border-radius:8px;border:1px solid var(--ps-line);background:var(--ps-card,#fff);color:inherit;font-size:17px;cursor:pointer;line-height:1}
+.qty button.p{border-color:#2a8a3e;color:#2a8a3e}.qty button.m{border-color:#c43;color:#c43}
+.qty input{width:64px;text-align:right;font:inherit;border:1px solid var(--ps-line);border-radius:6px;padding:5px 6px;background:var(--ps-card,#fff);color:inherit;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:10.5px;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.pill.lv{background:#e8f1fb;color:#2f6fb7}.pill.vip{background:#fde8e8;color:#b42318}.pill.ov{background:#d9822b;color:#fff;text-decoration:none}
+.cartbar{position:sticky;bottom:10px;margin-top:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1px solid var(--ps-line);border-radius:14px;padding:10px 14px;background:var(--ps-card,#fff);box-shadow:0 6px 24px rgba(0,0,0,.14);z-index:20}
+.cartbar b.big{font-size:19px}
+dialog.dl{border:1px solid var(--ps-line);border-radius:14px;padding:20px;max-width:760px;width:calc(100% - 32px);background:var(--ps-card,#fff);color:inherit}dialog.dl::backdrop{background:rgba(0,0,0,.45)}
+.tip{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--ps-line)}.tips h3{margin:14px 0 2px;font-size:14px}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Shoppen</h1><div class="s" id="sub">Hela sortimentet – lägg i kundvagnen och gå till kassan</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="ps-card" id="pick"></div>
+  <div id="body"></div>
+</div>
+<dialog class="dl" id="dl"></dialog>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const f2 = new Intl.NumberFormat("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), f1 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 3 });
+  const num = v => { const x = parseFloat(String(v).replace(",", ".").replace(/\s/g, "")); return isFinite(x) ? x : 0; };
+  const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "ps-toast on"; e.style.borderColor = bad ? "var(--ps-neg)" : ""; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "ps-toast", 4500); };
+  const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = KUND() ? "/kund" : "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+  let ME = null, CUST = null, D = null, CART = {}, FILT = "alla", Q = "";
+  const KUND = () => !!(ME && ME.customer_number);
+  const qs = () => KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number);
+  const ckey = () => "ps_cart_" + (CUST ? CUST.customer_number : "");
+  const saveCart = () => { try { localStorage.setItem(ckey(), JSON.stringify(CART)); } catch (e) {} };
+  const loadCart = () => { try { CART = JSON.parse(localStorage.getItem(ckey()) || "{}") || {}; } catch (e) { CART = {}; } };
+  const step = it => it.pack && !/^(kg|kilo)$/i.test(it.unit || "") ? it.pack : 1;   // + och − tar en back (antal i back), annars 1
+  function pickHtml() {
+    if (KUND()) { $("#pick").innerHTML = `<div class="cust"><h2 style="margin:0">${esc(CUST.name)}</h2><span class="muted">${esc(CUST.customer_number)}</span></div>`; return; }
+    $("#pick").innerHTML = `<div class="cust">${CUST ? `<h2 style="margin:0">${esc(CUST.customer_number)} – ${esc(CUST.name)}</h2><span class="ps-pill blue">Prislista ${esc(CUST.price_list || "saknas")}</span>` : "<h2 style=\"margin:0\">Vilken kund handlar?</h2>"}
+      <div class="ks"><input class="ps-in" id="cq" placeholder="${CUST ? "Byt kund – " : ""}sök kund: namn, kundnummer eller ort" autocomplete="off"><div class="ksl" id="hits"></div></div></div>`;
+    const inp = $("#cq"), L = $("#hits"); let tm;
+    inp.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { try { const r = await api("/api/kampanjorder/kunder?q=" + encodeURIComponent(inp.value));
+      L.innerHTML = r.customers.slice(0, 12).map(c => `<div class="hit" data-c="${esc(c.customer_number)}"><b>${esc(c.name)}</b> <span class="muted">${esc(c.customer_number)}${c.city ? " · " + esc(c.city) : ""}</span></div>`).join("") || `<div class="muted" style="padding:8px">Ingen kund matchar.</div>`; L.classList.add("on");
+      L.querySelectorAll("[data-c]").forEach(h => h.onmousedown = e => { e.preventDefault(); L.classList.remove("on"); load(h.dataset.c); }); } catch (e) { toast(e.message, true); } }, 150); };
+    inp.onblur = () => setTimeout(() => L.classList.remove("on"), 150);
+  }
+  async function load(nr) {
+    try { D = await api("/api/shoppen/sortiment" + (KUND() ? "" : "?kund=" + encodeURIComponent(nr))); } catch (e) { toast(e.message, true); return; }
+    CUST = D.customer; loadCart();
+    for (const a of Object.keys(CART)) if (!D.items.some(x => x.article === a)) delete CART[a];   // varor som inte längre finns för kunden
+    if (!KUND()) history.replaceState(null, "", location.pathname + "?" + qs());
+    pickHtml(); render();
+  }
+  const byNr = a => D.items.find(x => x.article === a);
+  function cartSum() { let kr = 0, n = 0; for (const [a, q] of Object.entries(CART)) { const it = byNr(a); if (it && q > 0) { kr += q * it.price; n++; } } return { kr, n }; }
+  function rowHtml(it) {
+    const q = CART[it.article] || 0;
+    return `<tr data-a="${esc(it.article)}" class="${q > 0 ? "in" : ""}"><td style="width:34px"><button type="button" class="heart ${it.fav ? "" : "off"}" data-fav title="${it.fav ? "Ta bort ur favoriter" : "Lägg till i favoriter"}">${it.fav ? "♥" : "♡"}</button></td>
+      <td class="muted" style="width:70px">${esc(it.article)}</td>
+      <td><b>${esc(it.name)}</b>${it.bulk ? `<span class="pill lv">LÖSVIKT</span>` : ""}${it.vip ? `<span class="pill vip">Viktig</span>` : ""}${it.offer ? `<a class="pill ov" href="/direktorder?overskott=${it.offer.offer}${KUND() ? "" : "&" + qs()}" title="Överskott – ${f1.format(it.offer.left)} kvar">Överskott ${f2.format(it.offer.price)}</a>` : ""}${it.bought ? `<span class="muted" style="margin-left:6px">köpt ${it.bought} ggr senaste halvåret</span>` : ""}</td>
+      <td class="n" style="width:110px">${f2.format(it.price)}/${esc(it.unit)}</td><td class="n" style="width:90px">${it.pack ? f1.format(it.pack) : "–"}</td>
+      <td class="n" style="width:190px"><span class="qty"><button type="button" class="m" data-m title="Minska ${f1.format(step(it))}">−</button><input data-q inputmode="decimal" value="${q > 0 ? String(q).replace(".", ",") : ""}" placeholder="0" aria-label="Antal ${esc(it.name)}"><button type="button" class="p" data-p title="Öka ${f1.format(step(it))}">+</button></span></td>
+      <td class="n" style="width:110px">${q > 0 ? `<b>${f2.format(q * it.price)}</b>` : ""}</td></tr>`;
+  }
+  function visible() {
+    const w = Q.toLowerCase().split(/\s+/).filter(Boolean);
+    return D.items.filter(it => (FILT === "alla" || (FILT === "fav" && it.fav) || (FILT === "kopt" && it.bought) || (FILT === "vagn" && CART[it.article] > 0) || it.group === FILT)
+      && w.every(x => `${it.article} ${it.name} ${it.group} ${it.sub}`.toLowerCase().includes(x)));
+  }
+  function tableHtml() {
+    const L = visible(); let g = null, s = null, h = "";
+    for (const it of L) {
+      if (it.group !== g) { g = it.group; s = null; h += `<tr class="g"><td colspan="7"><h3>${esc(g)}</h3></td></tr>`; }
+      if (it.sub !== s) { s = it.sub; if (s) h += `<tr class="s"><td colspan="7"><b>${esc(s)}</b></td></tr>`; }
+      h += rowHtml(it);
+    }
+    return L.length ? `<table class="t" style="margin-top:10px"><thead><tr><th></th><th>Art.nr</th><th>Produkt</th><th class="n">Pris</th><th class="n">Antal i back</th><th class="n">Antal</th><th class="n">Summa</th></tr></thead><tbody id="tb">${h}</tbody></table>`
+      : `<div class="muted" style="margin-top:12px">${FILT === "fav" ? "Inga favoriter än – klicka på hjärtat vid en vara." : "Inga varor matchar."}</div>`;
+  }
+  function barHtml() { const t = cartSum(); return `<div><b class="big">${f2.format(t.kr)} kr</b> <span class="muted">exkl. moms · ${t.n} ${t.n === 1 ? "vara" : "varor"} i kundvagnen</span></div><div class="ps-grow"></div>
+      <button type="button" class="ps-btn" id="showcart" ${t.n ? "" : "disabled"}>Visa kundvagnen</button><button type="button" class="ps-btn primary" id="checkout" ${t.n ? "" : "disabled"}>Till kassan</button>`; }
+  function render() {
+    const tabs = `<div class="ps-chips" style="margin:14px 0 0"><a class="ps-chip" href="/bestallning${KUND() ? "" : "?" + qs()}">Beställ kampanjer</a><a class="ps-chip" href="/bestallning?${KUND() ? "" : qs() + "&"}flik=historik">Orderhistorik</a><a class="ps-chip" href="/direktorder${KUND() ? "" : "?" + qs()}">Direktorder</a><a class="ps-chip" href="/direktorder?${KUND() ? "" : qs() + "&"}flik=overskott">Överskott</a><span class="ps-chip on">Shoppen</span></div>`;
+    const chips = [["alla", "Alla"], ["fav", "♥ Favoriter"], ["kopt", "Tidigare köpt"], ["vagn", "🛒 Kundvagn"], ...D.groups.map(g => [g, g])];
+    $("#body").innerHTML = tabs + `<div class="ps-card" style="margin-top:12px"><div class="bar"><input class="ps-in" id="q" type="search" value="${esc(Q)}" placeholder="Sök artikel – namn eller artikelnummer" style="flex:1;min-width:220px;max-width:420px" autocomplete="off"></div>
+      <div class="ps-chips" style="margin-top:10px">${chips.map(([k, l]) => `<button type="button" class="ps-chip ${FILT === k ? "on" : ""}" data-f="${esc(k)}">${esc(l)}</button>`).join("")}</div>
+      <div id="list">${tableHtml()}</div><div class="cartbar" id="bar">${barHtml()}</div>
+      <div class="muted" style="margin-top:8px">Priserna är ${KUND() ? "era" : "kundens"} priser exkl. moms. + och − ändrar en back i taget. I kassan väljer du leveransdag – ordern följer samma regler som en direktorder.</div></div>`;
+    $("#q").oninput = e => { Q = e.target.value; $("#list").innerHTML = tableHtml(); bindRows(); };
+    document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { FILT = b.dataset.f; render(); });
+    bindRows(); bindBar();
+  }
+  function setQty(a, q) { q = Math.max(0, Math.round(q * 1000) / 1000); if (q > 0) CART[a] = q; else delete CART[a]; saveCart();
+    const tr = document.querySelector(`#tb tr[data-a="${CSS.escape(a)}"]`); if (tr) { const tmp = document.createElement("tbody"); tmp.innerHTML = rowHtml(byNr(a)); tr.replaceWith(tmp.firstElementChild); bindRows(a); }
+    $("#bar").innerHTML = barHtml(); bindBar(); }
+  function bindRows(only) {
+    document.querySelectorAll(only ? `#tb tr[data-a="${CSS.escape(only)}"]` : "#tb tr[data-a]").forEach(tr => {
+      const a = tr.dataset.a, it = byNr(a);
+      tr.querySelector("[data-p]").onclick = () => setQty(a, (CART[a] || 0) + step(it));
+      tr.querySelector("[data-m]").onclick = () => setQty(a, (CART[a] || 0) - step(it));
+      const inp = tr.querySelector("[data-q]"); inp.onchange = () => setQty(a, num(inp.value)); inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } };
+      tr.querySelector("[data-fav]").onclick = async () => { try { await api("/api/shoppen/favorit", { method: "POST", body: { customer: CUST.customer_number, article: a, on: !it.fav } }); it.fav = !it.fav; setQty(a, CART[a] || 0); } catch (e) { toast(e.message, true); } };
+    });
+  }
+  function bindBar() { if ($("#showcart")) $("#showcart").onclick = () => cartDialog(false); if ($("#checkout")) $("#checkout").onclick = () => cartDialog(true); }
+  // Kundvagnen med merförsäljning som i en webbshop
+  async function cartDialog(toCheckout) {
+    const dl = $("#dl"); const t = cartSum();
+    const items = Object.entries(CART).map(([a, q]) => ({ it: byNr(a), q })).filter(x => x.it);
+    dl.innerHTML = `<h2>Kundvagnen</h2><table class="t"><tr><th>Vara</th><th class="n">Antal</th><th class="n">Summa</th></tr>${items.map(x => `<tr><td><b>${esc(x.it.name)}</b> <span class="muted">${esc(x.it.article)}</span></td><td class="n">${f1.format(x.q)} ${esc(x.it.unit)}</td><td class="n">${f2.format(x.q * x.it.price)}</td></tr>`).join("")}</table>
+      <div style="margin-top:6px"><b>${f2.format(t.kr)} kr</b> <span class="muted">exkl. moms</span></div><div class="tips" id="tips"><div class="muted" style="margin-top:10px">Letar förslag…</div></div>
+      <div style="display:flex;gap:8px;margin-top:16px"><button type="button" class="ps-btn" id="dclose">Fortsätt handla</button><div class="ps-grow"></div><button type="button" class="ps-btn primary" id="dgo">Till kassan →</button></div>`;
+    dl.showModal(); $("#dclose").onclick = () => dl.close(); $("#dgo").onclick = checkout;
+    try { const r = await api(`/api/shoppen/forslag?${KUND() ? "" : qs() + "&"}vagn=${encodeURIComponent(Object.keys(CART).join(","))}`);
+      const sec = (title, L, ov) => L.length ? `<h3>${title}</h3>${L.map(x => `<div class="tip"><b>${esc(x.name)}</b><span class="muted">${esc(x.article)}</span><span>${f2.format(x.price)}/${esc(x.unit)}</span>${x.why ? `<span class="muted">${esc(x.why)}</span>` : ""}${ov ? `<span class="muted">${f1.format(x.left)} kvar${x.best_before ? " · bäst före " + esc(x.best_before) : ""}</span>` : ""}<span class="ps-grow"></span>
+          ${ov ? `<a class="ps-btn" href="/direktorder?overskott=${x.offer}${KUND() ? "" : "&" + qs()}">Beställ överskottet</a>` : `<button type="button" class="ps-btn primary" data-add="${esc(x.article)}">+ ${f1.format(step(x))} ${esc(x.unit)}</button>`}</div>`).join("")}` : "";
+      $("#tips").innerHTML = (sec("Andra köper också", r.also) + sec("Ni brukar köpa", r.usual) + sec("Överskott just nu", r.offers, true)) || "";
+      $("#tips").querySelectorAll("[data-add]").forEach(b => b.onclick = () => { const it = byNr(b.dataset.add); if (!it) return; setQty(it.article, (CART[it.article] || 0) + step(it)); b.textContent = "✓ Tillagd"; b.disabled = true; b.classList.remove("primary"); });
+    } catch (e) { $("#tips").innerHTML = ""; }
+  }
+  function checkout() {
+    const rows = Object.entries(CART).filter(([a, q]) => q > 0 && byNr(a)).map(([a, q]) => ({ article: a, qty: q }));
+    if (!rows.length) return;
+    try { sessionStorage.setItem("ps_shop_cart", JSON.stringify({ customer: CUST.customer_number, rows })); } catch (e) { toast("Webbläsaren tillåter inte kundvagnen – lägg ordern under Direktorder", true); return; }
+    location.href = "/direktorder?" + (KUND() ? "" : qs() + "&") + "fran=shoppen";
+  }
+  try { ME = await api("/api/me"); } catch (e) { return; }
+  if (ME.must_change) { location.href = "/kund"; return; }
+  if (KUND()) {
+    document.querySelector(".ps-head a[href='/?app=1']").remove();
+    document.querySelector(".ps-head").insertAdjacentHTML("beforeend", `<button type="button" class="ps-btn" id="out">Logga ut</button>`);
+    $("#out").onclick = async () => { try { await api("/api/logout", { method: "POST", body: {} }); } catch (e) {} location.href = "/kund"; };
+    load(ME.customer_number);
+  } else {
+    const sc = document.createElement("script"); sc.src = "/ps-nav.js"; document.body.appendChild(sc);
+    const nr = new URLSearchParams(location.search).get("kund"); if (nr) load(nr); else pickHtml();
+  }
+})();
+</script>
+</body>
+</html>

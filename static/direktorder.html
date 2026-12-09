@@ -100,6 +100,13 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
     if (!keepRows && !ROWS.length) ROWS = [];
     pick(); render();
     if (OVQ && !OVDONE) { OVDONE = true; addOffer(OVQ); }
+    // Kassan från Shoppen: kundvagnens rader förs över hit och prissätts som vanliga rader (samma regler som en direktorder)
+    let sc = null; try { sc = JSON.parse(sessionStorage.getItem("ps_shop_cart") || "null"); } catch (e) {}
+    if (sc && sc.customer === CUST.customer_number && Array.isArray(sc.rows)) {
+      try { sessionStorage.removeItem("ps_shop_cart"); } catch (e) {}
+      for (const x of sc.rows) { if (ROWS.some(r => r.article === x.article)) continue; const r = { article: x.article, name: "", unit: "", qty: String(x.qty).replace(".", ","), disc: "", price: null }; await reprice(r); if (r.name) ROWS.splice(Math.max(0, ROWS.length - (ROWS.length && !ROWS[ROWS.length - 1].article ? 1 : 0)), 0, r); }
+      render(); toast("Kundvagnen från Shoppen ligger på ordern – välj leveransdag och skicka");
+    }
   }
   let OVDONE = false; const OVQ = new URLSearchParams(location.search).get("overskott"), OVS = !!OVQ || new URLSearchParams(location.search).get("flik") === "overskott";
   async function reprice(r) {
@@ -158,7 +165,7 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
     // Leveransdagar: kunden kan bara välja sina leveransdagar (knappar). Personalen ser dem som snabbval men får välja valfri dag.
     const dchips = `<div class="ps-chips" id="dchips" style="margin-top:8px">${D.next_days.map(x => { const t = new Date(x + "T12:00:00"); return `<button type="button" class="ps-chip ${x === HEAD.delivery ? "on" : ""}" data-day="${x}">${WD[t.getDay()]} ${t.getDate()}/${t.getMonth() + 1}</button>`; }).join("") || `<span class="muted">Inga leveransdagar är angivna.</span>`}</div>`;
     const cal = calHtml();
-    const tabs = `<div class="ps-chips" style="margin:14px 0 0"><a class="ps-chip" href="/bestallning${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Beställ kampanjer</a><a class="ps-chip" href="/bestallning?${KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number) + "&"}flik=historik">Orderhistorik</a>${OVS ? `<a class="ps-chip" href="/direktorder${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Direktorder</a><span class="ps-chip on">Överskott${(D.offers || []).length ? ` (${D.offers.length})` : ""}</span>` : `<span class="ps-chip on">Direktorder</span><a class="ps-chip" href="/direktorder?${KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number) + "&"}flik=overskott">Överskott${(D.offers || []).length ? ` (${D.offers.length})` : ""}</a>`}</div>`;
+    const tabs = `<div class="ps-chips" style="margin:14px 0 0"><a class="ps-chip" href="/bestallning${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Beställ kampanjer</a><a class="ps-chip" href="/bestallning?${KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number) + "&"}flik=historik">Orderhistorik</a>${OVS ? `<a class="ps-chip" href="/direktorder${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Direktorder</a><span class="ps-chip on">Överskott${(D.offers || []).length ? ` (${D.offers.length})` : ""}</span>` : `<span class="ps-chip on">Direktorder</span><a class="ps-chip" href="/direktorder?${KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number) + "&"}flik=overskott">Överskott${(D.offers || []).length ? ` (${D.offers.length})` : ""}</a>`}<a class="ps-chip" href="/shoppen${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Shoppen</a></div>`;
     $("#body").innerHTML = tabs + `<div class="ps-card" style="margin-top:12px"><div class="cust"><h2 style="margin:0">${OVS ? "Beställ överskott" : "Ny order"}</h2><span class="muted">${KUND() ? "beställningen skickas till Petterssons orderkontor" : `sparas i Portalen och mejlas till ${esc(D.mail_to)} – läggs inte in i Fortnox automatiskt`}</span></div>
         <div class="fld"><label class="muted">Orderdatum<input class="ps-in" value="${esc(D.today)}" disabled></label>
           ${KUND() ? `<label class="muted">Leveransdatum<input class="ps-in" id="deliv" value="${esc(HEAD.delivery)}" disabled><small class="b">${wd} · välj bland era leveransdagar nedan</small></label>`

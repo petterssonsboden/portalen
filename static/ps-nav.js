@@ -29,6 +29,7 @@
       ["Kampanjkalkyl", "/kampanjkalkyl", "profit", "Lönar sig kampanjen? Kampanjpris och volymer mot produktkostnad: bruttovinst, bidrag, nollpunkt och extra kg"],
       ["Beställ kampanjer", "/bestallning", "calls calls_admin sale mgmt_view manage_users", "Lägg kampanjorder åt en kund: alla kommande kampanjer, varor per leveransdag, mejlas till orderkontoret"],
       ["Direktorder", "/direktorder", "calls calls_admin sale mgmt_view manage_users", "Skriv in en order på en kund – sparas i Portalen och mejlas till orderkontoret"],
+      ["Shoppen", "/shoppen", "calls calls_admin sale mgmt_view manage_users", "Hela sortimentet för en kund – favoriter, kundvagn och förslag på merförsäljning"],
       ["Överskott", "/overskott", "calls calls_admin sale mgmt_view manage_users", "Begränsat antal till lägsta pris – kunderna ser det på Beställ kampanjer och beställer som direktorder"],
       ["Prislista", "/prislista", "calls calls_admin sale mgmt_view manage_users", "Aktuella priser per prislista (ICA, Coop …): PDF, Excel och mejl till kund"],
       ["Ordermejl", "/ordermejl", "calls calls_admin sale manage_users", "Klistra in en kunds mejl och få ett orderförslag"],

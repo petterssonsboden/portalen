@@ -1,5 +1,19 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 110: Shoppen – hela sortimentet som en webbshop
+
+- Ny sida **Shoppen** (/shoppen) med egen knapp bredvid Beställ kampanjer, Orderhistorik, Direktorder och Överskott – för personal och
+  kundinloggning. Hela sortimentet med kundens priser (prislistan, annars artikelkortet), grupperat på produktgrupp och undergrupp ur
+  CATEGORY, antal i back, LÖSVIKT/Viktig-märkning, överskott på varan och hur ofta kunden köpt den senaste halvåret.
+- **+ och −** ändrar en back i taget (antal i back), antalet går också att skriva. **Favoriter** (hjärtat) sparas per kund. Filter: Alla,
+  Favoriter, Tidigare köpt, Kundvagn och varje produktgrupp, plus sök.
+- **Kundvagnen** med merförsäljning som i en webbshop: "Andra köper också" (varor som oftast ligger på samma order som det i vagnen),
+  "Ni brukar köpa" (beställt minst två gånger senaste halvåret) och aktuella överskott – räknat ur Fortnox-ordrarna, ingen AI gissar.
+- **Kassan är direktordern**: raderna förs över dit och ordern följer samma regler (leveransdagar, emballage, referenser, mejl till
+  orderkontoret). Inget skrivs till Fortnox. Lagersaldot används inte.
+- Kundinloggningen får tre nya rutter (sortiment, favorit, förslag) – alltid den egna butiken; godkända i test_sysmap.
+- Ny tabell shop_fav. Test: test_shoppen.py (16 kontroller).
+
 ## 2026-12-09 – del 109: Överskott – egen ordertyp med egen knapp
 
 - Ny sida **Sälj → Överskott** (/overskott): lägg upp ett överskott med artikel, antal, bäst före, sista beställningsdag, vilka kedjor
