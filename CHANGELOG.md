@@ -1,5 +1,17 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 97: kampanjförslag – standardvillkor, 3–4 veckor mellan samma artikel, lösvikt ur benämningen, Töm veckan
+
+- **Standardvillkor** på ny kampanjrad och i förslagen när tidigare villkor saknas: rabatt **3 %** (inställningen camp_default_discount),
+  **min order = antal i back**, **förslag brutto** = utpris inkl. 12 % moms som ger butiken ca **22 %** marginal, avrundat till hel krona
+  (camp_default_store_margin). Finns villkor från förra gången i samma kedja används de som förut. Förslagen visar vad som är standard.
+- **Mellanrum:** samma artikel föreslås inte inom 4 veckor, vid högtid inom 3 (förut fick högtidsvaror komma hur tätt som helst). Förslag
+  som redan visas för andra veckor på sidan räknas som upptagna, så två veckor får inte samma förslag.
+- **Lösvikt eller konsumentpackat** avgörs av benämningen först (LÖSVIKT/LV → lösvikt; KP, PLB, "x 8 ST", "4P" → paketerat), sedan
+  enheten. 37 artiklar som säljs per kg men är konsumentpackade räknas nu rätt.
+- **Töm veckan** (bara administratör): tar bort alla artiklar i en kampanjvecka för prislistan – inte om kampanjorder har lagts på veckan.
+- Nytt test test_kampanj_standard.py (58 testgrupper).
+
 ## 2026-12-09 – del 96: Koppla recepten – recept till Fortnox-artiklar i en lista
 
 - Ny flik **Fortnox → Koppla recepten** (behörigheten Recept: skapa och ändra), samma arbetssätt som Koppla lagret: en rad per Fortnox-artikel

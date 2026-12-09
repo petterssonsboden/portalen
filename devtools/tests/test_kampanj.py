@@ -87,7 +87,8 @@ so("S2", date(2026, 12, 1), [("P9", 99999)])                          # annan ke
 so("S1", date(2025, 12, 23), [("JUL", 6000)]); so("S1", date(2026, 12, 1), [("JUL", 50)])   # julkorv: sålde stort samma vecka förra året
 cid = s2.execute("INSERT INTO camp(name, price_list, date_from, date_to, status) VALUES('v50','ICA','2026-12-07','2026-12-11','publicerad')").lastrowid   # två veckor före v52
 s2.execute("INSERT INTO camp_rows(camp_id, article_number, discount_pct, rec_price, min_order, message) VALUES(?,?,?,?,?,?)", (cid, "P1", 8, 29.9, 6, "Bra vara"))
-s2.execute("INSERT INTO camp_rows(camp_id, article_number, discount_pct) VALUES(?,?,?)", (cid, "JUL", 5))
+cid0 = s2.execute("INSERT INTO camp(name, price_list, date_from, date_to, status) VALUES('v49','ICA','2026-11-30','2026-12-04','publicerad')").lastrowid   # tre veckor före v52
+s2.execute("INSERT INTO camp_rows(camp_id, article_number, discount_pct) VALUES(?,?,?)", (cid0, "JUL", 5))
 cid2 = s2.execute("INSERT INTO camp(name, price_list, date_from, date_to, status) VALUES('v46','ICA','2026-11-09','2026-11-13','publicerad')").lastrowid  # sex veckor före
 s2.execute("INSERT INTO camp_rows(camp_id, article_number, discount_pct, rec_price) VALUES(?,?,?,?)", (cid2, "P2", 9, 24.9))
 cid3 = s2.execute("INSERT INTO camp(name, price_list, date_from, date_to, status) VALUES('v52','ICA','2026-12-21','2026-12-25','publicerad')").lastrowid
@@ -96,10 +97,19 @@ S = kampanj.week_suggestions(s2, "ICA", MON, T)
 SA = [x["article"] for x in S["rows"]]; SM = {x["article"]: x for x in S["rows"]}
 chk["förslag: 7 konsumentpackade och 2 lösvikt, det som sålt mest på kampanjorder först"] = [x for x in SA if not SM[x]["bulk"]] == ["JUL", "P2", "P4", "P5", "P6", "P7", "P8"] and [x for x in SA if SM[x]["bulk"]] == ["L1", "L2"]
 chk["förslag: artikel som låg på kampanj för två veckor sedan föreslås inte (minst 4 veckor), sex veckor sedan går bra"] = "P1" not in SA and "P2" in SA and "6 veckor före" in " ".join(SM["P2"]["why"])
-chk["förslag: högtid – julkorven sålde stort samma vecka förra året och får komma tätare, märkt"] = SM["JUL"]["season"] is True and any("högtid" in y for y in SM["JUL"]["why"]) and any("tillåtet vid högtid" in y for y in SM["JUL"]["why"])
+chk["förslag: högtid – julkorven sålde stort samma vecka förra året och får komma efter tre veckor i stället för fyra, märkt"] = SM["JUL"]["season"] is True and any("högtid" in y for y in SM["JUL"]["why"]) and any("tillåtet vid högtid" in y for y in SM["JUL"]["why"])
 chk["förslag: det som redan ligger i veckan, emballage, KORDER, inaktiva, makulerade och andra kedjors ordrar är inte med"] = not ({"P3", "601", "KORDER", "GAM"} & set(SA)) and SM["P8"]["recent"] == 8 * 300
-chk["förslag: villkoren är de från förra gången (rabatt, utpris) – inga priser hittas på"] = SM["P2"]["discount_pct"] == 9 and SM["P2"]["rec_price"] == 24.9 and SM["P4"]["discount_pct"] is None and SM["P4"]["rec_price"] is None
+chk["förslag: villkoren är de från förra gången (rabatt, utpris); saknas de: 3 % och brutto för ca 22 % butiksmarginal"] = SM["P2"]["discount_pct"] == 9 and SM["P2"]["rec_price"] == 24.9 \
+    and SM["P4"]["discount_pct"] == 3 and SM["P4"]["rec_price"] == round(20 * 0.97 / 0.78 * 1.12) and "rec_price" in SM["P4"]["standard"] and "rec_price" not in SM["P2"]["standard"]
 chk["förslag: ingenting sparas av att be om förslag"] = s2.execute("SELECT COUNT(*) FROM camp_rows").fetchone()[0] == 4
+s2.execute("UPDATE camp_rows SET article_number='JUL' WHERE camp_id=? AND article_number='JUL'", (cid0,))
+S4 = kampanj.week_suggestions(s2, "ICA", MON, T, busy={MON + timedelta(weeks=1): {"P2", "JUL"}})
+chk["förslag: det som redan föreslås för veckan efter föreslås inte (inte heller vid högtid)"] = not ({"P2", "JUL"} & {x["article"] for x in S4["rows"]})
+s2.execute("DELETE FROM camp_rows WHERE camp_id=?", (cid0,))
+cid00 = s2.execute("INSERT INTO camp(name, price_list, date_from, date_to, status) VALUES('v50b','ICA','2026-12-07','2026-12-11','utkast')").lastrowid
+s2.execute("INSERT INTO camp_rows(camp_id, article_number, discount_pct) VALUES(?,?,?)", (cid00, "JUL", 5))
+S5 = kampanj.week_suggestions(s2, "ICA", MON, T)
+chk["förslag: högtid två veckor före – för tätt, föreslås inte"] = "JUL" not in {x["article"] for x in S5["rows"]}
 S3 = kampanj.week_suggestions(s2, "WILLYS", MON, T)
 chk["förslag: kedja utan egna kampanjordrar får förslag ur alla kedjors, och det sägs"] = S3["basis"] == "alla kedjor" and len(S3["rows"]) > 0
 if _old_srv is not None:
@@ -157,7 +167,7 @@ try:
         st, v = A("GET", f"/api/kampanjer/veckor?lista={PL}&fran=2027-02&till=2027-04")
         chk["veckovy: veckorna finns utan att man skapar dem (v2–v4, tomma)"] = st == 200 and [x["week"] for x in v["weeks"]] == [2, 3, 4] and all(x["id"] is None and x["rows"] == [] for x in v["weeks"]) and v["weeks"][0]["monday"] == "2027-01-11"
         st, o = A("PUT", "/api/kampanjer/rad", {"lista": PL, "monday": "2027-01-11", "article": "KT1"})
-        chk["veckovy: första artikeln skapar veckans kampanj, aktiv direkt"] = st == 200 and o["row"]["price"] == 19 and o["row"]["net"] == 19 and A("GET", f"/api/kampanjer/veckor?lista={PL}&fran=2027-02&till=2027-02")[1]["weeks"][0]["active"]
+        chk["veckovy: första artikeln skapar veckans kampanj, aktiv direkt, standardrabatt 3 %"] = st == 200 and o["row"]["price"] == 19 and o["row"]["discount_pct"] == 3 and o["row"]["net"] == 18.43 and A("GET", f"/api/kampanjer/veckor?lista={PL}&fran=2027-02&till=2027-02")[1]["weeks"][0]["active"]
         st, o = A("PUT", "/api/kampanjer/rad", {"lista": PL, "monday": "2027-01-11", "article": "KT1", "discount_pct": "5", "per_back": 50, "min_order": 25})
         chk["veckovy: en ruta sparas åt gången (rabatt 5 % → 18,05)"] = st == 200 and o["row"]["net"] == 18.05 and o["row"]["per_back"] == 50
         st, o = A("PUT", "/api/kampanjer/rad", {"lista": PL, "monday": "2027-01-11", "article": "KT1", "price": "18,81"})
@@ -201,7 +211,7 @@ try:
         if errs: print("JS-fel:", errs[:3])
         b.close()
 except Exception as e:
-    print("UI-test:", repr(e)[:300]); chk["sidan går att öppna"] = False
+    print("UI-test:", repr(e)[:300], "JSFEL", errs[:3] if "errs" in dir() else ""); chk["sidan går att öppna"] = False
 bad = [k for k, v in chk.items() if not v]
 for k, v in chk.items(): print(("OK   " if v else "MISS ") + k)
 if bad: print({k: w[k] for k in ("orders", "customers", "value", "kg", "by_list", "by_placer", "missing")}, w["articles"])

@@ -482,7 +482,7 @@ def weeks_get(h, u):
                         "ended": d["status"] == "avslutad", "rows": d["rows"]})
             w += timedelta(weeks=1)
         yw = lambda d_: "%d-%02d" % d_.isocalendar()[:2]
-        h.send_json({"price_list": pl, "price_lists": lists, "from": yw(f), "to": yw(t), "weeks": out, "can_edit": any(srv.can(u, p) for p in ADMIN),
+        h.send_json({"price_list": pl, "price_lists": lists, "from": yw(f), "to": yw(t), "weeks": out, "can_edit": any(srv.can(u, p) for p in ADMIN), "can_clear": srv.can(u, "manage_users"),
                      "defaults": {**{a: {"per_back": v[0], "min_order": v[1]} for a, v in back.items()},
                                   **{a: {"per_back": pk, "min_order": (back.get(a) or (None, None))[1]} for a, pk in packs.items()}}})
 
@@ -513,6 +513,45 @@ def suggest(c, art, pl):
     return out
 
 
+DEFAULT_DISCOUNT = 3.0       # rabatt när artikeln aldrig haft någon tidigare (inställningen camp_default_discount, Mattias 2026-12-09)
+DEFAULT_STORE_MARGIN = 22.0  # butikens marginal i förslag brutto när inget tidigare finns (inställningen camp_default_store_margin)
+
+
+def defaults(v, ordp, pack=None):
+    """Standardvärden för en ny kampanjrad där tidigare villkor saknas (Mattias 2026-12-09):
+    rabatt 3 %, min order = antal i back, förslag brutto = utpris inkl. moms som ger butiken ca 22 % marginal, avrundat till hel krona.
+    v ändras på plats; returnerar de fält som fick standardvärde."""
+    used = []
+    if not v.get("discount_pct"):
+        v["discount_pct"] = _setnum("camp_default_discount", DEFAULT_DISCOUNT)
+        used.append("discount_pct")
+    if v.get("per_back") in (None, "") and pack:
+        v["per_back"] = pack
+    if v.get("min_order") in (None, "") and v.get("per_back"):
+        v["min_order"] = v["per_back"]
+        used.append("min_order")
+    if v.get("rec_price") in (None, "") and ordp:
+        m = _setnum("camp_default_store_margin", DEFAULT_STORE_MARGIN)
+        net = ordp * (1 - (v["discount_pct"] or 0) / 100)
+        if 0 <= m < 100 and net > 0:
+            v["rec_price"] = float(round(net / (1 - m / 100) * (1 + VAT_FOOD / 100)))
+            used.append("rec_price")
+    return used
+
+
+def is_bulk(desc, unit):
+    """Lösvikt eller konsumentpackat (Mattias 2026-12-09: "hur vet du vad som är lösvikt?"). Benämningen går före enheten, eftersom
+    många konsumentpackade varor säljs per kg (t.ex. RÖKT SIDFLÄSK CA 400 GR KP):
+    LÖSVIKT / LV i benämningen → lösvikt; KP / PLB / "x ST" i benämningen → konsumentpackat; annars enheten (kg = lösvikt, st = packat)."""
+    import re as _re
+    d = f" {(desc or '').upper()} "
+    if _re.search(r"LÖSVIKT|LOSVIKT|\bLV\b", d):
+        return True
+    if _re.search(r"\bKP\b|\bPLB\b|\bX\s*\d+\s*ST\b|\d+\s*P\b|\d+-?PACK", d):
+        return False
+    return (unit or "").strip().lower() in ("kg", "kilo")
+
+
 def _setnum(key, default):
     try:
         return float(str(srv.get_setting(key, default)).replace(",", "."))
@@ -520,7 +559,7 @@ def _setnum(key, default):
         return float(default)
 
 
-def week_suggestions(c, pl, mon, today=None):
+def week_suggestions(c, pl, mon, today=None, busy=None):
     """Förslag på artiklar till en kampanjvecka (Mattias 2026-12-08). Räknas ur kampanjordrarna (order med raden KORDER) hos kedjans
     kunder – ingenting skickas till någon AI-tjänst och ingenting sparas förrän användaren lägger till förslaget.
     - Rangordning: det som sålt mest på kampanjorder de senaste 26 veckorna (exkl. moms, utan emballage).
@@ -528,7 +567,8 @@ def week_suggestions(c, pl, mon, today=None):
     - Högtid: sålde artikeln minst camp_ai_season_factor (1,5) gånger sitt veckosnitt samma vecka förra året (±1 vecka) får den
       komma oftare och går före övriga.
     - Antal: camp_ai_kp (7) konsumentpackade och camp_ai_bulk (2) lösvikt (enhet kg).
-    Villkoren (rabatt under 11 %, utpris, min order, meddelande) är de från förra gången artikeln låg på kampanj – inga priser hittas på."""
+    Villkoren (rabatt under 11 %, utpris, min order, meddelande) är de från förra gången artikeln låg på kampanj. Saknas de gäller
+    standardvärdena (defaults): rabatt 3 %, min order = antal i back, förslag brutto för ca 22 % butiksmarginal."""
     today = today or date.today()
     gap, factor = int(_setnum("camp_ai_min_gap", 4)), _setnum("camp_ai_season_factor", 1.5)
     n_kp, n_bulk = int(_setnum("camp_ai_kp", 7)), int(_setnum("camp_ai_bulk", 2))
@@ -569,11 +609,16 @@ def week_suggestions(c, pl, mon, today=None):
             val[r["a"]][docs[r["doc"]]] += r["v"]
     arts = {r["article_number"]: r for r in c.execute("SELECT article_number, description, unit, sales_price FROM fx_articles WHERE active=1")}
     prices = _prices(c, pl)
+    packs = _pack_sizes(c)
     camps = defaultdict(list)   # artikel -> måndagar den ligger på kampanj i prislistan
     for r in c.execute("SELECT r.article_number a, k.date_from f FROM camp_rows r JOIN camp k ON k.id=r.camp_id WHERE k.price_list=?", (pl,)):
         d = _d(r["f"])
         if d:
             camps[r["a"]].append(d - timedelta(days=d.weekday()))
+    for m, arts_b in (busy or {}).items():
+        if m != mon:
+            for a in arts_b:
+                camps[a].append(m)
     recent_lo, ly = cur - timedelta(weeks=26), mon - timedelta(weeks=52)
     cand = []
     for a, weeks in val.items():
@@ -590,8 +635,10 @@ def week_suggestions(c, pl, mon, today=None):
         near = [m for m in camps.get(a, ()) if abs((m - mon).days) < gap * 7]
         if near and not season:
             continue
+        if any(abs((m - mon).days) < max(1, gap - 1) * 7 for m in near):   # även vid högtid minst 3 veckor emellan (Mattias 2026-12-09: "3–4 veckor")
+            continue
         last = max((m for m in camps.get(a, ()) if m < mon), default=None)
-        bulk = (art["unit"] or "").strip().lower() in ("kg", "kilo")
+        bulk = is_bulk(art["description"], art["unit"])
         why = [f"sålt för {round(recent):,} kr på kampanjorder senaste 26 veckorna".replace(",", " ")]
         if season:
             why.append(f"högtid: sålde {season_v / avg:.1f} gånger sitt veckosnitt samma vecka förra året".replace(".", ","))
@@ -599,12 +646,30 @@ def week_suggestions(c, pl, mon, today=None):
         if near and season:
             why.append(f"tätare än {gap} veckor – tillåtet vid högtid")
         sg = suggest(c, a, pl)
-        cand.append({"article": a, "name": art["description"] or "", "unit": art["unit"] or "", "bulk": bulk, "season": season, "recent": round(recent, 2),
+        pk = packs.get(a)
+        if pk:
+            sg["per_back"] = pk
+        price0 = prices.get(a, (art["sales_price"] or None, None))[0]
+        std = defaults(sg, price0)
+        cand.append({"standard": std, "per_back": sg["per_back"], "article": a, "name": art["description"] or "", "unit": art["unit"] or "", "bulk": bulk, "season": season, "recent": round(recent, 2),
                      "score": max(recent, season_v) if season else recent, "why": why, "price": prices.get(a, (art["sales_price"] or None, None))[0],
                      "discount_pct": sg["discount_pct"], "rec_price": sg["rec_price"], "min_order": sg["min_order"], "message": sg["message"] or ""})
     cand.sort(key=lambda x: (not x["season"], -x["score"], x["article"]))   # högtidsvaror först, sedan det som sålt mest
     kp, bl = [x for x in cand if not x["bulk"]][:n_kp], [x for x in cand if x["bulk"]][:n_bulk]
     out["rows"] = kp + bl
+    return out
+
+
+def _busy(v):
+    """'2026-12-14:1091,1094;2026-12-21:1007' → {måndag: {artiklar}} (förslag som visas för andra veckor på sidan)."""
+    out = {}
+    for part in str(v or "").split(";")[:20]:
+        if ":" not in part:
+            continue
+        m, arts = part.split(":", 1)
+        d = _d(m)
+        if d:
+            out.setdefault(d - timedelta(days=d.weekday()), set()).update(a.strip() for a in arts.split(",")[:50] if a.strip())
     return out
 
 
@@ -614,7 +679,7 @@ def suggestions_get(h, u):
     if not pl or not mon:
         raise srv.ApiError(400, "Prislista och vecka behövs")
     with srv.db_lock:
-        h.send_json(week_suggestions(srv.db(), pl, mon - timedelta(days=mon.weekday())))
+        h.send_json(week_suggestions(srv.db(), pl, mon - timedelta(days=mon.weekday()), busy=_busy(h.query.get("upptagna"))))
 
 
 def row_put(h, u):
@@ -653,6 +718,8 @@ def row_put(h, u):
                 v[k] = _num(d[k], lbl, 0, 1000000)
         if "message" in d:
             v["message"] = str(d["message"] or "").strip()[:200]
+        if not cur:   # det som saknas från tidigare: standardrabatt, min order = antal i back, förslag brutto för ca 22 % butiksmarginal
+            defaults(v, ordp)
         camp = cur_camp or _week_camp(c, pl, mon, create_by=u["id"])
         if cur:
             c.execute("UPDATE camp_rows SET discount_pct=?, rec_price=?, min_order=?, per_back=?, message=? WHERE id=?",
@@ -688,6 +755,13 @@ def week_action(h, u):
     with srv.db_lock:
         c = srv.db()
         camp = _week_camp(c, pl, mon, create_by=u["id"])
+        if d.get("clear") and not srv.can(u, "manage_users"):
+            raise srv.ApiError(403, "Bara administratör kan tömma en kampanjvecka")
+        if d.get("clear"):   # töm veckan (Mattias 2026-12-09 "rensa kampanjveckorna så vi kan börja om") – bara om ingen kampanjorder lagts på den
+            n_ord = c.execute("SELECT COUNT(*) FROM camp_orders WHERE camp_id=? AND status<>'makulerad'", (camp["id"],)).fetchone()[0]
+            if n_ord:
+                raise srv.ApiError(400, f"Det finns {n_ord} kampanjorder på veckan – veckan kan inte tömmas. Ta bort artiklar en och en i stället.")
+            c.execute("DELETE FROM camp_rows WHERE camp_id=?", (camp["id"],))
         if d.get("copy_prev"):
             prev = _week_camp(c, pl, mon - timedelta(weeks=1))
             if not prev or not c.execute("SELECT 1 FROM camp_rows WHERE camp_id=?", (prev["id"],)).fetchone():

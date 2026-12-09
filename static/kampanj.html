@@ -115,15 +115,15 @@ tr.ok td{transition:background .2s;background:rgba(85,220,150,.22)!important}but
   function sugHtml(w) {
     const S = SUG[w.monday]; if (!S) return "";
     const rows = S.rows.filter(r => !w.rows.some(x => x.article === r.article));
-    if (!S.has_mark) return `<div class="sug"><b>Förslag</b> <span class="muted">Det finns ingen KORDER-artikel att räkna på ännu.</span></div>`;
+    if (!S.has_mark) return `<div class="sug"><b>Förslag</b> <span class="muted">Det finns ingen KORDER-artikel att räkna på ännu.</span> <button class="ps-btn sm" data-sugx>Stäng</button></div>`;
     if (!rows.length) return `<div class="sug"><b>Förslag</b> <span class="muted">Inga fler förslag för veckan – antingen saknas kampanjordrar att räkna på, eller så har allt som sålt legat på kampanj de senaste ${S.min_gap} veckorna.</span> <button class="ps-btn sm" data-sugx>Stäng</button></div>`;
     const line = r => `<label class="sugr"><input type="checkbox" data-sa="${esc(r.article)}" checked><span class="muted">${esc(r.article)}</span><b>${esc(r.name)}</b>${r.season ? ` <span class="ps-pill orange">Högtid</span>` : ""}
-      <span class="muted">${esc(r.why.join(" · "))}${r.discount_pct ? ` · förra rabatten ${g(r.discount_pct)} %` : " · ingen rabatt föreslås – fyll i själv"}${r.price == null ? " · saknar pris i prislistan" : ""}</span></label>`;
+      <span class="muted">${esc(r.why.join(" · "))}${(r.standard || []).includes("discount_pct") ? ` · rabatt ${g(r.discount_pct)} % (standard)` : ` · förra rabatten ${g(r.discount_pct)} %`}${r.min_order ? ` · min order ${g(r.min_order)}${(r.standard || []).includes("min_order") ? " (= antal i back)" : ""}` : ""}${r.rec_price ? ` · förslag brutto ${g(r.rec_price)} kr${(r.standard || []).includes("rec_price") ? " (ca 22 % butiksmarginal)" : ""}` : ""}${r.price == null ? " · saknar pris i prislistan" : ""}</span></label>`;
     const kp = rows.filter(r => !r.bulk), bl = rows.filter(r => r.bulk);
-    return `<div class="sug"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Förslag till vecka ${w.week}</b><span class="muted">räknat på kampanjordrar hos ${S.basis === "kedjan" ? "kedjans kunder" : "alla kedjor (kedjan har inga egna ännu)"} · minst ${S.min_gap} veckor mellan samma artikel, utom vid högtid</span><span class="ps-grow"></span>
+    return `<div class="sug"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Förslag till vecka ${w.week}</b><span class="muted">räknat på kampanjordrar hos ${S.basis === "kedjan" ? "kedjans kunder" : "alla kedjor (kedjan har inga egna ännu)"} · minst ${S.min_gap} veckor mellan samma artikel (vid högtid minst ${Math.max(1, S.min_gap - 1)})</span><span class="ps-grow"></span>
       <button class="ps-btn sm primary" data-sugadd>Lägg till markerade</button><button class="ps-btn sm" data-sugx>Stäng</button></div>
       ${kp.length ? `<div class="sugh">Konsumentpackat (${kp.length})</div>${kp.map(line).join("")}` : ""}${bl.length ? `<div class="sugh">Lösvikt (${bl.length})</div>${bl.map(line).join("")}` : ""}
-      <div class="muted" style="margin-top:6px">Ingenting är sparat. Det du lägger till får villkoren från förra gången artikeln låg på kampanj; ändra dem i de gula rutorna.</div></div>`;
+      <div class="muted" style="margin-top:6px">Ingenting är sparat. Det du lägger till får villkoren från förra gången artikeln låg på kampanj. Saknas de blir det 3 % rabatt, min order = antal i back och förslag brutto som ger butiken ca 22 % marginal (hel krona). Ändra i de gula rutorna.</div></div>`;
   }
   function regDraw() {
     const D2 = R.d, ed = D2.can_edit;
@@ -136,7 +136,7 @@ tr.ok td{transition:background .2s;background:rgba(85,220,150,.22)!important}but
       ${D2.weeks.map(w => `<div class="ps-card wk" data-m="${w.monday}" style="margin-bottom:14px">
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h2 style="margin:0">Vecka ${w.week}</h2><span class="muted">${w.monday} – ${w.to}${w.id ? " · Id:" + w.id : ""}</span>
           <label class="muted" style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" data-act ${w.active ? "checked" : ""} ${ed ? "" : "disabled"}> Aktiv</label><span class="ps-grow"></span>
-          ${ed ? `<button class="ps-btn sm" data-sug title="Förslag ur kampanjordrarna: vad som sålt, minst fyra veckor mellan samma artikel, högtider">Föreslå artiklar</button>` : ""}${ed && !w.rows.length ? `<button class="ps-btn sm" data-copy>Kopiera förra veckan hit</button>` : ""}</div>
+          ${ed ? `<button class="ps-btn sm" data-sug title="Förslag ur kampanjordrarna: vad som sålt, minst fyra veckor mellan samma artikel, högtider">Föreslå artiklar</button>` : ""}${ed && !w.rows.length ? `<button class="ps-btn sm" data-copy>Kopiera förra veckan hit</button>` : ""}${D2.can_clear && w.rows.length ? `<button class="ps-btn sm" data-clear title="Ta bort alla artiklar i veckan (går inte om kampanjorder har lagts)">Töm veckan</button>` : ""}</div>
         <div class="wrap"><table class="t s"><thead><tr><th>Art.nr</th><th>Produkt</th><th>Enhet</th><th class="n">Antal i back</th><th class="n">Vikt</th><th class="n">Ord pris</th><th class="n">Pris</th><th class="n">Rab %</th><th class="n">Förslag brutto</th><th class="n">Min order</th><th class="n">Kampanj netto %</th><th>Meddelande</th><th></th></tr></thead>
           <tbody>${w.rows.map(r => rowHtml(w, r)).join("")}${ed ? `<tr class="new"><td colspan="13" class="y"><input class="c add" list="cArts" placeholder="+ artikelnummer…" aria-label="Lägg till artikel"></td></tr>` : ""}</tbody></table></div>${sugHtml(w)}</div>`).join("")}`;
     const reload = () => { R.q = { lista: $("#fLista").value, fran: $("#fFran").value.trim(), till: $("#fTill").value.trim() }; regLoad(); };
@@ -164,7 +164,13 @@ tr.ok td{transition:background .2s;background:rgba(85,220,150,.22)!important}but
     const t = e.target;
     if (t.matches("[data-del]")) { const { w } = wkOf(t), tr = t.closest("tr"); if (!confirm(`Ta bort ${tr.querySelector(".pn").textContent.trim()} ur vecka ${w.week}?`)) return;
       try { await api("DELETE", `/api/kampanjer/rad?id=${w.id}&artikel=${encodeURIComponent(tr.dataset.a)}`); w.rows = w.rows.filter(r => r.article !== tr.dataset.a); tr.remove(); toast("Borttagen"); } catch (err) { toast(err.message, true); } }
-    if (t.matches("[data-sug]")) { const { w } = wkOf(t); try { SUG[w.monday] = await api("GET", `/api/kampanjer/forslag?lista=${encodeURIComponent(R.d.price_list)}&monday=${w.monday}`); regDraw(); } catch (err) { toast(err.message, true); } return; }
+    if (t.matches("[data-sug]")) { const { w } = wkOf(t);
+      // förslag som redan visas för andra veckor räknas som upptagna – samma artikel föreslås aldrig två veckor i rad
+      const busy = Object.entries(SUG).filter(([m]) => m !== w.monday).map(([m, S]) => m + ":" + S.rows.map(r => r.article).join(",")).join(";");
+      try { SUG[w.monday] = await api("GET", `/api/kampanjer/forslag?lista=${encodeURIComponent(R.d.price_list)}&monday=${w.monday}${busy ? "&upptagna=" + encodeURIComponent(busy) : ""}`); regDraw(); } catch (err) { toast(err.message, true); } return; }
+    if (t.matches("[data-clear]")) { const { w } = wkOf(t);
+      if (!confirm(`Ta bort alla ${w.rows.length} artiklar i vecka ${w.week} (${R.d.price_list})? Det går inte att ångra.`)) return;
+      try { await api("POST", "/api/kampanjer/vecka", { lista: R.d.price_list, monday: w.monday, clear: true }); delete SUG[w.monday]; toast(`Vecka ${w.week} är tömd`); await regLoad(); } catch (err) { toast(err.message, true); } return; }
     if (t.matches("[data-sugx]")) { const { w } = wkOf(t); delete SUG[w.monday]; regDraw(); return; }
     if (t.matches("[data-sugadd]")) { const { w, el } = wkOf(t), arts = [...el.querySelectorAll("[data-sa]:checked")].map(x => x.dataset.sa); if (!arts.length) { toast("Markera minst ett förslag", true); return; }
       t.disabled = true; let n = 0;
