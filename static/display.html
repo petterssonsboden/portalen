@@ -114,7 +114,7 @@ body.preview.fxdown .app{top:calc(34px + var(--u)*2.4)}
   const mkr = v => (v >= 1e6 ? nf1.format(v / 1e6) + " Mkr" : kr(v));
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const $ = s => document.querySelector(s);
-  const NAMES = { sales: "Försäljning live", team: "Säljteamet", growth: "Tillväxt", records: "Rekord & milstolpar", products: "Produkter", management: "Ledning", defekt: "Defektering & orderstopp", activity: "Säljaraktivitet", korder: "Säljarna – kampanjorder", week: "Veckans försäljning", orderdepth: "Orderdjup", sellers: "Säljare försäljning", vip: "Veckans viktiga varor" };
+  const NAMES = { sales: "Försäljning live", team: "Säljteamet", growth: "Tillväxt", records: "Rekord & milstolpar", products: "Produkter", management: "Ledning", defekt: "Defektering & orderstopp", activity: "Säljaraktivitet", korder: "Säljarna – kampanjorder", week: "Veckans försäljning", orderdepth: "Orderdjup", sellers: "Säljare försäljning", vip: "Veckans viktiga varor", temps: "Temperaturer" };
   const S = { d: null, ok: null, fail: 0, idx: 0, views: [], timer: null, seen: new Set(), shown: {} };
   try { JSON.parse(localStorage.getItem("disp_seen") || "[]").forEach(k => S.seen.add(k)); } catch (e) {}
   if (PREVIEW) { document.body.classList.add("preview"); const p = document.createElement("div"); p.className = "prev"; p.textContent = "FÖRHANDSGRANSKNING"; document.body.appendChild(p); }
@@ -268,6 +268,27 @@ body.preview.fxdown .app{top:calc(34px + var(--u)*2.4)}
           <div class="card" style="justify-content:center"><div class="lbl">Försäljning totalt</div><div class="big">${N(d.total)}</div><div class="sub">leverans denna vecka, även olevererat</div></div>
           <div class="card" style="justify-content:center"><div class="lbl">Vikt i veckan</div><div class="big">${d.kg ? nf.format(d.kg) + " kg" : "–"}</div><div class="sub">${d.kg && d.kg_coverage < 95 ? `vikt känd för ${d.kg_coverage} % av värdet` : "beställd vikt"}</div></div>
           <div class="card" style="justify-content:center"><div class="lbl">Månadstotal</div><div class="big">${N(d.month.value)}</div><div class="sub">${d.month.ordered_kg != null ? `Beställd vikt ${nf.format(d.month.ordered_kg)} kg<br>Packad vikt ${nf.format(d.month.packed_kg)} kg <span class="sub">(${d.month.packed_orders} klara ordrar)</span><br>Viktskillnad packad ${d.month.diff_kg > 0 ? "+" : ""}${nf.format(d.month.diff_kg)} kg` : `Beställd vikt: ${cov(d.month.kg, d.month.kg_coverage)}`}</div></div></div>`;
+    },
+    temps(el, d) {
+      // Temperaturer från Celsiview – samma mätplatser, ordning och färger som temperaturskylten
+      el.className += " g4"; el.style.gridTemplateRows = "1fr";
+      d = d || { locations: [] };
+      const L = d.locations || [], now = d.now || Math.floor(Date.now() / 1000), stale = (d.stale_min || 120) * 60;
+      const n1 = new Intl.NumberFormat("sv-SE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const hm = t => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+      const state = l => (l.f_lost || !l.time || now - l.time > stale) ? "lost" : (l.f_max === 2 || l.f_min === 2) ? "bad" : (l.f_max === 1 || l.f_min === 1) ? "warn" : "ok";
+      const tag = (s, l) => s === "lost" ? "INGEN KONTAKT" : s === "bad" ? (l.f_max === 2 ? "FÖR VARMT" : "FÖR KALLT") : s === "warn" ? "BEVAKAS" : "";
+      const cols = d.cols || Math.min(5, Math.max(2, Math.ceil(Math.sqrt(L.length * 1.6)))), rows = Math.max(1, Math.ceil(L.length / cols));
+      const col = { ok: "var(--line)", warn: "#e8a33d", bad: "#e5484d", lost: "#5b625d" };
+      const bad = L.filter(l => state(l) === "bad").length;
+      el.innerHTML = `<div class="card span4" style="min-height:0;overflow:hidden"><div class="row"><div class="lbl">${esc(d.title || "Temperaturer")}</div>
+          <div class="sub">${d.error ? `<span class="neg">⚠ ${esc(d.error)}</span>` : `${L.length} mätplatser${bad ? ` · <span class="neg"><b>${bad} larm</b></span>` : " · inga larm"}`}${d.demo ? " · TESTLÄGE – exempelvärden" : ""}</div></div>
+        ${L.length ? `<div style="display:grid;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);gap:calc(var(--u)*1);margin-top:calc(var(--u)*.8);flex:1 1 0;min-height:0">${L.map(l => { const s = state(l);
+          return `<div class="tp ${s}" style="border:1px solid var(--line);border-left:calc(var(--u)*.6) solid ${col[s]};border-radius:calc(var(--u)*.8);padding:calc(var(--u)*.8) calc(var(--u)*1.2);display:flex;flex-direction:column;justify-content:space-between;min-height:0;overflow:hidden${s === "bad" ? ";background:rgba(229,72,77,.18)" : s === "lost" ? ";opacity:.7" : ""}">
+            <div style="font-size:calc(var(--u)*1.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(l.name)}</div>
+            <div style="font-size:calc(var(--u)*${rows > 3 ? 3 : 4.2});font-weight:800;line-height:1.05${s === "bad" ? ";color:#ff8a8d" : s === "lost" ? ";color:var(--muted,#9aa29c)" : ""}">${l.value == null ? "–" : n1.format(l.value)}<span style="font-size:.45em;font-weight:600"> ${esc(l.unit || "")}</span></div>
+            <div class="sub" style="white-space:nowrap;overflow:hidden">${tag(s, l) ? `<b style="color:${col[s]}">${tag(s, l)}</b> · ` : ""}${l.min != null || l.max != null ? `${l.min != null ? n1.format(l.min) : "–"} … ${l.max != null ? n1.format(l.max) : "–"}` : ""}${l.time ? ` · ${hm(l.time)}` : ""}</div></div>`; }).join("")}</div>`
+          : `<div class="sub" style="margin-top:calc(var(--u)*2)">${d.error ? "" : "Inga mätplatser att visa. Lägg in Celsiview-nycklarna under Systemadministration → Celsiview (temperatur)."}</div>`}</div>`;
     },
     orderdepth(el, d) {
       // Orderdjup: kommande ordrar per artikel, störst vikt först

@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 105: vyn Temperaturer i skärmprofilerna
+
+- Ny vy **Temperaturer (Celsiview)** att välja i skärmprofilerna, även i vanliga (inte privata) profiler. Den roterar med de andra vyerna.
+- Samma mätplatser, ordning, dolda platser och hämtning som temperaturskylten. Rött "FÖR VARMT/FÖR KALLT" vid larm, orange "BEVAKAS" när
+  larmfördröjningen inte gått ut, grått "INGEN KONTAKT". Antal larm visas i rubriken. Testläge märks tydligt.
+- Temperaturskylten (/skylt.html) finns kvar som förut. Test: test_display_temps.py (6 kontroller, testläge utan nätverk).
+
 ## 2026-12-09 – del 104: Celsiview i Systemadministrationen och felloggning
 
 - Ny rad **Integrationer → Celsiview (temperatur)** i Systemadministrationen. Sökbar på celsiview, celsicom, temperatur, kyl, frys, givare och

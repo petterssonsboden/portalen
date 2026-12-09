@@ -64,8 +64,9 @@ VIEWS = {
     "sellers": "Säljare försäljning (med namn)",
     "vip": "Veckans viktiga varor",
     "korder": "Säljarna – kampanjorder (med namn)",
+    "temps": "Temperaturer (Celsiview)",
 }
-PUBLIC_VIEWS = {"sales", "team", "growth", "records", "products", "defekt", "activity", "week", "orderdepth", "sellers", "vip", "korder"}
+PUBLIC_VIEWS = {"sales", "team", "growth", "records", "products", "defekt", "activity", "week", "orderdepth", "sellers", "vip", "korder", "temps"}
 TEMPLATES = [
     ("Säljkontoret", [("sales", 30), ("team", 25), ("growth", 25), ("records", 20), ("products", 20)], {"names": False}, 0),
     ("VD-kontoret", [("sales", 25), ("management", 35), ("growth", 25), ("records", 20)], {"names": True}, 1),
@@ -201,6 +202,14 @@ def build(c, p):
     if "activity" in types and (st.get("names") or p["private"]):  # individuella resultat bara där namn är tillåtna (säljkontoret)
         import saljaktivitet
         out["activity"] = saljaktivitet.screen(c)
+    if "temps" in types:   # samma mätplatser, ordning och gränser som temperaturskylten
+        try:
+            import skylt
+            if skylt.srv is None:
+                skylt.srv = srv
+            out["temps"] = skylt.view()
+        except Exception as e:
+            out["temps"] = {"title": "Temperaturer", "locations": [], "error": f"Temperaturerna kunde inte hämtas ({e.__class__.__name__})", "now": 0, "stale_min": 120}
     if "korder" in types and (st.get("names") or p["private"]):  # namn per person bara där namn är tillåtna
         import saljaktivitet
         out["korder"] = saljaktivitet.korder(c)

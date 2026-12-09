@@ -189,13 +189,19 @@ def data(h, u):
             return
     except Exception:
         pass
+    h.send_json(view())
+
+
+def view():
+    """Det skylten visar – samma urval och ordning används av vyn Temperaturer i skärmprofilerna."""
+    _last_view["at"] = time.time()
     c = fetch()
     v = _view_settings()
     pos = {x: i for i, x in enumerate(v["order"])}
     locs = [l for l in c["locations"] if l["id"] not in v["hidden"]]
     locs.sort(key=lambda l: (pos.get(l["id"], 10 ** 6), l["name"].lower()))
-    h.send_json({"title": v["title"], "stale_min": v["stale_min"], "cols": v["cols"], "locations": locs,
-                 "error": c["error"], "ok_at": int(c["ok_at"]) or None, "now": int(time.time()), "demo": _get("demo") == "1"})
+    return {"title": v["title"], "stale_min": v["stale_min"], "cols": v["cols"], "locations": locs,
+            "error": c["error"], "ok_at": int(c["ok_at"]) or None, "now": int(time.time()), "demo": _get("demo") == "1"}
 
 
 def settings_get(h, u):
