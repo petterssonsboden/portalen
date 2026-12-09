@@ -336,6 +336,11 @@ def build(c, day, now=None, scope=None, seller=None, limit=15):
     users = {r[0]: (r[2] or r[1]) for r in c.execute("SELECT id, username, display_name FROM users")}
     import prodbesked
     pcm = prodbesked.commits(c)
+    try:
+        import arenden
+        oc = arenden.open_by_customer(c, day)
+    except Exception:
+        oc = {}
     lst_by = defaultdict(list)
     try:   # listningar (etapp 5)
         import listning
@@ -469,6 +474,11 @@ def build(c, day, now=None, scope=None, seller=None, limit=15):
         if dv.get("stopp_pa_ringdagen"):
             tier = 1
             reasons.append(dv["text"])
+        cases = oc.get(cn) or []
+        if cases:   # öppen reklamation/avvikelse: uppföljningssamtalet före nya erbjudanden (etapp 6)
+            tier = min(tier, 2)
+            reasons.insert(0, "Öppet ärende: " + "; ".join(f"{y['kind_sv']} ({y['reason_sv']}), väntar på {y['waiting_sv'].lower()}, ägare {y['owner']}, följs upp {y['follow_up']}"
+                                                        + (" – försenad" if y["overdue"] else "") for y in cases) + ". Följ upp ärendet före nya erbjudanden.")
         if x["followup"]:
             f = x["followup"]
             reasons.append(f"Bokad uppföljning {f['follow_up'][:10]} (senaste kontakt {f['at'][:10]}: {f.get('outcome') or f.get('kind')})")
@@ -522,6 +532,8 @@ def build(c, day, now=None, scope=None, seller=None, limit=15):
                     "leveransform": (form or {}).get("name") or cu.get("way_of_delivery") or None,
                     "oppna_ordrar": [{k: v for k, v in o.items() if k != "artiklar"} | {"antal_artiklar": len(o["artiklar"])} for o in opened],
                     "kampanjer": [{"vecka": cp["vecka"], "artiklar": len(cp["rows"]), "kampanjorder_finns": cp["kampanjorder_finns"], "kampanjordrar": cp["kampanjordrar"]} for cp in camps],
+                    "oppna_arenden": [{"typ": y["kind_sv"], "orsak": y["reason_sv"], "vantar_pa": y["waiting_sv"], "agare": y["owner"], "uppfoljning": y["follow_up"],
+                                       "forsenad": y["overdue"], "status": y["status_sv"]} for y in cases],
                     "senaste_kontakt": lc, "forslag": props,
                     "oppningsreplik": opening(sname, cu["name"], dv, props)})
     out.sort(key=lambda r: (r["_tier"], r["_stop"] if r["_tier"] == 1 else "", -r["_score"], r["leverans"].get("datum") or "9999", r["butik"]))

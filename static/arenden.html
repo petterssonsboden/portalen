@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ärenden – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:12.5px}h2{font-size:16px;margin:0 0 8px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+table.t{width:100%;border-collapse:collapse;font-size:14px}table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--ps-line);text-align:left;vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;white-space:nowrap}
+.wrap{overflow:auto}.tag{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;border:1px solid var(--ps-line);white-space:nowrap;margin:1px 2px 1px 0}
+.tag.oppet{border-color:#5e9fe8;color:#2f6fb7}.tag.vantar{border-color:#d9822b;color:#b05d10}.tag.atgardat{border-color:#2a8a3e;color:#2a8a3e}.tag.bad{border-color:var(--ps-neg);color:var(--ps-neg)}
+tr.done td{opacity:.6}
+dialog.dl{border:1px solid var(--ps-line);border-radius:14px;padding:20px;max-width:620px;width:calc(100% - 32px);background:var(--ps-card,#fff);color:inherit}dialog.dl::backdrop{background:rgba(0,0,0,.45)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.grid label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--ps-sec)}.grid .w2{grid-column:span 2}
+.grid input,.grid select,.grid textarea{width:100%;box-sizing:border-box}
+.ks{position:relative}.ksl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--ps-card,#fff);border:1px solid var(--ps-line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:260px;overflow:auto;display:none}.ksl.on{display:block}
+.hit{padding:7px 10px;border-bottom:1px solid var(--ps-line);cursor:pointer}.hit:hover{background:rgba(94,159,232,.16)}
+.log{font-size:12.5px;color:var(--ps-sec);max-height:160px;overflow:auto;margin-top:8px}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Ärenden</h1><div class="s">Reklamationer och leveransavvikelser</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/ringlista">Ringlista</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="ps-card"><div class="bar" id="bar"></div><div id="tbl" style="margin-top:10px"></div></div>
+</div>
+<dialog class="dl" id="dl"></dialog>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const n0 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 0 });
+  const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "ps-toast on"; e.style.borderColor = bad ? "var(--ps-neg)" : ""; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "ps-toast", 5000); };
+  const api = async (m, u, b) => { const r = await fetch(u, { method: m, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: b ? JSON.stringify(b) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+  const q = new URLSearchParams(location.search);
+  let M, C = [], F = "oppna", MINE = false, FQ = "";
+  try { M = await api("GET", "/api/arenden/meta"); } catch (e) { $("#tbl").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; return; }
+  const FILTERS = [["oppna", "Öppna"], ["forsenade", "Försenade"], ["vantar", "Väntar på kund"], ["livsmedel", "Livsmedelssäkerhet"], ["atgardat", "Åtgärdade"], ["", "Alla"]];
+  async function load() { try { C = (await api("GET", "/api/arenden")).cases; } catch (e) { toast(e.message, true); } draw(); }
+  const match = x => (!F || (F === "oppna" ? x.status !== "atgardat" : F === "forsenade" ? x.overdue : F === "livsmedel" ? x.food_safety && x.status !== "atgardat" : x.status === F))
+    && (!MINE || x.owner_id === M.me) && (!FQ || `${x.customer} ${x.customer_number} ${x.article_number} ${x.article} ${x.description}`.toLowerCase().includes(FQ));
+  function draw() {
+    $("#bar").innerHTML = FILTERS.map(([k, l]) => `<button class="ps-chip ${F === k ? "on" : ""}" data-f="${k}">${l} (${C.filter(x => { const f0 = F; F = k; const r = match(x); F = f0; return r; }).length})</button>`).join("")
+      + `<input id="fq" placeholder="Sök kund, artikel, text" value="${esc(FQ)}" style="max-width:220px"><label class="muted"><input type="checkbox" id="fm" ${MINE ? "checked" : ""}> Bara mina</label><span class="ps-grow"></span>${M.can_edit ? `<button class="ps-btn primary" id="new">+ Nytt ärende</button>` : ""}`;
+    $("#bar").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { F = b.dataset.f; draw(); });
+    $("#fq").oninput = e => { FQ = e.target.value.toLowerCase(); table(); }; $("#fm").onchange = e => { MINE = e.target.checked; draw(); };
+    if ($("#new")) $("#new").onclick = () => edit(null);
+    table();
+  }
+  function table() {
+    const rows = C.filter(match);
+    $("#tbl").innerHTML = `<div class="wrap"><table class="t"><tr><th>Kund</th><th>Ärende</th><th>Väntar på</th><th>Status</th><th>Ägare</th><th>Följs upp</th><th>Kreditfakturor efter</th></tr>
+      ${rows.map(x => `<tr class="${x.status === "atgardat" ? "done" : ""}" data-id="${x.id}" style="cursor:pointer"><td><b>${esc(x.customer)}</b><div class="muted">${esc(x.customer_number)}</div></td>
+        <td>${x.food_safety ? `<span class="tag bad">Livsmedelssäkerhet</span>` : ""}<b>${esc(x.kind_sv)}</b> · ${esc(x.reason_sv)}${x.article_number ? `<div class="muted">${esc(x.article_number)} ${esc(x.article)}</div>` : ""}<div class="muted">${esc(x.description.slice(0, 140))}${x.description.length > 140 ? "…" : ""}</div></td>
+        <td>${esc(x.waiting_sv)}</td><td><span class="tag ${x.status}">${esc(x.status_sv)}</span>${x.status === "atgardat" && x.resolution ? `<div class="muted">${esc(x.resolution.slice(0, 80))}</div>` : ""}</td>
+        <td>${esc(x.owner)}</td><td>${esc(x.follow_up)}${x.overdue ? ` <span class="tag bad">försenad</span>` : ""}</td>
+        <td class="muted">${x.credits.map(cr => `${esc(cr.doc)} ${esc(cr.date)} ${n0.format(cr.total)} kr`).join("<br>") || "–"}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Inga ärenden${C.length ? " matchar" : " är registrerade"}.</td></tr>`}</table></div>
+      <div class="muted" style="margin-top:8px">Kreditfakturor visas från Fortnox för kunden från ärendets datum – bara som underlag, ärendet stängs aldrig automatiskt. Ägaren får en påminnelse när uppföljningsdatumet har passerat.</div>`;
+  }
+  $("#tbl").addEventListener("click", e => { const tr = e.target.closest("tr[data-id]"); if (tr) edit(C.find(x => x.id === +tr.dataset.id)); });
+
+  async function edit(x, preCust) {
+    const dl = $("#dl"), nw = !x, ro = !M.can_edit;
+    const opt = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${v === k ? "selected" : ""}>${esc(l)}</option>`).join("");
+    const fu = x ? x.follow_up : new Date(Date.now() + 3 * 864e5).toLocaleDateString("sv-SE");
+    dl.innerHTML = `<form method="dialog" id="ef"><h2>${nw ? "Nytt ärende" : esc(x.kind_sv) + " – " + esc(x.customer)}</h2>
+      <div class="grid">
+        ${nw ? `<label class="w2 ks">Kund *<input id="eK" placeholder="Sök kund…" autocomplete="off" value="${esc(preCust ? preCust.name + " (" + preCust.nr + ")" : "")}"><div class="ksl" id="eKL"></div></label>` : ""}
+        <label>Typ *<select name="kind">${opt(M.kinds, x && x.kind)}</select></label>
+        <label>Orsak *<select name="reason"><option value="">–</option>${opt(M.reasons, x && x.reason)}</select></label>
+        <label class="w2">Beskrivning *<textarea name="description" rows="3" maxlength="2000" placeholder="Vad hände? Inga telefonnummer eller e-postadresser.">${esc(x ? x.description : "")}</textarea></label>
+        <label>Kunden väntar på *<select name="waiting_for"><option value="">–</option>${opt(M.waiting, x && x.waiting_for)}</select></label>
+        <label>Ägare *<select name="owner_id">${M.users.map(u => `<option value="${u.id}" ${(x ? x.owner_id : M.me) === u.id ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</select></label>
+        <label>Följs upp *<input type="date" name="follow_up" value="${esc(fu)}"></label>
+        <label>Artikelnummer<input name="article_number" value="${esc(x ? x.article_number : "")}" placeholder="valfritt"></label>
+        <label>Order- eller fakturanummer<input name="ref_doc" value="${esc(x ? x.ref_doc : "")}" maxlength="40"></label>
+        <label>Bäst före / batch<input name="batch" value="${esc(x ? x.batch : "")}" maxlength="60"></label>
+        <label class="w2" style="flex-direction:row;gap:8px;align-items:center;color:inherit"><input type="checkbox" name="food_safety" ${x && x.food_safety ? "checked" : ""} style="width:auto"> Kan gälla livsmedelssäkerhet – notis går direkt till Kvalitet och VD</label>
+        ${nw ? "" : `<label>Status<select name="status">${opt(M.status, x.status)}</select></label><label>Ny anteckning<input name="note" maxlength="500"></label>
+        <label class="w2">Åtgärd (krävs för att stänga)<textarea name="resolution" rows="2" maxlength="1000">${esc(x.resolution || "")}</textarea></label>`}
+      </div>
+      ${nw ? "" : `<div class="muted" style="margin-top:8px">Registrerat ${esc((x.created_at || "").slice(0, 16))}${x.credits.length ? " · kreditfakturor efter: " + x.credits.map(cr => esc(cr.doc) + " " + n0.format(cr.total) + " kr").join(", ") : ""}</div><div class="log" id="elog"></div>`}
+      <div style="display:flex;gap:8px;margin-top:14px">${ro ? "" : `<button class="ps-btn primary" value="save">Spara</button>`}<div class="ps-grow"></div><button class="ps-btn" value="cancel" formnovalidate>Stäng</button></div></form>`;
+    dl.showModal();
+    const f = $("#ef");
+    if (ro) f.querySelectorAll("input,select,textarea").forEach(i => i.disabled = true);
+    const reasonSel = f.querySelector("[name=reason]"), fs = f.querySelector("[name=food_safety]");
+    reasonSel.onchange = () => { if (M.food_reasons.includes(reasonSel.value)) fs.checked = true; };
+    let CN = preCust ? preCust.nr : null;
+    if (nw) { let t; const inp = $("#eK"), L = $("#eKL");
+      inp.oninput = () => { CN = null; clearTimeout(t); t = setTimeout(async () => { try { const r = await api("GET", "/api/arenden/kunder?q=" + encodeURIComponent(inp.value));
+        L.innerHTML = r.customers.slice(0, 10).map(c => `<div class="hit" data-c="${esc(c.customer_number)}" data-n="${esc(c.name)}"><b>${esc(c.name)}</b> <span class="muted">${esc(c.customer_number)}${c.city ? " · " + esc(c.city) : ""}</span></div>`).join("") || `<div class="muted" style="padding:8px">Ingen kund matchar.</div>`; L.classList.add("on"); } catch (e) { toast(e.message, true); } }, 150); };
+      inp.onblur = () => setTimeout(() => L.classList.remove("on"), 150);
+      L.onmousedown = e => { const h = e.target.closest("[data-c]"); if (!h) return; e.preventDefault(); CN = h.dataset.c; inp.value = h.dataset.n + " (" + h.dataset.c + ")"; L.classList.remove("on"); }; }
+    else api("GET", `/api/arenden/${x.id}/logg`).then(r => { $("#elog").innerHTML = r.log.map(l => `<div>${esc(l.at.slice(0, 16))} ${esc(l.who)}: ${esc(l.what)}</div>`).join(""); }).catch(() => {});
+    f.onsubmit = async ev => { if (!ev.submitter || ev.submitter.value !== "save") return; ev.preventDefault();
+      const b = Object.fromEntries(new FormData(f)); b.food_safety = fs.checked; b.owner_id = +b.owner_id;
+      try { if (nw) { if (!CN) return toast("Välj kund i listan", true); b.customer_number = CN; await api("POST", "/api/arenden", b); toast("Ärendet är registrerat"); }
+        else { await api("PUT", "/api/arenden/" + x.id, b); toast("Sparat"); }
+        dl.close(); load(); } catch (e) { toast(e.message, true); } };
+  }
+  await load();
+  if (q.get("id")) { const x = C.find(y => String(y.id) === q.get("id")); if (x) edit(x); }
+  else if (q.get("kund")) { try { const r = await api("GET", "/api/arenden/kunder?q=" + encodeURIComponent(q.get("kund"))); const c = r.customers.find(y => y.customer_number === q.get("kund")); edit(null, c ? { nr: c.customer_number, name: c.name } : null); } catch (e) {} }
+})();
+</script>
+</body>
+</html>

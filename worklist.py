@@ -286,7 +286,14 @@ def act_customer(h, u, cn):
                     "state_sv": x["state_sv"], "last_order": x["last_order"]} for x in listning.build(c, today, cn=cn)["rows"]]
         except Exception:
             lst = []
-    h.send_json({"listings": lst, "customer_number": cn, "customer": (item or {}).get("customer") or (nm[0] if nm else cn),
+        try:   # öppna reklamationer och avvikelser (etapp 6)
+            import arenden
+            cases = [{"id": x["id"], "kind_sv": x["kind_sv"], "reason_sv": x["reason_sv"], "waiting_sv": x["waiting_sv"], "owner": x["owner"],
+                      "follow_up": x["follow_up"], "overdue": x["overdue"], "status_sv": x["status_sv"], "food_safety": x["food_safety"]}
+                     for x in arenden.build(c, today, cn=cn, status="oppna")]
+        except Exception:
+            cases = []
+    h.send_json({"cases": cases, "listings": lst, "customer_number": cn, "customer": (item or {}).get("customer") or (nm[0] if nm else cn),
                  "signals": (item or {}).get("signals", []), "offer": (item or {}).get("offer", []), "seller": (item or {}).get("seller", ""),
                  "activities": acts, "hidden_until": hid, "followup_days": days, "kinds": KINDS, "outcomes": OUTCOMES, "me": u["id"],
                  "reasons": REASONS, "negative": list(NEGATIVE), "sellers": sel, "my_seller": mine or "",

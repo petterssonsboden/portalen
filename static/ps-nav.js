@@ -31,6 +31,7 @@
       ["Direktorder", "/direktorder", "calls calls_admin sale mgmt_view manage_users", "Skriv in en order på en kund – sparas i Portalen och mejlas till orderkontoret"],
       ["Prislista", "/prislista", "calls calls_admin sale mgmt_view manage_users", "Aktuella priser per prislista (ICA, Coop …): PDF, Excel och mejl till kund"],
       ["Ordermejl", "/ordermejl", "calls calls_admin sale manage_users", "Klistra in en kunds mejl och få ett orderförslag"],
+      ["Ärenden", "/arenden", "calls calls_admin sale quality_admin mgmt_view manage_users", "Reklamationer och leveransavvikelser: ägare, uppföljning, vad kunden väntar på"],
       ["Listningar", "/listningar", "calls calls_admin sale mgmt_view manage_users", "Bekräftade listningar per butik och artikel: första order, återköp och butiker som är sena"],
       ["Säljinsikter", A + "insights", "sale", "Mönster, tapp och möjligheter per kund"],
       ["Kunder", A + "customers", "sale", "Kundregister, kedjor och kundansvar"],

@@ -573,6 +573,33 @@ def t_campaign_calc(a):
     return res
 
 
+def t_cases(a):
+    """Reklamationer och leveransavvikelser. Säljaren ser sina kunders ärenden och ärenden där hen är ägare. Bara läsning."""
+    u, full, me = _person("Ärendena")
+    st = str(a.get("status") or "oppna").strip().lower()
+    import arenden, insikter, crm
+    _modules()
+    today = date.today()
+    with _Srv.db_lock:
+        c = ro()
+        try:
+            rows = arenden.build(c, today, status=None if st == "alla" else st)
+        except Exception:
+            rows = []
+        sysr = crm.system_refs()
+        own = {k: s_ for k, s_ in insikter._owners(c, today).items() if not crm.is_system_ref(s_, sysr)}
+    rows = [x for x in rows if full or x["owner_id"] == u["id"] or (me and own.get(x["customer_number"]) == me["name"])]
+    out = [{"id": x["id"], "butik": x["customer"], "kundnummer": x["customer_number"], "typ": x["kind_sv"], "orsak": x["reason_sv"],
+            "beskrivning": arenden.scrub(x["description"]), "vantar_pa": x["waiting_sv"], "status": x["status_sv"], "agare": x["owner"],
+            "uppfoljning": x["follow_up"], "forsenad": x["overdue"], "livsmedelssakerhet": x["food_safety"], "artikel": x["article_number"] or None,
+            "benamning": x["article"] or None, "order_eller_faktura": x["ref_doc"] or None, "batch_bast_fore": x["batch"] or None,
+            "atgard": arenden.scrub(x["resolution"]) or None, "registrerat": (x["created_at"] or "")[:16], "stangt": (x["closed_at"] or "")[:16] or None,
+            "kreditfakturor_efter": [{"faktura": y["doc"], "datum": y["date"], "belopp_inkl_moms": y["total"]} for y in x["credits"]]} for x in rows[:200]]
+    return {"arenden": out, "antal": len(rows), "forsenade": sum(1 for x in rows if x["overdue"]),
+            "omfattning": "hela säljteamet" if full else f"kunder för {me['name'] if me else 'användaren'} och egna ärenden",
+            "kalla": "Portalens ärenderegister (reklamationer och leveransavvikelser) och kreditfakturor från Fortnox", "hamtad": now()}
+
+
 def t_listings(a):
     """Listningar och återköp: bekräftade listningar per butik och artikel, första order, återköp och sena butiker. Säljaren ser sina kunder."""
     u, full, me = _person("Listningarna")
@@ -705,6 +732,11 @@ TOOLS = {
                        "arbete_per_kg": {"type": "number", "description": "Antagande: arbete och indirekta kostnader i kr per kg (standard 26,27)"},
                        "recept_id": {"type": "integer", "description": "Räkna på detta recept om artikeln inte är kopplad till något"},
                        "produktkostnad_per_enhet": {"type": "number", "description": "Skriv in produktkostnaden per enhet för hand (ersätter receptet)"}}, t_campaign_calc),
+    "arenden": ("forsaljning", "Reklamationer och leveransavvikelser: typ, orsak, beskrivning, vad kunden väntar på (kreditering, ersättningsleverans, besked), "
+                "status (öppet, väntar på kund, åtgärdat), ägare, uppföljningsdatum och om den passerat, om det kan gälla livsmedelssäkerhet, åtgärd och "
+                "kreditfakturor till kunden efter ärendet. Säljaren ser sina kunders och sina egna ärenden; Ringlista: administratör ser alla. "
+                "Kontaktuppgifter tas bort. Bara läsning.",
+                {"status": {"type": "string", "description": "oppna (standard), forsenade, livsmedel, oppet, vantar, atgardat eller alla"}}, t_cases),
     "listningar": ("forsaljning", "Listningar och återköp: bekräftade listningar per butik och artikel (prospekt, erbjuden, bekräftad, avlistad), första order efter "
                    "listningen, antal återköp, senaste order och läge – väntar på första order, sen utan första order, aktiv eller sen med återköp. "
                    "Köp före listningen hålls isär. Säljaren ser sina kunder; med Ringlista: administratör hela teamet. Bara läsning.",

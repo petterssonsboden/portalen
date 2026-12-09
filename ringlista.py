@@ -1101,6 +1101,15 @@ def today_view(h, u):
         _daylog(c, items, ctx)
         c.commit()
         last_sync = srv.get_setting("fx_last_sync", "")
+    try:   # öppna reklamationer och avvikelser märks på kunden (etapp 6) – ordningen i listan ändras inte
+        import arenden
+        with srv.db_lock:
+            oc = arenden.open_by_customer(srv.db())
+        for x in items:
+            cs = oc.get(x.get("customer_number")) or []
+            x["cases"] = [{"id": y["id"], "text": f"{y['kind_sv']}: {y['reason_sv']}", "owner": y["owner"], "follow_up": y["follow_up"], "overdue": y["overdue"]} for y in cs]
+    except Exception:
+        pass
     if scope == "mine":
         mine = [x for x in items if x["owner_id"] in (None, u["id"])]
     else:

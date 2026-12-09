@@ -103,7 +103,10 @@ dialog.pa::backdrop{background:rgba(0,0,0,.45)}
     el.innerHTML = `<div class="pa-hist"><div class="pa-mu">Hämtar säljkontakter…</div></div>`;
     let d; try { d = await call("GET", "/api/aktiviteter/kund/" + encodeURIComponent(o.customer_number)); } catch (e) { el.innerHTML = `<div class="pa-hist"><div class="pa-mu">${E(e.message)}</div></div>`; return; }
     const sigs = d.signals || [];
-    el.innerHTML = `${sigs.length ? `<div style="margin-bottom:6px">${sigs.map(s => `<div style="font-size:13px;margin:2px 0">${ICON[s.kind] || ""} <b>${E(s.label)}:</b> ${E(s.why)}</div>`).join("")}</div>` : `<div class="pa-hist"><div class="pa-mu" style="margin-bottom:4px">Inga varningar för kunden just nu.</div></div>`}
+    const cs = d.cases || [];
+    const caseHtml = `<div style="margin-bottom:6px">${cs.map(x => `<div style="font-size:13px;margin:2px 0">${x.food_safety ? "⚠️" : "📋"} <b>Öppet ärende:</b> <a href="/arenden?id=${x.id}" target="_blank">${E(x.kind_sv)} – ${E(x.reason_sv)}</a> · väntar på ${E(x.waiting_sv.toLowerCase())} · ${E(x.owner)} · följs upp ${E(x.follow_up)}${x.overdue ? ` <b style="color:#c0392b">försenad</b>` : ""}</div>`).join("")}
+      <a href="/arenden?kund=${encodeURIComponent(o.customer_number)}" target="_blank" style="font-size:12.5px">+ Nytt ärende (reklamation/avvikelse)</a></div>`;
+    el.innerHTML = caseHtml + `${sigs.length ? `<div style="margin-bottom:6px">${sigs.map(s => `<div style="font-size:13px;margin:2px 0">${ICON[s.kind] || ""} <b>${E(s.label)}:</b> ${E(s.why)}</div>`).join("")}</div>` : `<div class="pa-hist"><div class="pa-mu" style="margin-bottom:4px">Inga varningar för kunden just nu.</div></div>`}
       ${histHtml(d, o.max || 5)}<div style="margin-top:8px"><button type="button" class="${o.btnClass || "btn sm"}" data-paadd>+ Registrera säljkontakt</button></div>`;
     el.onclick = async e => {
       if (e.target.closest("[data-paadd]")) { const r = await open({ ...o, customer: d.customer }); if (r) { box(el, o); o.onSaved && o.onSaved(r); } return; }

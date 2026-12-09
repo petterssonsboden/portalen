@@ -1,5 +1,22 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 101: etapp 6 – reklamationer och leveransavvikelser
+
+- Ny sida **Sälj → Ärenden**: den som tar emot ärendet registrerar. Obligatoriskt: kund, typ (reklamation/leveransavvikelse), orsak (kvalitet,
+  fel vara, saknad vara, skadad vara, försenad leverans, hållbarhet/datum, pris/faktura, annat), beskrivning, vad kunden väntar på
+  (kreditering, ersättningsleverans, besked, inget), ägare och uppföljningsdatum. Valfritt: artikel, order-/fakturanummer, bäst före/batch.
+  Status öppet → väntar på kund → åtgärdat; stängning kräver åtgärd. Allt loggas. Filter: öppna, försenade, väntar på kund,
+  livsmedelssäkerhet, åtgärdade, bara mina.
+- **Påminnelse** till ägaren när uppföljningsdatumet passerat; stängs när ärendet uppdateras eller åtgärdas.
+- **Livsmedelssäkerhet** (bocken föreslås vid kvalitet och hållbarhet): notis med hög prioritet direkt till dem med behörigheten Kvalitet och
+  till personerna i inställningen case_food_notify (standard MattiasW). Stängs när ärendet åtgärdas.
+- **Kreditfakturor** till kunden från Fortnox efter ärendets datum visas på ärendet (bara läsning; ärendet stängs aldrig automatiskt).
+- **Ringlistan** märker kunder med öppna ärenden (*Öppet ärende*, röd när uppföljningen passerat) – ordningen ändras inte. Kundrutan
+  (ringlistan och kundsidan) visar öppna ärenden och länken *Nytt ärende*. **Säljplanen** lägger uppföljningen före nya erbjudanden.
+- **arenden** (MCP, område Försäljning, bara läsning): säljaren ser sina kunders och sina egna ärenden; kontaktuppgifter tas bort.
+- Två nya tabeller (crm_case, crm_case_log). Inga befintliga tabeller ändras, inget skrivs till Fortnox.
+- Nytt test test_arenden.py.
+
 ## 2026-12-09 – del 100: etapp 5 – listningar och återköp
 
 - Ny sida **Sälj → Listningar**: listning per butik och artikel med status *prospekt, erbjuden, bekräftad listning, avlistad*, listningsdatum,
