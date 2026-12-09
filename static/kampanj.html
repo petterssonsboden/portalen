@@ -23,6 +23,7 @@ tr.ok td{transition:background .2s;background:rgba(85,220,150,.22)!important}but
 .fl2{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--ps-sec);text-transform:uppercase;letter-spacing:.05em}
 .sug{margin-top:10px;padding:10px 12px;border:1px dashed var(--ps-line);border-radius:10px;background:rgba(59,110,184,.05)}.sugh{margin:8px 0 2px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ps-sec)}
 .sugr{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:4px 0;cursor:pointer}.sugr input{flex:none}
+.ps-pill.deli{background:#efe3c8;color:#7a5410;border-color:#d8b874;font-weight:700}
 </style>
 </head>
 <body class="ps">
@@ -104,7 +105,7 @@ tr.ok td{transition:background .2s;background:rgba(85,220,150,.22)!important}but
   }
   const cell = (r, f, val, cls) => `<td class="n y"><input class="c ${cls || ""}" data-f="${f}" value="${esc(val)}" ${f === "message" ? `maxlength="200"` : `inputmode="decimal"`} ${R.d.can_edit ? "" : "disabled"} aria-label="${f}"></td>`;
   function rowHtml(w, r) {
-    return `<tr data-a="${esc(r.article)}"><td>${esc(r.article)}</td><td class="pn" title="${esc(r.name)}">${esc(r.name)}${r.active === false ? ` <span class="ps-pill red">inaktiv</span>` : ""}</td><td>${esc(r.unit || "")}</td>
+    return `<tr data-a="${esc(r.article)}"><td>${esc(r.article)}</td><td class="pn" title="${esc(r.name)}">${r.deli ? `<span class="ps-pill deli" title="DELI = lösvikt (LÖSVIKT/LV i benämningen, annars enheten kg)">DELI</span> ` : ""}${esc(r.name)}${r.active === false ? ` <span class="ps-pill red">inaktiv</span>` : ""}</td><td>${esc(r.unit || "")}</td>
       ${cell(r, "per_back", g(r.per_back))}<td class="n">${r.weight ? g(r.weight) : ""}</td><td class="n">${r.price == null ? `<span class="ps-pill red" title="Artikeln har inget pris i prislistan">saknas</span>` : d2(r.price)}</td>
       ${cell(r, "price", d2(r.net))}${cell(r, "discount_pct", g(r.discount_pct))}${cell(r, "rec_price", d2(r.rec_price))}${cell(r, "min_order", g(r.min_order))}
       <td class="n mar">${r.margin_pct == null ? "–" : d2(r.margin_pct)}</td><td class="y"><input class="c msg" data-f="message" value="${esc(r.message || "")}" maxlength="200" ${R.d.can_edit ? "" : "disabled"} aria-label="meddelande"></td>
@@ -117,12 +118,12 @@ tr.ok td{transition:background .2s;background:rgba(85,220,150,.22)!important}but
     const rows = S.rows.filter(r => !w.rows.some(x => x.article === r.article));
     if (!S.has_mark) return `<div class="sug"><b>Förslag</b> <span class="muted">Det finns ingen KORDER-artikel att räkna på ännu.</span> <button class="ps-btn sm" data-sugx>Stäng</button></div>`;
     if (!rows.length) return `<div class="sug"><b>Förslag</b> <span class="muted">Inga fler förslag för veckan – antingen saknas kampanjordrar att räkna på, eller så har allt som sålt legat på kampanj de senaste ${S.min_gap} veckorna.</span> <button class="ps-btn sm" data-sugx>Stäng</button></div>`;
-    const line = r => `<label class="sugr"><input type="checkbox" data-sa="${esc(r.article)}" checked><span class="muted">${esc(r.article)}</span><b>${esc(r.name)}</b>${r.season ? ` <span class="ps-pill orange">Högtid</span>` : ""}
+    const line = r => `<label class="sugr"><input type="checkbox" data-sa="${esc(r.article)}" checked><span class="muted">${esc(r.article)}</span>${r.bulk ? `<span class="ps-pill deli">DELI</span> ` : ""}<b>${esc(r.name)}</b>${r.season ? ` <span class="ps-pill orange">Högtid</span>` : ""}
       <span class="muted">${esc(r.why.join(" · "))}${(r.standard || []).includes("discount_pct") ? ` · rabatt ${g(r.discount_pct)} % (standard)` : ` · förra rabatten ${g(r.discount_pct)} %`}${r.min_order ? ` · min order ${g(r.min_order)}${(r.standard || []).includes("min_order") ? " (= antal i back)" : ""}` : ""}${r.rec_price ? ` · förslag brutto ${g(r.rec_price)} kr${(r.standard || []).includes("rec_price") ? " (ca 22 % butiksmarginal)" : ""}` : ""}${r.price == null ? " · saknar pris i prislistan" : ""}</span></label>`;
     const kp = rows.filter(r => !r.bulk), bl = rows.filter(r => r.bulk);
     return `<div class="sug"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Förslag till vecka ${w.week}</b><span class="muted">räknat på kampanjordrar hos ${S.basis === "kedjan" ? "kedjans kunder" : "alla kedjor (kedjan har inga egna ännu)"} · minst ${S.min_gap} veckor mellan samma artikel (vid högtid minst ${Math.max(1, S.min_gap - 1)})</span><span class="ps-grow"></span>
       <button class="ps-btn sm primary" data-sugadd>Lägg till markerade</button><button class="ps-btn sm" data-sugx>Stäng</button></div>
-      ${kp.length ? `<div class="sugh">Konsumentpackat (${kp.length})</div>${kp.map(line).join("")}` : ""}${bl.length ? `<div class="sugh">Lösvikt (${bl.length})</div>${bl.map(line).join("")}` : ""}
+      ${kp.length ? `<div class="sugh">Konsumentpackat (${kp.length})</div>${kp.map(line).join("")}` : ""}${bl.length ? `<div class="sugh">DELI – lösvikt (${bl.length})</div>${bl.map(line).join("")}` : ""}
       <div class="muted" style="margin-top:6px">Ingenting är sparat. Det du lägger till får villkoren från förra gången artikeln låg på kampanj. Saknas de blir det 3 % rabatt, min order = antal i back och förslag brutto som ger butiken ca 22 % marginal (hel krona). Ändra i de gula rutorna.</div></div>`;
   }
   function regDraw() {

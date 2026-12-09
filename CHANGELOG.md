@@ -1,6 +1,6 @@
 # CHANGELOG – Petterssons 4.0
 
-## 2026-12-09 – del 97: kampanjförslag – standardvillkor, 3–4 veckor mellan samma artikel, lösvikt ur benämningen, Töm veckan
+## 2026-12-09 – del 97: kampanjförslag – standardvillkor, 3–4 veckor mellan samma artikel, lösvikt/DELI ur benämningen, Töm veckan
 
 - **Standardvillkor** på ny kampanjrad och i förslagen när tidigare villkor saknas: rabatt **3 %** (inställningen camp_default_discount),
   **min order = antal i back**, **förslag brutto** = utpris inkl. 12 % moms som ger butiken ca **22 %** marginal, avrundat till hel krona
@@ -9,6 +9,7 @@
   som redan visas för andra veckor på sidan räknas som upptagna, så två veckor får inte samma förslag.
 - **Lösvikt eller konsumentpackat** avgörs av benämningen först (LÖSVIKT/LV → lösvikt; KP, PLB, "x 8 ST", "4P" → paketerat), sedan
   enheten. 37 artiklar som säljs per kg men är konsumentpackade räknas nu rätt.
+- **DELI** (= lösvikt) märks på raderna i kampanjlistan och i förslagen; förslagens lösviktsgrupp heter *DELI – lösvikt*.
 - **Töm veckan** (bara administratör): tar bort alla artiklar i en kampanjvecka för prislistan – inte om kampanjorder har lagts på veckan.
 - Nytt test test_kampanj_standard.py (58 testgrupper).
 

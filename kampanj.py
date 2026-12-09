@@ -260,7 +260,8 @@ def _camp_dict(c, r, full=False):
             d["rows"].append({"article": x["article_number"], "name": a["description"] if a else "(artikeln finns inte i Fortnox)", "unit": a["unit"] if a else "",
                               "active": bool(a and a["active"]), "price": price, "price_source": src, "discount_pct": x["discount_pct"], "net": net,
                               "rec_price": x["rec_price"], "margin_pct": round((ex - net) / ex * 100, 2) if ex and net is not None else None,
-                              "min_order": x["min_order"], "per_back": x["per_back"], "message": x["message"]})
+                              "min_order": x["min_order"], "per_back": x["per_back"], "message": x["message"],
+                              "deli": bool(a) and is_bulk(a["description"], a["unit"])})   # DELI = lösvikt (Mattias 2026-12-09)
     return d
 
 

@@ -15,6 +15,7 @@ db = sqlite3.connect(os.path.join(DST, "lager.db"), timeout=20)
 db.execute("DELETE FROM camp_rows WHERE article_number LIKE 'KS%'")
 db.execute("DELETE FROM camp WHERE price_list IN ('KSA','KSB')")
 db.execute("DELETE FROM fx_prices WHERE price_list IN ('KSA','KSB')")
+db.execute("DELETE FROM fx_articles WHERE article_number='KS4'")
 for nr in ("KS1", "KS2", "KS3"):
     db.execute("INSERT OR REPLACE INTO fx_articles(article_number, description, unit, sales_price, active, raw) VALUES(?,?,'st',50,1,?)", (nr, nr + " TESTKORV", json.dumps({"ArticleNumber": nr})))
     for pl in ("KSA", "KSB"):
@@ -41,6 +42,10 @@ with sync_playwright() as pw:
     chk["ingen rabatt i kedjan sedan tidigare → 3 %"] = st == 200 and x.get("discount_pct") == 3
     chk["min order saknas → samma som antal i back (12)"] = x.get("per_back") == 12 and x.get("min_order") == 12
     chk[f"förslag brutto saknas → ca 22 % butiksmarginal, hel krona ({exp} kr)"] = x.get("rec_price") == exp and 21.5 <= (x.get("margin_pct") or 0) <= 23.5
+    db.execute("INSERT OR REPLACE INTO fx_articles(article_number, description, unit, sales_price, active, raw) VALUES('KS4','KS4 FALUKORV LÖSVIKT','kg',50,1,'{}')")
+    db.execute("INSERT INTO fx_prices(price_list, article_number, from_qty, price) VALUES('KSA','KS4',0,30)"); db.commit()
+    st, r5 = A("PUT", "/api/kampanjer/rad", {"lista": "KSA", "monday": MON.isoformat(), "article": "KS4"})
+    chk["DELI: lösviktsartikeln märks DELI, paketerad inte"] = st == 200 and r5["row"]["deli"] is True and x.get("deli") is False
     st, r2 = A("PUT", "/api/kampanjer/rad", {"lista": "KSB", "monday": MON.isoformat(), "article": "KS2"})
     y = (r2 or {}).get("row", {})
     chk["tidigare villkor används som förut (5 %, min order 6, brutto 45)"] = st == 200 and y.get("discount_pct") == 5 and y.get("min_order") == 6 and y.get("rec_price") == 45
