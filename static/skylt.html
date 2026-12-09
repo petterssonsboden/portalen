@@ -95,7 +95,7 @@ async function load() {
     const warn = !lost && !bad && (l.f_min > 0 || l.f_max > 0 || out);                     // utanför gränsen, larm inte utlöst (fördröjning)
     const dec = Math.abs(l.value) >= 100 ? 0 : 1;
     return `<div class="t ${bad ? "bad" : warn ? "warn" : lost ? "lost" : ""}">
-      <div class="n">${esc(l.name.replace(/\s*°C\s*$/, ""))}</div>
+      <div class="n">${esc(l.name.replace(/\s*°C\s*$/, ""))}${l.f_lb ? ` <span style="color:var(--warn);font-weight:700;white-space:nowrap">🔋 BYT BATTERI</span>` : ""}</div>
       <div class="v">${l.value == null ? "–" : nf(dec).format(l.value)}<small>${esc(l.unit || "")}</small></div>
       <div class="s"><span>${bad || warn ? `<span class="tag">${cold ? "FÖR KALLT" : "FÖR VARMT"}${warn ? " – bevakas" : ""}</span>` : lost ? `<span class="tag">INGEN KONTAKT</span>` : lim ? `${nf(0).format(l.min)} – ${nf(0).format(l.max)} ${esc(l.unit || "")}` : ""}</span>
         <span>${l.time ? (lost ? ago(d.now, l.time) : hm(l.time)) : ""}</span></div></div>`;

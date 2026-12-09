@@ -60,7 +60,7 @@ def _shape(j):
                     "value": _num(l.get("last_value")), "unit": l.get("last_unit") or l.get("unit") or "",
                     "time": int(l.get("last_value_time") or 0) or None, "min": _num(l.get("min")), "max": _num(l.get("max")),
                     # f_min/f_max: 0 = ok, 1 = utanför gränsen men larmfördröjningen har inte gått ut, 2 = larm, 3 = larm avstängt
-                    "f_min": int(l.get("f_min") or 0), "f_max": int(l.get("f_max") or 0), "f_lost": bool(int(l.get("f_lost") or 0)),
+                    "f_min": int(l.get("f_min") or 0), "f_max": int(l.get("f_max") or 0), "f_lost": bool(int(l.get("f_lost") or 0)), "f_lb": bool(int(l.get("f_lb") or 0)),   # lågt batteri på givaren
                     "group": l.get("group_zid") or ""})
     return out
 
@@ -79,7 +79,7 @@ def fetch(force=False):
     if _get("demo") == "1":
         now = int(time.time())
         locs = [{"id": "demo%d" % i, "name": n, "value": v, "unit": "°C", "time": now - 300 * i, "min": a, "max": b,
-                 "f_min": 0, "f_max": 2 if v > b else 0, "f_lost": False, "group": ""} for i, (n, v, a, b) in enumerate(DEMO)]
+                 "f_min": 0, "f_max": 2 if v > b else 0, "f_lost": False, "f_lb": n == "Kyl 2", "group": ""} for i, (n, v, a, b) in enumerate(DEMO)]
         locs[-1]["time"] = now - 6 * 3600
         with _lock:
             _cache.update(locations=locs, error="", ok_at=time.time())

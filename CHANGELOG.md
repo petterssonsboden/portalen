@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 106: temperaturer – larm större och batterivarning
+
+- Vyn Temperaturer: mätplatser i **larm visas först och dubbelt så breda** (med större siffror), sedan "bevakas", sedan övriga i skyltens ordning.
+- **Lågt batteri** (Celsiviews flagga f_lb på mätplatsen) visas som "🔋 BYT BATTERI" på givaren, i vyn och på temperaturskylten, och antalet
+  i vyns rubrik. Firmware-status finns inte i Celsiviews dokumenterade API och visas inte.
+- Test: test_display_temps.py (8 kontroller).
+
 ## 2026-12-09 – del 105: vyn Temperaturer i skärmprofilerna
 
 - Ny vy **Temperaturer (Celsiview)** att välja i skärmprofilerna, även i vanliga (inte privata) profiler. Den roterar med de andra vyerna.
