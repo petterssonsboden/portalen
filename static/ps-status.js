@@ -1,4 +1,5 @@
 // Statusrad 1–5 på alla sidor: grön/gul/röd lampa per del. Klick visar detaljer. Uppdateras var 60:e sekund.
+// Dold flik (annan flik vald, fönstret minimerat): frågar inte servern; frågar när fliken visas igen om svaret är äldre än 30 s.
 // När Fortnox inte nås visas dessutom en röd remsa överst (fortnox_down från /api/systemstatus).
 (function () {
   if (window.__psStatus || window.top !== window) return; window.__psStatus = 1;
@@ -17,14 +18,18 @@
   document.head.appendChild(css);
   const bar = document.createElement("div"); bar.id = "psStat"; bar.className = "hidden"; bar.title = "Systemstatus – klicka för detaljer";
   const pop = document.createElement("div"); pop.id = "psStatP"; pop.className = "hidden";
-  let D = null, T = null, out = false;
+  let D = null, T = null, out = false, busy = false, paused = false, last = 0;
   async function tick() {
-    clearTimeout(T); out = false;
+    clearTimeout(T); T = null;
+    if (busy) return;                                   // en fråga i taget – aldrig två parallella slingor
+    if (document.hidden) { paused = true; return; }     // dold flik: vänta på visibilitychange
+    paused = false; busy = true; out = false; last = Date.now();
     try {
       const r = await fetch("/api/systemstatus", { headers: { "X-Requested-With": "lagerapp" }, credentials: "same-origin" });
       out = r.status === 401 || r.status === 403;
       D = r.ok ? await r.json() : null;
     } catch (e) { D = null; }
+    busy = false;
     if (!document.body.contains(bar)) { document.body.appendChild(bar); document.body.appendChild(pop); }
     bar.classList.toggle("hidden", !D);
     fxDown(D && D.fortnox_down);
@@ -34,9 +39,18 @@
       if (!pop.classList.contains("hidden")) fill();
     }
     // utloggad (sessionen gick ut): fråga bara var 5:e minut, och direkt när fönstret får fokus igen
-    T = setTimeout(tick, out ? 300000 : 60000);
+    clearTimeout(T); T = setTimeout(tick, out ? 300000 : 60000);
   }
   window.addEventListener("focus", () => { if (out) tick(); });
+  // utloggad och sedan inloggad i samma flik (t.ex. appens inloggningsruta): fråga 2 s efter senaste klick eller Enter
+  // (klick i följd skjuter upp frågan) – annars syntes statusraden först efter 5 minuter
+  let outT = 0;
+  const outRetry = () => { if (!out) return; clearTimeout(outT); outT = setTimeout(() => { if (out && !document.hidden) tick(); }, 2000); };
+  document.addEventListener("click", outRetry, true);
+  document.addEventListener("keydown", e => { if (e.key === "Enter") outRetry(); }, true);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && (paused || Date.now() - last > 30000)) tick();
+  });
   // Fortnox nås inte: röd remsa överst på alla sidor – sedan när och hur gamla siffrorna är. "Dölj" gäller fliken tills läget ändras.
   let fxEl = null;
   function fxDown(f) {

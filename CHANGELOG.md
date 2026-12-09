@@ -1,6 +1,6 @@
 # CHANGELOG – Petterssons 4.0
 
-## 2026-12-09 – del 99: etapp 5 – listningar och återköp
+## 2026-12-09 – del 100: etapp 5 – listningar och återköp
 
 - Ny sida **Sälj → Listningar**: listning per butik och artikel med status *prospekt, erbjuden, bekräftad listning, avlistad*, listningsdatum,
   anteckning och vem som registrerade (allt loggas). Ur ordrarna (Fortnox, ej makulerade, och Portalens direkt- och kampanjorder) räknas
@@ -15,6 +15,28 @@
   telefonnummer och e-post tas bort ur anteckningen.
 - Två nya tabeller (crm_listing, crm_listing_log). Inga befintliga tabeller ändras.
 - Nytt test test_listning.py.
+
+
+## 2026-12-09 – del 99: Statusraden 1–5 frågar inte servern i dold flik (nattpass 13:10, installerat 13:25)
+
+- **Uppgift (session.json → next):** statusraden (`static/ps-status.js`, lamporna 1–5 nere till vänster) var den sista bakgrundsfrågan
+  från dolda flikar – `/api/systemstatus` varje minut. Fortnox-indikatorn och notiserna åtgärdades i del 94.
+- **Nu:** dold flik (`document.hidden`) frågar inte; när fliken visas igen frågas direkt om senaste svaret är äldre än 30 s (snabba växlingar
+  ger inga extra frågor). Spärren `busy` + `clearTimeout` före varje ny timer gör att det aldrig blir två parallella frågeslingor (förut kunde
+  fokus-händelsen under en pågående fråga starta en andra slinga). Sida som öppnas i en dold flik frågar först när den visas.
+- **Rättat på vägen:** i appen frågade statusraden före inloggningen (401) och väntade sedan 5 minuter – lamporna syntes alltså först 5 minuter
+  efter inloggning (fokus-händelsen kommer inte när fönstret redan har fokus). Nu frågar en utloggad statusrad 2 s efter senaste klick/Enter
+  (klick i följd skjuter upp frågan). Utan klick frågar den som förut högst var 5:e minut.
+- **Beroendeanalys:** bara `static/ps-status.js` (gemensam komponent: appen + budget, control, development, forsaljning, haccp, kampanj, ledning,
+  ordermejl, plocklista, profit, prognos, quality, ringlista, workspace). Informationsskärmarna (display.html, skylt.html) använder den inte.
+  `/api/systemstatus` och Python är oförändrade. Ingen databas, inga Fortnox-anrop. Den röda Fortnox-remsan och detaljrutan är oförändrade.
+- **Test:** ny `devtools/tests/test_statusdold.py` (inlagd i run_tests.py, styr webbläsarens klocka) på appen och plocklistan: synlig flik 2 frågor
+  på 125 s, dold 0 på 5 minuter, visas igen → 1 fråga, snabba växlingar → 0 extra och fortfarande en slinga, dold 10 s → ingen extra fråga,
+  öppnad i dold flik → 0 tills den visas, utloggad 0 frågor på 4 minuter utan klick och 1 fråga efter tre klick i följd, klick visar detaljerna,
+  inga JS-fel. 21/21; mot gamla versionen 8 fel. run_tests.py 61/61. Skärmbilder (appen efter inloggning, plocklistan med detaljerna) granskade.
+- **Installerat 2026-12-09 13:25** (Mattias i chatten: "Ja du kan installera"). Före installationen kördes hela sviten mot produktionens kod
+  (chattens del 97–98 inräknade) med ändringen: run_tests.py 63/63. Gamla filer i `kod-backup\2026-12-09_1325\`. Ladda om flikarna – ingen omstart.
+- Utfört av Opus (nattpass).
 
 ## 2026-12-09 – del 98: Lösvikt/paketerat per artikel och prislistebockar på kampanjraden
 

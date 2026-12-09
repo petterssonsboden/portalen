@@ -238,6 +238,7 @@ def t_live(tmp):
         t_suite("Dölj skärmarna (test_dolj.py)", "test_dolj.py")
         t_suite("Utloggad flik – inga bakgrundsfrågor (test_sessiongone.py)", "test_sessiongone.py")
         t_suite("Dold flik – inga bakgrundsfrågor (test_doldflik.py)", "test_doldflik.py")
+        t_suite("Statusraden i dold flik – inga bakgrundsfrågor (test_statusdold.py)", "test_statusdold.py")
         t_suite("Kopiera ingrediens (test_ingcopy.py)", "test_ingcopy.py")
         t_suite("Recepturkostnad alla recept som PDF (test_receptkostnad.py)", "test_receptkostnad.py")
         t_suite("Kampanjbeställning (test_kampanjorder.py)", "test_kampanjorder.py")
