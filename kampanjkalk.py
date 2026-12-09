@@ -284,6 +284,12 @@ def calc(c, a, today=None, costs_ok=True):
            "kampanjkostnader": {"kundersattning_per_enhet": comp_unit, "kundersattning_kr": comp_kr, "demo_kr": demo, "ovriga_kr": other, "fasta_totalt": _r(fixed)}}
     if p1 >= p0:
         warn.append("Kampanjpriset är inte lägre än ordinarie pris.")
+    import prodbesked   # produktionens besked för kampanjveckan (etapp 4)
+    pwk = prodbesked.monday(f0)
+    pb = prodbesked.describe(prodbesked.commits(c, [pwk]).get((pwk.isoformat(), art)), unit)
+    pb["vecka"], pb["vecka_fran"] = pwk.isocalendar()[1], pwk.isoformat()
+    pb["galler"] = "All försäljning av artikeln med leveransdag den veckan, inte bara kampanjen."
+    out["produktionsbesked"] = pb
 
     if not costs_ok:
         out["kostnad_dold"] = True
@@ -348,6 +354,10 @@ def calc(c, a, today=None, costs_ok=True):
             row["varning"] = "Ingen extra volym: kampanjen kostar rabatten och kampanjkostnaderna."
         sc.append(row)
     out["scenarier"] = sc
+    if pb["finns"]:
+        for row in sc:
+            if row["volym"] > pb["antal"]:
+                row["over_besked"] = True
     if m1 > 0:
         be = (base + fixed) / m1
         out["nollpunkt"] = {"volym": _r(be, 1), "faktor": _r(be / nv, 2) if nv else None, "kg": _r(be * kg, 1) if kg else None,
@@ -356,6 +366,11 @@ def calc(c, a, today=None, costs_ok=True):
                                     + (f", {_sv(be / nv, 1)} gånger normal volym ({_sv(be - nv)} {unit} extra)" if nv else "") + ", för att ge samma bidrag som utan kampanj."}
     else:
         out["nollpunkt"] = None
+    if pb["finns"] and out["nollpunkt"] and pb["antal"] < out["nollpunkt"]["volym"]:
+        warn.append(f"Produktionens besked för vecka {pb['vecka']} ({_sv(pb['antal'])} {unit}, {pb['status_sv'].lower()}) räcker inte till nollpunkten "
+                    f"({_sv(out['nollpunkt']['volym'])} {unit}) – och beskedet ska räcka till all försäljning den veckan.")
+    elif not pb["finns"]:
+        warn.append(f"Produktionen har inte lämnat besked för vecka {pb['vecka']} – kontrollera att volymen kan tillverkas.")
     out["varningar"] = warn
     out["forutsattningar"] = [
         "Hela volymen under kampanjperioden räknas till kampanjpris, även det kunderna annars hade köpt till ordinarie pris.",

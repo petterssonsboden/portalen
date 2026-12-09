@@ -29,11 +29,12 @@ ADMIN = ("manage_users",)
 DEFAULT_PORT = 8765
 PROVIDERS = {"chatgpt": "ChatGPT (OpenAI)", "grok": "Grok (xAI)", "claude": "Claude (chatt)", "claude_code": "Claude Code", "other": "Annan AI-tjänst"}
 AREAS = {"system": "Systemstatus och moduler", "dokumentation": "Systemdokumentation (utan hemligheter)",
-         "forsaljning": "Försäljning – sammanställd, utan kontaktuppgifter", "kampanjer": "Kampanjer – sammanställd"}
+         "forsaljning": "Försäljning – sammanställd, utan kontaktuppgifter", "kampanjer": "Kampanjer – sammanställd",
+         "produktion": "Produktion – besked, bokat och prognos (inga priser)"}
 # Verktygen finns i mcpserver.TOOLS; här står bara namn → område, så att Portalen kan visa och spara behörigheter utan att läsa in tjänsten.
 TOOL_AREAS = {"portalen_status": "system", "driftstatus": "system", "utvecklingsuppgifter": "system", "dokument_lista": "dokumentation", "dokument_las": "dokumentation",
               "forsaljning_per_period": "forsaljning", "forsaljning_per_kedja": "forsaljning", "toppartiklar": "forsaljning",
-              "kampanjvecka": "kampanjer", "saljplan_for_datum": "forsaljning", "forsaljningsanalys": "forsaljning", "saljuppfoljning": "forsaljning", "kampanjutfall": "kampanjer", "kampanjlista": "kampanjer", "kampanjkalkyl": "kampanjer"}
+              "kampanjvecka": "kampanjer", "saljplan_for_datum": "forsaljning", "forsaljningsanalys": "forsaljning", "saljuppfoljning": "forsaljning", "kampanjutfall": "kampanjer", "kampanjlista": "kampanjer", "kampanjkalkyl": "kampanjer", "produktionsbesked": "produktion"}
 DEFAULT_AREAS = ["system", "dokumentation"]   # affärsdata måste kryssas i aktivt per anslutning
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS mcp_connections (

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Produktionsbesked – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:12.5px}h2{font-size:16px;margin:0 0 8px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+table.t{width:100%;border-collapse:collapse;font-size:14px}table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--ps-line);text-align:left;vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wrap{overflow:auto}.tag{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;border:1px solid var(--ps-line);margin-right:4px;white-space:nowrap}
+.tag.camp{border-color:#d9822b;color:#b05d10}.tag.ok{border-color:#2a8a3e;color:#2a8a3e}.tag.pre{border-color:#5e9fe8;color:#2f6fb7}.tag.old,.tag.bad{border-color:var(--ps-neg);color:var(--ps-neg)}
+td.neg{color:var(--ps-neg);font-weight:700}.none{color:var(--ps-sec);font-style:italic}
+dialog.dl{border:1px solid var(--ps-line);border-radius:14px;padding:20px;max-width:480px;width:calc(100% - 32px);background:var(--ps-card,#fff);color:inherit}dialog.dl::backdrop{background:rgba(0,0,0,.45)}
+dialog.dl label{display:block;margin-top:10px;font-size:12.5px;color:var(--ps-sec)}dialog.dl input,dialog.dl select,dialog.dl textarea{width:100%}
+.warn{border:1px solid var(--ps-neg);border-radius:10px;padding:8px 12px;margin:10px 0;background:rgba(220,60,60,.07)}
+ul.pre{margin:8px 0 0 18px;padding:0;color:var(--ps-sec);font-size:12.5px}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Produktionsbesked</h1><div class="s" id="sub">Hur mycket som får säljas per artikel och leveransvecka</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/admin/prognos">Produktionsprognos</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="ps-card"><div class="bar" id="bar"></div></div>
+  <div id="body"></div>
+</div>
+<dialog class="dl" id="dl"></dialog>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const n1 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 1 });
+  const F = v => v === null || v === undefined ? "–" : n1.format(v);
+  const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "ps-toast on"; e.style.borderColor = bad ? "var(--ps-neg)" : ""; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "ps-toast", 5000); };
+  const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+  const WD = ["måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag"];
+  const q = new URLSearchParams(location.search);
+  let WK = q.get("vecka") || "1", D = null, ALL = false, FQ = "";
+  const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+
+  async function load() {
+    try { D = await api("/api/prodbesked?vecka=" + encodeURIComponent(WK)); } catch (e) { $("#body").innerHTML = `<div class="ps-card">${esc(e.message)}</div>`; return; }
+    WK = D.from; history.replaceState(null, "", "?vecka=" + D.from); draw();
+  }
+  function bar() {
+    $("#bar").innerHTML = `<button class="ps-btn sm" data-w="-7">← Föregående</button><b style="font-size:16px">Vecka ${D.week} <span class="muted">${esc(D.from)} – ${esc(D.to)}</span></b><button class="ps-btn sm" data-w="7">Nästa →</button>
+      <input id="fq" placeholder="Sök artikel" value="${esc(FQ)}" style="max-width:200px">
+      <div class="ps-grow"></div>
+      ${D.can_edit ? `<button class="ps-btn sm" id="add">+ Besked för annan artikel</button><button class="ps-btn sm" id="copy" title="Förra veckans besked läggs in som preliminära för artiklar som saknar besked">Kopiera förra veckan</button>
+      <label class="muted">Beskedsdag <select id="day">${WD.map((w, i) => `<option value="${i}" ${i === D.day ? "selected" : ""}>${w}</option>`).join("")}</select></label>` : `<span class="muted">Beskedsdag: ${esc(D.day_sv)}</span>`}`;
+    $("#bar").querySelectorAll("[data-w]").forEach(b => b.onclick = () => { WK = addDays(D.from, +b.dataset.w); load(); });
+    $("#fq").oninput = e => { FQ = e.target.value.trim().toLowerCase(); table(); };
+    if (D.can_edit) {
+      $("#add").onclick = () => edit(null);
+      $("#copy").onclick = async () => { try { const r = await api("/api/prodbesked/kopiera", { method: "POST", body: { vecka: D.from } }); toast(r.copied ? `${r.copied} besked kopierade som preliminära` : "Inget att kopiera – förra veckan saknar besked eller alla finns redan"); load(); } catch (e) { toast(e.message, true); } };
+      $("#day").onchange = async e => { try { const r = await api("/api/prodbesked/installningar", { method: "PUT", body: { dag: +e.target.value } }); toast("Beskedsdag: " + r.day_sv); } catch (er) { toast(er.message, true); } };
+    }
+  }
+  function draw() {
+    bar();
+    const miss = D.campaign_missing.length;
+    $("#body").innerHTML = `<div class="ps-card" style="margin-top:14px">
+      <div class="muted">${D.commits} besked lämnade för veckan${miss ? ` · <b style="color:var(--ps-neg)">${miss} kampanjartiklar saknar aktuellt besked</b>` : ""}</div>
+      <div id="tbl"></div><ul class="pre">${D.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul></div>`;
+    table();
+  }
+  function table() {
+    let rows = D.rows.filter(r => !FQ || (r.article + " " + r.name).toLowerCase().includes(FQ));
+    const total = rows.length; if (!ALL && !FQ) rows = rows.slice(0, 40);
+    const cm = c => c ? `<span class="tag ${c.inaktuellt ? "old" : c.status === "bekraftad" ? "ok" : "pre"}">${esc(c.status_sv)}${c.inaktuellt ? " · inaktuellt" : ""}</span>` : "";
+    $("#tbl").innerHTML = `<div class="wrap"><table class="t"><tr><th>Artikel</th><th class="n">Prognos</th><th class="n">Bokat</th><th class="n">I Portalen</th><th class="n">Besked</th><th class="n">Kvar</th><th>Status</th><th>Extra volym senast</th><th>Hinder</th><th>Av</th>${D.can_edit ? "<th></th>" : ""}</tr>
+      ${rows.map(r => { const c = r.commit; return `<tr><td><b>${esc(r.article)}</b> ${esc(r.name)} <span class="muted">${esc(r.unit)}</span>${r.campaign ? `<br><span class="tag camp">Kampanj ${esc(r.campaign)}</span>` : ""}</td>
+        <td class="n">${F(r.forecast)}</td><td class="n">${F(r.booked)}</td><td class="n">${F(r.portal)}</td>
+        <td class="n">${c ? F(c.antal) : '<span class="none">inget besked</span>'}</td><td class="n ${r.over ? "neg" : ""}">${r.remaining === null ? "–" : F(r.remaining)}</td>
+        <td>${cm(c)}</td><td>${c && c.sista_dag_extra_volym ? esc(c.sista_dag_extra_volym) : ""}</td><td>${c && c.hinder_sv ? `<span class="tag bad">${esc(c.hinder_sv)}</span>` : ""}${c && c.anteckning ? `<div class="muted">${esc(c.anteckning)}</div>` : ""}</td>
+        <td class="muted">${c ? esc(c.av || "") + "<br>" + esc((c.andrat || "").slice(0, 16)) : ""}</td>
+        ${D.can_edit ? `<td><button class="ps-btn sm" data-e="${esc(r.article)}">${c ? "Ändra" : "Lämna besked"}</button></td>` : ""}</tr>`; }).join("")}</table></div>
+      ${!ALL && !FQ && total > 40 ? `<button class="ps-btn sm" id="all" style="margin-top:8px">Visa alla ${total} artiklar</button>` : ""}`;
+    $("#tbl").querySelectorAll("[data-e]").forEach(b => b.onclick = () => edit(D.rows.find(r => r.article === b.dataset.e)));
+    const a = $("#all"); if (a) a.onclick = () => { ALL = true; table(); };
+  }
+  function edit(r) {
+    const c = (r && r.commit) || {}, dl = $("#dl");
+    dl.innerHTML = `<form method="dialog" id="ef"><h2>${r ? esc(r.article) + " " + esc(r.name) : "Besked för artikel"}</h2><div class="muted">Vecka ${D.week} (${esc(D.from)} – ${esc(D.to)})${r ? ` · bokat ${F(r.booked)} ${esc(r.unit)} · prognos ${F(r.forecast)}` : ""}</div>
+      ${r ? "" : `<label>Artikelnummer<input name="artikel" required></label>`}
+      <label>Mängd som får säljas${r ? " (" + esc(r.unit) + ")" : " (artikelns enhet)"}<input name="antal" inputmode="decimal" required value="${c.antal ?? ""}"></label>
+      <label>Status<select name="status">${Object.entries(D.statuses).map(([k, v]) => `<option value="${k}" ${(c.status || "preliminar") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label>Sista dag för extra volym<input type="date" name="sista_dag" value="${esc(c.sista_dag_extra_volym || "")}" max="${esc(D.to)}"></label>
+      <label>Hinder<select name="hinder">${Object.entries(D.obstacles).map(([k, v]) => `<option value="${k}" ${(c.hinder || "") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label>Anteckning<input name="anteckning" maxlength="300" value="${esc(c.anteckning || "")}"></label>
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="ps-btn primary" value="save">Spara</button>${r && r.commit ? '<button class="ps-btn" value="del" type="button" id="del">Ta bort beskedet</button>' : ""}<div class="ps-grow"></div><button class="ps-btn" value="cancel" formnovalidate>Avbryt</button></div></form>`;
+    dl.showModal();
+    const f = $("#ef");
+    f.onsubmit = async ev => { if (ev.submitter && ev.submitter.value !== "save") return; ev.preventDefault();
+      const b = Object.fromEntries(new FormData(f)); b.vecka = D.from; if (r) b.artikel = r.article;
+      try { await api("/api/prodbesked", { method: "PUT", body: b }); dl.close(); toast("Beskedet är sparat"); load(); } catch (e) { toast(e.message, true); } };
+    const del = $("#del"); if (del) del.onclick = async () => { try { await api("/api/prodbesked", { method: "DELETE", body: { vecka: D.from, artikel: r.article } }); dl.close(); toast("Beskedet är borttaget"); load(); } catch (e) { toast(e.message, true); } };
+  }
+  load();
+})();
+</script>
+</body>
+</html>

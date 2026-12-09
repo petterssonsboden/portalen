@@ -1,5 +1,24 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 95: etapp 4 – produktionsbesked (sidan /prodbesked och MCP-verktyget produktionsbesked)
+
+- **Produktionsbesked** (ny sida under Lager → Produktionsbesked): produktionen lämnar besked per artikel och leveransvecka – mängd i
+  artikelns enhet, preliminärt eller bekräftat, sista dag för extra volym, hinder (råvara, kapacitet, förpackning, annat) och anteckning.
+  Vem och när sparas, och varje ändring loggas. Bredvid: produktionsprognosen, bokat i Fortnox-ordrar, ordrar sparade i Portalen och kvar
+  efter bokat (rött när bokat är större än beskedet). Kampanjartiklarna för veckan ligger överst. *Kopiera förra veckan* lägger in förra
+  veckans besked som preliminära.
+- Saknat besked visas som "inget besked", aldrig som noll. Besked som inte ändrats på sju dagar märks inaktuella.
+- **Beskedsdag** är en inställning på sidan (start torsdag). Från den dagen påminner Portalen om kampanjartiklar utan aktuellt besked för de
+  två kommande veckorna; påminnelsen stängs när beskedet lämnas.
+- Ny behörighet **Produktionsbesked** (prod_commit) för att lämna besked; administratör kan också. Säljare, ringlista, prognos och ledning
+  kan läsa.
+- **Säljplanen** visar beskedet för leveransveckan på varje artikelförslag (texten "Kontrollera tillgång före orderbekräftelse" finns kvar).
+  **Kampanjkalkylen** visar beskedet för kampanjveckan, märker volymer över beskedet och varnar när beskedet inte räcker till nollpunkten.
+- **produktionsbesked** (MCP, nytt område Produktion – kryssas i per anslutning): besked, bokat, prognos och kvar per artikel. Inga priser.
+- Databasen: två nya tabeller (prod_commit, prod_commit_log) och inställningen prodbesked_day – inga befintliga tabeller ändras. Inget
+  skrivs till Fortnox. Lagersaldot används inte.
+- Nytt test test_prodbesked.py (56 testgrupper).
+
 ## 2026-12-09 – del 94: etapp 3 – kampanjkalkyl (sidan /kampanjkalkyl och MCP-verktyget kampanjkalkyl)
 
 - **Kampanjkalkyl** (ny sida under Sälj → Kampanjkalkyl, länk från Kampanjer; kräver behörigheten Lönsamhet): ordinarie pris och normal volym

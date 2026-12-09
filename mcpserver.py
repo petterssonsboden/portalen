@@ -573,6 +573,24 @@ def t_campaign_calc(a):
     return res
 
 
+def t_prod_commit(a):
+    """Produktionsbesked per artikel och leveransvecka med bokat, prognos och kvar. Inga priser."""
+    import prodbesked, prognos
+    _modules()
+    prodbesked.srv = prognos.srv = _Srv
+    wk = prodbesked.week_of(a.get("vecka"))
+    art = str(a.get("artikel") or "").strip()
+    with _Srv.db_lock:
+        o = prodbesked.overview(ro(), wk)
+    rows = [r for r in o["rows"] if (not art or r["article"] == art) and (not a.get("bara_besked") or r["commit"] or r["campaign"])]
+    out = [{"artikel": r["article"], "benamning": r["name"], "enhet": r["unit"], "kampanj": r["campaign"], "prognos": r["forecast"], "bokat": r["booked"],
+            "i_portalen": r["portal"], "besked": (r["commit"] or {"besked": "inget besked"}), "kvar_efter_bokat": r["remaining"], "bokat_over_besked": r["over"]}
+           for r in rows[:150]]
+    return {"vecka": o["week"], "ar": o["year"], "fran": o["from"], "till": o["to"], "antal_besked": o["commits"], "kampanjartiklar_utan_besked": o["campaign_missing"],
+            "beskedsdag": o["day_sv"], "artiklar": out, "fler_rader": max(0, len(rows) - 150), "forklaring": o["notes"],
+            "kalla": "Portalens produktionsbesked, Fortnox-ordrar och produktionsprognos", "hamtad": now()}
+
+
 def t_campaign_list(a):
     with _Srv.db_lock:
         rows = [dict(r) for r in ro().execute("SELECT c.id, c.name, c.price_list, c.date_from, c.date_to, c.status, (SELECT COUNT(*) FROM camp_rows r WHERE r.camp_id=c.id) artiklar "
@@ -661,6 +679,13 @@ TOOLS = {
                        "arbete_per_kg": {"type": "number", "description": "Antagande: arbete och indirekta kostnader i kr per kg (standard 26,27)"},
                        "recept_id": {"type": "integer", "description": "Räkna på detta recept om artikeln inte är kopplad till något"},
                        "produktkostnad_per_enhet": {"type": "number", "description": "Skriv in produktkostnaden per enhet för hand (ersätter receptet)"}}, t_campaign_calc),
+    "produktionsbesked": ("produktion", "Produktionens besked om hur mycket som får säljas per artikel och leveransvecka (preliminärt eller bekräftat, sista dag "
+                          "för extra volym, hinder: råvara, kapacitet, förpackning), bredvid bokat i Fortnox-ordrar, ordrar i Portalen, produktionsprognos och "
+                          "kvar efter bokat. Inget besked betyder att produktionen inte har svarat – inte noll. Besked äldre än sju dagar märks inaktuella. "
+                          "Lagersaldot används inte. Inga priser.",
+                          {"vecka": {"type": "string", "description": "Leveransvecka: ÅÅÅÅ-VV, ett datum i veckan, eller 0–4 veckor framåt (standard nästa vecka)"},
+                           "artikel": {"type": "string", "description": "Bara denna artikel (artikelnummer)"},
+                           "bara_besked": {"type": "boolean", "description": "Bara artiklar med besked eller kampanj"}}, t_prod_commit),
     "kampanjlista": ("kampanjer", "Kampanjerna i Portalens kampanjregister: id, namn, prislista, datum, status och antal artiklar.", {}, t_campaign_list),
     "kampanjvecka": ("kampanjer", "Kampanjförsäljning för en kampanjvecka: ordrar, belopp, per kedja och per artikel (ordrar med raden KORDER).",
                      {"vecka": {"type": "string", "description": "Ett datum i veckan ÅÅÅÅ-MM-DD (standard: pågående kampanjvecka)"}}, t_campaign_week),

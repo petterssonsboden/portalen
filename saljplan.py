@@ -325,6 +325,8 @@ def build(c, day, now=None, scope=None, seller=None, limit=15):
         if not r["substitute_until"] or r["substitute_until"] >= day.isoformat():
             subs[r["customer_number"]] = sellers.get(r["substitute_id"], {}).get("name")
     users = {r[0]: (r[2] or r[1]) for r in c.execute("SELECT id, username, display_name FROM users")}
+    import prodbesked
+    pcm = prodbesked.commits(c)
 
     # 1) dagens ringlista (med medföljande kunder och återuppringningar) – samma beräkning som Ringlista → Idag
     items, _ = ringlista.build_day(c, None, day=day, now=ref)
@@ -444,6 +446,8 @@ def build(c, day, now=None, scope=None, seller=None, limit=15):
         pricer = pricer0
         offers = ((x["ring"] or {}).get("offers") or {}).get("offer") or (off_all.get(cn) or {}).get("offer") or []
         props = proposals(c, cn, hist, camps, opened_arts, offers, pricer, flags, arts_active)
+        for p in props:   # produktionens besked för leveransveckan (etapp 4) – ersätter inte kontrollen av tillgången
+            p["produktionsbesked"] = prodbesked.lookup(pcm, p["artikelnummer"], L, p["enhet"], now)
         # prioritet: 1 orderstopp på ringdagen, 2 bokad uppföljning, 3 påfyllnad, 4 kampanj, 5 övriga på ringlistan, 9 redan beställt
         reasons, tier = [], 5
         if dv.get("stopp_pa_ringdagen"):
@@ -520,7 +524,8 @@ def build(c, day, now=None, scope=None, seller=None, limit=15):
                          "ringlista": "Portalens ringlista (kundprofiler, återuppringningar, medföljande kunder)",
                          "leveransdagar": "kundkortet i Fortnox (DELIVERY_DAYS)", "orderstopp": "kundregel → leveransform → standard 11.00 dagen före leverans",
                          "kampanjer": "Portalens kampanjregister, publicerade kampanjer för kundens prislista",
-                         "priser": "kundens prislista i Portalens kopia av Fortnox", "lagersaldo": "Används inte – " + CHECK},
+                         "priser": "kundens prislista i Portalens kopia av Fortnox", "lagersaldo": "Används inte – " + CHECK,
+                         "produktionsbesked": "Produktionens besked per artikel och leveransvecka (Portalen → Produktionsbesked). Inget besked betyder inte noll."},
             "regler": ["Lagersaldot används inte. Varje artikelförslag ska bekräftas mot tillgången före orderbekräftelse.",
                        "Föreslaget antal är en ordermängd att erbjuda, baserad på kundens vanliga köp och kampanjvillkor.",
                        "Leveransdagen är planerad enligt kundkortet; leveransen bekräftas när tillgången är kontrollerad.",

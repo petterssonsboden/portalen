@@ -15,7 +15,8 @@
       ["Ändringslogg", A + "log", "view_log", "Vem ändrade vad och när"],
       ["Kategorier", A + "cats", "manage_stock", "Kategorier och säkerhetskopia"],
       ["Plocklista", "/plocklista", "calls calls_admin sale manage_stock manage_users", "Vad som ska plockas per avgångsdag – ur Portalens kopia, fungerar även när Fortnox är nere"],
-      ["Produktionsprognos", "/admin/prognos", "forecast mgmt_view manage_stock calls_admin manage_users", "Förväntad utleverans per artikel och dag"]]],
+      ["Produktionsprognos", "/admin/prognos", "forecast mgmt_view manage_stock calls_admin manage_users", "Förväntad utleverans per artikel och dag"],
+      ["Produktionsbesked", "/prodbesked", "prod_commit forecast sale calls calls_admin mgmt_view manage_stock manage_users", "Hur mycket som får säljas per artikel och leveransvecka – produktionens besked mot bokat och prognos"]]],
     ["Recept", [
       ["Recept", A + "recipes", "rec_view rec_edit rec_ingredients", "Recept och kalkyler"],
       ["Ingredienser", A + "ingredients", "rec_ingredients", "Ingredienser och priser"],
