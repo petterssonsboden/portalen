@@ -1,10 +1,27 @@
 # CHANGELOG – Petterssons 4.0
 
-## 2026-12-09 – del 107: temperaturvyn får skyltens färger
+## 2026-12-09 – del 108: temperaturvyn får skyltens färger
 
 - Vyn Temperaturer i skärmprofilerna har nu samma färger som temperaturskylten: **grön** kant när allt är OK, **orange** bakgrund och
   siffra när värdet bevakas, **röd** pulserande ruta vid larm, grå vid ingen kontakt. Statusorden visas som färgade märken.
 - Källraden längst ned säger "Källa: Celsiview" på temperaturvyn. Test: test_display_temps.py (11 kontroller).
+
+## 2026-12-09 – del 107: Modultest av leveransberäkningen + helgdagsfel rättat (nattpass kväll, installerat 2026-12-09 19:40)
+
+- **Varför:** `delivery.plan` räknar ut nästa utleverans, kundens sista beställningstid, "ring senast" och grön/gul/röd i ringlistan, men hade
+  inga egna tester (bara massändringen av formerna, test_leverans_bulk). Passet tog en uppgift som inte rör filerna som skiljer sig mellan
+  utvecklingsmappen och produktionen (server.py, sysmap.py, ringlista.py, display.py, skylt.py, static m.fl. – synk väntar, se del 100).
+- **Nytt:** `devtools/tests/test_leveransplan.py` (38 kontroller, egna påhittade former i en tillfällig databas, datum i 2027): arbetsdagar och
+  helgdagar (trettondagen, påsk, midsommar, jul), Fortnox-matchning fx_match, nästa utleverans, sista beställningstid dagen före, säkerhetsmarginal,
+  ok/warn/urgent/passed, kundundantag och önskad ringtid, kundprofilens utleveransdagar/ledtid före formens, leveranskalendern (stängt, utkast
+  gäller inte, semester för alla former, flyttad och extra utleverans) och saknade uppgifter (markeras, gissas aldrig). Inlagt i `run_tests.py`.
+- **Fel rättat (delivery.py, en rad):** när formen saknar ledtid härleds leveransdagen från kundens leveransdagar – den kunde då hamna på en
+  helgdag (utleverans torsdag före påsk + kund som tar emot fredagar → långfredagen). Nu krävs en arbetsdag, som i fallet med ledtid.
+- **Beroendeanalys:** `delivery.plan` används av ringlista.py (ringlistan, dagens plan, säljplan), saljplan.py, display.py, fortnox.py och server.py.
+  Ändringen påverkar bara fältet `delivery_date` i fallet "ledtid saknas + kundens leveransdagar finns" (märkt med varning). Matchningen mot
+  Fortnox-ordrar använder `departure` och påverkas inte. Ingen databasändring, inga Fortnox-anrop, inga nya rutter.
+- **Test:** test_leveransplan.py 38/38 (37/38 mot gamla delivery.py – helgdagsfelet); run_tests.py 65/65 (före ändringen 64/64).
+- Modell: Opus (nattpass).
 
 ## 2026-12-09 – del 106: temperaturer – larm större och batterivarning
 

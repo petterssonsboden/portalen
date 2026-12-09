@@ -274,6 +274,7 @@ def main():
             t_suite("Kontrollcenter (test_control.py)", "test_control.py")
             t_suite("Omstart efter installation (test_restart.py)", "test_restart.py")
         t_suite("Kundfördelning och nyckeltal – affärsreglerna (test_crm_kpi.py)", "test_crm_kpi.py")
+        t_suite("Leveransberäkning: orderstopp, helgdagar, kalender (test_leveransplan.py)", "test_leveransplan.py")
         t_suite("Fortnox certifikatfel (test_fortnox_cert.py)", "test_fortnox_cert.py")
         t_suite("Avbrutna anslutningar – loggbrus (test_clientgone.py)", "test_clientgone.py")
         t_suite("Fortnox nås inte – varning på sidor och skärmar (test_fortnox_down.py)", "test_fortnox_down.py")

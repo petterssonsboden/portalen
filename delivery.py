@@ -317,7 +317,7 @@ def plan(ctx, p, horizon_from=None):
         if ddays:  # närmaste leveransdag efter utleverans enligt kundens leveransdagar – markeras som osäker
             d = dep
             for _ in range(10):
-                if d.isoweekday() in ddays and d >= dep:
+                if d.isoweekday() in ddays and d >= dep and is_workday(d):  # aldrig en helgdag (som när ledtiden finns)
                     deliv = d
                     break
                 d += timedelta(days=1)
