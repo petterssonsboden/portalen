@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Listningar – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:12.5px}h2{font-size:16px;margin:0 0 8px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+table.t{width:100%;border-collapse:collapse;font-size:14px}table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--ps-line);text-align:left;vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wrap{overflow:auto}.tag{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;border:1px solid var(--ps-line);white-space:nowrap}
+.tag.forsta{border-color:#5e9fe8;color:#2f6fb7}.tag.aktiv{border-color:#2a8a3e;color:#2a8a3e}.tag.sen,.tag.forsta_sen{border-color:var(--ps-neg);color:var(--ps-neg)}
+.add{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 12px;align-items:end}.add label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--ps-sec)}
+.ks{position:relative}.ksl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--ps-card,#fff);border:1px solid var(--ps-line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:300px;overflow:auto;display:none}.ksl.on{display:block}
+.hit{padding:7px 10px;border-bottom:1px solid var(--ps-line);cursor:pointer}.hit:hover{background:rgba(94,159,232,.16)}
+ul.pre{margin:8px 0 0 18px;padding:0;color:var(--ps-sec);font-size:12.5px}select.st{width:auto}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Listningar</h1><div class="s">Bekräftade listningar per butik och artikel – första order och återköp</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/ringlista">Ringlista</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="ps-card" id="addc"></div>
+  <div class="ps-card" style="margin-top:14px"><div class="bar" id="bar"></div><div id="tbl" style="margin-top:10px"></div><ul class="pre" id="notes"></ul></div>
+</div>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "ps-toast on"; e.style.borderColor = bad ? "var(--ps-neg)" : ""; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "ps-toast", 5000); };
+  const api = async (m, u, b) => { const r = await fetch(u, { method: m, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: b ? JSON.stringify(b) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+  let D = null, F = { status: "", q: "", mine: false }, CUST = null;
+  const FILTERS = [["", "Alla"], ["uppfoljning", "Behöver uppföljning"], ["forsta", "Väntar på första order"], ["forsta_sen", "Ingen första order – sen"], ["sen", "Sen med återköp"], ["aktiv", "Aktiva"], ["prospekt", "Prospekt"], ["erbjuden", "Erbjudna"], ["avlistad", "Avlistade"]];
+  $("#addc").innerHTML = `<h2>Registrera listning</h2><div class="add">
+      <label class="ks">Butik<input id="aK" placeholder="Sök butik…" autocomplete="off"><div class="ksl" id="aKL"></div></label>
+      <label>Artikelnummer<input id="aA" placeholder="T.ex. 1007"></label>
+      <label>Status<select id="aS"><option value="listad">Bekräftad listning</option><option value="erbjuden">Erbjuden</option><option value="prospekt">Prospekt</option></select></label>
+      <label>Listad den<input type="date" id="aD"></label>
+      <label style="grid-column:span 2">Anteckning<input id="aN" maxlength="300" placeholder="T.ex. centralt listad i ICA Norrbotten v.3"></label>
+      <div><button class="ps-btn primary" id="aSave">Spara</button></div></div>
+    <div class="muted" style="margin-top:6px">En bekräftad listning kan också registreras med bocken i Registrera säljkontakt. Telefonnummer och e-post hör inte hemma i anteckningen.</div>`;
+  $("#aD").value = new Date().toLocaleDateString("sv-SE");
+  let kt, kseq = 0;
+  $("#aK").oninput = () => { CUST = null; clearTimeout(kt); kt = setTimeout(async () => { const my = ++kseq; try { const r = await api("GET", "/api/kampanjorder/kunder?q=" + encodeURIComponent($("#aK").value)); if (my !== kseq) return;
+      $("#aKL").innerHTML = r.customers.slice(0, 10).map(c => `<div class="hit" data-c="${esc(c.customer_number)}" data-n="${esc(c.name)}"><b>${esc(c.name)}</b> <span class="muted">${esc(c.customer_number)}${c.city ? " · " + esc(c.city) : ""}</span></div>`).join("") || `<div class="muted" style="padding:8px">Ingen butik matchar.</div>`;
+      $("#aKL").classList.add("on"); } catch (e) { toast(e.message, true); } }, 150); };
+  $("#aK").onblur = () => setTimeout(() => $("#aKL").classList.remove("on"), 150);
+  $("#aKL").onmousedown = e => { const h = e.target.closest("[data-c]"); if (!h) return; e.preventDefault(); CUST = h.dataset.c; $("#aK").value = h.dataset.n + " (" + h.dataset.c + ")"; $("#aKL").classList.remove("on"); };
+  $("#aSave").onclick = async () => { if (!CUST) return toast("Välj butik i listan", true);
+    try { await api("POST", "/api/listningar", { customer_number: CUST, article: $("#aA").value.trim(), status: $("#aS").value, listed_on: $("#aS").value === "listad" ? $("#aD").value : null, note: $("#aN").value });
+      toast("Listningen är sparad"); $("#aA").value = ""; $("#aN").value = ""; load(); } catch (e) { toast(e.message, true); } };
+
+  async function load() {
+    try { D = await api("GET", "/api/listningar"); } catch (e) { $("#tbl").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; return; }
+    $("#notes").innerHTML = D.notes.map(n => `<li>${esc(n)}</li>`).join(""); draw();
+  }
+  function draw() {
+    const cnt = k => D.rows.filter(r => !k || r.status === k || r.state === k || (k === "uppfoljning" && (r.state === "forsta_sen" || r.state === "sen"))).length;
+    $("#bar").innerHTML = FILTERS.map(([k, l]) => `<button class="ps-chip ${F.status === k ? "on" : ""}" data-f="${k}">${l} (${cnt(k)})</button>`).join("")
+      + `<input id="fq" placeholder="Sök butik eller artikel" value="${esc(F.q)}" style="max-width:220px">${D.my_seller ? `<label class="muted"><input type="checkbox" id="fm" ${F.mine ? "checked" : ""}> Bara mina kunder</label>` : ""}`;
+    $("#bar").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { F.status = b.dataset.f; draw(); });
+    $("#fq").oninput = e => { F.q = e.target.value.toLowerCase(); table(); };
+    if ($("#fm")) $("#fm").onchange = e => { F.mine = e.target.checked; table(); };
+    table();
+  }
+  function table() {
+    const k = F.status;
+    const rows = D.rows.filter(r => (!k || r.status === k || r.state === k || (k === "uppfoljning" && (r.state === "forsta_sen" || r.state === "sen")))
+      && (!F.q || F.q.split(/\s+/).every(w => `${r.customer} ${r.customer_number} ${r.article_number} ${r.article}`.toLowerCase().includes(w)))
+      && (!F.mine || r.responsible === D.my_seller || r.seller === D.my_seller));
+    $("#tbl").innerHTML = `<div class="wrap"><table class="t"><tr><th>Butik</th><th>Artikel</th><th>Status</th><th>Listad</th><th>Läge</th><th>Första order</th><th class="n">Återköp</th><th>Senaste order</th><th>Ansvarig</th><th>Anteckning</th></tr>
+      ${rows.map(r => `<tr data-id="${r.id}"><td><b>${esc(r.customer)}</b><div class="muted">${esc(r.customer_number)}</div></td><td>${esc(r.article_number)} ${esc(r.article)}${r.bought_before ? `<div class="muted">köpte artikeln före listningen (senast ${esc(r.last_before)})</div>` : ""}</td>
+        <td><select class="st" data-st>${Object.entries(D.status).map(([s, l]) => `<option value="${s}" ${r.status === s ? "selected" : ""}>${l}</option>`).join("")}</select></td>
+        <td>${esc(r.listed_on || "–")}</td>
+        <td>${r.state ? `<span class="tag ${r.state}">${esc(r.state_sv)}</span><div class="muted">${r.state === "forsta" || r.state === "forsta_sen" ? r.days_since + " dagar sedan listningen" : r.days_since + " dagar sedan senaste ordern" + (r.interval ? ", brukar " + r.interval + " dagar" : "")}</div>` : ""}</td>
+        <td>${esc(r.first_order || "–")}</td><td class="n">${r.status === "listad" ? r.reorders : ""}</td><td>${esc(r.last_order || "–")}</td>
+        <td>${esc(r.responsible || r.seller || "")}</td><td class="muted">${esc(r.note || "")}</td></tr>`).join("") || `<tr><td colspan="10" class="muted">Inga listningar${D.rows.length ? " matchar" : " är registrerade än"}.</td></tr>`}</table></div>`;
+  }
+  $("#tbl").addEventListener("change", async e => { const s = e.target.closest("[data-st]"); if (!s) return; const id = s.closest("tr").dataset.id;
+    try { await api("PUT", "/api/listningar/" + id, { status: s.value }); toast("Sparat"); load(); } catch (err) { toast(err.message, true); load(); } });
+  load();
+})();
+</script>
+</body>
+</html>

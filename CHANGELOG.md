@@ -1,5 +1,21 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 99: etapp 5 – listningar och återköp
+
+- Ny sida **Sälj → Listningar**: listning per butik och artikel med status *prospekt, erbjuden, bekräftad listning, avlistad*, listningsdatum,
+  anteckning och vem som registrerade (allt loggas). Ur ordrarna (Fortnox, ej makulerade, och Portalens direkt- och kampanjorder) räknas
+  första order efter listningen, antal återköp, senaste order, köpintervall och läget: *väntar på första order*, *ingen första order – sen*
+  (mer än 14 dagar), *aktiv* eller *sen med återköp* (längre än 1,5 × köpintervallet, utan två ordrar 21 dagar). Köp före listningen visas för
+  sig och räknas inte som första order. Filtret *Behöver uppföljning* visar de sena.
+- **Registrera säljkontakt** har fått bocken *Kunden har listat artikeln*: registrerar en bekräftad listning av artikelnumret i *Erbjöd du
+  något?*, kopplad till kontakten. Dialogen visar kundens listningar.
+- **Säljplanen** föreslår bekräftade listningar utan första order först och sena återköp därefter, före vanlig påfyllnad, och lyfter
+  butiken till prioritet 2.
+- **listningar** (MCP, område Försäljning, bara läsning): säljaren ser sina listningar, med Ringlista: administratör hela teamet;
+  telefonnummer och e-post tas bort ur anteckningen.
+- Två nya tabeller (crm_listing, crm_listing_log). Inga befintliga tabeller ändras.
+- Nytt test test_listning.py.
+
 ## 2026-12-09 – del 98: Lösvikt/paketerat per artikel och prislistebockar på kampanjraden
 
 - Ny flik **Fortnox → Lösvikt/paketerat** (administratör, lageradministratör, ringlistans administratör): en rad per säljande artikel med

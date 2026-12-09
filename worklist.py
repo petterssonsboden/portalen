@@ -280,7 +280,13 @@ def act_customer(h, u, cn):
         acts = _results(c, [_act_row(r, days, today) for r in c.execute("SELECT * FROM crm_activity WHERE customer_number=? ORDER BY at DESC, id DESC LIMIT 100", (cn,))], days, today)
         hid = c.execute("SELECT MAX(until) FROM wl_done WHERE customer_number=? AND until>=?", (cn, today.isoformat())).fetchone()[0]
         sel, mine = sellers(c), my_seller(c, u)
-    h.send_json({"customer_number": cn, "customer": (item or {}).get("customer") or (nm[0] if nm else cn),
+        try:   # kundens listningar (etapp 5) – visas i dialogen
+            import listning
+            lst = [{"article_number": x["article_number"], "article": x["article"], "status_sv": x["status_sv"], "listed_on": x["listed_on"],
+                    "state_sv": x["state_sv"], "last_order": x["last_order"]} for x in listning.build(c, today, cn=cn)["rows"]]
+        except Exception:
+            lst = []
+    h.send_json({"listings": lst, "customer_number": cn, "customer": (item or {}).get("customer") or (nm[0] if nm else cn),
                  "signals": (item or {}).get("signals", []), "offer": (item or {}).get("offer", []), "seller": (item or {}).get("seller", ""),
                  "activities": acts, "hidden_until": hid, "followup_days": days, "kinds": KINDS, "outcomes": OUTCOMES, "me": u["id"],
                  "reasons": REASONS, "negative": list(NEGATIVE), "sellers": sel, "my_seller": mine or "",
@@ -321,10 +327,19 @@ def act_add(h, u):
         un = c.execute("SELECT COALESCE(NULLIF(display_name,''), username) FROM users WHERE id=?", (u["id"],)).fetchone()
         if owner and owner not in sellers(c):
             raise srv.ApiError(400, "Ansvarig ska vara en av säljarna")
+        if d.get("listed"):   # kontrolleras innan något sparas
+            import listning
+            l_art = str(d.get("listed_article") or "").strip() or listning.article_in(c, d.get("offered"))
+            if not l_art:
+                raise srv.ApiError(400, "Skriv artikelnumret först i Erbjöd du något, så registreras listningen av den artikeln")
+            if not c.execute("SELECT 1 FROM fx_customers WHERE customer_number=?", (cn,)).fetchone():
+                raise srv.ApiError(400, "Kunden finns inte")
         cur = c.execute("INSERT INTO crm_activity(customer_number,customer_name,kind,outcome,note,signals,follow_up,seller,source,user_id,user_name,at,offered,reason,next_step,owner) "
                         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (cn, name, kind, outcome, srv.txt(d, "note", 1000), sig, fu or None, my_seller(c, u) or "", src, u["id"], un[0] if un else "", srv.now(),
                          srv.txt(d, "offered", 200) or None, reason or None, srv.txt(d, "next_step", 300) or None, owner or None))
+        if d.get("listed"):   # bock "Kunden har listat artikeln" (etapp 5): bekräftad listning av den erbjudna artikeln
+            listning.upsert(c, u, cn, l_art, "listad", activity_id=cur.lastrowid)
         # arbetslistan: kunden visas igen på uppföljningsdagen (annars om 7 dagar, inget svar = imorgon)
         until = fu or (today + timedelta(days=1 if outcome == "ej_svar" else 7)).isoformat()
         c.execute("INSERT INTO wl_done(customer_number,seller,action,until,note,user_id,at) VALUES(?,?,?,?,?,?,?)",

@@ -219,7 +219,7 @@ def _qty(base, unit, pack, min_order):
     return round(q, 2), f"{_n(q)} {u}" + tail
 
 
-def proposals(c, cn, hist, camps, opened_arts, offers, pricer, flags, arts_active):
+def proposals(c, cn, hist, camps, opened_arts, offers, pricer, flags, arts_active, listings=None):
     """Huvudartikel och upp till två merförsäljningsförslag. Lagersaldot används inte."""
     H = hist.get(cn, {})
     cand = []
@@ -247,6 +247,15 @@ def proposals(c, cn, hist, camps, opened_arts, offers, pricer, flags, arts_activ
                 score += 25
                 why += f"; kampanj vecka {cp['vecka']} gäller för leveransen"
             cand.append((score, a, kind, why, h))
+    for L_ in (listings or []):   # bekräftad listning utan första order, eller sen med återköp (etapp 5) – går före vanlig påfyllnad
+        a = L_["article_number"]
+        if a in opened_arts or a not in arts_active or L_.get("state") not in ("forsta", "forsta_sen", "sen"):
+            continue
+        cand = [x for x in cand if x[1] != a]
+        if L_["state"] in ("forsta", "forsta_sen"):
+            cand.append((95, a, "listning", f"Bekräftad listning sedan {L_['listed_on']} – ingen första order än ({L_['days_since']} dagar)", H.get(a)))
+        else:
+            cand.append((88, a, "återköp", f"Listad sedan {L_['listed_on']}; senaste order {L_['last_order']} ({L_['days_since']} dagar sedan, brukar {L_['interval']} dagar)", H.get(a)))
     for a, (cp, r) in camp_rows.items():
         if a in opened_arts or any(x[1] == a for x in cand):
             continue
@@ -327,6 +336,13 @@ def build(c, day, now=None, scope=None, seller=None, limit=15):
     users = {r[0]: (r[2] or r[1]) for r in c.execute("SELECT id, username, display_name FROM users")}
     import prodbesked
     pcm = prodbesked.commits(c)
+    lst_by = defaultdict(list)
+    try:   # listningar (etapp 5)
+        import listning
+        for x in listning.build(c, day)["rows"]:
+            lst_by[x["customer_number"]].append(x)
+    except Exception:
+        pass
 
     # 1) dagens ringlista (med medföljande kunder och återuppringningar) – samma beräkning som Ringlista → Idag
     items, _ = ringlista.build_day(c, None, day=day, now=ref)
@@ -445,7 +461,7 @@ def build(c, day, now=None, scope=None, seller=None, limit=15):
         pricer0.pl = cu["price_list"]
         pricer = pricer0
         offers = ((x["ring"] or {}).get("offers") or {}).get("offer") or (off_all.get(cn) or {}).get("offer") or []
-        props = proposals(c, cn, hist, camps, opened_arts, offers, pricer, flags, arts_active)
+        props = proposals(c, cn, hist, camps, opened_arts, offers, pricer, flags, arts_active, lst_by.get(cn))
         for p in props:   # produktionens besked för leveransveckan (etapp 4) – ersätter inte kontrollen av tillgången
             p["produktionsbesked"] = prodbesked.lookup(pcm, p["artikelnummer"], L, p["enhet"], now)
         # prioritet: 1 orderstopp på ringdagen, 2 bokad uppföljning, 3 påfyllnad, 4 kampanj, 5 övriga på ringlistan, 9 redan beställt
@@ -457,6 +473,9 @@ def build(c, day, now=None, scope=None, seller=None, limit=15):
             f = x["followup"]
             reasons.append(f"Bokad uppföljning {f['follow_up'][:10]} (senaste kontakt {f['at'][:10]}: {f.get('outcome') or f.get('kind')})")
             tier = min(tier, 2)
+        if any(p["typ"] in ("listning", "återköp") for p in props):
+            tier = min(tier, 2)
+            reasons.append(next(p["motivering"] for p in props if p["typ"] in ("listning", "återköp")))
         if any(p["typ"] == "påfyllnad" for p in props):
             tier = min(tier, 3)
             reasons.append("Påfyllnad är sen jämfört med kundens köpmönster")

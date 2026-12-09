@@ -573,6 +573,32 @@ def t_campaign_calc(a):
     return res
 
 
+def t_listings(a):
+    """Listningar och återköp: bekräftade listningar per butik och artikel, första order, återköp och sena butiker. Säljaren ser sina kunder."""
+    u, full, me = _person("Listningarna")
+    seller = str(a.get("saljare") or "").strip().lower()
+    if seller and not full and not (me and seller in me["name"].lower()):
+        raise ValueError("Du kan bara se dina egna kunder. Hela säljteamets listningar kräver behörigheten Ringlista: administratör.")
+    st = str(a.get("status") or "").strip().lower() or None
+    import listning
+    _sales_modules()
+    with _Srv.db_lock:
+        o = listning.build(ro(), status=st)
+    rows = [r for r in o["rows"] if full or (me and me["name"] in (r["responsible"], r["seller"]))]
+    if seller:
+        rows = [r for r in rows if seller in (r["responsible"] or "").lower() or seller in (r["seller"] or "").lower()]
+    out = [{"butik": r["customer"], "kundnummer": r["customer_number"], "artikel": r["article_number"], "benamning": r["article"], "status": r["status_sv"],
+            "listad": r["listed_on"], "lage": r["state_sv"], "forsta_order": r["first_order"], "aterkop": r["reorders"] if r["status"] == "listad" else None,
+            "senaste_order": r["last_order"], "dagar_sedan": r["days_since"], "kopintervall_dagar": r["interval"], "kopte_fore_listningen": r["bought_before"],
+            "ansvarig": r["responsible"] or None, "anteckning": _CONTACT_RE.sub("(kontaktuppgift borttagen)", r["note"] or "") or None} for r in rows[:300]]
+    cnt = defaultdict(int)
+    for r in rows:
+        cnt[r["state_sv"] or r["status_sv"]] += 1
+    return {"listningar": out, "per_lage": dict(cnt), "fler_rader": max(0, len(rows) - 300), "forklaring": o["notes"],
+            "omfattning": "hela säljteamet" if full else f"kunder för {me['name'] if me else 'användaren'}",
+            "kalla": "Portalens listningsregister och ordrar (Fortnox och Portalen)", "hamtad": now()}
+
+
 def t_prod_commit(a):
     """Produktionsbesked per artikel och leveransvecka med bokat, prognos och kvar. Inga priser."""
     import prodbesked, prognos
@@ -679,6 +705,11 @@ TOOLS = {
                        "arbete_per_kg": {"type": "number", "description": "Antagande: arbete och indirekta kostnader i kr per kg (standard 26,27)"},
                        "recept_id": {"type": "integer", "description": "Räkna på detta recept om artikeln inte är kopplad till något"},
                        "produktkostnad_per_enhet": {"type": "number", "description": "Skriv in produktkostnaden per enhet för hand (ersätter receptet)"}}, t_campaign_calc),
+    "listningar": ("forsaljning", "Listningar och återköp: bekräftade listningar per butik och artikel (prospekt, erbjuden, bekräftad, avlistad), första order efter "
+                   "listningen, antal återköp, senaste order och läge – väntar på första order, sen utan första order, aktiv eller sen med återköp. "
+                   "Köp före listningen hålls isär. Säljaren ser sina kunder; med Ringlista: administratör hela teamet. Bara läsning.",
+                   {"status": {"type": "string", "description": "Filter: uppfoljning (sena), forsta, forsta_sen, sen, aktiv, prospekt, erbjuden, listad, avlistad"},
+                    "saljare": {"type": "string", "description": "Ansvarig säljare (kräver Ringlista: administratör för andras kunder)"}}, t_listings),
     "produktionsbesked": ("produktion", "Produktionens besked om hur mycket som får säljas per artikel och leveransvecka (preliminärt eller bekräftat, sista dag "
                           "för extra volym, hinder: råvara, kapacitet, förpackning), bredvid bokat i Fortnox-ordrar, ordrar i Portalen, produktionsprognos och "
                           "kvar efter bokat. Inget besked betyder att produktionen inte har svarat – inte noll. Besked äldre än sju dagar märks inaktuella. "

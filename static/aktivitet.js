@@ -61,6 +61,8 @@ dialog.pa::backdrop{background:rgba(0,0,0,.45)}
           <div class="pa-l">Kontakt</div><div class="pa-chips" data-g="kind">${Object.entries(d.kinds).map(([k, n]) => `<button type="button" data-v="${k}" class="${k === st.kind ? "on" : ""}">${E(n)}</button>`).join("")}</div>
           <div class="pa-l">Vad ledde det till? *</div><div class="pa-chips" data-g="outcome">${Object.entries(d.outcomes).map(([k, n]) => `<button type="button" data-v="${k}">${E(n)}</button>`).join("")}</div>
           <div class="pa-l">Erbjöd du något? (artikel eller kampanj)</div><input type="text" maxlength="200" data-offered placeholder="T.ex. 1007 Prinskorv, kampanj v.50" style="width:100%;box-sizing:border-box;background:var(--pa-in);color:var(--pa-tx);border:1px solid var(--pa-li);border-radius:8px;padding:8px 10px;font:inherit">
+          <label style="display:flex;gap:8px;align-items:center;margin-top:8px;cursor:pointer"><input type="checkbox" data-listed> Kunden har listat artikeln (bekräftad listning)</label>
+          ${(d.listings || []).length ? `<div class="pa-mu" style="margin-top:4px">Listningar hos kunden: ${(d.listings || []).map(x => E(x.article_number + " " + x.article + " – " + (x.state_sv || x.status_sv))).join(" · ")}</div>` : ""}
           <div data-reasonbox style="display:none"><div class="pa-l">Orsak till nej eller uppskjutet</div><div class="pa-chips" data-g="reason">${Object.entries(d.reasons || {}).map(([k, n]) => `<button type="button" data-v="${k}">${E(n)}</button>`).join("")}</div></div>
           <div class="pa-l">Anteckning</div><textarea rows="3" maxlength="1000" data-note placeholder="Kort, det som hjälper nästa säljare – inga telefonnummer eller e-postadresser"></textarea>
           <div class="pa-l">Nästa steg (valfritt)</div><input type="text" maxlength="300" data-next placeholder="T.ex. ring inköparen efter centrala listningen v.3" style="width:100%;box-sizing:border-box;background:var(--pa-in);color:var(--pa-tx);border:1px solid var(--pa-li);border-radius:8px;padding:8px 10px;font:inherit">
@@ -86,7 +88,7 @@ dialog.pa::backdrop{background:rgba(0,0,0,.45)}
           try {
             const r = await call("POST", "/api/aktiviteter", { customer_number: o.customer_number, customer: d.customer, kind: st.kind, outcome: st.outcome,
               note: dlg.querySelector("[data-note]").value, follow_up: dlg.querySelector("[data-fu]").value, signals: sigs.map(s => s.kind), source: o.source || "kund",
-              offered: dlg.querySelector("[data-offered]").value, reason: st.reason, next_step: dlg.querySelector("[data-next]").value, owner: dlg.querySelector("[data-owner]").value });
+              offered: dlg.querySelector("[data-offered]").value, listed: dlg.querySelector("[data-listed]").checked, reason: st.reason, next_step: dlg.querySelector("[data-next]").value, owner: dlg.querySelector("[data-owner]").value });
             dlg.close(); resolve({ ...r, outcome: st.outcome, outcome_sv: d.outcomes[st.outcome] });
           } catch (err) { dlg.querySelector("[data-err]").textContent = err.message; btn.disabled = false; }
         }
