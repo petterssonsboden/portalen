@@ -12,6 +12,7 @@ Nycklarna sparas bara på servern och skickas aldrig tillbaka till webbläsaren.
 import hashlib
 import json
 import secrets
+import sys
 import threading
 import time
 import urllib.error
@@ -102,12 +103,53 @@ def fetch(force=False):
             _cache.update(locations=locs, error="" if locs else "Celsiview svarade, men utan mätplatser.", ok_at=time.time())
     except urllib.error.HTTPError as e:
         msg = {401: "Celsiview nekade nycklarna (401)", 403: "Celsiview nekade åtkomst (403) – har tjänsteanvändaren rollen INVENTORY och åtkomst till platserna?"}.get(e.code, f"Celsiview svarade {e.code}")
+        why = _reason(e, app, client)
+        if why:
+            msg += f" – Celsiview: {why}"
+        _log(f"{msg} (Client Key {'skickad' if client else 'inte skickad'})")
         with _lock:
             _cache["error"] = msg
     except Exception as e:  # nätverk, ogiltigt svar
+        msg = f"Kunde inte nå Celsiview: {e.__class__.__name__}"
+        _log(f"{msg}: {str(e)[:200]}")
         with _lock:
-            _cache["error"] = f"Kunde inte nå Celsiview: {e.__class__.__name__}"
+            _cache["error"] = msg
+    else:
+        if _cache.get("_logged_err"):
+            _log(f"Celsiview svarar igen – {len(locs)} mätplatser")
+        _cache["_logged_err"] = ""
     return _cache
+
+
+def _reason(e, app, client):
+    """Celsiviews egen förklaring ur felsvaret (kort, utan nycklar)."""
+    try:
+        raw = e.read(2000).decode("utf-8", "replace")
+    except Exception:
+        return ""
+    txt = raw
+    try:
+        j = json.loads(raw)
+        if isinstance(j, dict):
+            txt = j.get("message") or j.get("error") or j.get("status") or j.get("errors") or raw
+    except ValueError:
+        pass
+    txt = " ".join(str(txt).split())
+    for k in (app, client):
+        if k:
+            txt = txt.replace(k, "***")
+    return txt[:200]
+
+
+def _log(msg):
+    """Skriver Celsiview-fel i appens logg – samma fel bara en gång tills det ändras."""
+    if _cache.get("_logged_err") == msg:
+        return
+    _cache["_logged_err"] = msg
+    try:
+        sys.stderr.write(time.strftime("%Y-%m-%d %H:%M:%S") + " Temperaturskylt: " + msg + "\n")
+    except Exception:
+        pass
 
 
 def _poller():

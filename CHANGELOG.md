@@ -1,5 +1,13 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 104: Celsiview i Systemadministrationen och felloggning
+
+- Ny rad **Integrationer → Celsiview (temperatur)** i Systemadministrationen. Sökbar på celsiview, celsicom, temperatur, kyl, frys, givare och
+  api-nyckel. Länken (?open=celsiview) öppnar dialogen med Application Key och Client Key direkt. Inget annat ändras.
+- **Temperaturskylten loggar fel från Celsiview** i logs/app.log ("Temperaturskylt: …"), en gång per nytt fel, och när Celsiview svarar igen.
+  Celsiviews egen förklaring ur felsvaret visas i dialogen och loggen; nycklarna skrivs aldrig ut. Loggen säger om Client Key skickades.
+- Test: test_nav.py (två nya kontroller), test_skylt_logg.py (nytt, utan nätverk).
+
 ## 2026-12-09 – del 103: etapp 7b – tester och godkänd produkttext
 
 - **Marknadsplan → Tester**: rubrik, hypotes, period, artiklar eller produktgrupp, testbutiker och jämförelsebutiker (en butik kan inte vara

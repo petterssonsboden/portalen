@@ -31,6 +31,10 @@ with sync_playwright() as p:
     chk["Systemadministration: sökningen hittar e-postinställningarna på ordet smtp"] = pg.locator("a.it").count() == 1 and "E-post" in pg.inner_text("a.it")
     pg.click("a.it"); pg.wait_for_timeout(3000)
     chk["Systemadministration: länken E-post öppnar e-postinställningarna direkt"] = pg.evaluate("document.querySelector('#dlgMailSet').open") is True
+    pg.goto(B + "/admin/system"); pg.wait_for_timeout(1000); pg.fill("#q", "celsiview"); pg.wait_for_timeout(300)
+    chk["Systemadministration: sökningen hittar Celsiview (temperatur) under Integrationer"] = pg.locator("a.it").count() == 1 and "Celsiview" in pg.inner_text("a.it")
+    pg.click("a.it"); pg.wait_for_timeout(3000)
+    chk["Systemadministration: länken Celsiview öppnar dialogen med API-nycklarna direkt"] = pg.evaluate("document.querySelector('#dlgSkylt').open") is True
     pg.goto(B + "/?app=1&open=ai#insights"); pg.wait_for_timeout(5000)
     chk["Systemadministration: länken AI-inställningar öppnar AI-rutan direkt"] = pg.evaluate("document.querySelector('#dlgInSet').open") is True
     pg.goto(B + "/?app=1"); pg.wait_for_timeout(1500)

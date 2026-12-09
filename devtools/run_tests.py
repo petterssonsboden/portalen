@@ -224,6 +224,7 @@ def t_live(tmp):
         t_suite("Listningar och återköp (test_listning.py)", "test_listning.py")
         t_suite("Reklamationer och leveransavvikelser (test_arenden.py)", "test_arenden.py")
         t_suite("Marknadsplan (test_marknad.py)", "test_marknad.py")
+        t_suite("Temperaturskylten loggar Celsiview-fel (test_skylt_logg.py)", "test_skylt_logg.py")
         t_suite("El- och fraktleverantörer (test_costsup.py)", "test_costsup.py")
         t_suite("Produktionsprognos (test_prognos.py)", "test_prognos.py")
         t_suite("Säljinsikter – träffsäkerhet (test_insikter_backtest.py)", "test_insikter_backtest.py")

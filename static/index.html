@@ -1738,11 +1738,12 @@ function start() {
   $("#logoutBtn").title = "Inloggad som " + (state.me.display_name || state.me.username) + (state.me.group_name ? " (" + state.me.group_name + ")" : "") + " – logga ut";
   { const w = document.getElementById("wsLink"); if (w) w.classList.toggle("hidden", !(state.me.perms || []).includes("manage_users")); }
   $("#usersBtn").classList.toggle("hidden", !can("manage_users")); $("#sysLink").classList.toggle("hidden", !can("manage_users"));
-  // Systemadministrationens djuplänkar: ?open=epost / ai / behorighet öppnar rätt ruta (Mattias 2026-12-08)
+  // Systemadministrationens djuplänkar: ?open=epost / ai / behorighet / celsiview öppnar rätt ruta (Mattias 2026-12-08)
   { const op = new URLSearchParams(location.search).get("open");
     if (op && can("manage_users")) setTimeout(() => { try {
       if (op === "epost" && window.openMailSet) window.openMailSet();
       if (op === "ai") { let n = 0; const t = setInterval(() => { const b = document.querySelector("#inSetBtn"); if (b && !b.closest(".hidden") && b.offsetParent) { clearInterval(t); b.click(); } else if (++n > 40) clearInterval(t); }, 250); }
+      if (op === "celsiview" && typeof openSkylt === "function") openSkylt();
       if (op === "behorighet") { const h = document.querySelector("#permMatrix"); if (h) h.scrollIntoView({ block: "start" }); }
     } catch (e) {} }, 900); } setTimeout(tabsOverflow, 300);
   if (state.me.env === "utveckling" && !document.getElementById("envBanner")) { const b = document.createElement("div"); b.id = "envBanner";
