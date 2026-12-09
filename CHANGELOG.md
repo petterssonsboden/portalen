@@ -1,5 +1,23 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 96: Koppla recepten – recept till Fortnox-artiklar i en lista
+
+- Ny flik **Fortnox → Koppla recepten** (behörigheten Recept: skapa och ändra), samma arbetssätt som Koppla lagret: en rad per Fortnox-artikel
+  som sålts senaste 12 månaderna (eller redan är kopplad), sorterad på fakturerat belopp, med kopplat recept och kg per såld enhet.
+- **Förslag** ur benämningen: receptet vars namn innehåller artikelns ord; finns flera versioner väljs den med årtalet, annars den senast
+  ändrade. Är en annan artikel med samma benämning redan kopplad föreslås samma recept. **Säkra förslag** (alla ord stämmer och inget annat
+  recept konkurrerar) kopplas på en gång med *Koppla alla säkra förslag* – listan visas först.
+- En artikel kopplas till ett recept; en ny koppling ersätter den gamla. Kg per såld enhet tas ur Fortnox vikt eller benämningen och kan
+  skrivas in. Kopplingen är densamma som på receptet (Fortnox-koppling) och ger kostnad i lönsamheten, kampanjkalkylen och färdigvarornas
+  lagerpris. Sammanfattningen visar hur stor del av försäljningen som har recept.
+- Fortnox-sidan syns nu även för den som har behörigheten Recept: skapa och ändra (bara fliken Koppla recepten om inget annat är ikryssat).
+- **Koppla lagret** kan nu också jämföra med Portalens egna priser: *Jämför med Receptpris* mot *Lagerpris* (eller tvärtom). Markera raderna
+  och *Uppdatera markerade priser* sätter lagerpriset till receptpriset – så att lagret har rätt priser (prisändringen sparas med datum som
+  vanligt). Filtret *Prisskillnad* visar alla artiklar där priserna skiljer sig, även utan Fortnox-koppling.
+- Fortnox-status kan läsas med behörigheten Recept: skapa och ändra (behövs för fliken).
+- I dag: 40 av 245 säljande artiklar har recept (42 % av försäljningen); 64 har säkra förslag. Inget skrivs till Fortnox, inga nya tabeller.
+- Nytt test test_reclink.py (57 testgrupper).
+
 ## 2026-12-09 – del 95: etapp 4 – produktionsbesked (sidan /prodbesked och MCP-verktyget produktionsbesked)
 
 - **Produktionsbesked** (ny sida under Lager → Produktionsbesked): produktionen lämnar besked per artikel och leveransvecka – mängd i

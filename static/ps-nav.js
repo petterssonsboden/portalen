@@ -53,7 +53,7 @@
       ["AI-inställningar", "/?app=1&open=ai#insights", "manage_users", "Claude, Grok eller OpenAI: nycklar, modell, dygnsgräns och avstängning"],
       ["MCP-anslutningar", "/admin/mcp", "manage_users", "ChatGPT, Grok och Claude läser Portalen: anslutningar, nycklar, behörigheter, logg"],
       ["Skärmar och mål", A + "screens", "display_admin budget_admin", "Informationsskärmar, temperaturskylt och budget"],
-      ["Fortnox", A + "fortnox", "manage_users manage_stock rec_ingredients fx_invoices fx_customers", "Anslutning, hämtning och register"],
+      ["Fortnox", A + "fortnox", "manage_users manage_stock rec_ingredients rec_edit fx_invoices fx_customers", "Anslutning, hämtning och register"],
       ["Användare och behörigheter", A + "users", "manage_users", "Användare, grupper och behörighetsöversikt"],
       ["Kundinloggningar", "/admin/kundinloggningar", "calls_admin mgmt_view manage_users", "Kundernas inloggningar till beställningssidan: skapa, nytt lösenord, stäng av, e-post för utskick"],
       ["Systemöversikt", "/admin/systemoversikt", "manage_users", "Hela systemet på en sida: funktioner, dataflöden, Fortnox, behörigheter, säkerhet och moduler"],

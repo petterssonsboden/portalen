@@ -218,6 +218,7 @@ def t_live(tmp):
         t_suite("Kampanjutfall, budget, region och förklaring (test_kampanjutfall.py)", "test_kampanjutfall.py")
         t_suite("Kampanjkalkyl (test_kampanjkalkyl.py)", "test_kampanjkalkyl.py")
         t_suite("Produktionsbesked (test_prodbesked.py)", "test_prodbesked.py")
+        t_suite("Koppla recepten till Fortnox-artiklar (test_reclink.py)", "test_reclink.py")
         t_suite("El- och fraktleverantörer (test_costsup.py)", "test_costsup.py")
         t_suite("Produktionsprognos (test_prognos.py)", "test_prognos.py")
         t_suite("Säljinsikter – träffsäkerhet (test_insikter_backtest.py)", "test_insikter_backtest.py")

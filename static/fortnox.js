@@ -10,6 +10,7 @@
     const t = [];
     if (canAny("manage_users manage_stock rec_ingredients")) t.push("articles");
     if (can("manage_stock")) t.push("link", "sales");
+    if (canAny("rec_edit manage_users")) t.push("reclink");
     if (can("fx_invoices")) t.push("invoices");
     if (can("fx_customers")) t.push("customers");
     if (can("manage_users")) t.push("conn");
@@ -61,6 +62,7 @@
       if (t === "conn") renderConn();
       else if (t === "articles") { await loadArts(); renderArticles(); }
       else if (t === "link") { await loadArts(); F.items = await api("/api/items"); renderLink(); }
+      else if (t === "reclink") { F.rl = await api("/api/rec/fx-links"); renderRecLink(); }
       else if (t === "invoices") await loadInvoices();
       else if (t === "customers") { F.cust = await api("/api/fortnox/customers"); renderCustomers(); }
       else if (t === "sales") {
@@ -213,6 +215,74 @@
     $("#faQ").oninput = draw; $("#faF").onchange = draw; draw();
   }
 
+  // ======================================================================= koppla recepten
+  // Samma arbetssätt som Koppla lagret, men åt andra hållet: varje Fortnox-artikel som säljs får sitt recept (Mattias 2026-12-09).
+  const recLabel = r => `${r.name} (#${r.id})`;
+  const parseRec = v => { v = (v || "").trim(); if (!v) return 0; const m = v.match(/\(#(\d+)\)\s*$/); return m ? +m[1] : null; };
+  function renderRecLink() {
+    const D = F.rl;
+    $("#fxBody").innerHTML = `
+      <div class="bulk" style="flex-wrap:wrap">
+        <select id="rlF" style="width:auto"><option value="unlinked">Ej kopplade</option><option value="sure">Har säkert förslag</option><option value="sugg">Har förslag</option><option value="linked">Kopplade</option><option value="all">Alla</option></select>
+        <div class="search" style="flex:1;min-width:180px;position:relative"><input type="search" id="rlQ" placeholder="Sök artikel eller recept…"></div>
+        <button type="button" class="btn sm primary" id="rlSure"></button>
+      </div>
+      <div class="small muted" style="margin:0 0 8px" id="rlSum"></div>
+      <div class="card"><table class="resp"><thead><tr><th>Fortnox-artikel</th><th class="num hide-m">Fakturerat 12 mån</th><th>Recept</th><th class="num hide-m">Kg per såld enhet</th></tr></thead><tbody id="rlBody"></tbody></table></div>
+      <datalist id="rlRecList">${D.recipes.map(r => `<option value="${esc(recLabel(r))}">${r.linked ? r.linked + " artiklar kopplade" : ""}</option>`).join("")}</datalist>`;
+    const sumTxt = () => { const L = D.rows.filter(r => r.links.length).length;
+      $("#rlSum").textContent = `${L} av ${D.rows.length} artiklar har recept · ${D.rows.filter(r => !r.links.length && r.suggestion && r.suggestion.sure).length} säkra förslag · kopplade artiklar står för ${n0.format(D.coverage_pct)} % av försäljningen (fakturerat sedan ${D.since}). Kopplingen ger kostnad i lönsamheten och kampanjkalkylen och färdigvarornas lagerpris.`; };
+    const sure = () => D.rows.filter(r => !r.links.length && r.suggestion && r.suggestion.sure);
+    const draw = () => {
+      const f = $("#rlF").value, q = $("#rlQ").value.trim().toLowerCase();
+      const rows = D.rows.filter(r => {
+        if (q && !(r.article + " " + r.description + " " + r.links.map(l => l.name).join(" ") + " " + (r.suggestion ? r.suggestion.name : "")).toLowerCase().includes(q)) return false;
+        if (f === "unlinked") return !r.links.length;
+        if (f === "linked") return r.links.length;
+        if (f === "sure") return !r.links.length && r.suggestion && r.suggestion.sure;
+        if (f === "sugg") return !r.links.length && r.suggestion;
+        return true;
+      });
+      const n = sure().length; $("#rlSure").textContent = `Koppla alla säkra förslag (${n})`; $("#rlSure").disabled = !n; sumTxt();
+      $("#rlBody").innerHTML = rows.slice(0, 400).map(r => { const l = r.links[0], sg = r.suggestion;
+        return `<tr data-a="${esc(r.article)}"><td class="c-main"><b>${esc(r.description)}</b><span class="sub">Art.nr ${esc(r.article)} · ${esc(r.unit)}${r.active ? "" : " · inaktiv i Fortnox"}</span></td>
+          <td class="num hide-m">${r.sales_kr ? n0.format(r.sales_kr) + " kr" : "–"}</td>
+          <td><input class="fxin" list="rlRecList" data-rec value="${l ? esc(recLabel({ id: l.recipe_id, name: l.name })) : ""}" placeholder="Sök recept…">
+            ${r.links.length > 1 ? `<div class="small" style="color:var(--warn)">Kopplad till ${r.links.length} recept – det senast ändrade gäller. Välj ett för att rensa.</div>` : ""}
+            ${!l && sg ? `<div><button type="button" class="sugg" data-sg="${sg.recipe_id}" title="${esc(sg.why)}">${sg.sure ? "Säkert: " : "Förslag: "}${esc(sg.name)}</button> <span class="small muted">${esc(sg.why)}</span></div>` : ""}</td>
+          <td class="num hide-m">${l ? `<input type="text" inputmode="decimal" data-kg style="width:80px;text-align:right" value="${l.kg_set ? n0.format(l.kg) : ""}" placeholder="${r.kg_fortnox ? n0.format(r.kg_fortnox) : "saknas"}">${!l.kg_set && !r.kg_fortnox ? `<div class="small" style="color:var(--warn)">Vikt saknas – skriv in</div>` : `<span class="sub">${l.kg_set ? "inskriven" : "ur Fortnox"}</span>`}` : (r.kg_fortnox ? `<span class="small muted">${n0.format(r.kg_fortnox)}</span>` : "")}</td></tr>`; }).join("")
+        || `<tr><td colspan="4" class="empty">Inga artiklar</td></tr>`;
+    };
+    const save = async (links, msg) => {
+      await api("/api/rec/fx-links", { method: "POST", body: { links } });
+      F.rl = await api("/api/rec/fx-links"); Object.assign(D, F.rl); toast(msg); draw();
+    };
+    $("#rlBody").addEventListener("change", async e => {
+      const tr = e.target.closest("tr[data-a]"); if (!tr) return; const art = tr.dataset.a, r = D.rows.find(x => x.article === art);
+      try {
+        if (e.target.matches("[data-rec]")) {
+          const id = parseRec(e.target.value);
+          if (id === null) { toast("Välj ett recept från listan", true); return; }
+          await save([{ article: art, recipe_id: id || null }], id ? "Kopplad" : "Kopplingen togs bort");
+        } else if (e.target.matches("[data-kg]")) {
+          const v = e.target.value.trim() ? parseFloat(e.target.value.replace(/\s/g, "").replace(",", ".")) : "";
+          if (v !== "" && !(v > 0)) { toast("Skriv ett tal större än 0", true); return; }
+          await save([{ article: art, recipe_id: r.links[0].recipe_id, kg: v === "" ? null : v }], "Sparat");
+        }
+      } catch (err) { toast(err.message, true); }
+    });
+    $("#rlBody").addEventListener("click", async e => {
+      const b = e.target.closest("[data-sg]"); if (!b) return;
+      try { await save([{ article: b.closest("tr").dataset.a, recipe_id: +b.dataset.sg }], "Kopplad"); } catch (err) { toast(err.message, true); }
+    });
+    $("#rlSure").onclick = async () => {
+      const s = sure(); if (!s.length) return;
+      if (!confirm(`Koppla ${s.length} artiklar till sina säkra förslag?\n\n${s.slice(0, 12).map(r => r.article + " " + r.description + " → " + r.suggestion.name).join("\n")}${s.length > 12 ? "\n…" : ""}\n\nKopplingen går att ändra eller ta bort i listan.`)) return;
+      try { await save(s.map(r => ({ article: r.article, recipe_id: r.suggestion.recipe_id })), `${s.length} kopplade`); } catch (err) { toast(err.message, true); }
+    };
+    $("#rlF").onchange = draw; $("#rlQ").oninput = draw; draw();
+  }
+
   // ======================================================================= koppla lagret
   function suggestFor(it) {
     if (it.article_no) { const ex = artByNr(String(it.article_no).trim()); if (ex) return { a: ex, exact: true }; }
@@ -227,6 +297,10 @@
     return bs >= .6 ? { a: best, exact: false } : null;
   }
   const fxPrice = a => !a ? null : F.src === "invoice" ? (a.last_invoice ? a.last_invoice.price : null) : a.purchase_price;
+  // Källa kan också vara Portalens eget pris: receptpris → lagerpris eller lagerpris → receptpris (Mattias 2026-12-09)
+  const internal = () => F.src === "recipe" || F.src === "stock";
+  const srcPrice = (i, a) => F.src === "recipe" ? (i.recipe_price != null ? i.recipe_price : null) : F.src === "stock" ? (i.needs_price ? null : i.price) : fxPrice(a);
+  const srcName = () => ({ register: "inköpspriset i Fortnox", invoice: "senaste fakturapriset i Fortnox", recipe: "receptpriset", stock: "lagerpriset" })[F.src];
   function renderLink() {
     $("#fxBody").innerHTML = `
       <div class="bulk" style="flex-wrap:wrap">
@@ -236,27 +310,27 @@
         <button type="button" class="btn sm" id="flExact"></button>
       </div>
       <div class="bulk" style="flex-wrap:wrap">
-        <span class="lbl">Jämför med Fortnox</span>
-        <select id="flSrc" style="width:auto"><option value="register">Inköpspris i artikelregistret</option><option value="invoice" ${F.src === "invoice" ? "selected" : ""}>Senaste leverantörsfaktura</option></select>
+        <span class="lbl">Jämför med</span>
+        <select id="flSrc" style="width:auto"><option value="register">Inköpspris i artikelregistret</option><option value="invoice" ${F.src === "invoice" ? "selected" : ""}>Senaste leverantörsfaktura</option><option value="recipe" ${F.src === "recipe" ? "selected" : ""}>Receptpris (i Portalen)</option><option value="stock" ${F.src === "stock" ? "selected" : ""}>Lagerpris (i Portalen)</option></select>
         <span class="lbl">mot</span>
         <select id="flTgt" style="width:auto"><option value="stock">Lagerpris</option><option value="recipe" ${F.target === "recipe" ? "selected" : ""}>Receptpris</option></select>
         <span class="lbl" style="margin-left:auto" id="flSelN"></span>
         <button type="button" class="btn sm primary" id="flApply">Uppdatera markerade priser</button>
       </div>
-      <div class="card"><table class="resp" id="fxLinkTable"><thead><tr><th class="cb"><input type="checkbox" id="flAll"></th><th>Lagerartikel</th><th class="num hide-m" id="flHP">${F.target === "recipe" ? "Receptpris" : "Lagerpris"}</th><th>Fortnox-artikel</th><th class="num hide-m">Fortnox-pris</th><th class="num hide-m">Skillnad</th></tr></thead><tbody id="flBody"></tbody></table></div>
+      <div class="card"><table class="resp" id="fxLinkTable"><thead><tr><th class="cb"><input type="checkbox" id="flAll"></th><th>Lagerartikel</th><th class="num hide-m" id="flHP">${F.target === "recipe" ? "Receptpris" : "Lagerpris"}</th><th>Fortnox-artikel</th><th class="num hide-m" id="flSP">${internal() ? (F.src === "recipe" ? "Receptpris" : "Lagerpris") : "Fortnox-pris"}</th><th class="num hide-m">Skillnad</th></tr></thead><tbody id="flBody"></tbody></table></div>
       <datalist id="fxArtList2">${F.arts.filter(a => a.active).map(a => `<option value="${esc(artLabel(a))}">`).join("")}</datalist>`;
     const exacts = () => F.items.filter(i => !i.fx_article && i.article_no && artByNr(String(i.article_no).trim()));
     const updExact = () => { const n = exacts().length; $("#flExact").textContent = `Koppla alla med samma artikelnummer (${n})`; $("#flExact").disabled = !n; };
     const rowsNow = () => {
       const f = $("#flF").value, c = $("#flC").value, q = $("#flQ").value.trim().toLowerCase();
       return F.items.filter(i => {
-        const a = i.fx_article ? artByNr(i.fx_article) : null, p = fxPrice(a);
+        const a = i.fx_article ? artByNr(i.fx_article) : null, p = srcPrice(i, a);
         if (c && i.category_id !== +c) return false;
         if (q && !(i.name + " " + i.article_no + " " + (a ? a.description : "")).toLowerCase().includes(q)) return false;
         if (f === "unlinked") return !i.fx_article;
         if (f === "linked") return !!i.fx_article;
         if (f === "sugg") return !i.fx_article && suggestFor(i);
-        if (f === "diff") return a && p != null && Math.abs(p - myPrice(i)) > 0.005;
+        if (f === "diff") return (a || internal()) && p != null && Math.abs(p - myPrice(i)) > 0.005;
         return true;
       });
     };
@@ -264,17 +338,18 @@
       updExact();
       const rows = rowsNow();
       $("#flBody").innerHTML = rows.slice(0, 400).map(i => {
-        const a = i.fx_article ? artByNr(i.fx_article) : null, p = fxPrice(a), sg = !a ? suggestFor(i) : null;
-        const mp = myPrice(i), diff = a && p != null ? p - mp : null, pct = diff != null && mp ? diff / mp * 100 : null;
-        return `<tr data-it="${i.id}"><td class="cb">${a && p != null && Math.abs(diff) > 0.005 ? `<input type="checkbox" data-sel ${F.sel.has(i.id) ? "checked" : ""}>` : ""}</td>
+        const a = i.fx_article ? artByNr(i.fx_article) : null, p = srcPrice(i, a), sg = !a ? suggestFor(i) : null;
+        const cmp = internal() || a;
+        const mp = myPrice(i), diff = cmp && p != null ? p - mp : null, pct = diff != null && mp ? diff / mp * 100 : null;
+        return `<tr data-it="${i.id}"><td class="cb">${cmp && p != null && Math.abs(diff) > 0.005 ? `<input type="checkbox" data-sel ${F.sel.has(i.id) ? "checked" : ""}>` : ""}</td>
           <td class="c-main"><b>${esc(i.name)}</b><span class="sub">${esc(catName(i.category_id))}${i.article_no ? " · Art.nr " + esc(i.article_no) : ""} · ${esc(i.unit || "")}</span></td>
           <td class="num hide-m">${i.needs_price && F.target !== "recipe" ? "–" : money(mp)}${F.target === "recipe" && i.recipe_price == null ? `<span class="sub">= lagerpris</span>` : ""}</td>
           <td><input class="fxin" list="fxArtList2" data-link value="${a ? esc(artLabel(a)) : ""}" placeholder="Sök Fortnox-artikel…">
             ${sg ? `<div><button type="button" class="sugg" data-sg="${esc(sg.a.article_number)}">${sg.exact ? "Samma art.nr: " : "Förslag: "}${esc(artLabel(sg.a))}</button></div>` : ""}
             ${a && a.unit && i.unit && a.unit.toLowerCase() !== i.unit.toLowerCase() ? `<div class="small" style="color:var(--warn)">Olika enheter: lagret ${esc(i.unit)}, Fortnox ${esc(a.unit)}</div>` : ""}
             ${a ? `<div class="small muted fxfac">Vid försäljning: 1 ${esc(a.unit || "st")} i Fortnox = <input type="text" inputmode="decimal" data-fac value="${n0.format(i.fx_factor || 1)}"> ${esc(i.unit || "")} i lagret</div>` : ""}</td>
-          <td class="num hide-m">${a ? money(p) : ""}${a && F.src === "invoice" && a.last_invoice ? `<span class="sub">${esc(a.last_invoice.date)}</span>` : ""}</td>
-          <td class="num hide-m ${diff > 0 ? "diffup" : diff < 0 ? "diffdn" : ""}">${pct != null && Math.abs(diff) > 0.005 ? (pct > 0 ? "+" : "") + n0.format(Math.round(pct * 10) / 10) + " %" : a && p != null ? "=" : ""}</td></tr>`;
+          <td class="num hide-m">${cmp ? money(p) : ""}${a && F.src === "invoice" && a.last_invoice ? `<span class="sub">${esc(a.last_invoice.date)}</span>` : ""}</td>
+          <td class="num hide-m ${diff > 0 ? "diffup" : diff < 0 ? "diffdn" : ""}">${pct != null && Math.abs(diff) > 0.005 ? (pct > 0 ? "+" : "") + n0.format(Math.round(pct * 10) / 10) + " %" : cmp && p != null ? "=" : ""}</td></tr>`;
       }).join("") || `<tr><td colspan="6" class="empty">Inga artiklar</td></tr>`;
       $("#flSelN").textContent = F.sel.size ? `${F.sel.size} markerade` : "";
       $("#flApply").disabled = !F.sel.size;
@@ -312,10 +387,10 @@
     };
     $("#flAll").onchange = e => { $$("#flBody [data-sel]").forEach(c => { const id = +c.closest("tr").dataset.it; c.checked = e.target.checked; e.target.checked ? F.sel.add(id) : F.sel.delete(id); }); draw(); };
     $("#flApply").onclick = async () => {
-      const ch = [...F.sel].map(id => { const i = F.items.find(x => x.id === id), a = artByNr(i.fx_article); return { i, p: fxPrice(a) }; }).filter(x => x.p != null);
+      const ch = [...F.sel].map(id => { const i = F.items.find(x => x.id === id), a = i.fx_article ? artByNr(i.fx_article) : null; return { i, p: srcPrice(i, a) }; }).filter(x => x.p != null);
       if (!ch.length) return;
-      const units = ch.filter(({ i }) => { const a = artByNr(i.fx_article); return a.unit && i.unit && a.unit.toLowerCase() !== i.unit.toLowerCase(); });
-      if (!confirm(`Uppdatera ${F.target === "recipe" ? "receptpriset" : "lagerpriset"} för ${ch.length} artiklar med ${F.src === "invoice" ? "senaste fakturapriset" : "inköpspriset"} från Fortnox?` +
+      const units = internal() ? [] : ch.filter(({ i }) => { const a = artByNr(i.fx_article); return a && a.unit && i.unit && a.unit.toLowerCase() !== i.unit.toLowerCase(); });
+      if (!confirm(`Uppdatera ${F.target === "recipe" ? "receptpriset" : "lagerpriset"} för ${ch.length} artiklar med ${srcName()}?` +
         (units.length ? `\n\nOBS: ${units.length} av dem har olika enhet i lagret och i Fortnox. Kontrollera dem först.` : "") +
         (F.target === "recipe" ? `\n\nReceptpriset används i receptkalkylen och påverkar inte lagervärdet.` : `\n\nPrisändringarna sparas med datum och syns i rapporterna.`))) return;
       try {
@@ -325,8 +400,14 @@
       } catch (err) { toast(err.message, true); }
     };
     $("#flF").onchange = draw; $("#flC").onchange = draw; $("#flQ").oninput = draw;
-    $("#flSrc").onchange = e => { F.src = e.target.value; F.sel.clear(); draw(); };
-    $("#flTgt").onchange = e => { F.target = e.target.value; F.sel.clear(); $("#flHP").textContent = F.target === "recipe" ? "Receptpris" : "Lagerpris"; draw(); };
+    const fixPair = () => {   // samma pris kan inte jämföras med sig själv: receptpris mot lagerpris och tvärtom
+      if (F.src === "recipe" && F.target === "recipe") { F.target = "stock"; $("#flTgt").value = "stock"; }
+      if (F.src === "stock" && F.target === "stock") { F.target = "recipe"; $("#flTgt").value = "recipe"; }
+      $("#flHP").textContent = F.target === "recipe" ? "Receptpris" : "Lagerpris";
+      $("#flSP").textContent = internal() ? (F.src === "recipe" ? "Receptpris" : "Lagerpris") : "Fortnox-pris";
+    };
+    $("#flSrc").onchange = e => { F.src = e.target.value; fixPair(); F.sel.clear(); draw(); };
+    $("#flTgt").onchange = e => { F.target = e.target.value; if (internal() && F.src === F.target) { F.src = F.target === "recipe" ? "stock" : "recipe"; $("#flSrc").value = F.src; } fixPair(); F.sel.clear(); draw(); };
     draw();
   }
   function loadStatusMain() { try { window.loadStatus && window.loadStatus(); } catch {} }
