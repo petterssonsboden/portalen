@@ -25,6 +25,7 @@
       ["Ringlista", "/ringlista", "calls calls_admin sale", "Dagens kunder att ringa, leveransformer och statistik"],
       ["Säljaraktivitet", "/ringlista#aktivitet", "calls calls_admin sale", "Öppnade kunder, ordrar och ordervärde per säljare"],
       ["Kampanjer", "/kampanj", "calls calls_admin sale mgmt_view manage_users", "Lägg upp kampanjer och följ upp kampanjförsäljningen per vecka, kedja, kund och säljare"],
+      ["Kampanjkalkyl", "/kampanjkalkyl", "profit", "Lönar sig kampanjen? Kampanjpris och volymer mot produktkostnad: bruttovinst, bidrag, nollpunkt och extra kg"],
       ["Beställ kampanjer", "/bestallning", "calls calls_admin sale mgmt_view manage_users", "Lägg kampanjorder åt en kund: alla kommande kampanjer, varor per leveransdag, mejlas till orderkontoret"],
       ["Direktorder", "/direktorder", "calls calls_admin sale mgmt_view manage_users", "Skriv in en order på en kund – sparas i Portalen och mejlas till orderkontoret"],
       ["Prislista", "/prislista", "calls calls_admin sale mgmt_view manage_users", "Aktuella priser per prislista (ICA, Coop …): PDF, Excel och mejl till kund"],

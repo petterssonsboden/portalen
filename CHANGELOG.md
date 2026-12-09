@@ -1,5 +1,23 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 94: etapp 3 – kampanjkalkyl (sidan /kampanjkalkyl och MCP-verktyget kampanjkalkyl)
+
+- **Kampanjkalkyl** (ny sida under Sälj → Kampanjkalkyl, länk från Kampanjer; kräver behörigheten Lönsamhet): ordinarie pris och normal volym
+  mot kampanjpris och flera volymer för en artikel. Kampanj ur registret fyller i prislista, period och rabatt. Normal volym = snittet av de åtta
+  senaste hela fakturerade veckorna för kunderna på prislistan (pågående vecka räknas inte).
+- Produktkostnad: receptkalkylens material (råvara, tarm, förpackning, övrigt material) med **valbart råvarupris – receptpris eller lagerpris** –
+  plus **antagande om arbete och indirekta kostnader, 26,27 kr/kg**, som ändras per kalkyl och ersätter receptets arbetsschablon. Sidan visar
+  också resultatet med den andra råvarukällan. Artikel utan kopplat recept: välj recept eller skriv in kostnaden (märks och varnas). Saknas allt
+  hittas ingen kostnad på.
+- Resultat: bruttovinst i kr och per kg, bidrag efter kundersättning, demo och övriga kostnader, skillnad mot normalfallet, **nollpunkt** (volym,
+  gånger normal volym och extra kg för samma bidrag som utan kampanj) och **varning när bidraget per extra kg är noll eller negativt** eller
+  när kampanjpriset ger förlust per enhet.
+- **kampanjkalkyl** (MCP, område Kampanjer): samma kalkyl. Kostnad, bruttovinst och bidrag bara för den som har Lönsamhet i Portalen; andra ser
+  pris och volym.
+- Ingenting sparas, inga tabeller läggs till, inget ändras i recept, priser eller Fortnox. Lagersaldot används inte.
+- Iakttagelse i riktiga data: 36 av de 60 mest sålda artiklarna saknar kopplat recept och lagerpris (t.ex. rökt skinka 110 g, hästinnanlår).
+- Nytt test test_kampanjkalkyl.py (55 testgrupper).
+
 ## 2026-12-08 – del 93: etapp 2 – försäljningsanalys mot budget, per län, vad som förklarar förändringen, kampanjutfall
 
 - **forsaljningsanalys**: ny uppdelning *region* (län – manuellt satt i kundregistret, annars ur postnumret), `jamfor=budget` (bara den aktiva

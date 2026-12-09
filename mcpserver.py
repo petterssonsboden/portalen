@@ -557,6 +557,22 @@ def t_campaign_outcome(a):
                                        weeks_after=max(1, min(12, int(a.get("aterkopsveckor") or 4))))
 
 
+def t_campaign_calc(a):
+    """Kampanjkalkyl. Kostnad, bruttovinst och bidrag bara för den som har behörighet till Lönsamhet i Portalen."""
+    email = getattr(_who, "user", "") or ""
+    u = _portal_user(email) if email else None
+    perms = _perms_of(u) if u else set()
+    costs_ok = "*" in perms or "profit" in perms
+    import kampanjkalk, salesq
+    _sales_modules()
+    kampanjkalk.srv = salesq.srv = _Srv
+    with _Srv.db_lock:
+        res = kampanjkalk.calc(ro(), dict(a), costs_ok=costs_ok)
+    res["kalla"] = "Portalens kampanjregister, prislistor, receptkalkyl/lagerpris och fakturerad försäljning (beräknat, sparas inte)"
+    res["hamtad"] = now()
+    return res
+
+
 def t_campaign_list(a):
     with _Srv.db_lock:
         rows = [dict(r) for r in ro().execute("SELECT c.id, c.name, c.price_list, c.date_from, c.date_to, c.status, (SELECT COUNT(*) FROM camp_rows r WHERE r.camp_id=c.id) artiklar "
@@ -623,6 +639,28 @@ TOOLS = {
                       {"kampanj": {"type": "integer", "description": "Kampanjens id (från kampanjlista)"},
                        "referensveckor": {"type": "integer", "description": "Veckor före kampanjen att jämföra med (1–12, standard 4)"},
                        "aterkopsveckor": {"type": "integer", "description": "Veckor efter kampanjen för återköp (1–12, standard 4)"}}, t_campaign_outcome),
+    "kampanjkalkyl": ("kampanjer", "Kampanjkalkyl för en artikel: ordinarie pris och normal volym mot kampanjpris och flera volymer. Produktkostnad (receptkalkyl med "
+                      "valbart råvarupris, recept eller lager, plus antagande om arbete och indirekta kostnader per kg), rabatt, kundersättning, demo och andra "
+                      "kostnader. Ger bruttovinst i kr och per kg, bidrag efter kampanjkostnader, skillnad mot normalfallet, nollpunkt (volym och extra kg för "
+                      "samma bidrag som utan kampanj) och varning när bidraget per extra kg är noll eller negativt. Kostnader visas bara för användare med "
+                      "behörighet till Lönsamhet. Lagersaldot och produktionens besked ingår inte. Sparas inte.",
+                      {"artikel": {"type": "string", "description": "Artikelnummer i Fortnox"},
+                       "kampanj": {"type": "integer", "description": "Kampanjens id i kampanjregistret – ger prislista, period och rabatt"},
+                       "prislista": {"type": "string", "description": "Prislista/kedja för ordinarie pris och normal volym, t.ex. ICA"},
+                       "kampanjpris": {"type": "number", "description": "Kampanjpris per enhet exkl. moms"},
+                       "rabatt_pct": {"type": "number", "description": "Rabatt i procent på ordinarie pris (om kampanjpris inte anges)"},
+                       "ordinarie_pris": {"type": "number", "description": "Ordinarie pris per enhet (standard: prislistan)"},
+                       "veckor": {"type": "number", "description": "Kampanjperiodens längd i veckor (standard: kampanjens längd, annars 1)"},
+                       "normal_volym": {"type": "number", "description": "Normal volym i enheter för hela perioden (standard: snittet de åtta senaste hela veckorna)"},
+                       "volymer": {"type": "array", "items": {"type": "number"}, "description": "Kampanjvolymer att räkna på (enheter för hela perioden). Standard 1, 1,5, 2 och 3 gånger normal volym"},
+                       "kundersattning_per_enhet": {"type": "number", "description": "Kundersättning i kr per såld enhet"},
+                       "kundersattning_kr": {"type": "number", "description": "Fast kundersättning i kr"},
+                       "demo_kr": {"type": "number", "description": "Demokostnad i kr"},
+                       "ovriga_kr": {"type": "number", "description": "Övriga direkta kampanjkostnader i kr"},
+                       "ravarupris": {"type": "string", "enum": ["recept", "lager"], "description": "Råvarupris i receptkalkylen (standard recept)"},
+                       "arbete_per_kg": {"type": "number", "description": "Antagande: arbete och indirekta kostnader i kr per kg (standard 26,27)"},
+                       "recept_id": {"type": "integer", "description": "Räkna på detta recept om artikeln inte är kopplad till något"},
+                       "produktkostnad_per_enhet": {"type": "number", "description": "Skriv in produktkostnaden per enhet för hand (ersätter receptet)"}}, t_campaign_calc),
     "kampanjlista": ("kampanjer", "Kampanjerna i Portalens kampanjregister: id, namn, prislista, datum, status och antal artiklar.", {}, t_campaign_list),
     "kampanjvecka": ("kampanjer", "Kampanjförsäljning för en kampanjvecka: ordrar, belopp, per kedja och per artikel (ordrar med raden KORDER).",
                      {"vecka": {"type": "string", "description": "Ett datum i veckan ÅÅÅÅ-MM-DD (standard: pågående kampanjvecka)"}}, t_campaign_week),

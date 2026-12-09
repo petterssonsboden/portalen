@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kampanjkalkyl – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:12.5px}h2{font-size:16px;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px}
+.grid label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--ps-sec)}.grid input,.grid select{width:100%}
+.grid label.w2{grid-column:span 2}
+fieldset{border:1px solid var(--ps-line);border-radius:10px;padding:10px 12px;margin:12px 0 0}legend{font-size:12px;color:var(--ps-sec);padding:0 6px;text-transform:uppercase}
+table.t{width:100%;border-collapse:collapse;font-size:14px}table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--ps-line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase}table.t td:first-child,table.t th:first-child{text-align:left}
+tr.base td{background:rgba(94,159,232,.08)}tr.bad td{color:var(--ps-neg)}td.neg{color:var(--ps-neg);font-weight:700}td.pos{color:var(--ps-pos,#2a8a3e);font-weight:700}
+.wrap{overflow:auto}.be{font-size:18px;font-weight:800;margin:4px 0 2px}
+.warn{border:1px solid var(--ps-neg);border-radius:10px;padding:10px 12px;margin:12px 0;background:rgba(220,60,60,.07)}.warn li{margin:2px 0}
+.kv{display:grid;grid-template-columns:auto auto;gap:3px 16px;font-size:14px;justify-content:start}.kv div:nth-child(odd){color:var(--ps-sec)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:14px}
+ul.pre{margin:6px 0 0 18px;padding:0;color:var(--ps-sec);font-size:12.5px}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Kampanjkalkyl</h1><div class="s">Lönar sig kampanjen? Ordinarie pris och normal volym mot kampanjpris och flera volymer</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/kampanj">Kampanjer</a><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <form class="ps-card" id="f" autocomplete="off">
+    <div class="grid">
+      <label class="w2">Kampanj i registret (valfritt)<select name="kampanj" id="kampanj"><option value="">– ingen, räkna fritt –</option></select></label>
+      <label class="w2">Artikel<input name="artikel" id="artikel" list="arts" placeholder="Artikelnummer eller sök på namn" required><datalist id="arts"></datalist></label>
+      <label>Prislista / kedja<select name="prislista" id="prislista"><option value="">– alla kunder –</option></select></label>
+      <label>Ordinarie pris per enhet<input name="ordinarie_pris" inputmode="decimal" placeholder="ur prislistan"></label>
+      <label>Kampanjpris per enhet<input name="kampanjpris" inputmode="decimal" placeholder="eller ange rabatt"></label>
+      <label>Rabatt %<input name="rabatt_pct" inputmode="decimal" placeholder="t.ex. 15"></label>
+      <label>Kampanjperiod, veckor<input name="veckor" inputmode="decimal" placeholder="kampanjens längd, annars 1"></label>
+      <label>Normal volym för perioden<input name="normal_volym" inputmode="decimal" placeholder="snitt senaste 8 veckorna"></label>
+      <label class="w2">Kampanjvolymer att räkna på (enheter, hela perioden)<input name="volymer" placeholder="standard 1 / 1,5 / 2 / 3 × normal, t.ex. 200 300 400"></label>
+    </div>
+    <fieldset><legend>Kampanjkostnader</legend><div class="grid">
+      <label>Kundersättning kr per enhet<input name="kundersattning_per_enhet" inputmode="decimal" placeholder="0"></label>
+      <label>Kundersättning kr totalt<input name="kundersattning_kr" inputmode="decimal" placeholder="0"></label>
+      <label>Demo kr<input name="demo_kr" inputmode="decimal" placeholder="0"></label>
+      <label>Övriga direkta kostnader kr<input name="ovriga_kr" inputmode="decimal" placeholder="0"></label>
+    </div></fieldset>
+    <fieldset><legend>Produktkostnad</legend><div class="grid">
+      <label>Råvarupris i receptet<select name="ravarupris"><option value="recept">Receptpris</option><option value="lager">Lagerpris</option></select></label>
+      <label>Arbete och indirekta kr/kg (antagande)<input name="arbete_per_kg" id="work" inputmode="decimal"></label>
+      <label class="w2">Recept (om artikeln inte är kopplad)<select name="recept_id" id="recept"><option value="">– receptet som artikeln är kopplad till –</option></select></label>
+      <label>Eller produktkostnad per enhet<input name="produktkostnad_per_enhet" inputmode="decimal" placeholder="skriv in för hand"></label>
+    </div>
+    <div class="muted" style="margin-top:8px">Arbete och indirekta kostnader är ett antagande som bara gäller den här kalkylen. Ingenting sparas och ingenting ändras i recept, priser eller Fortnox.</div></fieldset>
+    <div style="margin-top:12px;display:flex;gap:8px;align-items:center"><button class="ps-btn primary" type="submit">Räkna</button><span class="muted" id="hint"></span></div>
+  </form>
+  <div id="out"></div>
+</div>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const n0 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 0 }), n1 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 1 }), n2 = new Intl.NumberFormat("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const F = (v, f = n0, suf = "") => v === null || v === undefined ? "–" : f.format(v) + suf;
+  const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "ps-toast on"; e.style.borderColor = bad ? "var(--ps-neg)" : ""; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "ps-toast", 6000); };
+  const api = async (u, o = {}) => { const r = await fetch(u, { method: o.method || "GET", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+  let M;
+  try { M = await api("/api/kampanjkalkyl"); }
+  catch (e) { $("#f").outerHTML = `<div class="ps-card">${esc(e.message.includes("behörighet") || e.message.includes("403") ? "Kampanjkalkylen visar kostnader och marginaler och kräver behörigheten Lönsamhet." : e.message)}</div>`; return; }
+  $("#work").value = M.work_per_kg;
+  $("#arts").innerHTML = M.articles.map(a => `<option value="${esc(a.nr)}">${esc(a.name)}${a.recipe ? "" : " (inget recept kopplat)"}</option>`).join("");
+  $("#prislista").innerHTML += M.price_lists.map(p => `<option>${esc(p)}</option>`).join("");
+  $("#recept").innerHTML += M.recipes.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join("");
+  $("#kampanj").innerHTML += M.campaigns.map(c => `<option value="${c.id}">${esc(c.name)} · ${esc(c.price_list)} · ${esc(c.date_from)}–${esc(c.date_to)} (${c.articles.length} art.)</option>`).join("");
+  const q = new URLSearchParams(location.search);
+  if (q.get("kampanj")) $("#kampanj").value = q.get("kampanj");
+  if (q.get("artikel")) $("#artikel").value = q.get("artikel");
+  const camp = () => M.campaigns.find(c => String(c.id) === $("#kampanj").value);
+  const syncCamp = () => { const c = camp(); $("#hint").textContent = c ? `Kampanjens artiklar: ${c.articles.join(", ") || "inga"}` : "";
+    if (c) { $("#prislista").value = c.price_list; if (c.articles.length === 1) $("#artikel").value = c.articles[0]; } };
+  $("#kampanj").onchange = syncCamp; syncCamp();
+
+  const body = () => { const o = {}; new FormData($("#f")).forEach((v, k) => { v = String(v).trim(); if (v !== "") o[k] = v; });
+    if (o.artikel) o.artikel = o.artikel.split(/\s/)[0]; return o; };
+  const parts = { ravara: "Råvara", tarm: "Tarm", forpackning: "Förpackning", ovrigt_material: "Övrigt material", arbete_indirekt: "Arbete och indirekta (antagande)" };
+  function draw(d, alt) {
+    const u = d.enhet, pc = d.produktkostnad || {}, nf = d.normalfall, cp = d.kampanj_per_enhet;
+    const warn = (d.varningar || []).concat((pc.notes || []));
+    let h = `<div class="ps-card" style="margin-top:14px"><h2>${esc(d.artikel)} ${esc(d.benamning)}</h2>
+      <div class="muted">${d.kampanj ? `Kampanj ${esc(d.kampanj.namn)} (${esc(d.kampanj.prislista)}, ${esc(d.kampanj.fran)}–${esc(d.kampanj.till)}) · ` : ""}${d.prislista ? "Prislista " + esc(d.prislista) : "Alla kunder"} · period ${F(d.period_veckor, n1)} ${d.period_veckor === 1 ? "vecka" : "veckor"}</div>`;
+    if (d.nollpunkt) h += `<div class="be">${esc(d.nollpunkt.text)}</div>`;
+    else if (nf) h += `<div class="be" style="color:var(--ps-neg)">Ingen volym ger samma bidrag som utan kampanj.</div>`;
+    if (alt && alt.nollpunkt && d.nollpunkt) h += `<div class="muted">Med ${alt.produktkostnad.ravarupris && alt.produktkostnad.ravarupris.startsWith("Lager") ? "lagerpris" : "receptpris"} på råvarorna: produktkostnad ${F(alt.produktkostnad.per_enhet, n2)} kr/${esc(u)}, nollpunkt ${F(alt.nollpunkt.volym)} ${esc(u)}.</div>`;
+    if (warn.length) h += `<div class="warn"><b>Att observera</b><ul style="margin:4px 0 0 18px;padding:0">${warn.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>`;
+    h += `<div class="cols"><div><h2>Underlag</h2><div class="kv">
+      <div>Ordinarie pris</div><div>${F(d.ordinarie_pris, n2)} kr/${esc(u)} <span class="muted">(${esc(d.ordinarie_pris_kalla)})</span></div>
+      <div>Kampanjpris</div><div>${F(d.kampanjpris, n2)} kr/${esc(u)} <span class="muted">(${esc(d.kampanjpris_kalla)}, ${F(d.rabatt_pct, n1, " %")} rabatt)</span></div>
+      <div>Normal volym</div><div>${F(d.normal_volym, n1)} ${esc(u)} <span class="muted">(${esc(d.normal_volym_kalla)})</span></div>
+      <div>Kg per enhet</div><div>${d.kg_per_enhet ? F(d.kg_per_enhet, new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 3 })) : "saknas"}</div>
+      <div>Kampanjkostnader</div><div>${F(d.kampanjkostnader.kundersattning_per_enhet, n2)} kr/${esc(u)} + ${F(d.kampanjkostnader.fasta_totalt)} kr fast</div></div></div>`;
+    if (pc.per_enhet !== undefined) h += `<div><h2>Produktkostnad ${F(pc.per_enhet, n2)} kr/${esc(u)}${pc.per_kg ? ` · ${F(pc.per_kg, n2)} kr/kg` : ""}</h2><div class="muted">${esc(pc.label)}</div>
+      ${pc.parts ? `<div class="kv" style="margin-top:6px">${Object.entries(parts).map(([k, l]) => `<div>${l}</div><div>${F(pc.parts[k], n2)} kr</div>`).join("")}</div>` : ""}</div>`;
+    h += `</div>`;
+    if (nf) {
+      h += `<h2 style="margin-top:16px">Normalfall och kampanjvolymer</h2><div class="wrap"><table class="t"><tr><th></th><th>Volym ${esc(u)}</th><th>Kg</th><th>Extra kg</th><th>Intäkt</th><th>Produktkostnad</th><th>Bruttovinst</th><th>BV kr/kg</th><th>Kampanjkostn.</th><th>Bidrag</th><th>Mot normal</th><th>Bidrag/extra kg</th></tr>
+        <tr class="base"><td>Utan kampanj</td><td>${F(nf.volym, n1)}</td><td>${F(nf.kg, n1)}</td><td>–</td><td>${F(nf.intakt)}</td><td>${F(nf.produktkostnad)}</td><td>${F(nf.bruttovinst)}</td><td>${F(nf.bruttovinst_per_kg, n2)}</td><td>–</td><td>${F(nf.bruttovinst)}</td><td>–</td><td>–</td></tr>
+        ${d.scenarier.map(s => `<tr class="${s.varning ? "bad" : ""}" title="${esc(s.varning || "")}"><td>Kampanj${s.faktor ? " " + F(s.faktor, n1) + "×" : ""}</td><td>${F(s.volym, n1)}</td><td>${F(s.kg, n1)}</td><td>${F(s.extra_kg, n1)}</td><td>${F(s.intakt)}</td><td>${F(s.produktkostnad)}</td><td>${F(s.bruttovinst)}</td><td>${F(s.bruttovinst_per_kg, n2)}</td><td>${F(s.kampanjkostnader)}</td><td>${F(s.bidrag)}</td>
+          <td class="${s.skillnad_mot_normal < 0 ? "neg" : "pos"}">${F(s.skillnad_mot_normal)}</td><td class="${s.bidrag_per_extra_kg !== null && s.bidrag_per_extra_kg <= 0 ? "neg" : ""}">${F(s.bidrag_per_extra_kg, n2)}</td></tr>`).join("")}</table></div>
+        <div class="muted" style="margin-top:6px">Per ${esc(u)} till kampanjpris: bidrag ${F(cp.bidrag, n2)} kr${cp.bidrag_per_kg !== null ? ` (${F(cp.bidrag_per_kg, n2)} kr/kg)` : ""}, mot ${F(nf.per_enhet, n2)} kr till ordinarie pris. Röd rad = den extra volymen tjänar inte in kampanjen.</div>`;
+    } else if (d.scenarier && d.scenarier.length && d.kostnad_dold) {
+      h += `<div class="muted">Kostnader visas inte.</div>`;
+    }
+    h += `<ul class="pre">${(d.forutsattningar || []).map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>`;
+    $("#out").innerHTML = h;
+  }
+  $("#f").onsubmit = async ev => { ev.preventDefault(); const b = body();
+    if (!b.artikel && !b.kampanj) return toast("Välj artikel", true);
+    try { const d = await api("/api/kampanjkalkyl", { method: "POST", body: b });
+      let alt = null;
+      if (d.produktkostnad && d.produktkostnad.source === "recept") { try { alt = await api("/api/kampanjkalkyl", { method: "POST", body: { ...b, ravarupris: (b.ravarupris || "recept") === "recept" ? "lager" : "recept" } }); } catch (e) {} }
+      draw(d, alt); $("#out").scrollIntoView({ behavior: "smooth", block: "start" }); }
+    catch (e) { toast(e.message, true); } };
+  if (q.get("artikel") || q.get("kampanj")) $("#f").requestSubmit();
+})();
+</script>
+</body>
+</html>
