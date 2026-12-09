@@ -1,5 +1,12 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 111: kunderna ser Manuell order, säljarna Direktorder
+
+- Mattias: "De som benämns direktorder ska endast säljarna se – manuell och kampanj ska kunderna se." En kundinloggning ser nu knappen och
+  sidan som **Manuell order** (sök artikel och lägg till rader), personalen ser **Direktorder** som förut. Samma sida och samma regler;
+  bara namnet skiljer. Gäller knapparna på Beställ kampanjer, Direktorder/Manuell order, Överskott och Shoppen.
+- Test: test_shoppen.py (18 kontroller).
+
 ## 2026-12-09 – del 110: Shoppen – hela sortimentet som en webbshop
 
 - Ny sida **Shoppen** (/shoppen) med egen knapp bredvid Beställ kampanjer, Orderhistorik, Direktorder och Överskott – för personal och

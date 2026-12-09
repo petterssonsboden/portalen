@@ -70,7 +70,7 @@ with sync_playwright() as p:
     rows = db.execute("SELECT r.article_number, r.qty, r.price FROM do_rows r JOIN do_orders o ON o.id=r.order_id WHERE o.customer_number='SH1' ORDER BY r.article_number").fetchall()
     chk["ordern sparas som direktorder med kundens priser (9 × 24,90 och 1 × 19,70)"] = ("SHA1", 9.0, 24.9) in rows and ("SHA2", 1.0, 19.7) in rows
     pg.goto(B + "/bestallning?kund=SH1"); pg.wait_for_timeout(2500)
-    chk["knappen Shoppen finns bredvid de andra"] = pg.locator("#tabshop").count() == 1
+    chk["knappen Shoppen finns bredvid de andra; säljarna ser Direktorder"] = pg.locator("#tabshop").count() == 1 and "Direktorder" in pg.inner_text(".ps-chips")
     # kundinloggning
     st, acc = A("POST", "/api/kampanjorder/kundkonto", {"customer": "SH1", "name": "Testkund"})
     kc = b.new_context(viewport={"width": 1300, "height": 900}); kp = kc.new_page(); kerr = []; kp.on("pageerror", lambda e: kerr.append(str(e)))
@@ -82,6 +82,10 @@ with sync_playwright() as p:
     chk["kund: favorit hamnar på den egna butiken, aldrig en annan"] = db.execute("SELECT COUNT(*) FROM shop_fav WHERE customer_number='SH2'").fetchone()[0] == 0 and db.execute("SELECT COUNT(*) FROM shop_fav WHERE customer_number='SH1' AND article_number='SHA1'").fetchone()[0] == 1
     kp.goto(B + "/shoppen"); kp.wait_for_selector("#tb tr[data-a='SHA1']")
     chk["kund: sidan fungerar utan JS-fel"] = not kerr and "Shoppen" in kp.inner_text("body")
+    kt = kp.inner_text(".ps-chips")
+    chk["kund: knapparna heter Manuell order (Direktorder ser bara säljarna)"] = "Manuell order" in kt and "Direktorder" not in kt
+    kp.goto(B + "/direktorder"); kp.wait_for_timeout(2500)
+    chk["kund: sidan för manuell order heter Manuell order"] = kp.inner_text(".ps-head h1") == "Manuell order" and "Direktorder" not in kp.inner_text(".ps-chips")
     kc.close()
     chk["personal: inga JS-fel"] = not errs
     if errs: print(errs[:3])

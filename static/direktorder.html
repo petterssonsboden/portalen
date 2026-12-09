@@ -108,6 +108,7 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
       render(); toast("Kundvagnen från Shoppen ligger på ordern – välj leveransdag och skicka");
     }
   }
+  const DNAME = () => KUND() ? "Manuell order" : "Direktorder";   // Mattias 2026-12-09: Direktorder ser bara säljarna, kunderna ser Manuell order
   let OVDONE = false; const OVQ = new URLSearchParams(location.search).get("overskott"), OVS = !!OVQ || new URLSearchParams(location.search).get("flik") === "overskott";
   async function reprice(r) {
     if (r.offer) return;   // överskottets pris styrs av överskottet
@@ -165,7 +166,7 @@ table.rows td.ro{padding:6px 8px}table.rows tfoot td{font-weight:800;border-bott
     // Leveransdagar: kunden kan bara välja sina leveransdagar (knappar). Personalen ser dem som snabbval men får välja valfri dag.
     const dchips = `<div class="ps-chips" id="dchips" style="margin-top:8px">${D.next_days.map(x => { const t = new Date(x + "T12:00:00"); return `<button type="button" class="ps-chip ${x === HEAD.delivery ? "on" : ""}" data-day="${x}">${WD[t.getDay()]} ${t.getDate()}/${t.getMonth() + 1}</button>`; }).join("") || `<span class="muted">Inga leveransdagar är angivna.</span>`}</div>`;
     const cal = calHtml();
-    const tabs = `<div class="ps-chips" style="margin:14px 0 0"><a class="ps-chip" href="/bestallning${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Beställ kampanjer</a><a class="ps-chip" href="/bestallning?${KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number) + "&"}flik=historik">Orderhistorik</a>${OVS ? `<a class="ps-chip" href="/direktorder${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Direktorder</a><span class="ps-chip on">Överskott${(D.offers || []).length ? ` (${D.offers.length})` : ""}</span>` : `<span class="ps-chip on">Direktorder</span><a class="ps-chip" href="/direktorder?${KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number) + "&"}flik=overskott">Överskott${(D.offers || []).length ? ` (${D.offers.length})` : ""}</a>`}<a class="ps-chip" href="/shoppen${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Shoppen</a></div>`;
+    const tabs = `<div class="ps-chips" style="margin:14px 0 0"><a class="ps-chip" href="/bestallning${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Beställ kampanjer</a><a class="ps-chip" href="/bestallning?${KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number) + "&"}flik=historik">Orderhistorik</a>${OVS ? `<a class="ps-chip" href="/direktorder${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">${DNAME()}</a><span class="ps-chip on">Överskott${(D.offers || []).length ? ` (${D.offers.length})` : ""}</span>` : `<span class="ps-chip on">${DNAME()}</span><a class="ps-chip" href="/direktorder?${KUND() ? "" : "kund=" + encodeURIComponent(CUST.customer_number) + "&"}flik=overskott">Överskott${(D.offers || []).length ? ` (${D.offers.length})` : ""}</a>`}<a class="ps-chip" href="/shoppen${KUND() ? "" : "?kund=" + encodeURIComponent(CUST.customer_number)}">Shoppen</a></div>`;
     $("#body").innerHTML = tabs + `<div class="ps-card" style="margin-top:12px"><div class="cust"><h2 style="margin:0">${OVS ? "Beställ överskott" : "Ny order"}</h2><span class="muted">${KUND() ? "beställningen skickas till Petterssons orderkontor" : `sparas i Portalen och mejlas till ${esc(D.mail_to)} – läggs inte in i Fortnox automatiskt`}</span></div>
         <div class="fld"><label class="muted">Orderdatum<input class="ps-in" value="${esc(D.today)}" disabled></label>
           ${KUND() ? `<label class="muted">Leveransdatum<input class="ps-in" id="deliv" value="${esc(HEAD.delivery)}" disabled><small class="b">${wd} · välj bland era leveransdagar nedan</small></label>`
@@ -178,7 +179,7 @@ ${offersHtml()}
         <table class="t rows" style="margin-top:14px"><thead><tr><th>Artikelnr</th><th>Benämning</th><th class="n">Antal</th><th>Enhet</th><th class="n">À-pris</th>${KUND() ? "" : `<th class="n">Rabatt %</th>`}<th class="n">Summa</th><th class="n">Moms</th><th></th></tr></thead>
           <tbody id="rows">${ROWS.map(rowHtml).join("")}</tbody></table>
         <div class="sumbar" id="sumbar">${sumHtml()}</div>
-        <div class="muted" style="margin-top:8px">${KUND() ? "Priserna är era priser exkl. moms. Tab eller Enter går till nästa fält." : `À-priset är kundens pris i Fortnox prislista (prissteget för antalet) och går inte att ändra här. Radrabatt högst ${D.max_discount} %; rabatterade rader märks i mejlet. Tab eller Enter går till nästa fält.`}</div></div>` + listHtml(D.orders, KUND() ? "Era senaste direktorder" : "Kundens senaste direktorder");
+        <div class="muted" style="margin-top:8px">${KUND() ? "Priserna är era priser exkl. moms. Tab eller Enter går till nästa fält." : `À-priset är kundens pris i Fortnox prislista (prissteget för antalet) och går inte att ändra här. Radrabatt högst ${D.max_discount} %; rabatterade rader märks i mejlet. Tab eller Enter går till nästa fält.`}</div></div>` + listHtml(D.orders, KUND() ? "Era senaste manuella order" : "Kundens senaste direktorder");
     bind();
   }
   // Kalender: två månader, kundens leveransdagar markerade (Mattias 2026-12-08). Kunden kan bara välja leveransdagar, personalen alla dagar.
@@ -267,6 +268,7 @@ ${offersHtml()}
     document.querySelector(".ps-head .ps-grow").nextElementSibling.remove(); document.querySelector(".ps-head a[href='/?app=1']").remove();
     document.querySelector(".ps-head").insertAdjacentHTML("beforeend", `<a class="ps-btn" href="/kund#byt">Byt lösenord</a><button type="button" class="ps-btn" id="out">Logga ut</button>`);
     $("#sub").textContent = "Beställ ur ordinarie sortiment – skickas till Petterssons orderkontor";
+    document.querySelector(".ps-head h1").textContent = "Manuell order"; document.title = "Manuell order – Petterssons";
     $("#out").onclick = async () => { try { await api("/api/logout", { method: "POST", body: {} }); } catch (e) {} location.href = "/kund"; };
     load(ME.customer_number);
   } else {
