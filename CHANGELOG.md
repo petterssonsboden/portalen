@@ -1,5 +1,20 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 109: Överskott – egen ordertyp med egen knapp
+
+- Ny sida **Sälj → Överskott** (/overskott): lägg upp ett överskott med artikel, antal, bäst före, sista beställningsdag, vilka kedjor
+  (prislistor) eller kunder som får se det och en **prisgräns** – antingen **lägsta pris** i kr eller **högsta rabatt** i % på kundens
+  vanliga pris – samt kundens pris när kunden beställer själv (aldrig under gränsen). Listan visar sålt, kvar, order och logg.
+- **Egen knapp "Överskott"** bredvid Beställ kampanjer, Orderhistorik och Direktorder (för personal och kundinloggning), med antalet
+  aktiva överskott. Fliken visar överskotten och bygger en order med bara överskottsrader (plus kundens emballage).
+- Beställningen sparas som **direktorder**: kundens leveransdagar, emballaget först, Vår/Er referens, mejl till orderkontoret. Säljaren sätter
+  priset per rad men **aldrig under gränsen** – servern stoppar det. Kunden får alltid kundpriset. Antalet räknas ned med order som inte är
+  makulerade; det går inte att sälja mer än som finns. En makulerad order lämnar tillbaka antalet.
+- Ordern får märkningsraden **OORDER (Överskottsorder)**, pris 0, som KORDER för kampanjer. Sidan varnar så länge artikeln saknas i Fortnox.
+- Ingenting skrivs till Fortnox. Lagersaldot används inte. Nya tabeller ovs_offers och ovs_log, ny kolumn do_rows.offer_id (additivt).
+- Rättat på direktordern: en rad kunde ritas om två gånger samtidigt (blur och change) och ge ett JavaScript-fel.
+- Test: test_overskott.py (24 kontroller); test_direktorder och test_kampanjorder oförändrat gröna.
+
 ## 2026-12-09 – del 108: temperaturvyn får skyltens färger
 
 - Vyn Temperaturer i skärmprofilerna har nu samma färger som temperaturskylten: **grön** kant när allt är OK, **orange** bakgrund och

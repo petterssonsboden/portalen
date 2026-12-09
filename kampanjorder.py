@@ -419,12 +419,17 @@ def basis(h, u):
         orders = [_order_dict(c, o) for o in c.execute("SELECT * FROM camp_orders WHERE customer_number=? AND week_monday=? ORDER BY delivery_date, id", (nr, mon.isoformat()))]
         can_acc = not own and any(srv.can(u, p) for p in ADMIN)  # inloggningarna sköts på en egen sida som bara säljledning/admin når
         mine = c.execute("SELECT email, mail_ok FROM users WHERE id=?", (u["id"],)).fetchone() if own else None
+        try:   # överskott som kunden får se – beställs via direktordern (overskott.py)
+            import overskott, direktorder
+            offers = overskott.for_customer(c, cust, direktorder.Pricer(c, cust["price_list"]), today, own=bool(own))
+        except Exception:
+            offers = []
     y, w, _ = mon.isocalendar()
     h.send_json({"customer": cust, "week": {"monday": mon.isoformat(), "year": y, "week": w, "key": "%d-%02d" % (y, w),
                                              "prev": "" if own and mon <= first_open(today) else "%d-%02d" % (mon - timedelta(days=7)).isocalendar()[:2], "next": "%d-%02d" % (mon + timedelta(days=7)).isocalendar()[:2]},
                  "camp_id": camp_id, "rows": rows, "days": [{"date": d.isoformat(), "wd": WD[d.weekday()]} for d in days],
                  "orders": orders, "mail_to": "" if own else srv.get_setting("ko_order_email", DEFAULT_MAIL), "today": today.isoformat(),
-                 "customer_mode": bool(own), "can_accounts": can_acc, "can_remove": bool(not own and srv.can(u, "manage_users") and test_mode()), "weeks": wks, "me": u["display_name"] or u["username"], "suggestions": sugg,
+                 "customer_mode": bool(own), "can_accounts": can_acc, "can_remove": bool(not own and srv.can(u, "manage_users") and test_mode()), "weeks": wks, "me": u["display_name"] or u["username"], "suggestions": sugg, "offers": offers,
                  "my_contact": {"email": mine["email"] or "", "mail_ok": bool(mine["mail_ok"])} if mine else None})
 
 

@@ -43,6 +43,8 @@ def init(server_module, c):
     c.executescript(SCHEMA)
     if "is_packaging" not in {r[1] for r in c.execute("PRAGMA table_info(do_rows)")}:   # emballageraden märks (additivt)
         c.execute("ALTER TABLE do_rows ADD COLUMN is_packaging INTEGER NOT NULL DEFAULT 0")
+    if "offer_id" not in {r[1] for r in c.execute("PRAGMA table_info(do_rows)")}:   # överskottsrad (overskott.py), additivt
+        c.execute("ALTER TABLE do_rows ADD COLUMN offer_id INTEGER")
     c.commit()
     ko = _ko()   # det här är allt en kundinloggning når av direktordern (servern släpper bara fram funktionerna i CUSTOMER_OK)
     ko.CUSTOMER_OK = tuple(f for f in ko.CUSTOMER_OK if f not in (basis, articles, create, listing, cancel)) + (basis, articles, create, listing, cancel)
@@ -138,6 +140,7 @@ class Pricer:
             self.marks = insikter._mark_articles(c, "korder", "korder")
         except Exception:
             self.marks = set()
+        self.marks = set(self.marks) | {"OORDER"}   # märkningsraden för överskott läggs av servern, inte av säljaren
 
     def article(self, nr):
         return self.c.execute("SELECT article_number, description, unit, sales_price, active FROM fx_articles WHERE article_number=?", (nr,)).fetchone()
@@ -166,11 +169,12 @@ class Pricer:
 def _order_dict(c, o):
     d = {k: o[k] for k in ("id", "customer_number", "customer_name", "price_list", "order_date", "delivery_date", "our_ref", "your_ref", "message", "status", "total", "mail_at", "mail_error", "created_at")}
     d["status_sv"] = STATUS.get(o["status"], o["status"])
-    d["rows"] = [dict(r) for r in c.execute("SELECT article_number, description, unit, qty, list_price, price_source, discount_pct, price, vat_pct, COALESCE(is_packaging,0) is_packaging FROM do_rows WHERE order_id=? ORDER BY is_packaging DESC, id", (o["id"],))]
+    d["rows"] = [dict(r) for r in c.execute("SELECT article_number, description, unit, qty, list_price, price_source, discount_pct, price, vat_pct, COALESCE(is_packaging,0) is_packaging, offer_id FROM do_rows WHERE order_id=? ORDER BY is_packaging DESC, id", (o["id"],))]
     goods = [r for r in d["rows"] if not r["is_packaging"]]   # ordervärdet (total) är alltid utan emballage
     d["packaging_sum"] = round(sum(r["qty"] * r["price"] for r in d["rows"] if r["is_packaging"]), 2)
     d["vat"] = round(sum(r["qty"] * r["price"] * r["vat_pct"] / 100 for r in goods), 2) if goods and all(r["vat_pct"] is not None for r in goods) else None
-    d["discounted"] = any(r["discount_pct"] for r in d["rows"])
+    d["discounted"] = any(r["discount_pct"] and not r["offer_id"] for r in d["rows"])
+    d["surplus"] = any(r["offer_id"] for r in d["rows"])
     return d
 
 
@@ -186,12 +190,17 @@ def basis(h, u):
         yref = "" if own else _your_ref(c, nr)
         pk, pk_src = _ko().packaging_article(c, cust)   # kundens emballage, förvalt först på ordern
         pack = {**Pricer(c, cust["price_list"]).info(pk), "source": pk_src} if pk else None
+        try:
+            import overskott
+            offers = overskott.for_customer(c, cust, Pricer(c, cust["price_list"]), own=bool(own))
+        except Exception:
+            offers = []
     if own:
         for o in orders:
             o["mail_error"] = ""
     h.send_json({"customer": cust, "today": date.today().isoformat(), "our_ref": "B2B" if own else refs[0], "refs": refs, "your_ref": yref,
                  "max_discount": 0 if own else max_discount(), "packaging": pack, "next_days": _next_days(cust, date.today()), "customer_mode": bool(own),
-                 "me": u["display_name"] or u["username"], "mail_to": "" if own else srv.get_setting("ko_order_email", _ko().DEFAULT_MAIL), "orders": orders,
+                 "offers": offers, "me": u["display_name"] or u["username"], "mail_to": "" if own else srv.get_setting("ko_order_email", _ko().DEFAULT_MAIL), "orders": orders,
                  "can_remove": bool(not own and srv.can(u, "manage_users") and _ko().test_mode())})
 
 
@@ -217,14 +226,14 @@ def articles(h, u):
 
 
 def _mail_text(od, who, cancelled=False):
-    lines = [f"{'MAKULERAD ' if cancelled else ''}Direktorder D{od['id']} från Portalen", "",
+    lines = [f"{'MAKULERAD ' if cancelled else ''}Direktorder D{od['id']} från Portalen" + (" – innehåller ÖVERSKOTT (märkningsrad OORDER)" if od.get("surplus") else ""), "",
              f"Kund: {od['customer_number']} {od['customer_name']}" + (f" (prislista {od['price_list']})" if od["price_list"] else ""),
              f"Orderdatum: {od['order_date']}", f"Leveransdatum: {od['delivery_date']}", f"Vår referens: {od['our_ref']}", f"Er referens: {od['your_ref'] or '-'}"]
     if od["message"]:
         lines.append(f"Meddelande: {od['message']}")
     lines += ["", "Art.nr · Benämning · Antal · À-pris · Summa"]
     for r in od["rows"]:
-        note = (" (emballage)" if r.get("is_packaging") else "") + (f" (rabatt {_q(r['discount_pct'])} %, ord. {_n(r['list_price'])})" if r["discount_pct"] else "") + (" (pris ur artikelkortet – saknas i prislistan)" if r["price_source"] == "artikelkort" else "")
+        note = (" (emballage)" if r.get("is_packaging") else "") + (f" (ÖVERSKOTT Ö{r['offer_id']}, ord. {_n(r['list_price'])})" if r.get("offer_id") else f" (rabatt {_q(r['discount_pct'])} %, ord. {_n(r['list_price'])})" if r["discount_pct"] else "") + (" (pris ur artikelkortet – saknas i prislistan)" if r["price_source"] == "artikelkort" else "")
         lines.append(f"{r['article_number']} · {r['description']} · {_q(r['qty'])} {r['unit']} · {_n(r['price'])} · {_n(r['qty'] * r['price'])}{note}")
     lines += ["", f"Summa varor exkl. moms (utan emballage): {_n(od['total'])} kr", "", "Ordern finns bara i Portalen. Lägg in den i Fortnox." if not cancelled else f"Makulerad av {who}. Är den redan inlagd i Fortnox ska den makuleras där också."]
     return "\n".join(lines)
@@ -287,7 +296,8 @@ def create(h, u):
             exc = insikter.excluder()
         except Exception:
             exc = lambda a: False
-        lines = []
+        lines, per_offer = [], {}
+        import overskott
         for i, r in enumerate(d["rows"][:200], 1):
             if not isinstance(r, dict) or not str(r.get("article") or "").strip():
                 continue
@@ -309,13 +319,33 @@ def create(h, u):
             lp, src = pr.price(art["article_number"], qty, art["sales_price"])
             if lp is None:
                 raise srv.ApiError(400, f"Rad {i} ({art['description']}): pris saknas både i kundens prislista och på artikelkortet")
-            lines.append((art["article_number"], art["description"] or "", art["unit"] or "st", qty, lp, src, disc, round(lp * (1 - disc / 100), 2), pr.vat.get(art["article_number"]), 1 if emb else 0))
+            oid_ = r.get("offer")
+            if oid_ not in (None, "", 0):   # överskottsrad: priset styrs av överskottets gräns, inte av radrabatten
+                try:
+                    oid_ = int(oid_)
+                except (TypeError, ValueError):
+                    raise srv.ApiError(400, f"Rad {i}: ogiltigt överskott")
+                try:
+                    o_, p_ = overskott.check_row(c, oid_, cust, lp, r.get("price"), bool(own), today)
+                except srv.ApiError as e:
+                    raise srv.ApiError(400, f"Rad {i} ({art['description']}): {e.msg}")
+                if o_["article_number"] != art["article_number"]:
+                    raise srv.ApiError(400, f"Rad {i}: artikeln hör inte till överskottet")
+                per_offer[oid_] = per_offer.get(oid_, 0) + qty
+                if per_offer[oid_] > overskott.left(c, o_) + 1e-9:
+                    raise srv.ApiError(400, f"Rad {i} ({art['description']}): bara {overskott.left(c, o_):g} {art['unit'] or 'st'} kvar av överskottet")
+                lines.append((art["article_number"], art["description"] or "", art["unit"] or "st", qty, lp, src, round((1 - p_ / lp) * 100, 2) if lp else 0, p_, pr.vat.get(art["article_number"]), 0, oid_))
+                continue
+            lines.append((art["article_number"], art["description"] or "", art["unit"] or "st", qty, lp, src, disc, round(lp * (1 - disc / 100), 2), pr.vat.get(art["article_number"]), 1 if emb else 0, None))
         if not any(not l[9] for l in lines):
             raise srv.ApiError(400, "Ordern har inga rader")
+        if per_offer:   # märkningsraden för överskottsorder (som KORDER för kampanjer), pris 0 – påverkar inte ordervärdet
+            ma = pr.article(overskott.MARK)
+            lines.append((overskott.MARK, (ma["description"] if ma else "") or overskott.MARK_NAME, (ma["unit"] if ma else "") or "info", 1, 0, "märkning", 0, 0, None, 0, None))
         total = round(sum(l[3] * l[7] for l in lines if not l[9]), 2)
         oid = c.execute("INSERT INTO do_orders(token, customer_number, customer_name, price_list, order_date, delivery_date, our_ref, your_ref, message, status, total, created_at, created_by) "
                         "VALUES(?,?,?,?,?,?,?,?,?,'sparad',?,?,?)", (token, cust["customer_number"], cust["name"], cust["price_list"], today.isoformat(), dd.isoformat(), ref, your_ref, message, total, srv.now(), u["id"])).lastrowid
-        c.executemany("INSERT INTO do_rows(order_id, article_number, description, unit, qty, list_price, price_source, discount_pct, price, vat_pct, is_packaging) VALUES(?,?,?,?,?,?,?,?,?,?,?)", [(oid, *l) for l in lines])
+        c.executemany("INSERT INTO do_rows(order_id, article_number, description, unit, qty, list_price, price_source, discount_pct, price, vat_pct, is_packaging, offer_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", [(oid, *l) for l in lines])
         c.commit()
         od = _order_dict(c, c.execute("SELECT * FROM do_orders WHERE id=?", (oid,)).fetchone())
         err = _send(c, od, who)
