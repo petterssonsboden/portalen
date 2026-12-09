@@ -541,15 +541,21 @@ def defaults(v, ordp, pack=None):
 
 
 def is_bulk(desc, unit):
-    """Lösvikt eller konsumentpackat (Mattias 2026-12-09: "hur vet du vad som är lösvikt?"). Benämningen går före enheten, eftersom
-    många konsumentpackade varor säljs per kg (t.ex. RÖKT SIDFLÄSK CA 400 GR KP):
-    LÖSVIKT / LV i benämningen → lösvikt; KP / PLB / "x ST" i benämningen → konsumentpackat; annars enheten (kg = lösvikt, st = packat)."""
+    """Lösvikt eller konsumentpackat (Mattias 2026-12-09). Benämningen går före enheten, eftersom många konsumentpackade varor säljs per kg:
+    1. LÖSVIKT / LV → lösvikt.
+    2. KP / K.P / PLB / "x 8 ST" / "4P" / PACK / BITPACK / FÖRP → konsumentpackat.
+    3. Vikt i benämningen (t.ex. CA 400 GR, 2500G, ca 4kg): under 1,5 kg → konsumentpackat, 1,5 kg och mer → lösvikt (hela bitar till disken).
+    4. Annars enheten: kg → lösvikt, annat → konsumentpackat."""
     import re as _re
     d = f" {(desc or '').upper()} "
     if _re.search(r"LÖSVIKT|LOSVIKT|\bLV\b", d):
         return True
-    if _re.search(r"\bKP\b|\bPLB\b|\bX\s*\d+\s*ST\b|\d+\s*P\b|\d+-?PACK", d):
+    if _re.search(r"\bK\.?P\b|\bPLB\b|\bX\s*\d+\s*ST\b|\d+\s*P\b|PACK\b|\bFÖRP", d):
         return False
+    w = [float(n.replace(",", ".")) * (1 if u.startswith("K") else 0.001)
+         for n, u in _re.findall(r"(\d+(?:[.,]\d+)?)\s*(KG|KILO|GR|GRAM|G)\b", d)]
+    if w:
+        return max(w) >= 1.5
     return (unit or "").strip().lower() in ("kg", "kilo")
 
 

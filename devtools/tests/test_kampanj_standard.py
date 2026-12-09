@@ -45,7 +45,7 @@ with sync_playwright() as pw:
     db.execute("INSERT OR REPLACE INTO fx_articles(article_number, description, unit, sales_price, active, raw) VALUES('KS4','KS4 FALUKORV LÖSVIKT','kg',50,1,'{}')")
     db.execute("INSERT INTO fx_prices(price_list, article_number, from_qty, price) VALUES('KSA','KS4',0,30)"); db.commit()
     st, r5 = A("PUT", "/api/kampanjer/rad", {"lista": "KSA", "monday": MON.isoformat(), "article": "KS4"})
-    chk["DELI: lösviktsartikeln märks DELI, paketerad inte"] = st == 200 and r5["row"]["deli"] is True and x.get("deli") is False
+    chk["lösviktsartikeln märks LÖSVIKT, paketerad inte"] = st == 200 and r5["row"]["deli"] is True and x.get("deli") is False
     st, r2 = A("PUT", "/api/kampanjer/rad", {"lista": "KSB", "monday": MON.isoformat(), "article": "KS2"})
     y = (r2 or {}).get("row", {})
     chk["tidigare villkor används som förut (5 %, min order 6, brutto 45)"] = st == 200 and y.get("discount_pct") == 5 and y.get("min_order") == 6 and y.get("rec_price") == 45
@@ -73,7 +73,8 @@ v = {"discount_pct": None, "rec_price": None, "min_order": None, "per_back": 8}
 used = kampanj.defaults(v, 40)
 chk["standardfunktionen: rabatt, min order och brutto markeras som standard"] = used == ["discount_pct", "min_order", "rec_price"] and v["min_order"] == 8 and v["rec_price"] == round(40 * 0.97 / 0.78 * 1.12)
 chk["lösvikt/paketerat ur benämningen: KP per kg är paketerat, LÖSVIKT/LV är lösvikt"] = (not kampanj.is_bulk("RÖKT SIDFLÄSK CA 400 GR KP", "kg") and kampanj.is_bulk("FÄRSK BOG LÖSVIKT", "")
-    and kampanj.is_bulk("PARISARE HEL CA 3,5 KG LV", "kg") and not kampanj.is_bulk("PRINSKORV CA 500G X 8 ST", "kg") and kampanj.is_bulk("KÖTTFÄRS", "kg") and not kampanj.is_bulk("FALUKORV 800G", "st"))
+    and kampanj.is_bulk("PARISARE HEL CA 3,5 KG LV", "kg") and not kampanj.is_bulk("PRINSKORV CA 500G X 8 ST", "kg") and kampanj.is_bulk("KÖTTFÄRS", "kg") and not kampanj.is_bulk("FALUKORV 800G", "st")
+    and not kampanj.is_bulk("TORKAD HJORTSTEK CA 400G", "kg") and kampanj.is_bulk("HÄSTINNANLÅR NÄTAD VACCAD CA 2500G", "kg") and not kampanj.is_bulk("OXFILÉ BITPACK CA 500g", "kg"))
 c.close(); db.close()
 bad = [k for k, v in chk.items() if not v]
 for k, v in chk.items():
