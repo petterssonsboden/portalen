@@ -1,5 +1,11 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-09 – del 107: temperaturvyn får skyltens färger
+
+- Vyn Temperaturer i skärmprofilerna har nu samma färger som temperaturskylten: **grön** kant när allt är OK, **orange** bakgrund och
+  siffra när värdet bevakas, **röd** pulserande ruta vid larm, grå vid ingen kontakt. Statusorden visas som färgade märken.
+- Källraden längst ned säger "Källa: Celsiview" på temperaturvyn. Test: test_display_temps.py (11 kontroller).
+
 ## 2026-12-09 – del 106: temperaturer – larm större och batterivarning
 
 - Vyn Temperaturer: mätplatser i **larm visas först och dubbelt så breda** (med större siffror), sedan "bevakas", sedan övriga i skyltens ordning.

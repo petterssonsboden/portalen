@@ -31,6 +31,9 @@ with sync_playwright() as p:
     big = pg.locator(".tp.bad").first
     chk["larmande mätplats står först och är dubbelt så bred"] = names[0] == "Kvarnrum" and big.bounding_box()["width"] > 1.8 * pg.locator(".tp.ok").first.bounding_box()["width"]
     chk["lågt batteri visas som BYT BATTERI på rätt givare och i rubriken"] = pg.locator(".tp.lb", has_text="Kyl 2").count() == 1 and "BYT BATTERI" in t and "1 byt batteri" in t
+    bl = lambda sel: pg.evaluate(f"getComputedStyle(document.querySelector('{sel}')).borderLeftColor")
+    chk["färger som skylten: grön kant för OK, röd för larm, grå för ingen kontakt"] = bl(".tp.ok") == "rgb(47, 158, 91)" and bl(".tp.bad") == "rgb(229, 72, 77)" and bl(".tp.lost") == "rgb(91, 98, 93)"
+    chk["källraden säger Celsiview på temperaturvyn"] = pg.inner_text("#src") == "Källa: Celsiview"
     pg.screenshot(path="/tmp/display_temps.png")
     chk["inga JS-fel"] = not errs
     if errs: print(errs[:3])
