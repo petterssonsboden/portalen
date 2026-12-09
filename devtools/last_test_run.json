@@ -1,8 +1,8 @@
 {
- "at": "2026-12-08T13:58",
- "seconds": 585,
- "passed": 45,
- "failed": 0,
+ "at": "2026-12-09T22:12",
+ "seconds": 947,
+ "passed": 69,
+ "failed": 1,
  "results": [
   {
    "test": "Startar med ny databas",
@@ -10,7 +10,7 @@
    "detail": ""
   },
   {
-   "test": "Startar med äldre databas (50 nyare tabeller borttagna)",
+   "test": "Startar med äldre databas (55 nyare tabeller borttagna)",
    "ok": true,
    "detail": ""
   },
@@ -47,17 +47,17 @@
   {
    "test": "Kopia tas och kontrolleras",
    "ok": true,
-   "detail": "eller, 1 användare\nRUN True lager_2026-12-08_1349.db\nVERIFY True OK – 109 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 109 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-3f8af39p/bk/backup/pre_restore_2026-12-08_1349.db\nÅterställd från /tmp/ps-test-3f8af39p/bk/backup/lager_2026-12-08_1349.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "eller, 1 användare\nRUN True lager_2026-12-09_2157.db\nVERIFY True OK – 125 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 125 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-dkqfoacm/bk/backup/pre_restore_2026-12-09_2157.db\nÅterställd från /tmp/ps-test-dkqfoacm/bk/backup/lager_2026-12-09_2157.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Gallring behåller rätt antal (≤ 14 dagliga + veckor + månader)",
    "ok": true,
-   "detail": "E 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 109 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-3f8af39p/bk/backup/pre_restore_2026-12-08_1349.db\nÅterställd från /tmp/ps-test-3f8af39p/bk/backup/lager_2026-12-08_1349.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "E 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 125 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-dkqfoacm/bk/backup/pre_restore_2026-12-09_2157.db\nÅterställd från /tmp/ps-test-dkqfoacm/bk/backup/lager_2026-12-09_2157.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Återställning fungerar och sparar nuvarande först",
    "ok": true,
-   "detail": "eller, 1 användare\nRUN True lager_2026-12-08_1349.db\nVERIFY True OK – 109 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 109 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-3f8af39p/bk/backup/pre_restore_2026-12-08_1349.db\nÅterställd från /tmp/ps-test-3f8af39p/bk/backup/lager_2026-12-08_1349.db – starta appen igen.\n\nNAME Administratör\nPRE True"
+   "detail": "eller, 1 användare\nRUN True lager_2026-12-09_2157.db\nVERIFY True OK – 125 tabeller, 1 användare\nPRUNE 23 19\nBADVERIFY False\n\nRESTORE 0\nKontroll av kopian: OK – 125 tabeller, 1 användare\nNuvarande databas sparad som /tmp/ps-test-dkqfoacm/bk/backup/pre_restore_2026-12-09_2157.db\nÅterställd från /tmp/ps-test-dkqfoacm/bk/backup/lager_2026-12-09_2157.db – starta appen igen.\n\nNAME Administratör\nPRE True"
   },
   {
    "test": "Budget (test_budget.py)",
@@ -67,7 +67,7 @@
   {
    "test": "Ledning (test_mgmt.py)",
    "ok": true,
-   "detail": "c.median>0': True, 'sorterat': True}\nexempel möjlighet: {'type': 'Vinn tillbaka', 'customer_number': '36', 'customer': 'ICA Butik 36', 'article': '10021', 'name': 'Parisare 400g', 'value_year': 16716, 'why': 'köpte var 7:e dag, senast 2026-08-25', 'seller': ''}\nkalkyl-indata: {'customers': 40, 'median_articles_per_customer': 4, 'median_month_per_article': 755, 'sellers': 3, 'r12': 1447770, 'long_goal': {'year': 2028, 'amount': 50000000}}\nkalkylator realistisk: 181 200 kr\nJS-fel: []\nRESULTAT: OK\n"
+   "detail": "c.median>0': True, 'sorterat': True}\nexempel möjlighet: {'type': 'Vinn tillbaka', 'customer_number': '36', 'customer': 'ICA Butik 36', 'article': '10021', 'name': 'Parisare 400g', 'value_year': 16716, 'why': 'köpte var 7:e dag, senast 2026-08-26', 'seller': ''}\nkalkyl-indata: {'customers': 40, 'median_articles_per_customer': 4, 'median_month_per_article': 755, 'sellers': 3, 'r12': 1447770, 'long_goal': {'year': 2028, 'amount': 50000000}}\nkalkylator realistisk: 181 200 kr\nJS-fel: []\nRESULTAT: OK\n"
   },
   {
    "test": "Lönsamhet + statusrad (test_profit.py)",
@@ -85,6 +85,16 @@
    "detail": "mstart nekas med förklaring\n  ✓ Utan kor_server.bat: appen kör vidare\n  ✓ Drift visar 'nya programfiler väntar' och läget\n  ✓ Drift förklarar att appen inte startats med kor_server.bat\n  ✓ Inga JavaScript-fel\n  ✓ Inga programfel i loggen\n  ✓ kor_server.bat sätter PS_SUPERVISED=1 före loopen\n  ✓ Nattläge: omstart kl 03\n  ✓ Nattläge: ingen omstart kl 14\n  ✓ Läge 'Bara med knappen': ingen automatisk omstart\n  ✓ Inte startad via kor_server.bat: ingen automatisk omstart\n30/30 kontroller\nRESULTAT: OK\n"
   },
   {
+   "test": "Kundfördelning och nyckeltal – affärsreglerna (test_crm_kpi.py)",
+   "ok": true,
+   "detail": "kampanjordern gör det\nOK  kpi: emballage 600 och 610 räknas inte, 611 räknas (intervallet 600–610)\nOK  kpi: frakt (T) och artiklar med ordet emballage räknas inte\nOK  kpi: 0-kronorsrader räknas inte\nOK  kpi: kundersättning, makulerad order och dold kund räknas inte\nOK  kpi: levererat antal före beställt, värde = radbeloppet (utan moms)\nOK  kpi: vikt från artikelkortet (gram → kg) och kg-artiklar\nOK  kpi: utan radbelopp räknas antal × pris\nOK  kpi: summan blir 320 + 60 + 300 + 80\n\n26/26 godkända\n"
+  },
+  {
+   "test": "Leveransberäkning: orderstopp, helgdagar, kalender (test_leveransplan.py)",
+   "ok": true,
+   "detail": "orsdagens tider\nOK  utan leveransform: 'leveransform' och 'utleveransdagar' saknas, inget datum hittas på\nOK  utan leveransform men med kundens leveransdagar: nästa onsdag, märkt som osäker\nOK  form utan stopptider: orderstopp saknas, ingen deadline, status okänd\nOK  form utan ledtid: transportledtid saknas, leveransdag lämnas tom\nOK  utan ledtid men med kundens leveransdagar: härledd leveransdag med varning\nOK  härledd leveransdag hamnar aldrig på en helgdag (inte långfredagen)\n\n38/38 godkända\n"
+  },
+  {
    "test": "Fortnox certifikatfel (test_fortnox_cert.py)",
    "ok": true,
    "detail": "ion för felsökning\nOK   inget andra försök sparas när det misslyckas\nOK   fel certifikatlista i PS_CA_FILE: fortfarande stopp (kontrollen stängs aldrig av)\nOK   rätt certifikatlista: andra försöket lyckas\nOK   listan används direkt i nästa anrop\nOK   HTTP-fel från servern returneras som vanligt (inte som certifikatfel)\nOK   vanligt nätverksfel ger det vanliga meddelandet\nOK   utvecklingsmiljön skriver fortfarande aldrig till Fortnox\nOK   koden stänger aldrig av certifikatkontrollen\nRESULTAT: OK\n"
@@ -97,7 +107,7 @@
   {
    "test": "Fortnox nås inte – varning på sidor och skärmar (test_fortnox_down.py)",
    "ok": true,
-   "detail": "lik så länge läget är detsamma\n  ✓ skärmdata har fortnox_down (sedan, siffrornas tid, ålder)\n  ✓ skärmen: röd remsa 'Fortnox nås inte sedan … – siffrorna är från …'\n  ✓ skärmen: statusraden nere säger att Fortnox inte nås\n  ✓ skärmen: remsan täcker inte loggan och klockan\n  ✓ mobil: remsan ryms i bredden\n  ✓ inga JavaScript-fel\n  ✓ Fortnox nås: ingen remsa och ingen 'nås inte' i statusraden\n  ✓ skärmdata utan fortnox_down när Fortnox nås\n35/35 godkända · skärmbilder i /tmp/fxdown-shots-ioy31k7t\n"
+   "detail": "lik så länge läget är detsamma\n  ✓ skärmdata har fortnox_down (sedan, siffrornas tid, ålder)\n  ✓ skärmen: röd remsa 'Fortnox nås inte sedan … – siffrorna är från …'\n  ✓ skärmen: statusraden nere säger att Fortnox inte nås\n  ✓ skärmen: remsan täcker inte loggan och klockan\n  ✓ mobil: remsan ryms i bredden\n  ✓ inga JavaScript-fel\n  ✓ Fortnox nås: ingen remsa och ingen 'nås inte' i statusraden\n  ✓ skärmdata utan fortnox_down när Fortnox nås\n35/35 godkända · skärmbilder i /tmp/fxdown-shots-jegy8aiz\n"
   },
   {
    "test": "Plocklista ur Portalens kopia (test_plock.py)",
@@ -140,9 +150,89 @@
    "detail": "en inloggades säljarnamn\nOK   emballage: raden sparas märkt, får ingen rabatt och räknas inte i ordervärdet (415,80 + emballage 80,00 för sig)\nOK   sidan: emballaget står först på en ny order, er referens och vår referens är ifyllda\nOK   kalender: kundens leveransdagar är markerade (bara måndagar och torsdagar), personalen kan välja alla dagar, klick väljer datum\nOK   emballage: saknas EMBALLAGE på kundkortet används brun papperspåse\nOK   utloggad: inga direktorder\nOK   inga JS-fel\nRESULTAT: OK\n"
   },
   {
+   "test": "Inloggning via Entra ID – kontroll av tokens (test_entra.py)",
+   "ok": true,
+   "detail": "K   granskning: giltighetstid NaN, sträng eller true nekas\nOK   granskning: behörighet som lista nekas\nOK   granskning: ID-token (utan scp) för samma app nekas\nOK   granskning: kontot läses bara ur preferred_username/upn – aldrig ur email eller unique_name\nOK   granskning: konto-id (oid) måste vara ett GUID\nOK   granskning: nyckeladressen går bara att styra om till en lokal testserver\nOK   …lokal testadress godtas\nOK   signaturen jämförs i konstant tid och inget signeras i Portalen\nRESULTAT: OK\n"
+  },
+  {
    "test": "MCP-tjänst och MCP-anslutningar (test_mcp.py)",
    "ok": true,
-   "detail": "  skrivskydd: tjänstens dataanslutning kan inte skriva\nOK   sidan MCP-anslutningar: tjänst, anslutningar, verktyg, områden, logg och knappar\nOK   sidan: ny anslutning visar nyckeln en gång och installationsguiden med kopieringsbart kommando\nOK   sidan: nyckeln försvinner när man trycker Klar\nOK   sidan: Testa anslutning visar resultatet\nOK   Systemadministration: MCP-anslutningar finns under AI\nOK   inga JS-fel\nOK   tjänsten stoppad: Portalen fungerar som vanligt och visar Kör inte\nRESULTAT: OK\n"
+   "detail": "och varnar i AI-inställningarna (2 dagar kvar = hög)\nOK   tunnel: Stoppa stoppar programmet\nOK   tunnel: automatisk start slår på även MCP-tjänstens automatiska start\nOK   Starta automatiskt: inställningen sparas (av som standard)\nOK   okänd åtgärd avvisas\nOK   sidan: tunnelrutan med status, tunnel-id, nyckel, start och guide\nOK   sidan: knappen Starta och valet Starta automatiskt finns\nOK   sidan: Starta startar tjänsten och visar Kör och Stoppa\nOK   sidan: Stoppa stoppar tjänsten\nRESULTAT: OK\n"
+  },
+  {
+   "test": "Säljplan för ringdatum (test_saljplan.py)",
+   "ok": true,
+   "detail": "ina kunder (91001, 91002, 91004 – inte 91003, 91005)\nOK  säljaren kan inte se en annan säljares lista\nOK  ringlisteadministratör (koppling via e-post) ser hela teamet\nOK  med full behörighet kan en annan säljares lista väljas\nOK  verktyget finns i MCP-tjänsten och i Portalens verktygslista\nOK  verktyget är märkt skrivskyddat i tools/list\nOK  databasen är oförändrad efter alla anrop (bara läsning)\nOK  modulen innehåller inga skrivningar\nOK  modulen läser inte lagersaldot\nAlla kontroller godkända\n"
+  },
+  {
+   "test": "Försäljningsanalys (test_forsaljningsanalys.py)",
+   "ok": true,
+   "detail": "om säljare\nOK  butiker som köpte i fjol men inte i år\nOK  uppdelning per kund kräver behörighet\nOK  utan behörighet går kedjor att se men inga butiksnamn\nOK  fler rader kan hämtas utan att summan ändras\nOK  hela veckor jämförs med samma veckonummer föregående år\nOK  saknat underlag skiljs från noll\nOK  databasen är oförändrad (bara läsning)\nOK  modulen innehåller inga skrivningar och läser inte lagersaldot\nOK  verktyget finns i MCP-tjänsten och i Portalens verktygslista\nAlla kontroller godkända\n"
+  },
+  {
+   "test": "Säljuppföljning: nej-orsak och nästa kontakt (test_saljuppfoljning.py)",
+   "ok": true,
+   "detail": "bjudet, nästa steg, nästa kontakt och ansvarig\nOK   MCP: telefonnummer och e-post tas bort ur anteckningen\nOK   MCP: visar att kunden beställde efteråt\nOK   MCP: sammanställning per orsak\nOK   MCP: gamla kontakter utan orsak räknas som (ingen orsak angiven)\nOK   MCP: filter på orsak\nOK   MCP: säljare utan kunden eller uppföljningen ser den inte\nOK   MCP: säljare kan inte se annan säljares lista\nOK   MCP: nyckelanslutning nekas\nOK   MCP: verktyget finns och databasen är oförändrad\n20/20 godkända\n"
+  },
+  {
+   "test": "Kampanjutfall, budget, region och förklaring (test_kampanjutfall.py)",
+   "ok": true,
+   "detail": "r (288 mot 192)\nOK  återköp: 1 av 2 kampanjköpare köpte igen\nOK  konsumentförsäljning och kampanjkostnader anges som saknade\nOK  pågående kampanj märks preliminär och återköpet väntar\nOK  utan behörighet visas inga butiksnamn\nOK  uppdelning per län ur postnumret\nOK  budget utan aktiv version: saknas, inget påhittat\nOK  förklaring: kunder och artiklar som förklarar förändringen med andel\nOK  verktygen finns i MCP-tjänsten och i Portalens lista\nOK  databasen är oförändrad\nAlla kontroller godkända\n"
+  },
+  {
+   "test": "Kampanjkalkyl (test_kampanjkalkyl.py)",
+   "ok": true,
+   "detail": "jen och visar nollpunkt, tabell och lagerprisjämförelse\nOK   menyn och kampanjsidan länkar till kalkylen\nOK   inga skriptfel\nOK   webbanropen kräver behörigheten Lönsamhet\nOK   MCP: kalkylen med kostnad, nollpunkt och källa för den med Lönsamhet\nOK   MCP: säljare utan Lönsamhet ser pris och volym men ingen kostnad\nOK   MCP: nyckelanslutning utan person ser ingen kostnad\nOK   MCP: verktyget finns i tjänsten och i Portalens lista (område kampanjer)\nOK   MCP: databasen är oförändrad\n23/23 godkända\n"
+  },
+  {
+   "test": "Produktionsbesked (test_prodbesked.py)",
+   "ok": true,
+   "detail": "besked för annan artikel via dialogen\nOK   menyn har Produktionsbesked och behörigheten finns\nOK   inga skriptfel\nOK   säljare kan läsa men inte lämna besked eller ändra beskedsdag\nOK   säljplanens uppslag: besked för leveransveckan, annars inget besked (inte noll)\nOK   säljplanen lägger beskedet på varje artikelförslag\nOK   MCP: besked, bokat, kvar och kampanj per artikel\nOK   MCP: filter på artikel\nOK   MCP: verktyget finns i området Produktion\nOK   MCP: databasen är oförändrad\n23/23 godkända\n"
+  },
+  {
+   "test": "Koppla recepten till Fortnox-artiklar (test_reclink.py)",
+   "ok": true,
+   "detail": "ng ersätter artikelns gamla och kg per enhet sparas\nOK   vikt ur Fortnox används när ingen skrivs in (RL3 0,4 kg)\nOK   Koppla alla säkra förslag kopplar RL1 och RL2 till Zebrakorv 2026\nOK   kopplingen syns på receptet\nOK   kampanjkalkylen hittar receptet för den kopplade artikeln\nOK   Koppla lagret: lagerpriset uppdateras till receptpriset\nOK   inga skriptfel\nOK   med bara Recept: ändra visas Fortnox-sidan med bara fliken Koppla recepten\nOK   utan behörigheten Recept: ändra nekas\n19/19 godkända\n"
+  },
+  {
+   "test": "Kampanjer: standardvärden, lösvikt och töm veckan (test_kampanj_standard.py)",
+   "ok": true,
+   "detail": " rabatt som skrivs in går före standard, bruttot räknas på den (10 %)\nOK   ingen antal i back → min order lämnas tom\nOK   befintlig rad ändras utan att standardvärden skriver över\nOK   Töm veckan nekas för den som inte är administratör, och knappen visas inte\nOK   Töm veckan tar bort alla artiklar i veckan (administratör)\nOK   standardfunktionen: rabatt, min order och brutto markeras som standard\nOK   lösvikt/paketerat ur benämningen: KP per kg är paketerat, LÖSVIKT/LV är lösvikt\n12/12 godkända\n"
+  },
+  {
+   "test": "Lösvikt/paketerat och prislistebockar (test_artkind.py)",
+   "ok": true,
+   "detail": "igen (paketerat)\nOK   bockarna: prislistor med minst tre aktiva kunder visas\nOK   bock: samma artikel och villkor läggs i den andra prislistan samma vecka, brutto räknat mot dess pris\nOK   prislista utan pris för artikeln nekas\nOK   sidan: bockarna syns på raden, och att bocka ur tar bort artikeln från den prislistan\nOK   fliken Lösvikt/paketerat: valet sparas från listan\nOK   inga skriptfel\nOK   utan behörighet: listan och bockarna nekas\nOK   inget skrivs till Fortnox-artiklarna\n13/13 godkända\n"
+  },
+  {
+   "test": "Listningar och återköp (test_listning.py)",
+   "ok": true,
+   "detail": "tningen\nOK   sidans filter Behöver uppföljning\nOK   dialogen har bocken och visar listningarna\nOK   inga skriptfel\nOK   säljare kan läsa och registrera\nOK   säljplanen: listning utan första order först, sedan sent återköp, före vanlig påfyllnad; aktiv listning föreslås inte\nOK   MCP: säljaren ser sina listningar, inte andras; kontaktuppgifter tas bort\nOK   MCP: säljare kan inte se annan säljares listningar\nOK   MCP: verktyget finns (område försäljning) och databasen är oförändrad\n21/21 godkända\n"
+  },
+  {
+   "test": "Reklamationer och leveransavvikelser (test_arenden.py)",
+   "ok": true,
+   "detail": "vsmedelssäkerhet\nOK   sidan listar öppna ärenden\nOK   inga skriptfel\nOK   utan säljbehörighet nekas ärendena\nOK   Kvalitet kan läsa, söka kund och registrera\nOK   säljplanen och ringlistan får öppna ärenden (uppföljning före erbjudanden, märkning)\nOK   öppna ärenden per kund (underlag till ringlistan och säljplanen)\nOK   MCP: säljaren ser ärenden där hen är ägare men inte andras; kontaktuppgifter borttagna\nOK   MCP: verktyget finns (område försäljning) och databasen är oförändrad\n20/20 godkända\n"
+  },
+  {
+   "test": "Marknadsplan (test_marknad.py)",
+   "ok": true,
+   "detail": "r utkast igen\nOK   sidan: Spara och godkänn\nOK   inga JavaScript-fel\nOK   behörighet: sälj läser men ändrar inte, lager når inte, Marknadsplan ändrar\nOK   behörigheten Marknadsplan och menyval finns\nOK   MCP: planen med utfall, kampanjen och regler; kontaktuppgifter borttagna\nOK   MCP: testet med hypotes, butiker, resultat och slutsats\nOK   MCP: bara godkända produkttexter (MK1 godkänd, MK2 utkast syns inte)\nOK   MCP: verktyget finns (område kampanjer) och databasen är oförändrad\n27/27 godkända\n"
+  },
+  {
+   "test": "Temperaturskylten loggar Celsiview-fel (test_skylt_logg.py)",
+   "ok": true,
+   "detail": "elsiview svarar igen loggas det\nOK   utan Client Key skickas bara X-Application-Key\n2026-12-09 22:02:07 Temperaturskylt: Celsiview nekade nycklarna (401) – Celsiview: Invalid application key *** (Client Key inte skickad)\n2026-12-09 22:02:07 Temperaturskylt: Celsiview nekade åtkomst (403) – har tjänsteanvändaren rollen INVENTORY och åtkomst till platserna? – Celsiview: IP not allowed (Client Key inte skickad)\n2026-12-09 22:02:07 Temperaturskylt: Celsiview svarar igen – 1 mätplatser\n\n5/5 godkända\n"
+  },
+  {
+   "test": "Vyn Temperaturer i skärmprofilerna (test_display_temps.py)",
+   "ok": true,
+   "detail": "sas (Kvarnrum 9,2 över 8)\nOK   ingen kontakt visas för givare som inte rapporterat (Chockkyl)\nOK   skyltens ordning efter larmen och dolda mätplatser (Kvarnrum larmar först, sedan Kyl 1, Chockkyl; Expedition dold)\nOK   larmande mätplats står först och är dubbelt så bred\nOK   lågt batteri visas som BYT BATTERI på rätt givare och i rubriken\nOK   färger som skylten: grön kant för OK, röd för larm, grå för ingen kontakt\nOK   källraden säger Celsiview på temperaturvyn\nOK   inga JS-fel\n10/10 godkända\n"
+  },
+  {
+   "test": "Överskott – egen knapp, prisgräns, antal och OORDER (test_overskott.py)",
+   "ok": true,
+   "detail": "tet med pris, kvar och bäst före, utan lägsta pris\nOK   kund: inga JS-fel\nOK   personal: överskottsfliken visar lägsta pris och har ingen fri artikelrad\nOK   personal: pris under lägsta markeras rött\nOK   personal: sparar överskottsordern med säljarens pris (3 × 62)\nOK   administration: listan och dialogen visar order på överskottet\nOK   personal: inga JS-fel\nOK   behörighet: sälj ser överskotten men lägger inte upp eller ändrar\nOK   fortnox: modulen innehåller inga Fortnox-anrop\n24/24 godkända\n"
   },
   {
    "test": "El- och fraktleverantörer (test_costsup.py)",
@@ -152,7 +242,17 @@
   {
    "test": "Produktionsprognos (test_prognos.py)",
    "ok": true,
-   "detail": "  kampanj: syns även på artikeln under receptet\nOK   kampanj: utan kampanjregister fungerar prognosen som förut\nOK   bokat: order klar för fakturering (hänglåset borta) räknas inte, Ej klar och ohämtade räknas\nOK   bokat: med regeln fakturerad räknas allt som inte är fakturerat\nOK   ingen AI, inget Fortnox-anrop, inga skrivningar\nOK   sidan visar artikeln med 60 på tisdagen\nOK   byte av vecka fungerar\nOK   behörigheten Prognos räcker – och ger inte Lönsamhet\nOK   sidan: inga JS-fel\nRESULTAT: OK\n"
+   "detail": " sammanfattning (median 22 %, 1 för högt, 1 för lågt)\nOK   backtest: antal veckor begränsas (minst 2)\nOK   backtest: tom databas ger tomt svar, inget fel\nOK   ingen AI, inget Fortnox-anrop, inga skrivningar\nOK   sidan visar artikeln med 60 på tisdagen\nOK   byte av vecka fungerar\nOK   Träffsäkerhet: vyn visar nyckeltal, veckor och artikeln\nOK   Träffsäkerhet: byte av antal veckor och sortering fungerar\nOK   behörigheten Prognos räcker – och ger inte Lönsamhet\nOK   sidan: inga JS-fel\nRESULTAT: OK\n"
+  },
+  {
+   "test": "Säljinsikter – träffsäkerhet (test_insikter_backtest.py)",
+   "ok": true,
+   "detail": "om databas: tomt svar, inget fel\nOK   vanliga analysens cache rörs inte\nOK   vanliga analysen fungerar som förut (K3 har slutat beställa i dag)\nOK   bara läsning: ingen AI, inget Fortnox-anrop, inga skrivningar\nOK   rutten kräver behörigheten sale och har beskrivning\nOK   utan inloggning: 401\nOK   ogiltigt antal mätdagar: 400\nOK   rutten svarar med sammanfattning\nOK   Säljinsikter: kortet Stämmer flaggorna? visar resultat eller förklarar kort historik\nOK   inga skriptfel på sidan\n19/19 godkända\n"
+  },
+  {
+   "test": "Säljkontakter (test_aktivitet.py)",
+   "ok": true,
+   "detail": "teråt\nOK   översikten: ogiltigt antal dagar = 400\nOK   borttagning: egen kontakt samma dag går, okänd ger 404\nOK   appen laddar säljkontakterna (psAct)\nOK   Idag → Säljkontakter – översikt visar tabell och kontakten\nOK   kundsidan i Säljinsikter visar Säljkontakter med knapp\nOK   dialogen: varningar, typ, utfall, anteckning, datum, historik\nOK   dialogen: utfall krävs\nOK   dialogen sparar och kundsidan uppdateras\nOK   ringlistan laddar säljkontakterna utan fel\nOK   inga skriptfel\n20/20 godkända\n"
   },
   {
    "test": "Grok som AI-motor (test_grok.py)",
@@ -175,9 +275,24 @@
    "detail": "s på en mobilskärm\nOK   Till toppen: knappen syns först när man rullat ned (t.ex. Drift och omstart) och tar en till toppen\nOK   tema: ljust är standard på de fristående sidorna\nOK   tema: knappen i menyn erbjuder mörkt läge\nOK   tema: ett tryck byter till mörkt direkt\nOK   tema: valet följer med till huvudsidan\nOK   tema: sidor med egna färger följer med (Ledning)\nOK   tema: Ledning blir ljus och menyknappen ligger i sidhuvudet\nOK   tema: skärmvyerna påverkas inte\nOK   inga JS-fel\nRESULTAT: OK\n"
   },
   {
+   "test": "Rubrikraden på telefon – ingen sidledsrullning (test_mobilhuvud.py)",
+   "ok": true,
+   "detail": "rullningslist 1300 px: antalet syns helt i varje kategori\nOK   rullningslist 1300 px: kategorilistan 250 px (250)\nOK   rullningslist 1500 px, Lager: ingen sidledsrullning (1485 px av 1485, tabell 1175 i kort 1175)\nOK   rullningslist 1500 px, Lager: produktkolumnen minst 100 px (322 px)\nOK   rullningslist 1500 px: alla kolumner syns som förut\nOK   rullningslist 1500 px: antalet syns helt i varje kategori\nOK   rullningslist 1500 px: kategorilistan 250 px (250)\nOK   inga skriptfel\n138/138 godkända\n"
+  },
+  {
+   "test": "Tabellerna i Lager och Recept på bärbar dator/surfplatta (test_mellanbredd.py)",
+   "ok": true,
+   "detail": ": kortvy som förut och ingen sidledsrullning (375 px)\nOK   telefon 390 px, log: kortvy som förut och ingen sidledsrullning (375 px)\nOK   telefon 390 px, ingredients: kortvy som förut och ingen sidledsrullning (375 px)\nOK   telefon 768 px, prices: kortvy som förut och ingen sidledsrullning (753 px)\nOK   telefon 768 px, log: kortvy som förut och ingen sidledsrullning (753 px)\nOK   telefon 768 px, ingredients: kortvy som förut och ingen sidledsrullning (753 px)\nOK   inga skriptfel\n158/158 godkända\n"
+  },
+  {
    "test": "Fortnox nekad koppling – invalid_scope (test_fortnox_scope.py)",
    "ok": true,
    "detail": "ing märkt 'ej godkänd av Fortnox'\nOK  Artikel inte märkt\nOK  varningsrad i Fortnox-raden överst\nOK  mobil: rutan ryms i bredden\nOK  urbockad ny behörighet → nekandet inte längre aktuellt\nOK  rutan försvinner när den bockas ur\nOK  ikryssning ensam skapar ingen varning (bara Fortnox svar gör det)\nOK  knappen Återställ visas\nOK  återställt till Artikel+Kund, varningen borta\nOK  rutan borta efter återställning\nOK  lyckad koppling nollställer nekandet\nOK  inga JavaScript-fel\nAlla kontroller godkända\n"
+  },
+  {
+   "test": "Spärr mot skrivning till Fortnox (test_fortnox_skrivsparr.py)",
+   "ok": true,
+   "detail": "lningen 1\nOK  först när beslutet är taget (produktion + inställning 1) går anropet vidare\nOK  knappens anrop vägras med 403 innan ordern skapas\nOK  automatisk Fortnox-order hoppas över när spärren gäller\nOK  erbjudandet talar om för sidan om knappen får visas\nOK  sidan visar knappen Skapa order i Fortnox bara när skrivning är tillåten\nOK  rutan för automatisk Fortnox-order är avstängd när skrivning inte är tillåten\nOK  inställningen går inte att slå på från gränssnittet\nAlla kontroller godkända\n"
   },
   {
    "test": "Skärmar: veckans försäljning, orderdjup, säljare (test_signage.py)",
@@ -193,6 +308,16 @@
    "test": "Utloggad flik – inga bakgrundsfrågor (test_sessiongone.py)",
    "ok": true,
    "detail": "r att inloggningen gått ut\nOK   förhandsgranskningen frågar inte om och om igen (8 s)\nOK   logga in igen: appen visas och meddelandet är borta\nOK   inloggad igen: Fortnox-indikatorn frågar som vanligt\nOK   inloggad igen: notiserna laddas\nOK   förhandsgranskningen fungerar igen efter inloggning\nOK   statusraden utan inloggning: ingen fråga på 2 minuter\nOK   statusraden utan inloggning: frågar igen efter 5 minuter\nOK   statusraden frågar direkt när fönstret får fokus\nOK   inga JS-fel\nRESULTAT: OK\n"
+  },
+  {
+   "test": "Dold flik – inga bakgrundsfrågor (test_doldflik.py)",
+   "ok": true,
+   "detail": "OK   inloggad: appen visas\nOK   synlig flik: Fortnox-indikatorn frågar var 15:e sekund (62 s → 4, väntat 4)\nOK   synlig flik: notiserna frågas varje minut (62 s → 1, väntat 1)\nOK   dold flik: inga frågor till servern på 3 minuter\nOK   visas igen: Fortnox-indikatorn frågar direkt\nOK   visas igen: notiserna frågas direkt\nOK   efter snabba växlingar: fortfarande en slinga (62 s → 4, väntat 4)\nOK   klockan 🔔 öppnar notiserna och hämtar dem\nOK   inga JS-fel\nRESULTAT: OK\n"
+  },
+  {
+   "test": "Statusraden i dold flik – inga bakgrundsfrågor (test_statusdold.py)",
+   "ok": true,
+   "detail": "r direkt\nOK   Plocklistan: snabba växlingar med färskt svar ger ingen extra fråga\nOK   Plocklistan: efter växlingar fortfarande en slinga (125 s → 2, väntat 2)\nOK   Plocklistan: dold 10 s – ingen extra fråga när den visas\nOK   Plocklistan: klick visar detaljerna\nOK   öppnad i dold flik: ingen fråga\nOK   öppnad i dold flik: frågar när den visas och statusraden syns\nOK   utloggad: inga frågor på 4 minuter utan klick (0)\nOK   utloggad: tre klick i följd → en fråga (1)\nOK   inga JS-fel\nRESULTAT: OK\n"
   },
   {
    "test": "Kopiera ingrediens (test_ingcopy.py)",
@@ -211,8 +336,8 @@
   },
   {
    "test": "Systemöversikt och kontroll av publika funktioner (test_sysmap.py)",
-   "ok": true,
-   "detail": "nktionsregistret som CSV med en rad per funktion\nOK   sidan: alla undersidor finns i menyn\nOK   sidan: alla undersidor ritas med innehåll\nOK   systemkartan: moduler, datakällor och pilar ritas; klick på Fortnox visar flödena och skrivningen\nOK   systemkartan: filtret tonar ned det som inte rör Fortnox\nOK   funktionsregistret: filtret 'Skriver till Fortnox' visar bara de funktionerna\nOK   bara administratörer: en ledningsanvändare utan administratörsbehörighet nekas\nOK   inga JS-fel\nRESULTAT: OK\n"
+   "ok": false,
+   "detail": "ktionsregistret som CSV med en rad per funktion\nOK   sidan: alla undersidor finns i menyn\nOK   sidan: alla undersidor ritas med innehåll\nOK   systemkartan: moduler, datakällor och pilar ritas; klick på Fortnox visar flödena och skrivningen\nOK   systemkartan: filtret tonar ned det som inte rör Fortnox\nOK   funktionsregistret: filtret 'Skriver till Fortnox' visar bara de funktionerna\nOK   bara administratörer: en ledningsanvändare utan administratörsbehörighet nekas\nOK   inga JS-fel\nRESULTAT: FEL\n"
   },
   {
    "test": "Kampanjuppföljning (test_kampanj.py)",

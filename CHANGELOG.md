@@ -13,6 +13,7 @@
 - Ordern får märkningsraden **OORDER (Överskottsorder)**, pris 0, som KORDER för kampanjer. Sidan varnar så länge artikeln saknas i Fortnox.
 - Ingenting skrivs till Fortnox. Lagersaldot används inte. Nya tabeller ovs_offers och ovs_log, ny kolumn do_rows.offer_id (additivt).
 - Rättat på direktordern: en rad kunde ritas om två gånger samtidigt (blur och change) och ge ett JavaScript-fel.
+- Kundinloggningen får en ny rutt, GET /api/overskott/kund (bara den egna butikens överskott, utan prisgränser) – godkänd i test_sysmap.
 - Test: test_overskott.py (24 kontroller); test_direktorder och test_kampanjorder oförändrat gröna.
 
 ## 2026-12-09 – del 108: temperaturvyn får skyltens färger
