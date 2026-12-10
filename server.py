@@ -553,12 +553,14 @@ def init_db():
             pw = secrets.token_urlsafe(9)
             c.execute("INSERT INTO users(username,display_name,role,group_id,pw_hash,must_change,created_at) "
                       "VALUES('admin','Administratör','admin',1,?,1,?)", (hash_pw(pw), now()))
-            print("=" * 60)
-            print("  Första start – ett adminkonto har skapats:")
-            print("    Användarnamn: admin")
-            print(f"    Lösenord:     {pw}")
-            print("  Du ombeds byta lösenord vid första inloggningen.")
-            print("=" * 60)
+            out = sys.__stdout__   # lösenordet skrivs bara till konsolen, aldrig till logs/app.log (granskningen F12)
+            print("=" * 60, file=out)
+            print("  Första start – ett adminkonto har skapats:", file=out)
+            print("    Användarnamn: admin", file=out)
+            print(f"    Lösenord:     {pw}", file=out)
+            print("  Du ombeds byta lösenord vid första inloggningen.", file=out)
+            print("=" * 60, file=out)
+            print("Första start: adminkonto skapat (lösenordet visades i konsolen).")
         c.commit()
 
 
@@ -734,16 +736,15 @@ def item_dict(r, admin, pm=None):
     return d
 
 
-login_failures = {}  # ip -> (count, first_ts)
 reset_attempts = {}  # ip -> (count, first_ts)
 RESET_PENDING_HOURS = 24      # obesvarad begäran gäller i 24 timmar
 RESET_COLLECT_MINUTES = 60    # godkänt lösenord kan hämtas i 60 minuter
 
 
 def temp_password():
-    """Lättläst tillfälligt lösenord, t.ex. 'hrkd-4827' (inga tvetydiga tecken som l/1/o/0)."""
+    """Lättläst tillfälligt lösenord, t.ex. 'hrkdm-4827' (inga tvetydiga tecken som l/1/o/0)."""
     letters, digits = "abcdefghjkmnpqrstuvwxyz", "23456789"
-    return "".join(secrets.choice(letters) for _ in range(4)) + "-" + "".join(secrets.choice(digits) for _ in range(4))
+    return "".join(secrets.choice(letters) for _ in range(5)) + "-" + "".join(secrets.choice(digits) for _ in range(4))
 
 
 def token_hash(tok):
@@ -764,6 +765,7 @@ CLIENT_GONE = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 120   # en anslutning som slutar skicka låser inte en tråd för alltid (granskningen F10)
     server_version = "Lagersaldo/1.0"
 
     def handle_one_request(self):
@@ -817,9 +819,15 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     # ---- session
+    def session_hash(self):
+        try:
+            ck = SimpleCookie(self.headers.get("Cookie", ""))
+        except Exception:
+            return None
+        return token_hash(ck[COOKIE].value) if COOKIE in ck and ck[COOKIE].value else None
+
     def current_user(self):
-        ck = SimpleCookie(self.headers.get("Cookie", ""))
-        tok = ck[COOKIE].value if COOKIE in ck else None
+        tok = self.session_hash()
         if not tok:
             return None
         with db_lock:
@@ -832,7 +840,12 @@ class Handler(BaseHTTPRequestHandler):
         return r
 
     def body(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ApiError(400, "Ogiltig längd")
+        if n < 0:
+            raise ApiError(400, "Ogiltig längd")
         if n > 1_000_000:
             raise ApiError(413, "För stor förfrågan")
         raw = self.rfile.read(n) if n else b"{}"
@@ -921,7 +934,8 @@ class Handler(BaseHTTPRequestHandler):
             import traceback
             traceback.print_exc()
             try:
-                self.send_json({"error": "Serverfel: " + str(e)}, 500)
+                # felets text stannar i loggen – besökaren får inga detaljer om koden (granskningen F10)
+                self.send_json({"error": "Serverfel – något gick fel. Försök igen eller kontakta administratören."}, 500)
             except CLIENT_GONE:
                 self.client_gone()
 
@@ -1012,19 +1026,21 @@ class Handler(BaseHTTPRequestHandler):
     def login(self, _u):
         d = self.body()
         ip = self.client_ip()
-        cnt, first = login_failures.get(ip, (0, time.time()))
-        if time.time() - first > 900:
-            cnt, first = 0, time.time()
-        if cnt >= 10:
-            raise ApiError(429, "För många misslyckade försök. Vänta 15 minuter.")
+        uname = txt(d, "username", 60)
         with db_lock:
-            u = db().execute("SELECT * FROM users WHERE username=? AND active=1",
-                             (txt(d, "username", 60),)).fetchone()
+            u = db().execute("SELECT * FROM users WHERE username=? AND active=1", (uname,)).fetchone()
+            known = bool(u) and db().execute(
+                "SELECT 1 FROM login_log WHERE user_id=? AND ip=? AND ok=1 AND ts>? LIMIT 1",
+                (u["id"], ip, datetime.fromtimestamp(time.time() - 90 * 86400).strftime("%Y-%m-%d"))).fetchone() is not None
         agent = str(self.headers.get("User-Agent") or "")[:200]
-        if u and kampanjorder.is_customer(u) and kampanjorder.locked(u["id"]):  # kundnummer går att gissa: spärr per konto, inte bara per adress
-            raise ApiError(429, "För många misslyckade försök på det här kontot. Vänta 15 minuter eller be Petterssons om ett nytt lösenord.")
-        if u and not kampanjorder.is_customer(u) and sakerhet.staff_locked(u["id"]):  # spärr per personalkonto (del 116)
-            raise ApiError(429, "För många misslyckade försök på det här kontot. Vänta 15 minuter.")
+        cust = bool(u) and bool(kampanjorder.is_customer(u))
+        gate = sakerhet.login_gate(ip, u["id"] if u else None, cust, known)
+        if gate == "ip":
+            raise ApiError(429, "För många misslyckade försök. Vänta 15 minuter.")
+        if gate == "konto":
+            raise ApiError(429, "För många misslyckade försök på det här kontot. Vänta 15 minuter" + (" eller be Petterssons om ett nytt lösenord." if cust else "."))
+        if gate == "angrepp" and not sakerhet.mfa_on(u):
+            raise ApiError(429, "Kontot är tillfälligt spärrat efter många felaktiga försök. Logga in från en dator eller telefon du använt förut, eller vänta.")
         pw_ok = bool(u) and check_pw(str(d.get("password") or ""), u["pw_hash"])
         mfa_bad = False
         if pw_ok and sakerhet.mfa_on(u):  # andra steget: kod från appen eller reservkod
@@ -1035,25 +1051,18 @@ class Handler(BaseHTTPRequestHandler):
                 mfa_bad = not sakerhet.check_second_factor(db(), u, code)
                 db().commit()
         if not pw_ok or mfa_bad:
-            login_failures[ip] = (cnt + 1, first)
-            if u and kampanjorder.is_customer(u):
-                kampanjorder.failed(u["id"])
-            elif u:
-                sakerhet.staff_failed(u["id"])
             with db_lock:
                 db().execute("INSERT INTO login_log(user_id,username,ts,ip,ok,agent) VALUES(?,?,?,?,0,?)",
-                             (u["id"] if u else None, txt(d, "username", 60), now(), ip, agent))
+                             (u["id"] if u else None, uname, now(), ip, agent))
                 db().commit()
             time.sleep(0.5)
             raise ApiError(401, "Koden stämmer inte" if mfa_bad else "Fel användarnamn eller lösenord")
-        login_failures.pop(ip, None)
-        kampanjorder.cleared(u["id"])
-        sakerhet.staff_cleared(u["id"])
+        sakerhet.login_ok(ip, u["id"])
         tok = secrets.token_urlsafe(32)
         with db_lock:
             c = db()
             c.execute("DELETE FROM sessions WHERE expires<?", (time.time(),))
-            c.execute("INSERT INTO sessions VALUES(?,?,?)", (tok, u["id"], time.time() + SESSION_HOURS * 3600))
+            c.execute("INSERT INTO sessions VALUES(?,?,?)", (token_hash(tok), u["id"], time.time() + SESSION_HOURS * 3600))  # bara hashen sparas (F12)
             c.execute("INSERT INTO login_log(user_id,username,ts,ip,ok,agent) VALUES(?,?,?,?,1,?)",
                       (u["id"], u["username"], now(), ip, agent))
             c.execute("UPDATE users SET last_seen=? WHERE id=?", (now(), u["id"]))
@@ -1063,10 +1072,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(self.me_data(u), headers={"Set-Cookie": cookie})
 
     def logout(self, u):
-        ck = SimpleCookie(self.headers.get("Cookie", ""))
-        if COOKIE in ck:
+        th = self.session_hash()
+        if th:
             with db_lock:
-                db().execute("DELETE FROM sessions WHERE token=?", (ck[COOKIE].value,))
+                db().execute("DELETE FROM sessions WHERE token=?", (th,))
                 db().commit()
         self.send_json({"ok": True}, headers={"Set-Cookie": f"{COOKIE}=; Path=/; Max-Age=0{sakerhet.cookie_flags(self)}"})
 
@@ -1080,20 +1089,24 @@ class Handler(BaseHTTPRequestHandler):
         if cnt >= 5:
             raise ApiError(429, "För många försök. Vänta en stund och försök igen.")
         reset_attempts[ip] = (cnt + 1, first)
+        sakerhet.prune(reset_attempts, 900)
+        if sakerhet.public_mode() and get_setting("reset_self_service", "") != "1":
+            raise ApiError(403, "Be en administratör om ett nytt lösenord.")
         username = txt(d, "username", 60)
+        tok, code = secrets.token_urlsafe(24), sakerhet.check_code()
         with db_lock:
             c = db()
             u = c.execute("SELECT * FROM users WHERE username=? AND active=1 AND deleted=0", (username,)).fetchone()
-            if not u:
-                raise ApiError(404, "Hittar ingen aktiv användare med det användarnamnet")
-            expire_resets(c)
-            c.execute("UPDATE reset_requests SET status='cancelled', temp_pw=NULL "
-                      "WHERE user_id=? AND status IN ('pending','approved')", (u["id"],))
-            tok = secrets.token_urlsafe(24)
-            c.execute("INSERT INTO reset_requests(user_id,token_hash,created_at,ip) VALUES(?,?,?,?)",
-                      (u["id"], token_hash(tok), now(), ip))
-            c.commit()
-        self.send_json({"token": tok, "username": u["username"]})
+            if u:
+                # En ny begäran avbryter INTE en annan som väntar: annars kan vem som helst byta ut någons begäran mot sin egen
+                # (säkerhetsgranskningen 2026-12-10, F2). Administratören godkänner den vars kontrollkod personen läser upp.
+                expire_resets(c)
+                c.execute("INSERT INTO reset_requests(user_id,token_hash,created_at,ip,check_hash) VALUES(?,?,?,?,?)",
+                          (u["id"], token_hash(tok), now(), ip, token_hash(sakerhet.norm_code(code))))
+                c.commit()
+            else:
+                sakerhet.fake_reset(token_hash(tok))   # samma svar som för en riktig användare: avslöjar inte vilka namn som finns
+        self.send_json({"token": tok, "username": u["username"] if u else username, "code": code})
 
     def reset_status(self, _u):
         d = self.body()
@@ -1104,6 +1117,8 @@ class Handler(BaseHTTPRequestHandler):
             r = c.execute("SELECT r.*, u.username FROM reset_requests r JOIN users u ON u.id=r.user_id "
                           "WHERE token_hash=?", (token_hash(tok),)).fetchone()
             if not r:
+                if sakerhet.fake_reset_status(token_hash(tok)):
+                    self.send_json({"status": "pending"}); return
                 raise ApiError(404, "Begäran finns inte")
             out = {"status": r["status"], "username": r["username"]}
             if r["status"] == "approved" and r["temp_pw"]:
@@ -1133,6 +1148,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json([dict(r) for r in rows])
 
     def reset_decide(self, u, rid, approve):
+        d = self.body() if approve else {}
         with db_lock:
             c = db()
             expire_resets(c)
@@ -1141,7 +1157,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(404, "Begäran finns inte längre (den kan ha gått ut eller avbrutits)")
             if r["user_id"] == u["id"]:
                 raise ApiError(400, "Du kan inte godkänna din egen begäran")
+            if approve and (not r["check_hash"] or not hmac.compare_digest(
+                    token_hash(sakerhet.norm_code(d.get("code"))), r["check_hash"])):
+                raise ApiError(400, "Kontrollkoden stämmer inte. Be personen läsa upp koden som visas på skärmen där begäran skickades.")
             if approve:
+                c.execute("UPDATE reset_requests SET status='cancelled', temp_pw=NULL WHERE user_id=? AND status='pending' AND id<>?",
+                          (r["user_id"], rid))
                 pw = temp_password()
                 c.execute("UPDATE users SET pw_hash=?, must_change=1 WHERE id=?", (hash_pw(pw), r["user_id"]))
                 c.execute("DELETE FROM sessions WHERE user_id=?", (r["user_id"],))
@@ -1203,6 +1224,8 @@ class Handler(BaseHTTPRequestHandler):
         if not check_pw(str(d.get("old") or ""), u["pw_hash"]):
             raise ApiError(400, "Nuvarande lösenord stämmer inte")
         new = str(d.get("new") or "")
+        if new == str(d.get("old") or ""):
+            raise ApiError(400, "Välj ett nytt lösenord – inte samma som förut")
         mn = sakerhet.min_password(u)
         if len(new) < mn:
             raise ApiError(400, f"Nytt lösenord måste ha minst {mn} tecken")
@@ -1210,6 +1233,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "Lösenordet måste ha minst 10 tecken och får inte vara bara siffror eller kundnumret")
         with db_lock:
             db().execute("UPDATE users SET pw_hash=?, must_change=0 WHERE id=?", (hash_pw(new), u["id"]))
+            # andra inloggningar för samma konto avslutas – den här enheten fortsätter (granskningen F7)
+            db().execute("DELETE FROM sessions WHERE user_id=? AND token<>?", (u["id"], self.session_hash() or ""))
             db().commit()
         self.send_json({"ok": True})
 
@@ -1982,9 +2007,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_bytes(data, "text/csv; charset=utf-8", f"Lagersaldo_{datetime.now():%Y-%m-%d}.csv")
 
     # ---- admin: inställningar och rapport
+    PUBLIC_SETTINGS = ("company_name", "inventory_date", "deviation_pct", "inventory_categories")
+
     def settings(self):
+        """Bara lagrets egna inställningar. Tabellen innehåller också nycklar till Fortnox, e-post, AI m.m. – de lämnas
+        aldrig ut här (säkerhetsgranskningen 2026-12-10, F1)."""
+        keys = self.PUBLIC_SETTINGS
         with db_lock:
-            return {r["key"]: r["value"] for r in db().execute("SELECT key, value FROM settings")}
+            return {r["key"]: r["value"] for r in db().execute(
+                f"SELECT key, value FROM settings WHERE key IN ({','.join('?' * len(keys))})", keys)}
 
     def status(self, u):
         inv = get_setting("inventory_date")
@@ -2158,11 +2189,17 @@ def reset_admin_password():
         if r:
             c.execute("UPDATE users SET pw_hash=?, must_change=1, active=1, deleted=0, role='admin', group_id=1 WHERE id=?",
                       (hash_pw(pw), r["id"]))
+            uid = r["id"]
         else:
-            c.execute("INSERT INTO users(username,display_name,role,group_id,pw_hash,must_change,created_at) "
-                      "VALUES('admin','Administratör','admin',1,?,1,?)", (hash_pw(pw), now()))
+            uid = c.execute("INSERT INTO users(username,display_name,role,group_id,pw_hash,must_change,created_at) "
+                            "VALUES('admin','Administratör','admin',1,?,1,?)", (hash_pw(pw), now())).lastrowid
+        # nödutgången när ingen administratör kommer in: tvåstegsinloggningen nollställs och en inställningskod skapas
+        code = sakerhet.reset_mfa(c, uid, "kommandoraden (--reset-admin)")
+        c.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
         c.commit()
-    print(f"Nytt lösenord för 'admin': {pw}")
+    print(f"Nytt lösenord för 'admin': {pw}", file=sys.__stdout__)
+    print(f"Inställningskod för tvåstegsinloggning: {code}", file=sys.__stdout__)
+    print("Admin-lösenordet återställdes från kommandoraden.")
 
 
 class _Tee:
@@ -2213,7 +2250,7 @@ def _setup_log():
 def main():
     ap = argparse.ArgumentParser(description="Lagersaldo – intranätsapp")
     ap.add_argument("--port", type=int, default=int(os.environ.get("LAGER_PORT", 8080)))
-    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--host", default=None, help="Standard 0.0.0.0 (kontorets nätverk); 127.0.0.1 när LAGER_TRUSTED_PROXY är satt (bakom webbserver)")
     ap.add_argument("--reset-admin", action="store_true", help="Sätt ett nytt lösenord på kontot 'admin'")
     ap.add_argument("--backup-now", action="store_true", help="Ta en säkerhetskopia nu och avsluta")
     ap.add_argument("--verify-backup", metavar="FIL", help="Kontrollera en säkerhetskopia")
@@ -2243,7 +2280,11 @@ def main():
     fortnox.start_scheduler()
     skylt.start_poller()
     backup.start()
-    srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    host = a.host or ("127.0.0.1" if sakerhet.TRUSTED else "0.0.0.0")
+    if sakerhet.public_mode() and not sakerhet.TRUSTED:
+        print("!" * 70 + "\nVARNING: Publikt läge är på men LAGER_TRUSTED_PROXY saknas. Spärrarna ser då alla besökare som samma adress\n"
+              "och inloggningskakan märks inte Secure. Sätt LAGER_TRUSTED_PROXY=127.0.0.1 och starta om.\n" + "!" * 70)
+    srv = ThreadingHTTPServer((host, a.port), Handler)
     restart.httpd = srv
     restart.after_start()
     restart.start()

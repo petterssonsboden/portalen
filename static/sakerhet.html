@@ -60,9 +60,13 @@ ol{padding-left:20px;margin:6px 0}li{margin:4px 0}
         <div class="row"><span class="ok">✓ Påslagen</span><span class="muted">sedan ${esc((s.since || "").slice(0, 10))} · ${s.recovery_left} reservkoder kvar</span></div>
         <div class="muted">När du loggar in skriver du först lösenordet och sedan koden som appen visar just då.</div>
         <div class="row"><input class="ps-in code-in" id="mCode" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" maxlength="11">
-          <button class="ps-btn" id="newRec">Nya reservkoder</button>
-          ${s.required ? `<span class="muted">Obligatoriskt för ditt konto – kan inte stängas av.</span>` : `<input class="ps-in" type="password" id="mPw" placeholder="Lösenord" autocomplete="current-password"><button class="ps-btn" id="offBtn">Stäng av</button>`}</div>
-        <div class="err" id="mErr"></div><div id="recOut"></div>`;
+          <input class="ps-in" type="password" id="mPw" placeholder="Lösenord" autocomplete="current-password"></div>
+        <div class="row"><button class="ps-btn" id="newRec">Nya reservkoder</button><button class="ps-btn" id="moveBtn">Byt till ny telefon</button>
+          ${s.required ? `<span class="muted">Obligatoriskt för ditt konto – kan inte stängas av.</span>` : `<button class="ps-btn" id="offBtn">Stäng av</button>`}</div>
+        <div class="muted">Skriv koden från appen (och lösenordet för att byta telefon eller stänga av).</div>
+        <div class="err" id="mErr"></div><div id="recOut"></div><div id="setup"></div>`;
+      $("#moveBtn").onclick = async () => { $("#mErr").textContent = "";
+        try { const r = await api("/api/me/tvasteg/start", "POST", { password: $("#mPw").value, code: $("#mCode").value }); $("#mPw").value = ""; drawSetup(r); } catch (e) { $("#mErr").textContent = e.message; } };
       $("#newRec").onclick = async () => { $("#mErr").textContent = "";
         try { const r = await api("/api/me/tvasteg/reservkoder", "POST", { code: $("#mCode").value }); showRecovery(r.recovery, $("#recOut")); } catch (e) { $("#mErr").textContent = e.message; } };
       if (!s.required) $("#offBtn").onclick = async () => { $("#mErr").textContent = "";
@@ -73,10 +77,12 @@ ol{padding-left:20px;margin:6px 0}li{margin:4px 0}
       <div class="row"><span class="${s.required ? "bad" : ""}">${s.required ? "Inte inställd – obligatorisk för ditt konto" : "Avstängd"}</span></div>
       <div class="muted">Med tvåstegsinloggning räcker det inte att någon får tag i ditt lösenord – det behövs också en kod från din telefon.
         Du behöver en app som <b>Microsoft Authenticator</b> eller <b>Google Authenticator</b> (gratis i App Store och Google Play).</div>
+      ${s.needs_enroll_code ? `<div class="muted" style="margin-top:8px">Du behöver också en <b>inställningskod</b> som en administratör ger dig (Systemadministration → Säkerhet). Den skyddar mot att någon som kommit över ditt lösenord kopplar sin egen telefon.</div>
+        <div class="row"><input class="ps-in" id="sEnroll" placeholder="Inställningskod" autocomplete="off" style="text-transform:uppercase"></div>` : ""}
       <div class="row"><input class="ps-in" type="password" id="sPw" placeholder="Ditt lösenord" autocomplete="current-password"><button class="ps-btn primary" id="startBtn">Ställ in</button></div>
       <div class="err" id="sErr"></div><div id="setup"></div>`;
     $("#startBtn").onclick = async () => { $("#sErr").textContent = "";
-      try { const r = await api("/api/me/tvasteg/start", "POST", { password: $("#sPw").value }); $("#sPw").value = ""; drawSetup(r); } catch (e) { $("#sErr").textContent = e.message; } };
+      try { const r = await api("/api/me/tvasteg/start", "POST", { password: $("#sPw").value, enroll_code: $("#sEnroll") ? $("#sEnroll").value : "" }); $("#sPw").value = ""; drawSetup(r); } catch (e) { $("#sErr").textContent = e.message; } };
   }
   function drawSetup(r) {
     const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -126,17 +132,23 @@ ol{padding-left:20px;margin:6px 0}li{margin:4px 0}
       <div class="ps-card"><h2>Personalens tvåstegsinloggning</h2>
         <table><tr><th>Användare</th><th>Status</th><th></th></tr>${a.users.map(u => `<tr><td><b>${esc(u.username)}</b><div class="muted">${esc(u.name)}${u.required ? " · admin/ledning" : ""}</div></td>
           <td>${u.enabled ? `<span class="ok">✓ På</span> <span class="muted">${esc((u.since || "").slice(0, 10))}</span>` : (u.required && a.public_mode ? `<span class="bad">Saknas</span>` : "Av")}</td>
-          <td>${u.enabled ? `<button class="ps-btn" data-reset="${u.id}" data-name="${esc(u.username)}">Återställ</button>` : ""}</td></tr>`).join("")}</table>
-        <div class="muted" style="margin-top:6px">Återställ om någon har tappat sin telefon och sina reservkoder. Personen loggas ut och ställer in tvåstegsinloggningen igen.</div></div>
+          <td>${u.enabled ? `<button class="ps-btn" data-reset="${u.id}" data-name="${esc(u.username)}">Återställ</button>` : `<button class="ps-btn" data-enroll="${u.id}" data-name="${esc(u.username)}">Inställningskod</button>${u.enroll_open ? ` <span class="muted">kod utlämnad</span>` : ""}`}</td></tr>`).join("")}</table>
+        <div id="codeOut"></div>
+        <div class="muted" style="margin-top:6px">Återställ om någon har tappat sin telefon och sina reservkoder: personen loggas ut och får en inställningskod.
+          I Publikt läge behöver administratörer och ledning en inställningskod från en annan administratör för att koppla sin telefon – lämna den personligen eller per telefon, inte i ett mejl. Koden gäller i 7 dagar.</div></div>
       <div class="ps-card"><h2>Misslyckade inloggningar</h2>${a.failed_logins.length ? `<table><tr><th>Tid</th><th>Användarnamn</th><th>Adress</th></tr>${a.failed_logins.map(f => `<tr><td>${esc(f.ts)}</td><td>${esc(f.username)}</td><td>${esc(f.ip)}</td></tr>`).join("")}</table>` : `<div class="muted">Inga.</div>`}</div>
       <div class="ps-card"><h2>Säkerhetslogg</h2>${a.log.length ? `<table>${a.log.map(l => `<tr><td>${esc(l.ts)}</td><td>${esc(l.who)}</td><td>${esc(l.what)}</td></tr>`).join("")}</table>` : `<div class="muted">Inget ännu.</div>`}</div>`;
     $("#modeBtn").onclick = async () => { $("#modeErr").textContent = "";
       const on = !a.public_mode;
       if (on && !confirm("Slå på publikt läge? Administratörer och ledning utan tvåstegsinloggning måste ställa in det vid nästa klick i Portalen.")) return;
       try { await api("/api/sakerhet/lage", "PUT", { public_mode: on }); drawAdmin(); drawMine(); } catch (e) { $("#modeErr").textContent = e.message; } };
+    const showCode = (name, code) => { $("#codeOut").innerHTML = `<div class="warn" style="margin:10px 0"><b>Inställningskod till ${esc(name)}:</b> <span class="key" style="display:inline-block">${esc(code)}</span>
+      <div class="muted">Visas bara nu. Ge den personligen. Personen skriver den under Säkerhet → Ställ in.</div></div>`; };
     document.querySelectorAll("[data-reset]").forEach(b => b.onclick = async () => {
       if (!confirm("Återställa tvåstegsinloggningen för " + b.dataset.name + "?")) return;
-      try { await api(`/api/sakerhet/anvandare/${b.dataset.reset}/aterstall`, "POST", {}); drawAdmin(); } catch (e) { alert(e.message); } });
+      try { const r = await api(`/api/sakerhet/anvandare/${b.dataset.reset}/aterstall`, "POST", {}); await drawAdmin(); showCode(b.dataset.name, r.enroll_code); } catch (e) { alert(e.message); } });
+    document.querySelectorAll("[data-enroll]").forEach(b => b.onclick = async () => {
+      try { const r = await api(`/api/sakerhet/anvandare/${b.dataset.enroll}/installningskod`, "POST", {}); await drawAdmin(); showCode(b.dataset.name, r.enroll_code); } catch (e) { alert(e.message); } });
   }
   await drawMine();
   await drawAdmin();

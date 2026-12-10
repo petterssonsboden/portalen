@@ -693,7 +693,7 @@ def _n(v, dec=None):
     return s.replace(".", ",")
 
 
-def _send(c, orders):
+def _send(orders):
     """Mejl till orderkontoret. Misslyckas det ligger ordern kvar i Portalen och felet visas – ingenting tappas."""
     to = srv.get_setting("ko_order_email", DEFAULT_MAIL)
     try:
@@ -702,10 +702,12 @@ def _send(c, orders):
         err = salj.send_mail([("Order", to)], f"Kampanjorder {o0['customer_name']} – leverans {', '.join(o['delivery_date'] for o in orders)}", _mail_text(orders))
     except Exception as e:
         err = f"Kunde inte skicka: {e.__class__.__name__}"
-    for o in orders:
-        c.execute("UPDATE camp_orders SET mail_at=?, mail_error=? WHERE id=?", (None if err else srv.now(), err or "", o["id"]))
-        o["mail_at"], o["mail_error"] = (None if err else srv.now()), err or ""
-    c.commit()
+    with srv.db_lock:   # mejlet ovan skickas utan databaslåset (granskningen F9)
+        c = srv.db()
+        for o in orders:
+            c.execute("UPDATE camp_orders SET mail_at=?, mail_error=? WHERE id=?", (None if err else srv.now(), err or "", o["id"]))
+            o["mail_at"], o["mail_error"] = (None if err else srv.now()), err or ""
+        c.commit()
     return err
 
 
@@ -722,10 +724,12 @@ def create(h, u):
     with srv.db_lock:
         c = srv.db()
         done = c.execute("SELECT * FROM camp_orders WHERE token=? ORDER BY delivery_date", (token,)).fetchall()
+        own = _own(u)
+        if done and own and any(o["customer_number"] != own for o in done):   # en kund får aldrig se en annan kunds order (granskningen)
+            raise srv.ApiError(400, "Ordern saknar kontrollnyckel – ladda om sidan")
         if done:  # samma beställning skickad två gånger (dubbelklick, dålig uppkoppling): svara med det som redan sparats
             h.send_json({"orders": [_order_dict(c, o) for o in done], "duplicate": True, "mail_to": srv.get_setting("ko_order_email", DEFAULT_MAIL)})
             return
-        own = _own(u)
         cust = _customer(c, own or str(d.get("customer") or "").strip())
         if not cust["active"]:
             raise srv.ApiError(400, "Kunden är inte aktiv i Fortnox")
@@ -787,7 +791,7 @@ def create(h, u):
             ids.append(oid)
         c.commit()
         orders = [_order_dict(c, c.execute("SELECT * FROM camp_orders WHERE id=?", (i,)).fetchone()) for i in ids]
-        err = _send(c, orders)
+    err = _send(orders)
     h.send_json({"orders": orders, "mail_error": err or "", "mail_to": srv.get_setting("ko_order_email", DEFAULT_MAIL)}, 201)
 
 
@@ -821,13 +825,13 @@ def cancel(h, u, oid):
         c.commit()
         od = _order_dict(c, c.execute("SELECT * FROM camp_orders WHERE id=?", (o["id"],)).fetchone())
         to = srv.get_setting("ko_order_email", DEFAULT_MAIL)
-        try:
-            import salj
-            err = salj.send_mail([("Order", to)], f"MAKULERAD kampanjorder P{od['id']} – {od['customer_name']}, leverans {od['delivery_date']}",
-                                 f"Kampanjorder P{od['id']} för {od['customer_number']} {od['customer_name']} med leveransdag {od['delivery_date']} är makulerad i Portalen av "
-                                 f"{u['display_name'] or u['username']}.\n\nÄr den redan inlagd i Fortnox ska den makuleras där också.")
-        except Exception as e:
-            err = f"Kunde inte skicka: {e.__class__.__name__}"
+    try:  # mejlet skickas utanför databaslåset: en långsam e-postserver får inte frysa Portalen (granskningen F9)
+        import salj
+        err = salj.send_mail([("Order", to)], f"MAKULERAD kampanjorder P{od['id']} – {od['customer_name']}, leverans {od['delivery_date']}",
+                             f"Kampanjorder P{od['id']} för {od['customer_number']} {od['customer_name']} med leveransdag {od['delivery_date']} är makulerad i Portalen av "
+                             f"{u['display_name'] or u['username']}.\n\nÄr den redan inlagd i Fortnox ska den makuleras där också.")
+    except Exception as e:
+        err = f"Kunde inte skicka: {e.__class__.__name__}"
     h.send_json({"order": od, "mail_error": err or ""})
 
 
@@ -839,7 +843,7 @@ def resend(h, u, oid):
         if not o:
             raise srv.ApiError(404, "Ordern finns inte eller är makulerad")
         od = _order_dict(c, o)
-        err = _send(c, [od])
+    err = _send([od])
     h.send_json({"order": od, "mail_error": err or ""})
 
 

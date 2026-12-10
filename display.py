@@ -307,11 +307,26 @@ def pair(h, u):
     """Kiosk-PC:n skickar engångskoden; får en enhetsnyckel i en HttpOnly-cookie."""
     d = h.body()
     code = str(d.get("code") or "").strip().replace(" ", "")
+    ip = srv.sakerhet.client_ip(h)
+    if not srv.sakerhet.pair_allowed(ip):
+        raise srv.ApiError(429, "För många felaktiga koder. Vänta 15 minuter.")
+    bad = False
     with srv.db_lock:
         c = srv.db()
         r = c.execute("SELECT * FROM disp_devices WHERE pair_code=? AND revoked=0", (code,)).fetchone() if code else None
         if not r or (r["pair_expires"] or 0) < time.time():
-            time.sleep(1)  # bromsa gissningar
+            bad = True
+            # Felaktiga koder räknas mot ALLA väntande koder: efter 20 fel måste en ny kod skapas (granskningen F3)
+            if srv.sakerhet.pair_failed(ip) and code:
+                c.execute("UPDATE disp_devices SET pair_code=NULL, pair_expires=NULL WHERE pair_code IS NOT NULL")
+                c.commit()
+    if bad:
+        time.sleep(1)  # bromsa gissningar – utanför låset, annars fryser hela Portalen (granskningen F3)
+        raise srv.ApiError(400, "Fel eller utgången kod. Skapa en ny kod under Sälj → Skärmar.")
+    with srv.db_lock:
+        c = srv.db()
+        r = c.execute("SELECT * FROM disp_devices WHERE pair_code=? AND revoked=0", (code,)).fetchone()
+        if not r or (r["pair_expires"] or 0) < time.time():
             raise srv.ApiError(400, "Fel eller utgången kod. Skapa en ny kod under Sälj → Skärmar.")
         tok = secrets.token_urlsafe(40)
         c.execute("UPDATE disp_devices SET token_hash=?, pair_code=NULL, pair_expires=NULL, last_seen=?, last_ip=? WHERE id=?",

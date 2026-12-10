@@ -1,5 +1,39 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-10 – del 117: Rättningar efter den oberoende säkerhetsgranskningen
+
+Granskningen (en separat session, 2026-12-10) hittade 3 allvarliga och 11 mindre brister. Alla nedan är rättade och har tester i
+test_sakerhet.py (62 kontroller). Inget är publicerat.
+- **F1 Inställningarna läckte nycklar:** `/api/settings` gav hela inställningstabellen (Fortnox, e-post, AI, Celsiview) till alla
+  med lagrets admin-behörighet. Nu bara lagrets fyra egna inställningar – till alla, även admin.
+- **F2 Glömt lösenordet kunde kapas:** en ny begäran avbröt den som väntade, och administratören kunde inte se vilken som var äkta.
+  Nu visas en kontrollkod på skärmen där begäran skickades; administratören måste skriva in den för att godkänna. Begäranden
+  avbryter inte varandra, och okända användarnamn ger samma svar som riktiga. **I Publikt läge är Glömt lösenordet avstängt**
+  (administratören återställer i stället) – kan slås på igen med inställningen `reset_self_service`.
+- **F3 Skärmkopplingen kunde frysa Portalen:** väntetiden efter fel kod låg inne i databaslåset. Nu utanför, högst 10 fel per
+  adress, och efter 20 fel totalt måste en ny kod skapas.
+- **F4 Konton kunde låsas ute med flit:** spärren gäller nu konto+adress (kund 5, personal 10 fel). Gissas det från många adresser
+  (kund 20, personal 30) släpps bara adresser in som kontot använt förut, eller den som har rätt kod från appen.
+- **F5:** Publikt läge går bara att slå på över HTTPS via webbservern. Varning vid start om LAGER_TRUSTED_PROXY saknas. Med
+  LAGER_TRUSTED_PROXY lyssnar Portalen bara på 127.0.0.1 (kontoret: oförändrat).
+- **F6:** Tvåsteg obligatoriskt för admin och ledning (Mattias 2026-12-10: "bara för ledning och admin"). Publikt läge går inte
+  att slå på medan någon av dem saknar det. Efteråt behöver en ny administratör en **inställningskod** från en annan administratör
+  för att koppla sin telefon – lösenordet räcker inte. `--reset-admin` nollställer också tvåsteget och skriver ut en kod.
+- **F7:** Byte av lösenord eller tvåsteg loggar ut kontots andra inloggningar. Kodfälten för inloggade spärras efter 10 fel.
+  Byte till ny telefon kräver koden från den gamla.
+- **F8:** Försök räknas innan lösenordet prövas (samtidiga gissningar får inte fler försök), och samma appkod kan inte användas i
+  två samtidiga inloggningar.
+- **F9:** Order- och makuleringsmejl skickas utanför databaslåset (en långsam e-postserver fryser inte Portalen).
+- **F10:** Serverfel visar inga detaljer, negativ längd avvisas, anslutningar som slutar skicka stängs efter 2 minuter.
+- **F11:** Räknarna för spärrar rensas och växer inte utan gräns.
+- **F12:** Inloggningsnycklar sparas bara som hash (**alla loggas ut en gång vid installationen**). Lösenord från första start och
+  `--reset-admin` skrivs bara till konsolen, inte till loggen. Servermallen: `UMask=0077`.
+- **F13:** Bilagor från leverantörsfakturor visas i webbläsaren bara som png/jpeg/gif/webp/pdf; allt annat (t.ex. svg) laddas ned.
+- **F14:** Tillfälliga lösenord längre (5 bokstäver + 4 siffror); nytt lösenord får inte vara samma som det gamla.
+- Kund kan inte få se en annan kunds kampanjorder genom att återanvända en ordernyckel.
+- Kvar, inte rättat: krav på färsk appkod för att ladda ned säkerhetskopian, egen skrivskyddad programmapp på servern (står i
+  drift/glesys/README.md), och de delar granskningen inte hann gå igenom (affärslogiken i de flesta moduler, filimporter, last).
+
 ## 2026-12-10 – del 116: Säkerhet inför publicering (GleSYS-planen, steg 1)
 
 - Inget är publicerat och inget ändras på kontoret: allt nedan som bara gäller servern är avstängt tills en administratör slår på

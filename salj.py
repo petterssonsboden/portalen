@@ -638,6 +638,9 @@ def public_order(h, u, token):
     if len(hits) >= 20:
         raise srv.ApiError(429, "För många försök – vänta en stund")
     _rate[ip] = hits + [now]
+    if len(_rate) > 2000:   # rensa gamla adresser så räknaren inte växer utan gräns (granskningen F11)
+        for k in [k for k, v in list(_rate.items()) if not v or now - v[-1] > 600]:
+            _rate.pop(k, None)
     d = h.body()
     qty = _num(d.get("qty"), "Antal")
     ref = str(d.get("reference") or "").strip()[:50]

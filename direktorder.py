@@ -239,7 +239,8 @@ def _mail_text(od, who, cancelled=False):
     return "\n".join(lines)
 
 
-def _send(c, od, who, cancelled=False):
+def _send(od, who, cancelled=False):
+    """Mejlet skickas utan databaslåset (en långsam e-postserver får inte frysa Portalen, granskningen F9)."""
     to = srv.get_setting("ko_order_email", _ko().DEFAULT_MAIL)
     try:
         import salj
@@ -247,8 +248,10 @@ def _send(c, od, who, cancelled=False):
     except Exception as e:
         err = f"Kunde inte skicka: {e.__class__.__name__}"
     if not cancelled:
-        c.execute("UPDATE do_orders SET mail_at=?, mail_error=? WHERE id=?", (None if err else srv.now(), err or "", od["id"]))
-        c.commit()
+        with srv.db_lock:
+            c = srv.db()
+            c.execute("UPDATE do_orders SET mail_at=?, mail_error=? WHERE id=?", (None if err else srv.now(), err or "", od["id"]))
+            c.commit()
         od["mail_at"], od["mail_error"] = (None if err else srv.now()), err or ""
     return err
 
@@ -348,7 +351,7 @@ def create(h, u):
         c.executemany("INSERT INTO do_rows(order_id, article_number, description, unit, qty, list_price, price_source, discount_pct, price, vat_pct, is_packaging, offer_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", [(oid, *l) for l in lines])
         c.commit()
         od = _order_dict(c, c.execute("SELECT * FROM do_orders WHERE id=?", (oid,)).fetchone())
-        err = _send(c, od, who)
+    err = _send(od, who)
     if own:
         od["mail_error"] = ""
     h.send_json({"order": od, "mail_error": "" if own else (err or ""), "mail_to": "" if own else srv.get_setting("ko_order_email", _ko().DEFAULT_MAIL)}, 201)
@@ -402,7 +405,7 @@ def cancel(h, u, oid):
         c.execute("UPDATE do_orders SET status='makulerad', cancelled_at=?, cancelled_by=? WHERE id=?", (srv.now(), u["id"], o["id"]))
         c.commit()
         od = _order_dict(c, _get(c, oid))
-        err = _send(c, od, who, cancelled=True)
+    err = _send(od, who, cancelled=True)
     h.send_json({"order": od, "mail_error": "" if own else (err or "")})
 
 
@@ -414,7 +417,7 @@ def resend(h, u, oid):
         if o["status"] != "sparad":
             raise srv.ApiError(409, "Ordern är makulerad")
         od = _order_dict(c, o)
-        err = _send(c, od, who)
+    err = _send(od, who)
     h.send_json({"order": od, "mail_error": err or ""})
 
 

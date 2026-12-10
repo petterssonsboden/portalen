@@ -1774,7 +1774,7 @@ def file_get(h, u, file_id):
     h.send_header("Content-Length", str(len(data)))
     h.send_header("Cache-Control", "private, max-age=3600")
     h.send_header("X-Content-Type-Options", "nosniff")
-    h.send_header("Content-Disposition", ("attachment" if dl or not ctype.startswith(("image/", "application/pdf")) else "inline")
+    h.send_header("Content-Disposition", ("attachment" if dl or ctype.split(";")[0].strip().lower() not in ("image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf") else "inline")
                   + f"; filename*=UTF-8''{urllib.parse.quote(name)}")
     h.end_headers()
     h.wfile.write(data)

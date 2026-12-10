@@ -667,6 +667,9 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
     <div id="rsWait" class="hidden" style="text-align:center">
       <div class="spinner"></div>
       <p class="lead"><b style="color:var(--ink)">Väntar på godkännande…</b><br>Be en administratör godkänna begäran för <b id="rsUser" style="color:var(--ink)"></b> under <i>Användare</i>. Låt den här sidan vara öppen.</p>
+      <p class="lead">Läs upp den här koden för administratören:</p>
+      <div class="pwshow" id="rsCode" style="letter-spacing:.12em"></div>
+      <p class="lead small">Administratören skriver in koden för att godkänna. Ge den bara till någon du vet är administratör.</p>
       <button type="button" class="btn" id="rsCancel">Avbryt begäran</button>
     </div>
     <div id="rsDone" class="hidden">
@@ -1690,7 +1693,7 @@ function rsShow(step) {
 function openReset() {
   $("#loginForm").classList.add("hidden"); $("#resetCard").classList.remove("hidden");
   const cur = rsMem || rsGet();
-  if (cur) { rsMem = cur; $("#rsUser").textContent = cur.username; rsShow("rsWait"); rsPoll(); }
+  if (cur) { rsMem = cur; $("#rsUser").textContent = cur.username; $("#rsCode").textContent = cur.code || ""; rsShow("rsWait"); rsPoll(); }
   else { rsShow("rsForm"); $("#rsForm").username.value = $("#loginForm").username.value; $("#rsErr").textContent = ""; }
 }
 function closeReset() { clearTimeout(rsTimer); $("#resetCard").classList.add("hidden"); $("#loginForm").classList.remove("hidden"); }
@@ -1700,8 +1703,8 @@ $("#rsForm").addEventListener("submit", async e => {
   e.preventDefault(); $("#rsErr").textContent = "";
   try {
     const r = await api("/api/reset/request", { method: "POST", body: { username: e.target.username.value.trim() } });
-    rsMem = { token: r.token, username: r.username }; rsSet(rsMem);
-    $("#rsUser").textContent = r.username; rsShow("rsWait"); rsPoll();
+    rsMem = { token: r.token, username: r.username, code: r.code }; rsSet(rsMem);
+    $("#rsUser").textContent = r.username; $("#rsCode").textContent = r.code || ""; rsShow("rsWait"); rsPoll();
   } catch (err) { $("#rsErr").textContent = err.message; }
 });
 async function rsPoll() {
@@ -2854,13 +2857,14 @@ async function loadResets() {
   box.classList.toggle("hidden", !mine.length);
   box.innerHTML = `<h3>Begäran om nytt lösenord</h3>` + mine.map(r => `<div class="req" data-req="${r.id}">
     <div class="grow"><b>${esc(r.display_name || r.username)}</b> <span class="muted small">(${esc(r.username)})</span><div class="small muted">${esc(r.created_at.slice(0, 16))} · från ${esc(r.ip)}</div></div>
+    <input type="text" data-code placeholder="Kod från personen" autocomplete="off" autocapitalize="characters" maxlength="9" style="width:11ch;text-transform:uppercase;font-family:ui-monospace,Consolas,monospace">
     <button type="button" class="btn sm" data-deny>Avslå</button><button type="button" class="btn sm primary" data-ok>Godkänn</button></div>`).join("") +
-    `<div class="small muted" style="margin-top:6px">Godkänn bara om du vet att det är personen själv som frågar. Lösenordet visas på enheten som skickade begäran.</div>`;
+    `<div class="small muted" style="margin-top:6px">Godkänn bara om du vet att det är personen själv som frågar: be hen läsa upp koden som visas på skärmen där begäran skickades och skriv in den. Lösenordet visas på den enheten. Finns flera begäranden för samma person är bara en äkta – den med rätt kod.</div>`;
 }
 $("#resetReqs").addEventListener("click", async e => {
   const row = e.target.closest("[data-req]"); if (!row) return;
   const ok = e.target.closest("[data-ok]"), no = e.target.closest("[data-deny]"); if (!ok && !no) return;
-  try { await api(`/api/reset/${row.dataset.req}/${ok ? "approve" : "deny"}`, { method: "POST" }); toast(ok ? "Godkänt – lösenordet visas nu för personen" : "Begäran avslogs"); }
+  try { await api(`/api/reset/${row.dataset.req}/${ok ? "approve" : "deny"}`, { method: "POST", body: ok ? { code: row.querySelector("[data-code]").value } : {} }); toast(ok ? "Godkänt – lösenordet visas nu för personen" : "Begäran avslogs"); }
   catch (err) { toast(err.message, true); }
   loadResets(); loadStatus();
 });

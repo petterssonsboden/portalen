@@ -10,6 +10,9 @@ Group=portalen
 WorkingDirectory=/opt/portalen/lagerapp
 Environment=LAGER_TRUSTED_PROXY=127.0.0.1
 Environment=PYTHONUNBUFFERED=1
+# Databas, säkerhetskopior och loggar läses bara av tjänstens egen användare (granskningen F12)
+UMask=0077
+# --host 127.0.0.1 är standard när LAGER_TRUSTED_PROXY är satt; anges ändå uttryckligen
 ExecStart=/usr/bin/python3 server.py --host 127.0.0.1 --port 8080
 Restart=always
 RestartSec=5
