@@ -127,8 +127,45 @@ RestrictSUIDSGID=true
 [Install]
 WantedBy=multi-user.target
 UNIT
+# Testkopian hämtar nya versioner från GitHub själv var tionde minut (bara testkopian – den riktiga Portalen
+# uppdateras först när någon trycker på knappen). Ingen ny version: ingenting händer.
+cat > /usr/local/sbin/portalen-uppdatera <<'UPD'
+#!/bin/bash
+set -euo pipefail
+APP=/opt/portalen/lagerapp
+KEY=/opt/portalen/.ssh/deploy_ed25519
+export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o UserKnownHostsFile=/opt/portalen/.ssh/known_hosts -o StrictHostKeyChecking=yes"
+cd "$APP"
+sudo -u portalen --preserve-env=GIT_SSH_COMMAND git fetch --quiet origin main
+OLD=$(sudo -u portalen git rev-parse HEAD)
+NEW=$(sudo -u portalen git rev-parse origin/main)
+[ "$OLD" = "$NEW" ] && exit 0
+sudo -u portalen git reset --quiet --hard origin/main
+python3 -m py_compile server.py || { sudo -u portalen git reset --quiet --hard "$OLD"; echo "Ny version gick inte att läsa – behöll $OLD"; exit 1; }
+systemctl restart portalen
+echo "Testkopian uppdaterad: $(sudo -u portalen git log -1 --format='%h %s' | cut -c1-90)"
+UPD
+chmod 755 /usr/local/sbin/portalen-uppdatera
+cat > /etc/systemd/system/portalen-uppdatera.service <<'UNIT'
+[Unit]
+Description=Hämta ny version av Portalen (testkopia) från GitHub
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/portalen-uppdatera
+UNIT
+cat > /etc/systemd/system/portalen-uppdatera.timer <<'UNIT'
+[Unit]
+Description=Hämta ny version av Portalen (testkopia) var tionde minut
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=10min
+[Install]
+WantedBy=timers.target
+UNIT
 systemctl daemon-reload
 systemctl enable --now portalen
+systemctl enable --now portalen-uppdatera.timer
+echo "Automatisk uppdatering från GitHub: på (var tionde minut). Logg: journalctl -u portalen-uppdatera"
 
 echo "== 6/6 Kontroll"
 for i in $(seq 1 30); do
