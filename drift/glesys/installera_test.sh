@@ -1,7 +1,9 @@
 #!/bin/bash
 # Installera Portalen på GleSYS-servern som TESTKOPIA (planens steg 3). Körs på servern med:
 #     sudo bash installera_test.sh
-# Kräver i hemmappen: portalen-kod.tgz (programmet) och lager.db (kopia av en nattlig säkerhetskopia).
+# Programmet hämtas från GitHub (petterssonsboden/portalen) med serverns egen nyckel som BARA kan läsa (deploy key).
+# Första körningen skapar nyckeln och stannar: lägg in den i GitHub och kör skriptet igen.
+# Databasen: lager.db i hemmappen (kopia av en nattlig säkerhetskopia), används bara när den finns.
 #
 # Testkopian är spärrad från omvärlden:
 #  * PS_ENV=utveckling: inga anrop alls till Fortnox (krockar annars med kontorets koppling) och ingen e-post.
@@ -11,42 +13,55 @@
 set -euo pipefail
 
 USER_HOME=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
-KOD="$USER_HOME/portalen-kod.tgz"
 DB="$USER_HOME/lager.db"
 APP=/opt/portalen/lagerapp
+REPO=git@github.com:petterssonsboden/portalen.git
+KEY=/opt/portalen/.ssh/deploy_ed25519
 
 [ "$(id -u)" = 0 ] || { echo "Kör med sudo: sudo bash installera_test.sh"; exit 1; }
-[ -f "$KOD" ] || { echo "Saknar $KOD – kopiera upp programmet först."; exit 1; }
 
 echo "== 1/6 Paket"
 apt-get update -qq
-apt-get install -y -qq python3 >/dev/null
+apt-get install -y -qq python3 git >/dev/null
 python3 --version
 
 echo "== 2/6 Tjänstens användare"
 id portalen >/dev/null 2>&1 || useradd --system --home /opt/portalen --shell /usr/sbin/nologin portalen
 mkdir -p /opt/portalen
 
-echo "== 3/6 Programmet"
-TMP=$(mktemp -d)
-tar -xzf "$KOD" -C "$TMP"
-[ -f "$TMP/lagerapp/server.py" ] || { echo "Paketet saknar lagerapp/server.py – avbryter."; exit 1; }
-for f in lager.db miljo.txt; do
-  [ ! -e "$TMP/lagerapp/$f" ] || { echo "Paketet innehåller $f – det ska inte följa med. Avbryter."; exit 1; }
-done
-for d in backup logs fortnox_filer kod-backup .git; do
-  [ ! -e "$TMP/lagerapp/$d" ] || { echo "Paketet innehåller $d/ – det ska inte följa med. Avbryter."; exit 1; }
-done
-if [ -d "$APP" ]; then
-  systemctl stop portalen 2>/dev/null || true
-  # behåll databasen och loggarna från förra installationen
-  for keep in lager.db logs backup fortnox_filer; do
-    [ -e "$APP/$keep" ] && mv "$APP/$keep" "$TMP/lagerapp/"
-  done
-  mv "$APP" "/opt/portalen/lagerapp.forra-$(date +%Y%m%d-%H%M%S)"
+echo "== 3/6 Programmet från GitHub"
+mkdir -p /opt/portalen/.ssh
+if [ ! -f "$KEY" ]; then
+  ssh-keygen -q -t ed25519 -N "" -C "portalen-server-las" -f "$KEY"
+  chown -R portalen:portalen /opt/portalen; chmod 700 /opt/portalen/.ssh
+  echo
+  echo "Ny läsnyckel skapad. Lägg in raden nedan i GitHub:"
+  echo "  github.com/petterssonsboden/portalen/settings/keys → Add deploy key"
+  echo "  Title: GleSYS-servern   –   kryssa INTE i 'Allow write access'"
+  echo
+  cat "$KEY.pub"
+  echo
+  echo "Kör sedan:  sudo bash installera_test.sh  igen."
+  exit 0
 fi
-mv "$TMP/lagerapp" "$APP"
-rm -rf "$TMP"
+# GitHubs publicerade värdnyckel (docs.github.com: "GitHub's SSH key fingerprints")
+echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > /opt/portalen/.ssh/known_hosts
+chown -R portalen:portalen /opt/portalen
+chmod 700 /opt/portalen/.ssh
+GITSSH="ssh -i $KEY -o IdentitiesOnly=yes -o UserKnownHostsFile=/opt/portalen/.ssh/known_hosts -o StrictHostKeyChecking=yes"
+if [ -d "$APP/.git" ]; then
+  systemctl stop portalen 2>/dev/null || true
+  sudo -u portalen env GIT_SSH_COMMAND="$GITSSH" git -C "$APP" fetch --quiet origin main
+  sudo -u portalen git -C "$APP" reset --quiet --hard origin/main
+else
+  if [ -d "$APP" ]; then
+    systemctl stop portalen 2>/dev/null || true
+    mv "$APP" "/opt/portalen/lagerapp.forra-$(date +%Y%m%d-%H%M%S)"
+  fi
+  sudo -u portalen env GIT_SSH_COMMAND="$GITSSH" git clone --quiet --branch main "$REPO" "$APP"
+fi
+[ -f "$APP/server.py" ] || { echo "Hämtningen saknar server.py – avbryter."; exit 1; }
+echo "Version: $(sudo -u portalen git -C "$APP" log -1 --format='%h %s' | cut -c1-90)"
 echo "utveckling" > "$APP/miljo.txt"
 
 echo "== 4/6 Databasen"
