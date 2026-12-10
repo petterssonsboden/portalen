@@ -6,7 +6,8 @@
 # Databasen: lager.db i hemmappen (kopia av en nattlig säkerhetskopia), används bara när den finns.
 #
 # Testkopian är spärrad från omvärlden:
-#  * PS_ENV=utveckling: inga anrop alls till Fortnox (krockar annars med kontorets koppling) och ingen e-post.
+#  * PS_ENV=utveckling: ingen e-post. Fortnox: bara mot övningsföretaget (PS_FORTNOX_TEST=1) – skrivning till
+#    Petterssons Charkuteri i Boden AB stoppas alltid. Fortnox-nycklarna töms, så kopplingen görs på nytt mot övningsföretaget.
 #  * MCP-tjänsten och OpenAI-tunneln startar inte.
 #  * Nycklar och lösenord till integrationerna töms i databaskopian; alla inloggningar avslutas.
 #  * Portalen lyssnar bara på 127.0.0.1 – nås bara via SSH-tunnel, inga portar öppnas.
@@ -106,6 +107,8 @@ Group=portalen
 WorkingDirectory=/opt/portalen/lagerapp
 Environment=PS_ENV=utveckling
 Environment=PS_NO_MCP_AUTOSTART=1
+# Fortnox: kopplas till övningsföretaget, aldrig Petterssons riktiga (kontrolleras före varje skrivning, env.py)
+Environment=PS_FORTNOX_TEST=1
 Environment=LAGER_TRUSTED_PROXY=127.0.0.1
 Environment=PYTHONUNBUFFERED=1
 UMask=0077

@@ -1,5 +1,17 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-10 – del 118: Testkopian på servern kan kopplas till övningsföretaget i Fortnox
+
+- Ny inställning för testkopian på GleSYS-servern: `PS_FORTNOX_TEST=1` (bara tillsammans med utvecklingsmiljön). Då får
+  Portalen läsa från och skriva till **Mattias övningsföretag** i Fortnox, så att orderskrivningen kan provas på riktigt.
+- Skydd: före varje skrivning kontrolleras företaget i Fortnox. Är det Petterssons Charkuteri i Boden AB (org.nr
+  556508-1428, eller namnet) – eller går det inte att kontrollera – stoppas skrivningen. Kopplingen till Petterssons riktiga
+  Fortnox nekas redan när den görs. Produktionen på kontoret påverkas inte: där verkar inställningen inte.
+- Startmeddelandet visar 127.0.0.1 när Portalen bara lyssnar lokalt (bakom webbserver eller tunnel).
+- Installationsskriptet för servern (drift/glesys/installera_test.sh) hämtar programmet från GitHub med en nyckel som
+  bara kan läsa, och slår på övningsföretaget.
+- Test: test_fortnox_testforetag.py (13 kontroller).
+
 ## 2026-12-10 – del 117: Rättningar efter den oberoende säkerhetsgranskningen
 
 Granskningen (en separat session, 2026-12-10) hittade 3 allvarliga och 11 mindre brister. Alla nedan är rättade och har tester i

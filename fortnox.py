@@ -436,6 +436,37 @@ def down_text(hl):
     return f"Fortnox nås inte sedan {since} – {tail}. Portalen visar det som senast hämtades."
 
 
+_guard = {"auth": None, "ok": False, "why": ""}
+
+
+def _norm_orgnr(v):
+    return "".join(ch for ch in str(v or "") if ch.isdigit())[-10:]
+
+
+def _guard_test_company(headers):
+    """Testkopian (PS_FORTNOX_TEST): kontrollera före VARJE skrivning att kopplingen gäller övningsföretaget och inte
+    Petterssons Charkuteri. Svaret sparas per åtkomstnyckel; en ny nyckel kontrolleras på nytt. Går det inte att
+    kontrollera stoppas skrivningen."""
+    import env
+    auth = headers.get("Authorization") or ""
+    if _guard["auth"] != auth or not auth:
+        _guard.update(auth=auth, ok=False, why="Företaget i Fortnox kunde inte kontrolleras")
+        try:
+            st, info = _http("GET", API_BASE + "/companyinformation", headers={"Authorization": auth, "Accept": "application/json"})
+            ci = (info or {}).get("CompanyInformation") or {}
+            org, name = _norm_orgnr(ci.get("OrganizationNumber")), str(ci.get("CompanyName") or "")
+            if st != 200 or not org:
+                _guard["why"] = "Företaget i Fortnox kunde inte kontrolleras (behörigheten Företagsinformation behövs)"
+            elif org in env.FORBIDDEN_ORGNR or env.FORBIDDEN_NAME in name.lower():
+                _guard["why"] = f"Kopplingen gäller {name or 'Petterssons riktiga Fortnox'} – testkopian skriver aldrig dit"
+            else:
+                _guard.update(ok=True, why="", name=name)
+        except FortnoxError as e:
+            _guard["why"] = "Företaget i Fortnox kunde inte kontrolleras: " + str(e)
+    if not _guard["ok"]:
+        raise FortnoxError("Testkopian: skrivningen stoppades. " + _guard["why"] + ".")
+
+
 def _http(method, url, headers=None, data=None, timeout=30):
     import env
     if env.is_dev():  # utvecklingsmiljön: aldrig skriva till Fortnox; läsa bara om det uttryckligen tillåtits
@@ -443,7 +474,9 @@ def _http(method, url, headers=None, data=None, timeout=30):
             raise FortnoxError("Utvecklingsmiljö: Fortnox-anrop är avstängda (sätt PS_FORTNOX_READ=1 för att läsa).")
         is_token = url.startswith(AUTH_BASE)
         if method.upper() != "GET" and not is_token:
-            raise FortnoxError("Utvecklingsmiljö: skrivning till Fortnox är spärrad – inga ordrar eller ändringar skickas.")
+            if not env.fortnox_test_company():
+                raise FortnoxError("Utvecklingsmiljö: skrivning till Fortnox är spärrad – inga ordrar eller ändringar skickas.")
+            _guard_test_company(headers or {})
     body = None
     if data is not None:
         body = urllib.parse.urlencode(data).encode() if isinstance(data, dict) else data
@@ -533,7 +566,7 @@ def handle_callback(params):
     access = d["access_token"]
     _token.update(value=access, exp=time.time() + int(d.get("expires_in", 3600)) - 60)
     tenant = _jwt_claim(access, "tenantId")
-    company = ""
+    company, orgnr = "", ""
     try:
         if "companyinformation" not in scopes():
             raise FortnoxError("ej vald")
@@ -543,8 +576,17 @@ def handle_callback(params):
             ci = info.get("CompanyInformation", {})
             company = ci.get("CompanyName", "")
             tenant = tenant or ci.get("DatabaseNumber")
+            orgnr = _norm_orgnr(ci.get("OrganizationNumber"))
     except FortnoxError:
         pass
+    import env
+    if env.fortnox_test_company():
+        # testkopian får bara kopplas till övningsföretaget – aldrig Petterssons riktiga Fortnox (inte ens för läsning)
+        if not company or orgnr in env.FORBIDDEN_ORGNR or env.FORBIDDEN_NAME in company.lower():
+            _token.update(value=None, exp=0)
+            return False, ("Testkopian får bara kopplas till övningsföretaget i Fortnox. "
+                           + (f"Du loggade in i {company}. " if company else "Företaget gick inte att kontrollera (välj behörigheten Företagsinformation). ")
+                           + "Logga ut ur Fortnox och logga in i övningsföretaget, och koppla igen.")
     _set(tenant_id=tenant or "", refresh_token=d.get("refresh_token", ""), company=company,
          connected_at=srv.now(), connected_by=entry[0], last_error="", scopes_ok=" ".join(scopes()), scope_fail="")
     return True, f"Kopplad till Fortnox{(' (' + company + ')') if company else ''}."
@@ -623,6 +665,8 @@ def order_write_enabled():
         import env
         if not env.fortnox_write_allowed():
             return False
+        if env.fortnox_test_company():   # testkopian mot övningsföretaget: alltid på, skyddet ligger i _guard_test_company
+            return True
         return srv is not None and str(srv.get_setting("fortnox_order_write", "") or "").strip() == "1"
     except Exception:
         return False

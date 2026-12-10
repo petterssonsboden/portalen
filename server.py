@@ -2296,6 +2296,8 @@ def main():
         s.close()
     except OSError:
         ip = "localhost"
+    if host == "127.0.0.1":
+        ip = "127.0.0.1"   # nås bara på den här datorn (bakom webbservern eller via SSH-tunnel)
     print(f"Portalen körs. Öppna  http://{ip}:{a.port}  i webbläsaren (Ctrl+C för att stänga).")
     try:
         srv.serve_forever()
