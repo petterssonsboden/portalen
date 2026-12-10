@@ -40,7 +40,10 @@ def _load(c):
         if r["rows_fetched"] and r["net"] is not None:
             net = ((r["net"] or 0) + (r["freight"] or 0) + (r["admin_fee"] or 0)) * rate
         else:  # bara huvud hämtat än: total inkl. moms / 1,12 som tillfällig uppskattning (märks i vyerna)
-            net = (r["total"] or 0) * rate / 1.12 * (-1 if r["credit"] else 1)
+            # Kreditfaktura alltid negativ oavsett tecknet i huvudet (lagras negativ efter hämtning, fortnox._sign) –
+            # förut blev en redan negativ kredit positiv här (nattpass 2026-12-10, test_fakturor.py).
+            est = (r["total"] or 0) * rate / 1.12
+            net = -abs(est) if r["credit"] else est
         inv.append({"doc": r["doc"], "cn": r["customer_number"], "name": r["customer_name"], "d": r["invoice_date"], "net": net,
                     "goods": (r["net"] or 0) * rate if r["net"] is not None else None, "freight": ((r["freight"] or 0) + (r["admin_fee"] or 0)) * rate,
                     "credit": bool(r["credit"]), "ref": r["our_ref"], "estimated": not r["rows_fetched"]})
