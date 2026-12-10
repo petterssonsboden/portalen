@@ -228,6 +228,7 @@ def t_live(tmp):
         t_suite("Vyn Temperaturer i skärmprofilerna (test_display_temps.py)", "test_display_temps.py")
         t_suite("Överskott – egen knapp, prisgräns, antal och OORDER (test_overskott.py)", "test_overskott.py")
         t_suite("Shoppen – sortiment, favoriter, kundvagn, merförsäljning och kassa (test_shoppen.py)", "test_shoppen.py")
+        t_suite("Säljmöte – samlad vy och punkter (test_saljmote.py)", "test_saljmote.py")
         t_suite("El- och fraktleverantörer (test_costsup.py)", "test_costsup.py")
         t_suite("Produktionsprognos (test_prognos.py)", "test_prognos.py")
         t_suite("Säljinsikter – träffsäkerhet (test_insikter_backtest.py)", "test_insikter_backtest.py")

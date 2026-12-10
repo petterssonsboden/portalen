@@ -1,5 +1,16 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-10 – del 114: Säljmöte – veckans möte på en sida
+
+- Ny sida **Sälj → Säljmöte** (/saljmote) per vecka (bläddra bakåt/framåt, skriv ut):
+  - **Förra veckans försäljning** per säljare (totalt, kampanj/KORDER, övrigt, antal order, öppnade kunder, kontakter) – ur säljaktiviteten.
+  - **Kampanjveckor** de kommande tre veckorna med varor och kampanjorder i Portalen (varnar för utkast och veckor utan varor).
+  - **Produktionsbesked** för mötesveckan och nästa: varor med prognos eller kampanj som saknar besked, och bokat över besked.
+  - **Listningar att följa upp**, **öppna ärenden** (livsmedelssäkerhet och försenade först), **marknadsplanen** två veckor fram och **aktiva överskott**.
+  - **Beslut och att göra**: punkter med ansvarig och klart-datum. Öppna punkter från tidigare möten följer med tills de bockas av; vem och när sparas.
+- Inget räknas på nytt – sidan hämtar ur modulerna som redan finns. Lagersaldot används inte. Inget skrivs till Fortnox.
+- Ny tabell sm_points. Behörighet: sälj, ringlista och ledning. Test: test_saljmote.py (12 kontroller).
+
 ## 2026-12-09 – del 113: Överskottsfliken ser inte längre ut som Direktorder
 
 - Mattias: "förstod inte riktigt överskottet, såg precis ut som direktorder". Fliken Överskott visar nu först överskotten som tydliga

@@ -24,6 +24,7 @@
     ["Sälj", [
       ["Idag", A + "today", "sale", "Dagens försäljning och läge"],
       ["Ringlista", "/ringlista", "calls calls_admin sale", "Dagens kunder att ringa, leveransformer och statistik"],
+      ["Säljmöte", "/saljmote", "sale calls calls_admin mgmt_view manage_users", "Veckans säljmöte på en sida: förra veckans försäljning, kampanjer, produktionsbesked, listningar, ärenden, marknadsplan, överskott – och beslut med ansvarig"],
       ["Säljaraktivitet", "/ringlista#aktivitet", "calls calls_admin sale", "Öppnade kunder, ordrar och ordervärde per säljare"],
       ["Kampanjer", "/kampanj", "calls calls_admin sale mgmt_view manage_users", "Lägg upp kampanjer och följ upp kampanjförsäljningen per vecka, kedja, kund och säljare"],
       ["Kampanjkalkyl", "/kampanjkalkyl", "profit", "Lönar sig kampanjen? Kampanjpris och volymer mot produktkostnad: bruttovinst, bidrag, nollpunkt och extra kg"],

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Säljmöte – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:12.5px}h2{font-size:16px;margin:0 0 8px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin-top:14px}
+.sec h2 .n{font-weight:400;color:var(--ps-sec);font-size:13px}
+table.t{width:100%;border-collapse:collapse;font-size:13.5px}table.t th,table.t td{padding:5px 6px;border-bottom:1px solid var(--ps-line);text-align:left;vertical-align:top}
+table.t th{font-size:11px;color:var(--ps-sec);text-transform:uppercase;white-space:nowrap}table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.warn{color:#b05d10}.neg{color:var(--ps-neg)}.ok{color:#2a8a3e}
+.tag{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;border:1px solid var(--ps-line);white-space:nowrap}
+.pt{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--ps-line)}.pt.done{opacity:.55}.pt.done .tx{text-decoration:line-through}
+.pt input[type=checkbox]{width:18px;height:18px;margin-top:2px}.pt .tx{flex:1}
+.add{display:grid;grid-template-columns:110px 1fr 170px 140px auto;gap:8px;margin-top:10px}.add input,.add select{box-sizing:border-box;width:100%}
+@media (max-width:760px){.grid{grid-template-columns:1fr}.add{grid-template-columns:1fr 1fr}}
+@media print{.ps-head .ps-btn,.bar button,.add,#nav,.noprint{display:none!important}.grid{grid-template-columns:1fr 1fr}.ps-card{break-inside:avoid;box-shadow:none}}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Säljmöte</h1><div class="s" id="sub">Allt mötet behöver på ett ställe</div></div>
+    <div class="ps-grow"></div><button class="ps-btn" onclick="print()">Skriv ut</button><a class="ps-btn" href="/?app=1">← Till appen</a></div>
+  <div class="ps-card"><div class="bar"><button class="ps-btn" id="prev">‹ Förra veckan</button><b id="wk"></b><button class="ps-btn" id="next">Nästa vecka ›</button><button class="ps-btn" id="now">Denna vecka</button></div></div>
+  <div class="ps-card" style="margin-top:14px" id="points"></div>
+  <div class="grid" id="grid"></div>
+  <div class="muted" id="notes" style="margin-top:12px"></div>
+</div>
+<div class="ps-toast" id="toast"></div>
+<script>
+(async () => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = s => document.querySelector(s);
+  const n0 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 0 }), n1 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 1 });
+  const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "ps-toast on"; e.style.borderColor = bad ? "var(--ps-neg)" : ""; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "ps-toast", 4500); };
+  const api = async (m, u, b) => { const r = await fetch(u, { method: m, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "lagerapp" }, body: b ? JSON.stringify(b) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); } if (!r.ok) throw new Error(d.error || "Fel " + r.status); return d; };
+  let D, WK = new URLSearchParams(location.search).get("vecka") || "";
+  const err = x => x && x.error ? `<div class="neg">Kunde inte räknas: ${esc(x.error)}</div>` : "";
+  const sec = (title, n, body, link) => `<div class="ps-card sec"><div class="bar"><h2>${title}${n != null ? ` <span class="n">(${n})</span>` : ""}</h2><span class="ps-grow"></span>${link ? `<a class="ps-btn noprint" href="${link}">Öppna</a>` : ""}</div>${body}</div>`;
+  async function load() {
+    try { D = await api("GET", "/api/saljmote" + (WK ? "?vecka=" + WK : "")); } catch (e) { $("#grid").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; return; }
+    WK = D.meeting; history.replaceState(null, "", location.pathname + "?vecka=" + WK);
+    $("#wk").textContent = `Vecka ${D.week} (måndag ${D.meeting})`; drawPoints(); draw();
+  }
+  function draw() {
+    const S = D.sales, C = D.campaigns, P = D.production, L = D.listings, A = D.cases, M = D.marketing, O = D.surplus;
+    const sales = err(S) + (S.rows.length ? `<div class="muted">${esc(S.week_from)} – ${esc(S.week_to)}</div><table class="t"><tr><th>Säljare</th><th class="n">Totalt</th><th class="n">Kampanj</th><th class="n">Övrigt</th><th class="n">Order</th><th class="n">Öppnade</th><th class="n">Kontakter</th></tr>
+      ${S.rows.map(r => `<tr><td>${esc(r.seller)}</td><td class="n"><b>${n0.format(r.orders_value || 0)}</b></td><td class="n">${n0.format(r.korder_value || 0)}</td><td class="n">${n0.format(r.other_value || 0)}</td><td class="n">${r.orders_n || 0}</td><td class="n">${r.opened || 0}</td><td class="n">${r.contacts || 0}</td></tr>`).join("")}
+      ${S.team ? `<tr><td><b>Alla</b></td><td class="n"><b>${n0.format(S.team.orders_value || 0)}</b></td><td class="n">${n0.format(S.team.korder_value || 0)}</td><td class="n">${n0.format(S.team.other_value || 0)}</td><td class="n">${S.team.orders_n || 0}</td><td class="n">${S.team.opened || 0}</td><td class="n">${S.team.contacts || 0}</td></tr>` : ""}</table><div class="muted">kr exkl. moms och emballage</div>` : `<div class="muted">Ingen försäljning registrerad.</div>`);
+    const camps = err(C) + (C.rows.length ? `<table class="t"><tr><th>Vecka</th><th>Kedja</th><th>Varor</th><th class="n">Order i Portalen</th></tr>${C.rows.map(k => `<tr><td>${esc(k.name)}<div class="muted">${esc(k.date_from)} – ${esc(k.date_to)}${k.status === "utkast" ? ' · <span class="warn">utkast</span>' : ""}</div></td><td>${esc(k.price_list)}</td><td>${k.n_rows ? esc(k.articles.join(", ")) + (k.n_rows > k.articles.length ? " …" : "") : '<span class="warn">Inga varor inlagda</span>'}</td><td class="n">${k.n_orders}${k.value ? `<div class="muted">${n0.format(k.value)} kr</div>` : ""}</td></tr>`).join("")}</table>` : `<div class="muted">Inga kampanjveckor de kommande tre veckorna.</div>`);
+    const prod = err(P) + (P.weeks || []).map(w => `<div style="margin-top:6px"><b>Vecka ${w.week}</b> <span class="muted">${esc(w.from)} – ${esc(w.to)} · besked på ${w.with_commit} av ${w.rows} varor</span>
+      ${w.missing_n ? `<div class="warn">Saknar besked (${w.missing_n}): ${w.missing.map(x => esc(x.name) + (x.campaign ? ` <span class="tag">${esc(x.campaign)}</span>` : "")).join(", ")}${w.missing_n > w.missing.length ? " …" : ""}</div>` : '<div class="ok">Alla varor med prognos eller kampanj har besked.</div>'}
+      ${w.over.length ? `<div class="neg">Bokat över besked: ${w.over.map(x => `${esc(x.name)} (${n1.format(x.booked)} av ${n1.format(x.commit)} ${esc(x.unit)})`).join(", ")}</div>` : ""}</div>`).join("") + (P.day_sv ? `<div class="muted" style="margin-top:6px">Produktionen lämnar besked på ${esc(P.day_sv)}ar.</div>` : "");
+    const lst = err(L) + (L.rows.length ? `<table class="t"><tr><th>Butik</th><th>Vara</th><th>Läge</th><th>Ansvarig</th></tr>${L.rows.map(r => `<tr><td>${esc(r.customer)}</td><td>${esc(r.article || r.article_number)}</td><td class="warn">${r.state === "forsta_sen" ? "Ingen första order" : "Återköpet dröjer"}</td><td>${esc(r.responsible)}</td></tr>`).join("")}</table>` : `<div class="muted">Inga listningar att följa upp.</div>`);
+    const cases = err(A) + (A.rows.length ? `<div class="muted">${A.overdue ? `<span class="neg">${A.overdue} försenade</span> · ` : ""}${A.food ? `<span class="neg">${A.food} livsmedelssäkerhet</span> · ` : ""}${A.n} öppna</div><table class="t"><tr><th>Kund</th><th>Ärende</th><th>Ansvarig</th><th>Uppföljning</th></tr>${A.rows.map(x => `<tr><td>${esc(x.customer)}</td><td>${x.food_safety ? '<span class="tag neg">Livsmedel</span> ' : ""}${esc(x.kind)} · ${esc(x.reason)}</td><td>${esc(x.owner)}</td><td class="${x.overdue ? "neg" : ""}">${esc(x.follow_up)}</td></tr>`).join("")}</table>` : `<div class="muted">Inga öppna ärenden.</div>`);
+    const mk = err(M) + (M.rows.length ? `<table class="t"><tr><th>Datum</th><th>Aktivitet</th><th>Kanal</th><th>Ansvarig</th></tr>${M.rows.map(x => `<tr><td>${esc(x.from.slice(5))}–${esc(x.to.slice(5))}</td><td>${esc(x.kind)}: ${esc(x.title)}${x.chain ? ` <span class="muted">${esc(x.chain)}</span>` : ""}</td><td>${esc(x.channel || "")}</td><td>${esc(x.owner || "")}</td></tr>`).join("")}</table>` : `<div class="muted">Inget i marknadsplanen de kommande två veckorna.</div>`);
+    const ov = err(O) + (O.rows.length ? `<table class="t"><tr><th>Vara</th><th class="n">Kvar</th><th class="n">Sålt</th><th>Senast</th></tr>${O.rows.map(x => `<tr><td>${esc(x.name)}${x.best_before ? `<div class="muted">bäst före ${esc(x.best_before)}</div>` : ""}</td><td class="n"><b>${n1.format(x.left)}</b> ${esc(x.unit)}</td><td class="n">${n1.format(x.sold)}</td><td>${esc(x.valid_until)}</td></tr>`).join("")}</table>` : `<div class="muted">Inga aktiva överskott.</div>`);
+    $("#grid").innerHTML = sec("Förra veckans försäljning", null, sales, "/ringlista#aktivitet") + sec("Kampanjveckor framåt", C.rows ? C.rows.length : null, camps, "/kampanj")
+      + sec("Produktionsbesked", null, prod, "/produktionsbesked") + sec("Listningar att följa upp", L.n, lst, "/listningar")
+      + sec("Öppna ärenden", A.n, cases, "/arenden") + sec("Marknadsplan två veckor fram", M.rows ? M.rows.length : null, mk, "/marknad")
+      + sec("Överskott att sälja", O.rows ? O.rows.length : null, ov, "/overskott");
+    $("#notes").innerHTML = D.notes.map(esc).join("<br>");
+  }
+  function drawPoints() {
+    const P = D.points, open = P.filter(p => p.status === "oppen").length;
+    $("#points").innerHTML = `<div class="bar"><h2 style="margin:0">Beslut och att göra</h2><span class="muted">${open} öppna · öppna punkter från tidigare möten följer med tills de bockas av</span></div>
+      ${P.length ? P.map(p => `<div class="pt ${p.status === "klar" ? "done" : ""}" data-p="${p.id}"><input type="checkbox" ${p.status === "klar" ? "checked" : ""} title="Klar"><div class="tx"><span class="tag">${esc(p.kind_sv)}</span> ${esc(p.text)}
+        <div class="muted">${p.owner ? esc(p.owner) : "Ingen ansvarig"}${p.due ? ` · klart ${esc(p.due)}` : ""}${p.overdue ? ' · <span class="neg">försenad</span>' : ""}${p.carried ? ` · från mötet ${esc(p.meeting)}` : ""}${p.status === "klar" ? ` · klar ${esc((p.done_at || "").slice(0, 10))} ${esc(p.done_by || "")}` : ""}</div></div></div>`).join("") : `<div class="muted" style="margin-top:8px">Inga punkter än.</div>`}
+      <form class="add" id="add"><select name="kind">${Object.entries(D.kinds).map(([k, l]) => `<option value="${k}" ${k === "gora" ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+        <input name="text" maxlength="500" placeholder="Vad ska göras / vad beslutades?" required><select name="owner_id"><option value="">Ansvarig…</option>${D.users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select>
+        <input type="date" name="due" title="Klart senast"><button class="ps-btn primary">Lägg till</button></form>`;
+    $("#add").onsubmit = async e => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); b.meeting = D.meeting; b.owner_id = b.owner_id ? +b.owner_id : null;
+      try { await api("POST", "/api/saljmote/punkt", b); toast("Tillagd"); load(); } catch (x) { toast(x.message, true); } };
+    document.querySelectorAll("[data-p] input[type=checkbox]").forEach(cb => cb.onchange = async () => { const p = D.points.find(x => x.id === +cb.closest("[data-p]").dataset.p);
+      try { await api("PUT", "/api/saljmote/punkt/" + p.id, { status: cb.checked ? "klar" : "oppen" }); load(); } catch (x) { toast(x.message, true); cb.checked = !cb.checked; } });
+  }
+  $("#prev").onclick = () => { WK = D.prev; load(); }; $("#next").onclick = () => { WK = D.next; load(); }; $("#now").onclick = () => { WK = ""; load(); };
+  await load();
+})();
+</script>
+</body>
+</html>
