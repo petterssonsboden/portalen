@@ -1,5 +1,26 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-10 – del 116: Säkerhet inför publicering (GleSYS-planen, steg 1)
+
+- Inget är publicerat och inget ändras på kontoret: allt nedan som bara gäller servern är avstängt tills en administratör slår på
+  **Publikt läge** (Systemadministration → Säkerhet och tvåstegsinloggning, `/admin/sakerhet`), på flyttdagen.
+- **Tvåstegsinloggning** (kod från Microsoft/Google Authenticator, med QR-kod att skanna) och tio reservkoder som visas en gång och
+  sparas som hash. Alla i personalen kan slå på det själva redan nu. I Publikt läge är det obligatoriskt för administratörer och
+  ledning (Mattias: "två steg admin och ledning"): den som saknar det skickas till inställningen och når inget annat. En kod kan inte
+  användas två gånger. Admin kan återställa för någon som tappat telefonen (personen loggas ut). Publikt läge går inte att slå på
+  utan egen tvåstegsinloggning.
+- I Publikt läge måste personalens egna lösenord ha minst 12 tecken (kunder 10 som förut).
+- **Spärr per personalkonto**: 10 fel på 15 minuter, även från olika adresser (kundkonton hade redan 5).
+- **Riktig besökaradress** bakom webbservern: X-Forwarded-For litas bara på från adressen i `LAGER_TRUSTED_PROXY` (på servern
+  127.0.0.1). Utan den går det inte att förfalska sin adress. Gäller inloggning, glömt lösenord, skärmkoppling och säljerbjudanden.
+- **Inloggningskakan blir Secure och HSTS skickas** bara när webbservern säger HTTPS; över vanlig HTTP på kontoret som förut.
+- **Skyddsrubriker** på alla svar: innehållspolicy (bara Portalens egna filer), ingen inbäddning på andra sajter, ingen MIME-gissning,
+  inga hänvisningsadresser ut. Testet går igenom Portalens sidor och kontrollerar att policyn inte stoppar något.
+- Säkerhetssidan visar också misslyckade inloggningar och en säkerhetslogg. Lösenord, nycklar och koder skrivs aldrig i loggen.
+- Mallar för servern i `drift/glesys/` (Caddyfile, systemd-tjänst som bara lyssnar på 127.0.0.1, ordning för flyttdagen).
+  Inga DNS-ändringar, inga portar.
+- Ny modul sakerhet.py och qrkod.py (QR-kod utan externa paket). Test: test_sakerhet.py (44 kontroller).
+
 ## 2026-12-10 – del 115: Överskott läggs upp som kampanjlistorna
 
 - Mattias: "Hur man lägger upp överskott vill jag ska vara lite mer som när man gör kampanjlistorna." Sälj → Överskott är nu en tabell:

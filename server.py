@@ -54,6 +54,7 @@ import artkind
 import listning
 import arenden
 import marknad
+import sakerhet
 import overskott
 import shoppen
 import saljmote
@@ -499,6 +500,7 @@ def init_db():
         listning.init(sys.modules[__name__], c)
         arenden.init(sys.modules[__name__], c)
         marknad.init(sys.modules[__name__], c)
+        sakerhet.init(sys.modules[__name__], c)
         overskott.init(sys.modules[__name__], c)
         shoppen.init(sys.modules[__name__], c)
         saljmote.init(sys.modules[__name__], c)
@@ -670,9 +672,9 @@ def fmtq(x):
 
 # --------------------------------------------------------------------------- hjälpare
 class ApiError(Exception):
-    def __init__(self, status, msg):
+    def __init__(self, status, msg, extra=None):
         super().__init__(msg)
-        self.status, self.msg = status, msg
+        self.status, self.msg, self.extra = status, msg, extra or {}
 
 
 def num(v, field, allow_none=False):
@@ -785,6 +787,14 @@ class Handler(BaseHTTPRequestHandler):
             sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
 
     # ---- svar
+    def end_headers(self):
+        for k, v in sakerhet.security_headers(self):  # skyddsrubriker på alla svar (del 116)
+            self.send_header(k, v)
+        super().end_headers()
+
+    def client_ip(self):
+        return sakerhet.client_ip(self)
+
     def send_json(self, obj, status=200, headers=None):
         body = json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(status)
@@ -880,6 +890,8 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiError(401, "Inte inloggad")
                     if user["must_change"] and fn.__name__ not in ("me", "change_password", "logout"):
                         raise ApiError(403, "Du måste byta lösenord först")
+                    if sakerhet.setup_needed(user) and fn not in sakerhet.SETUP_OK and fn.__name__ not in ("me", "change_password", "logout"):
+                        raise ApiError(403, "Ställ in tvåstegsinloggning först")
                     if kampanjorder.is_customer(user):  # kundinloggning: bara egna beställningsrutter, oavsett ruttens behörighet
                         if fn not in kampanjorder.CUSTOMER_OK and fn.__name__ not in ("me", "change_password", "logout"):
                             raise ApiError(403, "Kundinloggningen når bara beställningssidan")
@@ -902,7 +914,7 @@ class Handler(BaseHTTPRequestHandler):
             self.client_gone()
         except ApiError as e:
             try:
-                self.send_json({"error": e.msg}, e.status)
+                self.send_json({"error": e.msg, **getattr(e, "extra", {})}, e.status)
             except CLIENT_GONE:
                 self.client_gone()
         except Exception as e:  # pragma: no cover
@@ -944,6 +956,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/foljesedel.html"
         if path in ("/admin/mcp", "/admin/mcp-anslutningar"):   # MCP-anslutningar (bara admin ser innehållet)
             path = "/mcp.html"
+        if path in ("/admin/sakerhet", "/admin/säkerhet", "/tvasteg"):   # säkerhet och tvåstegsinloggning (del 116)
+            path = "/sakerhet.html"
         if path in ("/admin/system", "/admin/systemadministration"):   # samlad ingång till alla inställningar (bara admin ser innehållet)
             path = "/systemadmin.html"
         if path in ("/admin/kundinloggningar", "/kundinloggningar"):
@@ -997,7 +1011,7 @@ class Handler(BaseHTTPRequestHandler):
     # ================================================================= API: auth
     def login(self, _u):
         d = self.body()
-        ip = self.client_address[0]
+        ip = self.client_ip()
         cnt, first = login_failures.get(ip, (0, time.time()))
         if time.time() - first > 900:
             cnt, first = 0, time.time()
@@ -1009,18 +1023,32 @@ class Handler(BaseHTTPRequestHandler):
         agent = str(self.headers.get("User-Agent") or "")[:200]
         if u and kampanjorder.is_customer(u) and kampanjorder.locked(u["id"]):  # kundnummer går att gissa: spärr per konto, inte bara per adress
             raise ApiError(429, "För många misslyckade försök på det här kontot. Vänta 15 minuter eller be Petterssons om ett nytt lösenord.")
-        if not u or not check_pw(str(d.get("password") or ""), u["pw_hash"]):
+        if u and not kampanjorder.is_customer(u) and sakerhet.staff_locked(u["id"]):  # spärr per personalkonto (del 116)
+            raise ApiError(429, "För många misslyckade försök på det här kontot. Vänta 15 minuter.")
+        pw_ok = bool(u) and check_pw(str(d.get("password") or ""), u["pw_hash"])
+        mfa_bad = False
+        if pw_ok and sakerhet.mfa_on(u):  # andra steget: kod från appen eller reservkod
+            code = str(d.get("code") or "").strip()
+            if not code:
+                raise ApiError(401, "Skriv koden från appen", {"mfa": True})
+            with db_lock:
+                mfa_bad = not sakerhet.check_second_factor(db(), u, code)
+                db().commit()
+        if not pw_ok or mfa_bad:
             login_failures[ip] = (cnt + 1, first)
             if u and kampanjorder.is_customer(u):
                 kampanjorder.failed(u["id"])
+            elif u:
+                sakerhet.staff_failed(u["id"])
             with db_lock:
                 db().execute("INSERT INTO login_log(user_id,username,ts,ip,ok,agent) VALUES(?,?,?,?,0,?)",
                              (u["id"] if u else None, txt(d, "username", 60), now(), ip, agent))
                 db().commit()
             time.sleep(0.5)
-            raise ApiError(401, "Fel användarnamn eller lösenord")
+            raise ApiError(401, "Koden stämmer inte" if mfa_bad else "Fel användarnamn eller lösenord")
         login_failures.pop(ip, None)
         kampanjorder.cleared(u["id"])
+        sakerhet.staff_cleared(u["id"])
         tok = secrets.token_urlsafe(32)
         with db_lock:
             c = db()
@@ -1031,7 +1059,7 @@ class Handler(BaseHTTPRequestHandler):
             c.execute("UPDATE users SET last_seen=? WHERE id=?", (now(), u["id"]))
             c.execute("DELETE FROM login_log WHERE ts<?", (datetime.fromtimestamp(time.time() - 400 * 86400).strftime("%Y-%m-%d"),))
             c.commit()
-        cookie = f"{COOKIE}={tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age={SESSION_HOURS * 3600}"
+        cookie = f"{COOKIE}={tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age={SESSION_HOURS * 3600}{sakerhet.cookie_flags(self)}"
         self.send_json(self.me_data(u), headers={"Set-Cookie": cookie})
 
     def logout(self, u):
@@ -1040,12 +1068,12 @@ class Handler(BaseHTTPRequestHandler):
             with db_lock:
                 db().execute("DELETE FROM sessions WHERE token=?", (ck[COOKIE].value,))
                 db().commit()
-        self.send_json({"ok": True}, headers={"Set-Cookie": f"{COOKIE}=; Path=/; Max-Age=0"})
+        self.send_json({"ok": True}, headers={"Set-Cookie": f"{COOKIE}=; Path=/; Max-Age=0{sakerhet.cookie_flags(self)}"})
 
     # ================================================================= API: glömt lösenord
     def reset_request(self, _u):
         d = self.body()
-        ip = self.client_address[0]
+        ip = self.client_ip()
         cnt, first = reset_attempts.get(ip, (0, time.time()))
         if time.time() - first > 900:
             cnt, first = 0, time.time()
@@ -1162,6 +1190,9 @@ class Handler(BaseHTTPRequestHandler):
         d["group_name"] = " + ".join(names[g] for g in groups_of(u) if g in names)
         d["env"] = env.NAME
         d["customer_number"] = kampanjorder.is_customer(u) or ""
+        d["mfa"] = sakerhet.mfa_on(u)
+        d["mfa_setup"] = sakerhet.setup_needed(u)
+        d["pw_min"] = sakerhet.min_password(u)
         return d
 
     def me(self, u):
@@ -1172,8 +1203,9 @@ class Handler(BaseHTTPRequestHandler):
         if not check_pw(str(d.get("old") or ""), u["pw_hash"]):
             raise ApiError(400, "Nuvarande lösenord stämmer inte")
         new = str(d.get("new") or "")
-        if len(new) < 8:
-            raise ApiError(400, "Nytt lösenord måste ha minst 8 tecken")
+        mn = sakerhet.min_password(u)
+        if len(new) < mn:
+            raise ApiError(400, f"Nytt lösenord måste ha minst {mn} tecken")
         if kampanjorder.is_customer(u) and (len(new) < 10 or new == u["username"] or new.isdigit()):
             raise ApiError(400, "Lösenordet måste ha minst 10 tecken och får inte vara bara siffror eller kundnumret")
         with db_lock:
@@ -2114,7 +2146,7 @@ ROUTES = [
     ("GET", r"/api/export\.csv", H.export_csv, "manage_stock"),
     ("GET", r"/api/backup", H.backup, "admin"),
     ("GET", r"/api/project-status", project_status, "manage_users"),
-] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + kampanj.ROUTES + kampanjorder.ROUTES + kampanjkalk.ROUTES + prodbesked.ROUTES + reclink.ROUTES + artkind.ROUTES + listning.ROUTES + arenden.ROUTES + marknad.ROUTES + overskott.ROUTES + shoppen.ROUTES + saljmote.ROUTES + sysmap.ROUTES + costsup.ROUTES + prognos.ROUTES + datapaket.ROUTES + haccp.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + restart.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES + plock.ROUTES + prislista.ROUTES + direktorder.ROUTES + mcp.ROUTES
+] + recipes.ROUTES + fortnox.ROUTES + skylt.ROUTES + salj.ROUTES + insikter.ROUTES + crm.ROUTES + budget.ROUTES + modules.ROUTES + notify.ROUTES + workspace.ROUTES + delivery.ROUTES + ringlista.ROUTES + quality.ROUTES + books.ROUTES + control.ROUTES + itemprop.ROUTES + ordermejl.ROUTES + saljaktivitet.ROUTES + kampanj.ROUTES + kampanjorder.ROUTES + kampanjkalk.ROUTES + prodbesked.ROUTES + reclink.ROUTES + artkind.ROUTES + listning.ROUTES + arenden.ROUTES + marknad.ROUTES + sakerhet.ROUTES + overskott.ROUTES + shoppen.ROUTES + saljmote.ROUTES + sysmap.ROUTES + costsup.ROUTES + prognos.ROUTES + datapaket.ROUTES + haccp.ROUTES + profit.ROUTES + systatus.ROUTES + backup.ROUTES + restart.ROUTES + mgmt.ROUTES + sales.ROUTES + devcenter.ROUTES + worklist.ROUTES + kpi.ROUTES + display.ROUTES + plock.ROUTES + prislista.ROUTES + direktorder.ROUTES + mcp.ROUTES
 
 
 def reset_admin_password():

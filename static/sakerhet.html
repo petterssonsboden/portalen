@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Säkerhet och tvåstegsinloggning – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:12.5px}
+.ps-card{margin-bottom:12px}
+h2{font-size:17px;margin:0 0 8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.qr{background:#fff;padding:6px;border-radius:10px;display:inline-block;border:1px solid var(--ps-line)}
+.qr svg{display:block;width:220px;height:220px}
+.key{font:600 16px ui-monospace,Consolas,monospace;letter-spacing:.04em;background:var(--ps-bg2,#f3f3f3);padding:8px 10px;border-radius:8px;user-select:all;word-break:break-all}
+.codes{display:grid;grid-template-columns:repeat(2,max-content);gap:6px 24px;font:600 16px ui-monospace,Consolas,monospace;margin:10px 0}
+.ok{color:#1b7f3b;font-weight:700}.bad{color:#b3261e;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 8px;border-bottom:1px solid var(--ps-line);text-align:left;vertical-align:top}
+.err{color:#b3261e;min-height:1.2em;margin-top:6px}
+.code-in{font:600 22px ui-monospace,Consolas,monospace;letter-spacing:.2em;width:9ch;text-align:center}
+.warn{border-left:4px solid #e8a400;padding-left:10px}
+ol{padding-left:20px;margin:6px 0}li{margin:4px 0}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Säkerhet</h1><div class="s">Tvåstegsinloggning och skydd inför publik åtkomst</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" id="backBtn" href="/?app=1">← Till appen</a></div>
+  <div id="forcedNote" class="ps-card warn" hidden><b>Du behöver ställa in tvåstegsinloggning innan du kan fortsätta.</b>
+    <div class="muted">Det gäller administratörer och ledning när Portalen är publik. Det tar ett par minuter och du behöver din telefon.</div></div>
+  <div class="ps-card" id="mine"></div>
+  <div id="admin"></div>
+</div>
+<script>
+(async function () {
+  "use strict";
+  const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  async function api(path, method, body) {
+    const o = { method: method || "GET", headers: { "X-Requested-With": "lagerapp" }, credentials: "same-origin" };
+    if (body !== undefined) { o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(body); }
+    const r = await fetch(path, o); let d = null; try { d = await r.json(); } catch (e) {}
+    if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); }
+    if (!r.ok) throw new Error((d && d.error) || ("Fel " + r.status));
+    return d;
+  }
+  let me;
+  try { me = await api("/api/me"); } catch (e) { return; }
+  if (me.customer_number) { $("#mine").innerHTML = "Tvåstegsinloggning gäller personalens konton."; return; }
+  if (me.mfa_setup) { $("#forcedNote").hidden = false; $("#backBtn").style.display = "none"; }
+
+  // ------------------------------------------------ min tvåstegsinloggning
+  async function drawMine() {
+    const s = await api("/api/me/tvasteg");
+    const el = $("#mine");
+    if (s.enabled) {
+      el.innerHTML = `<h2>Din tvåstegsinloggning</h2>
+        <div class="row"><span class="ok">✓ Påslagen</span><span class="muted">sedan ${esc((s.since || "").slice(0, 10))} · ${s.recovery_left} reservkoder kvar</span></div>
+        <div class="muted">När du loggar in skriver du först lösenordet och sedan koden som appen visar just då.</div>
+        <div class="row"><input class="ps-in code-in" id="mCode" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" maxlength="11">
+          <button class="ps-btn" id="newRec">Nya reservkoder</button>
+          ${s.required ? `<span class="muted">Obligatoriskt för ditt konto – kan inte stängas av.</span>` : `<input class="ps-in" type="password" id="mPw" placeholder="Lösenord" autocomplete="current-password"><button class="ps-btn" id="offBtn">Stäng av</button>`}</div>
+        <div class="err" id="mErr"></div><div id="recOut"></div>`;
+      $("#newRec").onclick = async () => { $("#mErr").textContent = "";
+        try { const r = await api("/api/me/tvasteg/reservkoder", "POST", { code: $("#mCode").value }); showRecovery(r.recovery, $("#recOut")); } catch (e) { $("#mErr").textContent = e.message; } };
+      if (!s.required) $("#offBtn").onclick = async () => { $("#mErr").textContent = "";
+        try { await api("/api/me/tvasteg/av", "POST", { code: $("#mCode").value, password: $("#mPw").value }); drawMine(); } catch (e) { $("#mErr").textContent = e.message; } };
+      return;
+    }
+    el.innerHTML = `<h2>Din tvåstegsinloggning</h2>
+      <div class="row"><span class="${s.required ? "bad" : ""}">${s.required ? "Inte inställd – obligatorisk för ditt konto" : "Avstängd"}</span></div>
+      <div class="muted">Med tvåstegsinloggning räcker det inte att någon får tag i ditt lösenord – det behövs också en kod från din telefon.
+        Du behöver en app som <b>Microsoft Authenticator</b> eller <b>Google Authenticator</b> (gratis i App Store och Google Play).</div>
+      <div class="row"><input class="ps-in" type="password" id="sPw" placeholder="Ditt lösenord" autocomplete="current-password"><button class="ps-btn primary" id="startBtn">Ställ in</button></div>
+      <div class="err" id="sErr"></div><div id="setup"></div>`;
+    $("#startBtn").onclick = async () => { $("#sErr").textContent = "";
+      try { const r = await api("/api/me/tvasteg/start", "POST", { password: $("#sPw").value }); $("#sPw").value = ""; drawSetup(r); } catch (e) { $("#sErr").textContent = e.message; } };
+  }
+  function drawSetup(r) {
+    const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+    $("#setup").innerHTML = `<ol>
+      <li>Öppna appen i telefonen och välj <b>Lägg till konto</b> (eller +) → <b>Skanna QR-kod</b>.</li>
+      <li>Skanna koden nedan.${mobile ? ` Är du redan i telefonen: <a href="${esc(r.uri)}">tryck här för att öppna appen</a>.` : ""}</li>
+      <li>Skriv in den sexsiffriga koden som appen visar.</li></ol>
+      <div class="row"><span class="qr">${r.qr}</span></div>
+      <details><summary class="muted">Går det inte att skanna? Skriv in nyckeln för hand</summary>
+        <div class="muted" style="margin:6px 0">Konto: Petterssons Portalen · Typ: tidsbaserad</div><div class="key">${esc(r.secret)}</div></details>
+      <div class="row"><input class="ps-in code-in" id="cCode" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" maxlength="6"><button class="ps-btn primary" id="confBtn">Bekräfta</button></div>
+      <div class="err" id="cErr"></div>`;
+    $("#cCode").focus();
+    const go = async () => { $("#cErr").textContent = "";
+      try { const x = await api("/api/me/tvasteg/bekrafta", "POST", { code: $("#cCode").value }); done(x.recovery); } catch (e) { $("#cErr").textContent = e.message; } };
+    $("#confBtn").onclick = go; $("#cCode").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  }
+  function showRecovery(codes, target) {
+    target.innerHTML = `<div class="warn" style="margin-top:10px"><b>Reservkoder – spara dem nu, de visas bara den här gången.</b>
+      <div class="muted">Varje kod fungerar en gång i stället för koden från appen, om du tappar bort telefonen. Skriv ut dem eller spara dem på ett säkert ställe – inte i ett mejl.</div>
+      <div class="codes">${codes.map(c => `<span>${esc(c)}</span>`).join("")}</div>
+      <button class="ps-btn" id="prRec">Skriv ut</button></div>`;
+    $("#prRec").onclick = () => window.print();
+  }
+  function done(codes) {
+    $("#mine").innerHTML = `<h2>Klart!</h2><div class="ok">✓ Tvåstegsinloggningen är påslagen.</div><div id="recOut"></div>
+      <div class="row"><button class="ps-btn primary" id="contBtn">Jag har sparat koderna – fortsätt</button></div>`;
+    showRecovery(codes, $("#recOut"));
+    $("#contBtn").onclick = () => { if (me.mfa_setup) location.href = "/?app=1"; else { drawMine(); drawAdmin(); } };
+    $("#forcedNote").hidden = true;
+  }
+
+  // ------------------------------------------------ administration
+  async function drawAdmin() {
+    if (!(me.perms || []).includes("manage_users") || me.mfa_setup) return;
+    const a = await api("/api/sakerhet");
+    $("#admin").innerHTML = `
+      <div class="ps-card"><h2>Publikt läge</h2>
+        <div class="row"><span class="${a.public_mode ? "ok" : ""}">${a.public_mode ? "PÅ" : "Av"}</span>
+          <button class="ps-btn ${a.public_mode ? "" : "primary"}" id="modeBtn">${a.public_mode ? "Stäng av publikt läge" : "Slå på publikt läge"}</button></div>
+        <div class="muted">Slås på på flyttdagen när Portalen nås från internet. Då blir tvåstegsinloggning obligatorisk för administratörer och ledning,
+          och personalens egna lösenord måste ha minst 12 tecken. Du måste ha tvåstegsinloggning själv innan du kan slå på det.</div>
+        <div class="err" id="modeErr"></div>
+        <table style="margin-top:8px"><tr><td>Anslutning</td><td>${a.https ? `<span class="ok">HTTPS via webbservern</span>` : "Vanlig HTTP (som på kontorets nätverk)"}</td></tr>
+          <tr><td>Betrodd webbserver</td><td>${a.trusted_proxy.length ? esc(a.trusted_proxy.join(", ")) : "Ingen (Portalen nås direkt)"}</td></tr>
+          <tr><td>Din adress som Portalen ser den</td><td>${esc(a.client_ip)}</td></tr></table></div>
+      <div class="ps-card"><h2>Personalens tvåstegsinloggning</h2>
+        <table><tr><th>Användare</th><th>Status</th><th></th></tr>${a.users.map(u => `<tr><td><b>${esc(u.username)}</b><div class="muted">${esc(u.name)}${u.required ? " · admin/ledning" : ""}</div></td>
+          <td>${u.enabled ? `<span class="ok">✓ På</span> <span class="muted">${esc((u.since || "").slice(0, 10))}</span>` : (u.required && a.public_mode ? `<span class="bad">Saknas</span>` : "Av")}</td>
+          <td>${u.enabled ? `<button class="ps-btn" data-reset="${u.id}" data-name="${esc(u.username)}">Återställ</button>` : ""}</td></tr>`).join("")}</table>
+        <div class="muted" style="margin-top:6px">Återställ om någon har tappat sin telefon och sina reservkoder. Personen loggas ut och ställer in tvåstegsinloggningen igen.</div></div>
+      <div class="ps-card"><h2>Misslyckade inloggningar</h2>${a.failed_logins.length ? `<table><tr><th>Tid</th><th>Användarnamn</th><th>Adress</th></tr>${a.failed_logins.map(f => `<tr><td>${esc(f.ts)}</td><td>${esc(f.username)}</td><td>${esc(f.ip)}</td></tr>`).join("")}</table>` : `<div class="muted">Inga.</div>`}</div>
+      <div class="ps-card"><h2>Säkerhetslogg</h2>${a.log.length ? `<table>${a.log.map(l => `<tr><td>${esc(l.ts)}</td><td>${esc(l.who)}</td><td>${esc(l.what)}</td></tr>`).join("")}</table>` : `<div class="muted">Inget ännu.</div>`}</div>`;
+    $("#modeBtn").onclick = async () => { $("#modeErr").textContent = "";
+      const on = !a.public_mode;
+      if (on && !confirm("Slå på publikt läge? Administratörer och ledning utan tvåstegsinloggning måste ställa in det vid nästa klick i Portalen.")) return;
+      try { await api("/api/sakerhet/lage", "PUT", { public_mode: on }); drawAdmin(); drawMine(); } catch (e) { $("#modeErr").textContent = e.message; } };
+    document.querySelectorAll("[data-reset]").forEach(b => b.onclick = async () => {
+      if (!confirm("Återställa tvåstegsinloggningen för " + b.dataset.name + "?")) return;
+      try { await api(`/api/sakerhet/anvandare/${b.dataset.reset}/aterstall`, "POST", {}); drawAdmin(); } catch (e) { alert(e.message); } });
+  }
+  await drawMine();
+  await drawAdmin();
+})();
+</script>
+</body>
+</html>

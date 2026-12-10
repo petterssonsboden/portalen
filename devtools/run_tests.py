@@ -283,6 +283,7 @@ def main():
         t_suite("Avbrutna anslutningar – loggbrus (test_clientgone.py)", "test_clientgone.py")
         t_suite("Fortnox nås inte – varning på sidor och skärmar (test_fortnox_down.py)", "test_fortnox_down.py")
         t_suite("Plocklista ur Portalens kopia (test_plock.py)", "test_plock.py")
+        t_suite("Säkerhet inför publicering: tvåsteg, adress, rubriker (test_sakerhet.py)", "test_sakerhet.py")
         t_live(tmp)
     n_ok = sum(1 for r in RES if r["ok"])
     out = {"at": datetime.now().isoformat(timespec="minutes"), "seconds": round(time.time() - t0), "passed": n_ok, "failed": len(RES) - n_ok, "results": RES}

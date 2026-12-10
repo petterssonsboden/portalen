@@ -1,0 +1,20 @@
+# Portalen på GleSYS – mall (del 116). Används FÖRST på flyttdagen, efter Mattias godkännande.
+# Caddy skaffar och förnyar certifikatet (Let's Encrypt) själv. Byt adressen om ni väljer en annan.
+# Portalen lyssnar bara på 127.0.0.1:8080 och nås aldrig direkt från internet; databasen exponeras aldrig.
+
+portal.petterssonscharkuteri.se {
+	encode gzip
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy 127.0.0.1:8080 {
+		# Caddy skickar X-Forwarded-For och X-Forwarded-Proto; Portalen litar bara på dem från 127.0.0.1
+		header_up -X-Real-IP
+	}
+	log {
+		output file /var/log/caddy/portalen.log {
+			roll_size 20MiB
+			roll_keep 10
+		}
+	}
+}

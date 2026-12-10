@@ -1,0 +1,27 @@
+# systemd-tjänst för Portalen – mall (del 116). Lägg i /etc/systemd/system/portalen.service
+[Unit]
+Description=Petterssons Portalen
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=portalen
+Group=portalen
+WorkingDirectory=/opt/portalen/lagerapp
+Environment=LAGER_TRUSTED_PROXY=127.0.0.1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 server.py --host 127.0.0.1 --port 8080
+Restart=always
+RestartSec=5
+# härdning: tjänsten får bara skriva i sin egen mapp
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/portalen/lagerapp
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

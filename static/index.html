@@ -650,6 +650,7 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
     <div class="loginlogo"><img src="/brand/petterssons.png" alt="Petterssons Charkuteri" width="150" height="150"></div>
     <label class="f">Användarnamn<input type="text" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" required></label>
     <label class="f">Lösenord<input type="password" name="password" autocomplete="current-password" required></label>
+    <label class="f hidden" id="loginCodeWrap">Kod från appen<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="11" placeholder="6 siffror eller en reservkod" style="font-size:20px;letter-spacing:.15em"></label>
     <div class="err" id="loginErr"></div>
     <button class="btn primary" style="width:100%;padding:12px">Logga in</button>
     <div style="text-align:center;margin-top:10px"><button type="button" class="linkbtn" id="forgotBtn">Glömt lösenordet?</button></div>
@@ -1592,9 +1593,10 @@ input.slfac{width:72px;text-align:right;padding:4px 6px;min-height:0;display:inl
     <div class="dlg-h"><div><h3>Byt lösenord</h3><div class="small muted" id="pwForced"></div></div><button type="button" class="x" data-close id="pwX" aria-label="Stäng">&times;</button></div>
     <div class="dlg-b">
       <label class="f">Nuvarande lösenord<input type="password" name="old" required autocomplete="current-password"></label>
-      <label class="f">Nytt lösenord (minst 8 tecken)<input type="password" name="new" required minlength="8" autocomplete="new-password"></label>
+      <label class="f"><span id="pwMinTxt">Nytt lösenord (minst 8 tecken)</span><input type="password" name="new" required minlength="8" autocomplete="new-password"></label>
       <label class="f">Upprepa nytt lösenord<input type="password" name="new2" required autocomplete="new-password"></label>
       <div class="err" id="pwErr"></div>
+      <div class="small" style="margin-top:8px"><a href="/tvasteg">🛡 Tvåstegsinloggning</a></div>
     </div>
     <div class="dlg-f"><button type="button" class="btn" data-close id="pwCancel">Avbryt</button><button class="btn primary">Spara</button></div>
   </form>
@@ -1646,7 +1648,7 @@ async function api(path, opts = {}) {
   const r = await fetch(path, o);
   let data = null; try { data = await r.json(); } catch {}
   if (r.status === 401 && path !== "/api/login") { if (state.me) sessionGone(); else showLogin(); throw new Error("Inte inloggad"); }
-  if (!r.ok) throw new Error((data && data.error) || ("Fel " + r.status));
+  if (!r.ok) { const e = new Error((data && data.error) || ("Fel " + r.status)); e.data = data; throw e; }
   return data;
 }
 function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.className = "show" + (bad ? " bad" : ""); clearTimeout(t._t); t._t = setTimeout(() => t.className = "", 2600); }
@@ -1666,8 +1668,13 @@ function sessionGone() {
 }
 $("#loginForm").addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target; $("#loginErr").textContent = "";
-  try { state.me = await api("/api/login", { method: "POST", body: { username: f.username.value.trim(), password: f.password.value } }); f.password.value = ""; start(); }
-  catch (err) { $("#loginErr").textContent = err.message; }
+  const cw = $("#loginCodeWrap"), body = { username: f.username.value.trim(), password: f.password.value };
+  if (!cw.classList.contains("hidden")) body.code = f.code.value.trim();
+  try { state.me = await api("/api/login", { method: "POST", body }); f.password.value = ""; f.code.value = ""; cw.classList.add("hidden"); start(); }
+  catch (err) {
+    if (err.data && err.data.mfa) { cw.classList.remove("hidden"); f.code.value = ""; f.code.focus(); $("#loginErr").textContent = ""; return; }
+    $("#loginErr").textContent = err.message; if (!cw.classList.contains("hidden")) { f.code.value = ""; f.code.focus(); }
+  }
 });
 $("#logoutBtn").onclick = async () => { try { await api("/api/logout", { method: "POST" }); } catch {} state.me = null; sessionStorage.removeItem("wsStart"); showLogin(); };
 async function boot() { try { state.me = await api("/api/me"); start(); } catch { showLogin(); } }
@@ -1751,6 +1758,7 @@ function start() {
     document.body.appendChild(b); document.title = "[UTV] " + document.title; }
   applyRoles();
   if (state.me.must_change) { openPw(true); return; }
+  if (state.me.mfa_setup) { location.href = "/tvasteg"; return; }  // publikt läge: admin/ledning måste ställa in tvåstegsinloggning (del 116)
   const qp = new URLSearchParams(location.search);
   // Min arbetsyta som personlig startsida under utvecklingen (admin kan välja bort det i arbetsytan)
   if (!location.hash && !qp.has("app") && !qp.has("fortnox") && !sessionStorage.getItem("wsStart") && (state.me.perms || []).includes("manage_users")) {
@@ -3047,6 +3055,7 @@ $("#pwBtn").onclick = () => openPw(false);
 function openPw(forced) {
   const f = $("#pwForm"); f.reset(); $("#pwErr").textContent = "";
   $("#pwForced").textContent = forced ? "Välj ett eget lösenord innan du fortsätter." : "";
+  { const mn = state.me?.pw_min || 8; $("#pwMinTxt").textContent = `Nytt lösenord (minst ${mn} tecken)`; f.new.minLength = mn; }
   $("#pwX").classList.toggle("hidden", forced); $("#pwCancel").classList.toggle("hidden", forced);
   const oldWrap = f.old.closest("label");
   if (forced && state.tempPw) { f.old.value = state.tempPw; oldWrap.classList.add("hidden"); }
@@ -3061,6 +3070,7 @@ $("#pwForm").addEventListener("submit", async e => {
   try {
     await api("/api/me/password", { method: "POST", body: { old: f.old.value, new: f.new.value } });
     const wasForced = state.me.must_change; state.me.must_change = false;
+    if (wasForced) { try { state.me = await api("/api/me"); } catch {} }
     $("#dlgPw").close(); toast("Lösenordet är bytt");
     if (wasForced) start();
   } catch (err) { $("#pwErr").textContent = err.message; }

@@ -632,7 +632,7 @@ def public_get(h, u, token):
 
 
 def public_order(h, u, token):
-    ip = h.client_address[0]
+    ip = srv.sakerhet.client_ip(h)
     now = time.time()
     hits = [t for t in _rate.get(ip, []) if now - t < 600]
     if len(hits) >= 20:

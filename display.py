@@ -315,10 +315,10 @@ def pair(h, u):
             raise srv.ApiError(400, "Fel eller utgången kod. Skapa en ny kod under Sälj → Skärmar.")
         tok = secrets.token_urlsafe(40)
         c.execute("UPDATE disp_devices SET token_hash=?, pair_code=NULL, pair_expires=NULL, last_seen=?, last_ip=? WHERE id=?",
-                  (_h(tok), srv.now(), h.client_address[0], r["id"]))
-        _log(c, None, "pair", f"enhet {r['id']} {r['name']} kopplad från {h.client_address[0]}")
+                  (_h(tok), srv.now(), srv.sakerhet.client_ip(h), r["id"]))
+        _log(c, None, "pair", f"enhet {r['id']} {r['name']} kopplad från {srv.sakerhet.client_ip(h)}")
         c.commit()
-    secure = "; Secure" if h.headers.get("X-Forwarded-Proto") == "https" or getattr(srv, "HTTPS", False) else ""
+    secure = srv.sakerhet.cookie_flags(h) or ("; Secure" if getattr(srv, "HTTPS", False) else "")
     h.send_json({"ok": True, "name": r["name"]},
                 headers={"Set-Cookie": f"{COOKIE}={tok}; Path=/api/display; HttpOnly; SameSite=Strict; Max-Age=315360000{secure}"})
 
@@ -381,7 +381,7 @@ def data(h, u):
             dev = _device(c, h)
             if not dev:
                 raise srv.ApiError(401, "Skärmen är inte kopplad")
-            c.execute("UPDATE disp_devices SET last_seen=?, last_ip=? WHERE id=?", (srv.now(), h.client_address[0], dev["id"]))
+            c.execute("UPDATE disp_devices SET last_seen=?, last_ip=? WHERE id=?", (srv.now(), srv.sakerhet.client_ip(h), dev["id"]))
             prof = _profile(c, dev["profile_id"]) if dev["profile_id"] else None
             if not prof:
                 c.commit()
