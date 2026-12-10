@@ -24,6 +24,12 @@ dialog.dl{border:1px solid var(--ps-line);border-radius:14px;padding:20px;max-wi
 .pick{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.pick .tag{cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{flex-direction:row;align-items:center;gap:4px;color:inherit;font-size:13px}
 .log{font-size:12.5px;color:var(--ps-sec);max-height:140px;overflow:auto;margin-top:8px}
+table.s{font-size:13.5px}table.s th,table.s td{padding:3px 6px;vertical-align:middle;white-space:nowrap}
+td.y{background:rgba(255,236,130,.28);padding:2px 3px!important}html[data-theme=dark] td.y{background:rgba(245,184,90,.16)}
+input.c,select.c{width:78px;border:1px solid transparent;background:transparent;color:inherit;font:inherit;text-align:right;padding:4px 5px;border-radius:5px;font-variant-numeric:tabular-nums}
+select.c{width:auto;text-align:left}input.c[type=date]{width:128px;text-align:left}
+input.c:focus,select.c:focus{outline:none;border-color:var(--ps-neu);background:var(--ps-in)}input.c.msg{width:180px;text-align:left}input.c.add{width:260px;text-align:left}input.c.bad{border-color:var(--ps-neg)}
+tr.ok td{background:rgba(42,138,62,.12)}tr.st-avslutad td{opacity:.5}.pls{display:flex;gap:6px;flex-wrap:wrap}.pls label{display:flex;gap:3px;align-items:center;font-size:12px;cursor:pointer}
 .warnbox{border:1px solid #d9822b;background:rgba(217,130,43,.08);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:13.5px}
 </style>
 </head>
@@ -49,16 +55,51 @@ dialog.dl{border:1px solid var(--ps-line);border-radius:14px;padding:20px;max-wi
   async function load() {
     try { M = await api("GET", "/api/overskott"); } catch (e) { $("#list").innerHTML = `<div class="ps-err">${esc(e.message)}</div>`; return; }
     $("#top").innerHTML = (M.mark_exists ? "" : `<div class="warnbox">Märkningsartikeln <b>${esc(M.mark)}</b> (Överskottsorder) finns inte i Fortnox-registret än. Ordrarna märks ändå i Portalen och i mejlet till orderkontoret – skapa artikeln i Fortnox (enhet info, pris 0, som KORDER) så kommer den med vid nästa hämtning.</div>`)
-      + `<div class="bar"><h2 style="margin:0">Överskott</h2><span class="muted">Kunderna ser aktiva överskott på Beställ kampanjer och direktordern. Antalet räknas ned med det som ligger på order.</span><span class="ps-grow"></span>${M.can_edit ? `<button class="ps-btn primary" id="new">+ Nytt överskott</button>` : ""}</div>`;
+      + `<div class="bar"><h2 style="margin:0">Överskott</h2><span class="muted">Kunderna ser aktiva överskott på Beställ kampanjer och direktordern. Antalet räknas ned med det som ligger på order.</span><span class="ps-grow"></span>${M.can_edit ? `<button class="ps-btn" id="new" title="Lägg upp med formulär (alla fält på en gång)">+ Med formulär</button>` : ""}</div>`;
     if ($("#new")) $("#new").onclick = () => edit(null);
-    const L = M.offers;
-    $("#list").innerHTML = L.length ? `<div style="overflow:auto;margin-top:10px"><table class="t"><tr><th>Artikel</th><th class="n">Antal</th><th class="n">Sålt</th><th class="n">Kvar</th><th>Pris</th><th>Gäller</th><th>Senast</th><th>Status</th></tr>
-      ${L.map(o => { const on = o.status === "aktiv" && !o.expired && o.left > 0; return `<tr class="cl ${on ? "" : "off"}" data-o="${o.id}"><td><b>${esc(o.name)}</b><div class="muted">${esc(o.article_number)}${o.best_before ? " · bäst före " + esc(o.best_before) : ""}</div></td>
-        <td class="n">${f1.format(o.qty)} ${esc(o.unit)}</td><td class="n">${f1.format(o.sold)}</td><td class="n"><b>${f1.format(o.left)}</b></td><td>${lim(o)}<div class="muted">kund: ${cpr(o)}</div></td>
-        <td>${o.lists || o.customers ? esc([o.lists, o.customer_list.map(c => c.name || c.nr).join(", ")].filter(Boolean).join(" · ")) : "Alla kunder"}</td><td>${esc(o.valid_until)}</td>
-        <td><span class="tag ${on ? "aktiv" : o.left <= 0 ? "slut" : ""}">${o.status === "avslutad" ? "Avslutad" : o.left <= 0 ? "Slutsålt" : o.expired ? "Passerat" : "Aktiv"}</span></td></tr>`; }).join("")}</table></div>`
-      : `<div class="muted" style="margin-top:10px">Inga överskott ännu.</div>`;
-    document.querySelectorAll("[data-o]").forEach(e => e.onclick = () => edit(M.offers.find(x => x.id === +e.dataset.o)));
+    // Som kampanjlistorna: skriv direkt i de gula rutorna – varje ruta sparas när du lämnar den. Ny rad: artikelnummer på sista raden.
+    $("#list").innerHTML = `<div class="muted" style="margin:10px 0 6px">Skriv direkt i de gula rutorna – varje ruta sparas när du lämnar den. Ny artikel: skriv artikelnumret på sista raden. En ny rad är ett <b>utkast</b> och syns för kunderna först när du bockar i <b>Aktiv</b>. Inga kedjor ibockade = alla kunder.</div>
+      <datalist id="oArts"></datalist><div style="overflow:auto"><table class="t s"><thead><tr><th>Art.nr</th><th>Produkt</th><th class="n">Ord pris</th><th class="n">Antal</th><th>Bäst före</th><th>Sista dag</th><th>Gräns</th><th class="n">Gräns</th><th class="n">Kundpris</th><th>Kedjor</th><th>Meddelande</th><th class="n">Sålt</th><th class="n">Kvar</th><th>Aktiv</th><th></th></tr></thead>
+      <tbody id="tb">${M.offers.map(rowHtml).join("")}${M.can_edit ? `<tr class="new"><td colspan="15" class="y"><input class="c add" list="oArts" placeholder="+ artikelnummer…" aria-label="Lägg till artikel"></td></tr>` : ""}</tbody></table></div>`;
+    bind();
+  }
+  let ADDING = false;
+  const val = v => v == null ? "" : String(v).replace(".", ",");
+  function rowHtml(o) {
+    const ed = M.can_edit, dis = ed ? "" : "disabled", cell = (f, v, extra) => `<td class="n y"><input class="c" data-f="${f}" value="${esc(val(v))}" inputmode="decimal" ${dis} aria-label="${f}" ${extra || ""}></td>`;
+    const lists = new Set((o.lists || "").split(",").filter(Boolean));
+    return `<tr data-o="${o.id}" class="st-${esc(o.status)}"><td>${esc(o.article_number)}</td><td class="pn"><b>${esc(o.name)}</b>${o.customers ? ` <span class="muted" title="Gäller även enskilda kunder">+${o.customer_list.length} kund${o.customer_list.length === 1 ? "" : "er"}</span>` : ""}</td>
+      <td class="n">${o.ord_price == null ? "–" : f2.format(o.ord_price)}</td>${cell("qty", o.qty)}
+      <td class="y"><input class="c" type="date" data-f="best_before" value="${esc(o.best_before)}" ${dis}></td><td class="y"><input class="c" type="date" data-f="valid_until" value="${esc(o.valid_until)}" ${dis}></td>
+      <td class="y"><select class="c" data-f="floor_kind" ${dis}>${Object.entries(M.kinds).map(([k, l]) => `<option value="${k}" ${o.floor_kind === k ? "selected" : ""}>${k === "pris" ? "Lägsta pris" : "Högsta rab %"}</option>`).join("")}</select></td>
+      ${cell("floor_value", o.floor_value, `title="${o.floor_kind === "rabatt" ? "Högsta rabatt i % på kundens pris" : "Lägsta pris i kr som säljaren får sätta"}"`)}${cell("cust_value", o.cust_value, `title="${o.floor_kind === "rabatt" ? "Kundens rabatt i % när kunden beställer själv" : "Kundens pris i kr när kunden beställer själv"}"`)}
+      <td class="y"><div class="pls">${M.price_lists.map(p => `<label><input type="checkbox" data-pl="${esc(p)}" ${lists.has(p) ? "checked" : ""} ${dis}>${esc(p)}</label>`).join("")}</div></td>
+      <td class="y"><input class="c msg" data-f="message" value="${esc(o.message)}" maxlength="500" ${dis}></td>
+      <td class="n">${f1.format(o.sold)}</td><td class="n"><b>${f1.format(o.left)}</b></td>
+      <td><input type="checkbox" data-act ${o.status === "aktiv" ? "checked" : ""} ${dis || o.status === "avslutad" ? "disabled" : ""} title="Aktiv = syns för kunderna och säljarna">${o.status === "avslutad" ? ' <span class="muted">avslutad</span>' : o.expired ? ' <span class="muted">passerad</span>' : o.left <= 0 ? ' <span class="muted">slut</span>' : ""}</td>
+      <td><button class="ps-btn sm" data-more title="Order, logg, enskilda kunder, avsluta">Mer</button>${ed && !o.sold && !o.orders.length ? ` <button class="ps-btn sm" data-del title="Ta bort raden">✕</button>` : ""}</td></tr>`;
+  }
+  const put = async (o, body) => { await api("PUT", "/api/overskott/" + o.id, body); const r = await api("GET", "/api/overskott"); M = r; const n = M.offers.find(x => x.id === o.id); const tr = document.querySelector(`tr[data-o="${o.id}"]`);
+    if (n && tr) { const t = document.createElement("tbody"); t.innerHTML = rowHtml(n); const nt = t.firstElementChild; tr.replaceWith(nt); nt.classList.add("ok"); setTimeout(() => nt.classList.remove("ok"), 900); } };
+  function bind() {
+    const tb = $("#tb"); if (!tb) return; const find = el => M.offers.find(x => x.id === +el.closest("tr").dataset.o);
+    tb.onchange = async e => { const t = e.target;
+      if (t.matches(".add")) { const nr = t.value.trim().split(" ")[0]; t.value = ""; if (!nr || ADDING) return; ADDING = true; setTimeout(() => ADDING = false, 1500);   // en ändring = en rad, även om change kommer två gånger
+        try { await api("POST", "/api/overskott", { snabb: true, article_number: nr }); toast("Artikeln lades till som utkast – fyll i och bocka i Aktiv"); await load(); const last = document.querySelector("#tb tr[data-o]:last-of-type [data-f=qty]"); if (last) { last.focus(); last.select(); } }
+        catch (err) { toast(err.message, true); t.select(); } return; }
+      const o = find(t); if (!o) return;
+      try {
+        if (t.matches("[data-act]")) { await put(o, { status: t.checked ? "aktiv" : "utkast" }); toast(t.checked ? "Aktiv – syns nu för kunderna" : "Utkast – syns inte för kunderna"); return; }
+        if (t.matches("[data-pl]")) { const tr = t.closest("tr"); await put(o, { lists: [...tr.querySelectorAll("[data-pl]:checked")].map(x => x.dataset.pl).join(",") }); return; }
+        if (t.matches("[data-f]")) { await put(o, { [t.dataset.f]: t.value }); }
+      } catch (err) { toast(err.message, true); if (t.matches("[data-act],[data-pl]")) t.checked = !t.checked; else t.classList.add("bad"); }
+    };
+    tb.onclick = async e => { const t = e.target, o = t.closest("tr[data-o]") && find(t); if (!o) return;
+      if (t.matches("[data-more]")) edit(o);
+      if (t.matches("[data-del]")) { if (!confirm(`Ta bort ${o.name}?`)) return; try { await api("DELETE", "/api/overskott/" + o.id); toast("Borttagen"); load(); } catch (err) { toast(err.message, true); } } };
+    tb.onkeydown = e => { if (e.key !== "Enter" || !e.target.matches("input.c")) return; e.preventDefault(); const f = e.target.dataset.f, tr = e.target.closest("tr"); e.target.blur();
+      setTimeout(() => { const cur = tr.dataset.o ? document.querySelector(`tr[data-o="${tr.dataset.o}"]`) : null, nx = cur && cur.nextElementSibling; const n2 = nx && (nx.querySelector(`[data-f="${f}"]`) || nx.querySelector(".add")); if (n2) { n2.focus(); n2.select && n2.select(); } }, 400); };
+    const add = tb.querySelector(".add"); if (add) { let tm; add.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { try { const r = await api("GET", "/api/overskott/artiklar?q=" + encodeURIComponent(add.value)); $("#oArts").innerHTML = r.articles.map(a => `<option value="${esc(a.nr)} ${esc(a.name)}">`).join(""); } catch (e) {} }, 150); }; }
   }
   function search(box, url, fmt, onPick) {
     const inp = box.querySelector("input"), L = box.querySelector(".ksl"); let tm;
@@ -80,7 +121,7 @@ dialog.dl{border:1px solid var(--ps-line);border-radius:14px;padding:20px;max-wi
         <label><span id="fvl">Gräns</span><input name="floor_value" inputmode="decimal" value="${esc(x ? String(x.floor_value).replace(".", ",") : "")}"></label>
         <label class="w2"><span id="cvl">Kundens pris</span><input name="cust_value" inputmode="decimal" value="${esc(x ? String(x.cust_value).replace(".", ",") : "")}"><small id="cvh"></small></label>
         <label>Sista beställningsdag *<input type="date" name="valid_until" value="${esc(x ? x.valid_until : t0.toLocaleDateString("sv-SE"))}"></label>
-        <label>Status<select name="status"><option value="aktiv" ${!x || x.status === "aktiv" ? "selected" : ""}>Aktiv</option><option value="avslutad" ${x && x.status === "avslutad" ? "selected" : ""}>Avslutad</option></select></label>
+        <label>Status<select name="status"><option value="utkast" ${x && x.status === "utkast" ? "selected" : ""}>Utkast (syns inte)</option><option value="aktiv" ${!x || x.status === "aktiv" ? "selected" : ""}>Aktiv</option><option value="avslutad" ${x && x.status === "avslutad" ? "selected" : ""}>Avslutad</option></select></label>
         <div class="w2" style="font-size:12.5px;color:var(--ps-sec)">Kedjor (prislistor) som får se överskottet – inget valt och inga kunder = alla kunder<div class="chips" style="margin-top:4px">${M.price_lists.map(p => `<label><input type="checkbox" data-pl="${esc(p)}" ${lists.has(p) ? "checked" : ""}> ${esc(p)}</label>`).join("")}</div></div>
         <label class="w2 ks" id="cb">Enskilda kunder<input placeholder="Sök kund…" autocomplete="off"><div class="ksl"></div><div class="pick"></div></label>
         <label class="w2">Meddelande till kunden<textarea name="message" rows="2" maxlength="500" placeholder="T.ex. kort datum – passar som veckans erbjudande">${esc(x ? x.message : "")}</textarea></label>

@@ -91,7 +91,35 @@ with sync_playwright() as p:
     last = db.execute("SELECT r.qty, r.price FROM do_rows r JOIN do_orders o ON o.id=r.order_id WHERE o.customer_number='OV1' AND r.offer_id=? AND o.status<>'makulerad' ORDER BY r.id DESC LIMIT 1", (A_ID,)).fetchone()
     chk["personal: sparar överskottsordern med säljarens pris (3 × 62)"] = last == (3.0, 62.0)
     pg.goto(B + "/overskott"); pg.wait_for_selector("tr[data-o]")
-    pg.locator(f"tr[data-o='{A_ID}']").click(); pg.wait_for_selector("#of")
+    # som kampanjlistorna: ny rad med artikelnummer, skriv i rutorna, bocka i Aktiv
+    pg.fill("#tb .add", "OVA2"); pg.locator("#tb .add").dispatch_event("change"); pg.wait_for_timeout(1500)
+    nid = db.execute("SELECT id, status, qty, floor_kind FROM ovs_offers WHERE article_number='OVA2'").fetchone()
+    chk["tabell: ett artikelnummer ger en rad (inte två)"] = db.execute("SELECT COUNT(*) FROM ovs_offers WHERE article_number='OVA2'").fetchone()[0] == 1
+    chk["tabell: ny rad med artikelnummer blir ett utkast med förifyllda värden"] = nid is not None and nid[1] == "utkast" and nid[3] == "pris" and nid[2] >= 1
+    chk["utkast syns inte för kunden"] = all(x["article"] != "OVA2" for x in A("GET", "/api/overskott/kund?kund=OV1")[1]["offers"])
+    row = f"#tb tr[data-o='{nid[0]}']"
+    for f, v in (("qty", "8"), ("floor_value", "30"), ("cust_value", "40")):
+        with pg.expect_response(lambda x: "/api/overskott/" in x.url and x.request.method == "PUT"):
+            pg.fill(f"{row} [data-f={f}]", v); pg.locator(f"{row} [data-f={f}]").dispatch_event("change")
+        pg.wait_for_timeout(400)
+    with pg.expect_response(lambda x: "/api/overskott/" in x.url and x.request.method == "PUT"):
+        pg.locator(f"{row} [data-pl='OVL']").check()
+    pg.wait_for_timeout(400)
+    with pg.expect_response(lambda x: "/api/overskott/" in x.url and x.request.method == "PUT"):
+        pg.locator(f"{row} [data-act]").check()
+    pg.wait_for_timeout(600)
+    pg.screenshot(path="/tmp/ovs_tabell.png")
+    r2 = db.execute("SELECT qty, floor_value, cust_value, lists, status FROM ovs_offers WHERE id=?", (nid[0],)).fetchone()
+    chk["tabell: rutorna sparas direkt (antal, gräns, kundpris, kedja, aktiv)"] = r2 == (8.0, 30.0, 40.0, "OVL", "aktiv")
+    chk["aktiv rad syns för kunden med kundpriset"] = any(x["article"] == "OVA2" and x["price"] == 40 for x in A("GET", "/api/overskott/kund?kund=OV1")[1]["offers"])
+    with pg.expect_response(lambda x: "/api/overskott/" in x.url and x.request.method == "PUT"):
+        pg.fill(f"{row} [data-f=cust_value]", "20"); pg.locator(f"{row} [data-f=cust_value]").dispatch_event("change")
+    pg.wait_for_timeout(400)
+    chk["tabell: kundpris under lägsta pris nekas och markeras"] = db.execute("SELECT cust_value FROM ovs_offers WHERE id=?", (nid[0],)).fetchone()[0] == 40 and pg.locator(f"{row} [data-f=cust_value].bad").count() == 1
+    pg.click(f"{row} [data-del]"); pg.wait_for_timeout(1200)
+    chk["tabell: rad utan order kan tas bort"] = db.execute("SELECT COUNT(*) FROM ovs_offers WHERE id=?", (nid[0],)).fetchone()[0] == 0
+    chk["rad med order kan inte tas bort"] = A("DELETE", f"/api/overskott/{A_ID}")[0] == 400
+    pg.locator(f"#tb tr[data-o='{A_ID}'] [data-more]").click(); pg.wait_for_selector("#of")
     t = pg.inner_text("#of")
     chk["administration: listan och dialogen visar order på överskottet"] = "Order (3)" in t and "ICA ÖVERSKOTTSTAD" in t
     chk["personal: inga JS-fel"] = not errs

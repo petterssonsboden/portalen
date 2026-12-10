@@ -1,5 +1,16 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-10 – del 115: Överskott läggs upp som kampanjlistorna
+
+- Mattias: "Hur man lägger upp överskott vill jag ska vara lite mer som när man gör kampanjlistorna." Sälj → Överskott är nu en tabell:
+  skriv artikelnumret på sista raden, fyll i de gula rutorna (antal, bäst före, sista dag, lägsta pris eller högsta rabatt, kundpris,
+  kedjor, meddelande) – varje ruta sparas när du lämnar den, Enter går till nästa rad i samma kolumn.
+- En ny rad är ett **utkast** (förifyllt: en back, sista dag om en vecka, lägsta pris 80 % och kundpris 90 % av artikelkortets pris)
+  och syns för kunderna först när **Aktiv** bockas i. Sålt och kvar visas på raden. "Mer" öppnar order, logg, enskilda kunder och
+  avsluta. Rad utan order kan tas bort; rad med order avslutas i stället. Formuläret finns kvar som "+ Med formulär".
+- Regler som förut: kundpris aldrig under gränsen, servern stoppar fel och rutan markeras röd.
+- Test: test_overskott.py (32 kontroller, bl.a. att ett artikelnummer ger en rad även om webbläsaren skickar ändringen två gånger).
+
 ## 2026-12-10 – del 114: Säljmöte – veckans möte på en sida
 
 - Ny sida **Sälj → Säljmöte** (/saljmote) per vecka (bläddra bakåt/framåt, skriv ut):
