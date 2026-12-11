@@ -1771,7 +1771,17 @@ function start() {
   if (qp.get("fortnox")) {
     history.replaceState(null, "", "/");
     showView("fortnox");
-    toast(qp.get("msg") || (qp.get("fortnox") === "ok" ? "Kopplad till Fortnox" : "Kopplingen misslyckades"), qp.get("fortnox") !== "ok");
+    const fxOk = qp.get("fortnox") === "ok", fxMsg = qp.get("msg") || (fxOk ? "Kopplad till Fortnox" : "Kopplingen misslyckades");
+    toast(fxMsg, !fxOk);
+    if (!fxOk) {  // felet står kvar tills man stänger det – en toast hinner försvinna innan man läst den
+      const box = document.createElement("div");
+      box.className = "card"; box.id = "fxCbErr";
+      box.style.cssText = "border-left:4px solid #b3261e;margin-bottom:12px;white-space:pre-wrap";
+      box.innerHTML = `<b>Kopplingen till Fortnox misslyckades</b><div style="margin:6px 0"></div><button type="button" class="btn sm">Stäng</button>`;
+      box.querySelector("div").textContent = fxMsg;
+      box.querySelector("button").onclick = () => box.remove();
+      $("#fxCbErr")?.remove(); $("#view-fortnox").prepend(box);
+    }
     return;
   }
   // djuplänk från t.ex. utvecklingscentret: /#customers
