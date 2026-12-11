@@ -109,6 +109,8 @@ Environment=PS_ENV=utveckling
 Environment=PS_NO_MCP_AUTOSTART=1
 # Fortnox: kopplas till övningsföretaget, aldrig Petterssons riktiga (kontrolleras före varje skrivning, env.py)
 Environment=PS_FORTNOX_TEST=1
+# Knappen "Hämta ny version nu" lämnar bara den här filen; servern (portalen-uppdatera.path) gör resten
+Environment=LAGER_UPDATE_TRIGGER=/opt/portalen/uppdatera-nu
 Environment=LAGER_TRUSTED_PROXY=127.0.0.1
 Environment=PYTHONUNBUFFERED=1
 UMask=0077
@@ -135,6 +137,7 @@ set -euo pipefail
 APP=/opt/portalen/lagerapp
 KEY=/opt/portalen/.ssh/deploy_ed25519
 export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o UserKnownHostsFile=/opt/portalen/.ssh/known_hosts -o StrictHostKeyChecking=yes"
+rm -f /opt/portalen/uppdatera-nu
 cd "$APP"
 sudo -u portalen --preserve-env=GIT_SSH_COMMAND git fetch --quiet origin main
 OLD=$(sudo -u portalen git rev-parse HEAD)
@@ -162,9 +165,19 @@ OnUnitActiveSec=10min
 [Install]
 WantedBy=timers.target
 UNIT
+cat > /etc/systemd/system/portalen-uppdatera.path <<'UNIT'
+[Unit]
+Description=Knappen Hämta ny version i Portalen (testkopia)
+[Path]
+PathExists=/opt/portalen/uppdatera-nu
+Unit=portalen-uppdatera.service
+[Install]
+WantedBy=paths.target
+UNIT
 systemctl daemon-reload
 systemctl enable --now portalen
 systemctl enable --now portalen-uppdatera.timer
+systemctl enable --now portalen-uppdatera.path
 echo "Automatisk uppdatering från GitHub: på (var tionde minut). Logg: journalctl -u portalen-uppdatera"
 
 echo "== 6/6 Kontroll"

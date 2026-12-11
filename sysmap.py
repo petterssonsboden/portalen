@@ -80,6 +80,7 @@ MODULES = {
     "haccp": ("HACCP", "HACCP-planer och pärm", "Under utveckling"),
     "quality": ("Kvalitetssäkring", "Kvalitetsinventering och granskningspunkter", "Under utveckling"),
     "itemprop": ("Kärna och lager", "Personalens ändringsförslag på artiklar", "Driftsatt"),
+    "uppdatering": ("Systemadministration", "Knappen Hämta ny version (bara på servern, LAGER_UPDATE_TRIGGER): lämnar en signalfil som servern reagerar på – Portalen hämtar eller startar aldrig om sig själv", "Under testning"),
     "sakerhet": ("Systemadministration", "Säkerhet (sidan /admin/sakerhet): tvåstegsinloggning med reservkoder, Publikt läge (obligatoriskt för admin/ledning, 12 tecken), spärr per personalkonto, riktig besökaradress bakom betrodd webbserver, Secure-kaka och skyddsrubriker", "Under testning"),
     "qrkod": ("Systemadministration", "QR-kod utan externa paket, för inställning av tvåstegsinloggning", "Under testning"),
     "notify": ("Systemadministration", "Notiser och larm", "Driftsatt"),

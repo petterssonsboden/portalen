@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ps_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hämta ny version – Portalen</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ps-ui.css">
+<style>
+.muted{color:var(--ps-sec);font-size:13px}
+.ps-card{margin-bottom:12px}
+h2{font-size:17px;margin:0 0 8px}
+.ver{font:600 15px ui-monospace,Consolas,monospace}
+.ok{color:#1b7f3b;font-weight:700}.err{color:#b3261e;margin-top:8px}
+</style>
+</head>
+<body class="ps">
+<div class="ps-wrap">
+  <div class="ps-head"><img src="/brand/petterssons-white-192.png" alt=""><div><h1>Hämta ny version</h1><div class="s">Uppdatera Portalen på servern från GitHub</div></div>
+    <div class="ps-grow"></div><a class="ps-btn" href="/admin/system">← Systemadministration</a></div>
+  <div class="ps-card" id="box">Laddar…</div>
+</div>
+<script>
+(async function () {
+  "use strict";
+  const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  async function api(method, body) {
+    const o = { method, headers: { "X-Requested-With": "lagerapp" }, credentials: "same-origin" };
+    if (body !== undefined) { o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(body); }
+    const r = await fetch("/api/uppdatering", o); let d = null; try { d = await r.json(); } catch (e) {}
+    if (r.status === 401) { location.href = "/?app=1"; throw new Error("Inte inloggad"); }
+    if (!r.ok) throw new Error((d && d.error) || ("Fel " + r.status));
+    return d;
+  }
+  const verTxt = v => v ? `<span class="ver">${esc(v.hash)}</span> ${esc(v.subject)} <span class="muted">(${esc(v.when)})</span>` : `<span class="muted">okänd</span>`;
+  let before = null;
+  async function draw() {
+    let s;
+    try { s = await api("GET"); } catch (e) { $("#box").innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+    if (!s.available) {
+      $("#box").innerHTML = `<h2>Inte tillgänglig här</h2><div class="muted">Knappen finns bara på servern hos GleSYS. Här installeras uppdateringar som vanligt.</div>
+        <div style="margin-top:8px">Version här: ${verTxt(s.version)}</div>`;
+      return;
+    }
+    $("#box").innerHTML = `<h2>Version på servern</h2><div>${verTxt(s.version)}</div>
+      <div class="muted" style="margin:8px 0">Servern hämtar nya versioner från GitHub själv var tionde minut. Med knappen hämtas den direkt.
+        Databasen påverkas inte. Finns en ny version startar Portalen om – sidan laddas om av sig själv.</div>
+      <button class="ps-btn primary" id="go" ${s.pending ? "disabled" : ""}>${s.pending ? "Hämtar…" : "Hämta ny version nu"}</button>
+      <div id="msg" class="muted" style="margin-top:8px"></div>`;
+    $("#go").onclick = async () => {
+      $("#go").disabled = true; before = s.version && s.version.hash;
+      try { const r = await api("POST", {}); $("#msg").textContent = r.message; watch(); } catch (e) { $("#msg").innerHTML = `<span class="err">${esc(e.message)}</span>`; $("#go").disabled = false; }
+    };
+  }
+  async function watch() {
+    const t0 = Date.now();
+    const tick = async () => {
+      let s = null;
+      try { s = await api("GET"); } catch (e) { /* Portalen startar om */ }
+      if (s && s.version && before && s.version.hash !== before) {
+        $("#msg").innerHTML = `<span class="ok">✓ Uppdaterad till ${esc(s.version.hash)}</span> – laddar om…`;
+        setTimeout(() => location.reload(), 1500); return;
+      }
+      if (s && !s.pending && Date.now() - t0 > 15000) { $("#msg").textContent = "Ingen ny version fanns på GitHub – servern har redan den senaste."; $("#go").disabled = false; return; }
+      if (Date.now() - t0 > 120000) { $("#msg").textContent = "Det dröjer – titta igen om en stund."; return; }
+      setTimeout(tick, 2500);
+    };
+    setTimeout(tick, 2500);
+  }
+  draw();
+})();
+</script>
+</body>
+</html>
