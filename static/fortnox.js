@@ -119,6 +119,11 @@
     const s = F.st, auto = location.origin + "/api/fortnox/callback", manual = !!s.redirect, redirect = s.redirect || auto;
     $("#fxBody").innerHTML = `<div class="repgrid"><div class="card pad">
       <h3>Anslutning till Fortnox</h3>
+      ${s.test_company ? `<div class="small" style="margin:6px 0 10px;padding:8px 10px;border-left:4px solid #e8a400;background:rgba(232,164,0,.08)">
+        <b>Testkopian:</b> kopplas bara till övningsföretaget. Petterssons riktiga Fortnox stoppas alltid.
+        ${s.test_company.approved_db ? `<div>Godkänt övningsföretag: databas <b>${esc(s.test_company.approved_db)}</b></div>` : ""}
+        ${s.test_company.candidate_db ? `<div style="margin-top:6px">Senast nekat: <b>${esc(s.test_company.candidate_name || "")}</b> (databas ${esc(s.test_company.candidate_db)}).
+          Är det ditt övningsföretag? <button type="button" class="btn sm" id="fxApproveTest">Godkänn som övningsföretag</button></div>` : ""}</div>` : ""}
       <p class="lead">${s.connected ? `<span class="okline">✓ Kopplad${s.company ? " till " + esc(s.company) : ""}</span> sedan ${esc((s.connected_at || "").slice(0, 16))}` : "Görs en gång. Du behöver vara systemadministratör i Fortnox."}</p>
       <ol class="steps">
         <li><b>Välj vad appen ska läsa.</b> Exakt samma behörigheter måste vara ikryssade i integrationen i Fortnox utvecklarportal, annars svarar Fortnox <i>unexpected scope</i>.
@@ -166,6 +171,9 @@
       catch (err) { toast(err.message, true); }
     };
     $("#fxCopy").onclick = () => { navigator.clipboard?.writeText(auto).then(() => toast("Kopierat")).catch(() => { getSelection().selectAllChildren($("#fxRedirect")); }); };
+    $("#fxApproveTest") && ($("#fxApproveTest").onclick = async () => {
+      try { await api("/api/fortnox/testforetag", { method: "POST", body: {} }); toast("Godkänt – tryck Koppla om"); F.st = await api("/api/fortnox/status"); renderConn(); }
+      catch (e) { toast(e.message, true); } });
     $("#fxSave").onclick = async () => {
       const sc = $$("[data-scope]").filter(c => c.checked).map(c => c.dataset.scope);
       try { F.st = await api("/api/fortnox/settings", { method: "PUT", body: { client_id: $("#fxCid").value, client_secret: $("#fxSec").value, scopes: sc } }); toast("Sparat"); renderConn(); }

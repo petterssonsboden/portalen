@@ -443,24 +443,40 @@ def _norm_orgnr(v):
     return "".join(ch for ch in str(v or "") if ch.isdigit())[-10:]
 
 
+def test_company_check(db, orgnr, name):
+    """Testkopian: får kopplingen gälla det här företaget? Returnerar (ok, varför).
+    Petterssons riktiga databas (env.FORBIDDEN_DB) stoppas alltid. Ett företag med Petterssons namn eller org.nr – t.ex.
+    Mattias övningsföretag "ORDER - PETTERSSONS CHARKUTERI I BODEN AB" – släpps bara igenom när en administratör har godkänt
+    just den databasen (fx_test_db); förslaget sparas som fx_test_db_candidate."""
+    import env
+    db, orgnr, name = str(db or "").strip(), _norm_orgnr(orgnr), str(name or "")
+    if not db and not orgnr:
+        return False, "Företaget i Fortnox kunde inte kontrolleras (behörigheten Företagsinformation behövs)"
+    if db in env.FORBIDDEN_DB:
+        return False, f"Kopplingen gäller Petterssons riktiga Fortnox ({name or 'databas ' + db}) – testkopian skriver aldrig dit"
+    if db and db == str(_get("test_db") or ""):
+        return True, ""
+    if orgnr in env.FORBIDDEN_ORGNR or env.FORBIDDEN_NAME in name.lower():
+        if db:
+            _set(test_db_candidate=db, test_db_candidate_name=name)
+            return False, (f"{name or 'Företaget'} (databas {db}) liknar Petterssons riktiga företag. Är det ditt övningsföretag: "
+                           "gå till Fortnox → Anslutning, tryck Godkänn som övningsföretag och koppla igen")
+        return False, f"{name or 'Företaget'} liknar Petterssons riktiga företag och databasnumret saknas"
+    return True, ""
+
+
 def _guard_test_company(headers):
     """Testkopian (PS_FORTNOX_TEST): kontrollera före VARJE skrivning att kopplingen gäller övningsföretaget och inte
     Petterssons Charkuteri. Svaret sparas per åtkomstnyckel; en ny nyckel kontrolleras på nytt. Går det inte att
     kontrollera stoppas skrivningen."""
-    import env
     auth = headers.get("Authorization") or ""
     if _guard["auth"] != auth or not auth:
         _guard.update(auth=auth, ok=False, why="Företaget i Fortnox kunde inte kontrolleras")
         try:
             st, info = _http("GET", API_BASE + "/companyinformation", headers={"Authorization": auth, "Accept": "application/json"})
-            ci = (info or {}).get("CompanyInformation") or {}
-            org, name = _norm_orgnr(ci.get("OrganizationNumber")), str(ci.get("CompanyName") or "")
-            if st != 200 or not org:
-                _guard["why"] = "Företaget i Fortnox kunde inte kontrolleras (behörigheten Företagsinformation behövs)"
-            elif org in env.FORBIDDEN_ORGNR or env.FORBIDDEN_NAME in name.lower():
-                _guard["why"] = f"Kopplingen gäller {name or 'Petterssons riktiga Fortnox'} – testkopian skriver aldrig dit"
-            else:
-                _guard.update(ok=True, why="", name=name)
+            ci = (info or {}).get("CompanyInformation") or {} if st == 200 else {}
+            ok, why = test_company_check(ci.get("DatabaseNumber"), ci.get("OrganizationNumber"), ci.get("CompanyName"))
+            _guard.update(ok=ok, why=why)
         except FortnoxError as e:
             _guard["why"] = "Företaget i Fortnox kunde inte kontrolleras: " + str(e)
     if not _guard["ok"]:
@@ -566,7 +582,7 @@ def handle_callback(params):
     access = d["access_token"]
     _token.update(value=access, exp=time.time() + int(d.get("expires_in", 3600)) - 60)
     tenant = _jwt_claim(access, "tenantId")
-    company, orgnr = "", ""
+    company, orgnr, dbnr = "", "", ""
     try:
         if "companyinformation" not in scopes():
             raise FortnoxError("ej vald")
@@ -577,16 +593,16 @@ def handle_callback(params):
             company = ci.get("CompanyName", "")
             tenant = tenant or ci.get("DatabaseNumber")
             orgnr = _norm_orgnr(ci.get("OrganizationNumber"))
+            dbnr = str(ci.get("DatabaseNumber") or "")
     except FortnoxError:
         pass
     import env
     if env.fortnox_test_company():
         # testkopian får bara kopplas till övningsföretaget – aldrig Petterssons riktiga Fortnox (inte ens för läsning)
-        if not company or orgnr in env.FORBIDDEN_ORGNR or env.FORBIDDEN_NAME in company.lower():
+        ok_co, why = test_company_check(dbnr or tenant, orgnr, company)
+        if not ok_co:
             _token.update(value=None, exp=0)
-            return False, ("Testkopian får bara kopplas till övningsföretaget i Fortnox. "
-                           + (f"Du loggade in i {company}. " if company else "Företaget gick inte att kontrollera (välj behörigheten Företagsinformation). ")
-                           + "Logga ut ur Fortnox och logga in i övningsföretaget, och koppla igen.")
+            return False, "Testkopian får bara kopplas till övningsföretaget i Fortnox. " + why + "."
     _set(tenant_id=tenant or "", refresh_token=d.get("refresh_token", ""), company=company,
          connected_at=srv.now(), connected_by=entry[0], last_error="", scopes_ok=" ".join(scopes()), scope_fail="")
     return True, f"Kopplad till Fortnox{(' (' + company + ')') if company else ''}."
@@ -1598,7 +1614,32 @@ def status(h, u):
         out["redirect"] = _get("redirect")
         out["client_id"] = _get("client_id")
         out["has_secret"] = bool(_get("client_secret"))
+        import env
+        if env.fortnox_test_company():
+            out["test_company"] = {"approved_db": _get("test_db"), "candidate_db": _get("test_db_candidate"),
+                                   "candidate_name": _get("test_db_candidate_name")}
     h.send_json(out)
+
+
+def approve_test_db(h, u):
+    """Testkopian: godkänn den senast nekade databasen som Mattias övningsföretag. Petterssons riktiga databas kan aldrig godkännas."""
+    import env
+    if not env.fortnox_test_company():
+        raise srv.ApiError(400, "Finns bara i testkopian")
+    db = str(_get("test_db_candidate") or "")
+    if not db:
+        raise srv.ApiError(400, "Det finns inget företag att godkänna – koppla först")
+    if db in env.FORBIDDEN_DB:
+        raise srv.ApiError(400, "Det är Petterssons riktiga Fortnox och kan aldrig godkännas här")
+    _set(test_db=db, test_db_candidate="", test_db_candidate_name="")
+    try:
+        import sakerhet
+        with srv.db_lock:
+            sakerhet._log(srv.db(), u["username"], f"godkände Fortnox-databas {db} som övningsföretag (testkopian)")
+            srv.db().commit()
+    except Exception:
+        pass
+    h.send_json({"ok": True, "approved_db": db})
 
 
 def save_settings(h, u):
@@ -1980,6 +2021,7 @@ ROUTES = [
     ("POST", r"/api/fortnox/finish", _wrap(finish), ADMIN),
     ("GET", r"/api/fortnox/callback", callback, None),
     ("POST", r"/api/fortnox/disconnect", _wrap(do_disconnect), ADMIN),
+    ("POST", r"/api/fortnox/testforetag", _wrap(approve_test_db), ADMIN),
     ("POST", r"/api/fortnox/sync", _wrap(do_sync), STOCKADM + ("rec_ingredients",)),
     ("GET", r"/api/fortnox/articles", _wrap(articles), VIEW),
     ("POST", r"/api/fortnox/link-items", _wrap(link_items), STOCKADM),

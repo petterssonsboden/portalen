@@ -39,6 +39,7 @@ def is_dev():
 
 FORBIDDEN_ORGNR = {"5565081428"}          # Petterssons Charkuteri i Boden AB – testkopian får aldrig skriva dit
 FORBIDDEN_NAME = "petterssons charkuteri"
+FORBIDDEN_DB = {"1637804"}                # Petterssons riktiga Fortnox-databas (fx_tenant_id i produktionen 2026-12-11) – aldrig, inte ens godkänd
 
 
 def fortnox_test_company():

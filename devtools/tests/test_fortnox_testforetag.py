@@ -16,6 +16,10 @@ def load(env_vars):
         sys.modules.pop(m, None)
     import fortnox
     fortnox.srv = None
+    store = {}
+    fortnox._get = lambda k, d="": store.get(k, d)
+    fortnox._set = lambda **kv: store.update({k: ("" if v is None else str(v)) for k, v in kv.items()})
+    fortnox._store = store
     return fortnox
 
 
@@ -94,6 +98,23 @@ fx = load({"PS_ENV": "utveckling", "PS_FORTNOX_READ": "1"})
 calls = fake(fx, {})
 chk["utvecklingsmiljö med bara läsning: skrivning fortsatt spärrad"] = "spärrad" in str(post(fx)) and not calls
 
+# 5b. Mattias övningsföretag heter "ORDER - PETTERSSONS CHARKUTERI I BODEN AB": nekas tills just den databasen godkänts
+fx = load({"PS_ENV": "utveckling", "PS_FORTNOX_TEST": "1"})
+calls = fake(fx, {"CompanyName": "ORDER - PETTERSSONS CHARKUTERI I BODEN AB", "OrganizationNumber": "556508-1428", "DatabaseNumber": 2468013})
+r = post(fx)
+chk["övningsföretag med Petterssons namn: nekas först, sparas som förslag"] = isinstance(r, str) and "Godkänn som övningsföretag" in r and fx._store.get("test_db_candidate") == "2468013"
+fx._store["test_db"] = fx._store.pop("test_db_candidate")
+fx._guard["auth"] = None
+chk["när just den databasen är godkänd går skrivningen igenom"] = post(fx) == 201
+fx = load({"PS_ENV": "utveckling", "PS_FORTNOX_TEST": "1"})
+fx._store["test_db"] = "1637804"
+calls = fake(fx, {"CompanyName": "Petterssons Charkuteri i Boden AB", "OrganizationNumber": "556508-1428", "DatabaseNumber": 1637804})
+r = post(fx)
+chk["Petterssons riktiga databas (1637804) stoppas alltid – även om någon försökt godkänna den"] = isinstance(r, str) and "riktiga Fortnox" in r and not any(c[1].endswith("/orders") for c in calls)
+fx = load({"PS_ENV": "utveckling", "PS_FORTNOX_TEST": "1"})
+calls = fake(fx, {"CompanyName": "Annat AB", "OrganizationNumber": "559999-0001", "DatabaseNumber": 1637804})
+chk["databas 1637804 stoppas oavsett namn och org.nr"] = isinstance(post(fx), str)
+
 # 6. Produktion: testföretagsflaggan har ingen verkan
 fx = load({"PS_ENV": "produktion", "PS_FORTNOX_TEST": "1"})
 import env as env2
@@ -101,7 +122,7 @@ chk["produktion: PS_FORTNOX_TEST verkar inte (orderskrivningen styrs som förut 
 
 # 7. Kopplingen: testkopian vägrar kopplas till Petterssons riktiga Fortnox
 class Srv:
-    store = {"fx_client_id": "cid", "fx_client_secret": "sec", "fx_scopes": "article companyinformation order"}
+    store = {}
     def get_setting(self, k, d=""):
         return self.store.get(k, d)
     def now(self):
@@ -111,8 +132,8 @@ class Srv:
 def try_connect(company):
     fx = load({"PS_ENV": "utveckling", "PS_FORTNOX_TEST": "1"})
     fx.srv = Srv()
-    saved = {}
-    fx._set = lambda **kv: saved.update(kv)
+    saved = fx._store
+    saved.update({"client_id": "cid", "client_secret": "sec", "scopes": "article companyinformation order"})
     def _urlopen(req, timeout):
         if req.full_url.endswith("/token"):
             return Resp(200, {"access_token": "x.e30.y", "refresh_token": "R", "expires_in": 3600})
