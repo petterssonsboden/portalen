@@ -1,5 +1,19 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-11 – del 119: Knappen Hämta ny version, svart rand på testkopian, felet vid Fortnox-koppling står kvar
+
+- **Hämta ny version** (Systemadministration → Hämta ny version, `/admin/uppdatering`, uppdatering.py): bara för administratörer
+  och bara på servern (LAGER_UPDATE_TRIGGER). Knappen lämnar en signalfil; servern (systemd portalen-uppdatera.path) hämtar
+  från GitHub med sin läsnyckel och startar om om något är nytt. Portalen får inga rättigheter att hämta kod eller starta om
+  sig själv. På kontoret står att knappen inte är tillgänglig.
+- Testkopian hämtar dessutom själv från GitHub var tionde minut (portalen-uppdatera.timer). Gäller bara testkopian.
+- **Svart rand** överst på alla sidor när LAGER_BANNER är satt (testkopian på GleSYS). Kontoret: ingen rand.
+- När kopplingen till Fortnox misslyckas står felet kvar i en röd ruta under Fortnox tills man stänger den (förut en
+  toast som försvann innan man hann läsa).
+- test_saljplan fryser "i dag" till testdatans ringdag (testet hade börjat fallera av sig självt när datumet passerat).
+- Berörda moduler: server.py (sidservering, ny modul), systemadmin, sysmap, index.html (Fortnox-felet), drift/glesys.
+- Test: test_uppdatering.py (9 kontroller). Hela sviten 76/76.
+
 ## 2026-12-10 – del 118: Testkopian på servern kan kopplas till övningsföretaget i Fortnox
 
 - Ny inställning för testkopian på GleSYS-servern: `PS_FORTNOX_TEST=1` (bara tillsammans med utvecklingsmiljön). Då får
