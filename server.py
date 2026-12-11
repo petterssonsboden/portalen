@@ -766,6 +766,22 @@ def expire_resets(c):
 CLIENT_GONE = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)
 
 
+BANNER = os.environ.get("LAGER_BANNER", "").strip()   # svart rand överst på alla sidor, t.ex. på testkopian hos GleSYS
+
+
+def add_banner(data):
+    """Lägg in en svart rand överst i sidan (bara när LAGER_BANNER är satt) – så att ingen tar testkopian för den riktiga."""
+    import html as _h
+    bar = ('<div id="psTestBanner" style="position:sticky;top:0;left:0;right:0;z-index:2147483647;background:#000;color:#fff;'
+           'font:600 13px/1.2 system-ui,sans-serif;text-align:center;padding:6px 10px;letter-spacing:.02em">'
+           + _h.escape(BANNER) + '</div>').encode("utf-8")
+    i = data.find(b"<body")
+    if i < 0:
+        return bar + data
+    j = data.find(b">", i)
+    return data[:j + 1] + bar + data[j + 1:] if j > 0 else data
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = 120   # en anslutning som slutar skicka låser inte en tråd för alltid (granskningen F10)
     server_version = "Lagersaldo/1.0"
@@ -1024,7 +1040,10 @@ class Handler(BaseHTTPRequestHandler):
                  ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
                  ".ico": "image/x-icon"}.get(ext, "application/octet-stream")
         with open(full, "rb") as f:
-            self.send_bytes(f.read(), ctype)
+            data = f.read()
+        if ext == ".html" and BANNER:
+            data = add_banner(data)
+        self.send_bytes(data, ctype)
 
     # ================================================================= API: auth
     def login(self, _u):

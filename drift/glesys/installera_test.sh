@@ -111,6 +111,8 @@ Environment=PS_NO_MCP_AUTOSTART=1
 Environment=PS_FORTNOX_TEST=1
 # Knappen "Hämta ny version nu" lämnar bara den här filen; servern (portalen-uppdatera.path) gör resten
 Environment=LAGER_UPDATE_TRIGGER=/opt/portalen/uppdatera-nu
+# Svart rand överst på alla sidor medan servern är testkopia
+Environment="LAGER_BANNER=TESTKOPIA PÅ SERVERN (GleSYS) – inte den riktiga Portalen. Ändringar här påverkar inte kontoret."
 Environment=LAGER_TRUSTED_PROXY=127.0.0.1
 Environment=PYTHONUNBUFFERED=1
 UMask=0077

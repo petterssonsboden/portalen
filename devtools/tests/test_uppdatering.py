@@ -9,7 +9,7 @@ tmp = tempfile.mkdtemp(prefix="upd-")
 d = os.path.join(tmp, "app")
 shutil.copytree(SRC, d, ignore=shutil.ignore_patterns("lager.db*", "lager_dev.db*", "__pycache__", "fortnox_filer", "logs", "backup", "claude-inbox.*"))
 TRIG = os.path.join(tmp, "uppdatera-nu")
-env = dict(os.environ, LAGER_DB=os.path.join(d, "lager.db"), LAGER_UPDATE_TRIGGER=TRIG)
+env = dict(os.environ, LAGER_DB=os.path.join(d, "lager.db"), LAGER_UPDATE_TRIGGER=TRIG, LAGER_BANNER="TESTKOPIA <på> servern")
 chk = {}
 
 
@@ -80,16 +80,22 @@ try:
     st, _ = C().req("POST", "/api/uppdatering", {})
     chk["utan inloggning: nekas"] = st == 401 and not os.path.exists(TRIG)
     st, html = a.req("GET", "/admin/uppdatering")
+    st, h2 = a.req("GET", "/")
+    st3, h3 = a.req("GET", "/kampanj")
+    chk["testkopian: svart rand överst på sidorna (texten skyddad)"] = (isinstance(h2, bytes) and b'id="psTestBanner"' in h2 and "TESTKOPIA &lt;på&gt; servern".encode() in h2
+        and h2.index(b"psTestBanner") > h2.index(b"<body") and isinstance(h3, bytes) and b"psTestBanner" in h3)
     chk["sidan /admin/uppdatering finns"] = st == 200 and b"H\xc3\xa4mta ny version" in (html if isinstance(html, bytes) else b"")
 finally:
     stop(p)
 
-e2 = dict(env); e2.pop("LAGER_UPDATE_TRIGGER")
+e2 = dict(env); e2.pop("LAGER_UPDATE_TRIGGER"); e2.pop("LAGER_BANNER")
 p = start(e2)
 try:
     a = C(); a.req("POST", "/api/login", {"username": "admin", "password": "Admin12345"})
     st, s = a.req("GET", "/api/uppdatering")
     st2, r2 = a.req("POST", "/api/uppdatering", {})
+    st, h4 = a.req("GET", "/")
+    chk["kontoret: ingen rand"] = isinstance(h4, bytes) and b"psTestBanner" not in h4
     chk["kontoret (ingen signalfil inställd): knappen finns inte, inget skrivs"] = st == 200 and s.get("available") is False and st2 == 400 and not os.path.exists(TRIG)
 finally:
     stop(p)

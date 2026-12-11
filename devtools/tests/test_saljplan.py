@@ -212,6 +212,18 @@ try:
 except ValueError as e:
     check("konto som inte är kopplat till en Portal-användare nekas", "inte kopplat" in str(e), str(e))
 import mcpserver
+# Testdatan gäller ringdagen 2026-12-09, och verktyget tillåter bara i går – två veckor framåt: frys "i dag" för verktyget
+# (annars börjar testet fallera av sig självt två dagar efter att det skrevs, upptäckt 2026-12-11)
+import datetime as _dt
+
+
+class _FrozenDate(_dt.date):
+    @classmethod
+    def today(cls):
+        return cls(2026, 12, 9)
+
+
+M.date = _FrozenDate
 orig_build = sp.build
 sp.build = lambda con, day, now=None, scope=None, seller=None, limit=15: orig_build(con, day, now=NOW, scope=scope, seller=seller, limit=50)
 M._who.user = "saljare@test.se"
