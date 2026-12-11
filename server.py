@@ -2272,7 +2272,8 @@ def main():
     if a.backup_now:
         r = backup.run("kommandorad")
         return 0 if r.get("ok") else 1
-    print(f"Miljö: {env.info()['label']}" + (" – Fortnox-skrivning och e-post till kunder är spärrade" if env.is_dev() else ""))
+    print(f"Miljö: {env.info()['label']}" + ((" – skriver bara till övningsföretaget i Fortnox, aldrig Petterssons; e-post till kunder är spärrad"
+                                              if env.fortnox_test_company() else " – Fortnox-skrivning och e-post till kunder är spärrade") if env.is_dev() else ""))
     try:
         recipes.refresh_finished_prices()
     except Exception as e:
