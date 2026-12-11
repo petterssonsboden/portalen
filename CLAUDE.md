@@ -165,3 +165,13 @@ Alla modeller följer samma ägardirektiv, affärsregler, säkerhetskrav och utv
 - **Granskning:** den modell som utvecklat en funktion får inte ensam godkänna att kraven är uppfyllda (ägardirektivet).
 - **Påminn om modellbyte (Mattias 2026-12-08):** när nästa uppgift passar en annan modell bättre än den som kör chatten, säg det i en mening innan arbetet börjar ("Det här är säkerhetsgranskning – byt gärna till Fable"). Gäller i båda riktningarna, även nedåt till Sonnet för enklare uppgifter. Fortsätt inte tyst med fel modell på en stor uppgift.
 - **Portalens egna AI-funktioner** är en annan sak: där väljs leverantör och modell i AI-gatewayen (`aigw.py`) under Systemadministration → AI-inställningar. Modell per funktion, automatiskt val på verifierade testresultat och kostnadsgränser per modell är planerat (AI-planens etapp 1 och 9), inte byggt.
+
+## Samma version på kontoret och på servern (Mattias 2026-12-11)
+- "Ändringar vi gör ska både installeras lokalt och på portalen servern så vi har samma versioner." Varje färdigtestad ändring
+  installeras på kontorsdatorn OCH läggs på GitHub (petterssonsboden/portalen, gren main) i samma steg – aldrig bara på det
+  ena. Testkopian på GleSYS hämtar från GitHub själv (var tionde minut, eller knappen Systemadministration → Hämta ny version).
+- Skillnaderna mellan platserna är inställningar, inte kod: svarta randen (LAGER_BANNER), övningsföretaget i Fortnox
+  (PS_FORTNOX_TEST) och utvecklingsmiljön finns bara i serverns tjänstfil. "Dock ändrar vi inte svarta randen eller att den
+  lokala databasen får skriva förrän vi är i drift" – kontoret skriver inte till Fortnox och servern behåller randen tills dess.
+- Pusha till GitHub först när hela testsviten är grön (samma krav som installation på kontoret).
+

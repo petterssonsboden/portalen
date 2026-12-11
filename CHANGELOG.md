@@ -1,5 +1,16 @@
 # CHANGELOG – Petterssons 4.0
 
+## 2026-12-11 – del 120: Övningsföretaget godkänns per databasnummer
+
+- Mattias övningsföretag i Fortnox heter "ORDER - PETTERSSONS CHARKUTERI I BODEN AB" och nekades av namnskyddet.
+  Nu: Petterssons riktiga Fortnox-databas **1637804** (fx_tenant_id i produktionen) stoppas alltid på testkopian. Ett företag
+  som liknar Petterssons släpps igenom först när en administratör har godkänt just den databasen (Fortnox → Anslutning →
+  Godkänn som övningsföretag; loggas i säkerhetsloggen). Databas 1637804 kan aldrig godkännas.
+- **Beslut av Mattias 2026-12-11 07:37:** "Till övningsföretaget Order - Pettersson godkänner jag skrivning." Gäller bara
+  testkopian på servern och bara övningsföretaget. Orderskrivning till Petterssons riktiga Fortnox är fortsatt avstängd
+  (beslutet 2026-12-08 gäller).
+- Test: test_fortnox_testforetag.py (17 kontroller).
+
 ## 2026-12-11 – del 119: Knappen Hämta ny version, svart rand på testkopian, felet vid Fortnox-koppling står kvar
 
 - **Hämta ny version** (Systemadministration → Hämta ny version, `/admin/uppdatering`, uppdatering.py): bara för administratörer
